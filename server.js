@@ -9,6 +9,7 @@ const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 const { PACKS, NAMES, valid, mix } = require('./temas');
+const retrospectiva = require('./retrospectiva');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA = process.env.DATA_FILE || path.join(__dirname, 'data', 'salas.json');
@@ -132,7 +133,73 @@ function begin(r) {
   return startRound(r);
 }
 
+/* ---------- estatísticas da noite (ficam na sala, somando todas as partidas) ---------- */
+const nameKey = (p) => '$' + (norm(p.name) || p.name); // pelo nome: quem sai e volta continua de onde parou
+function count(r, pid, field, n = 1) {
+  const p = get(r, pid);
+  if (!p || !n) return;
+  const s = (r.stats ||= {})[nameKey(p)] ||= {};
+  s[field] = (s[field] || 0) + n;
+}
+function total(r, field, n = 1) { const t = r.night ||= {}; t[field] = (t[field] || 0) + n; }
+// tempo de resposta desde o começo da fase; não vale para quem caiu ou voltou no meio dela
+function clock(r, p) {
+  const ms = r.since && online(p) && !(p.back > r.since) ? Math.min(120000, Math.max(1, Date.now() - r.since)) : 0;
+  if (r.phase === 'writing') { p.wrote = ms; return; }
+  if (ms) ((r.r.ms ||= {})[p.id] ||= []).push(ms);
+}
+function clocked(r, pid, list) { for (const ms of list || []) { count(r, pid, 'respostas'); count(r, pid, 'ms', ms); } }
+// só é chamada com a rodada fechada: rodada refeita ou abandonada não conta
+function noteRound(r) {
+  const x = r.r, k = r.kind, votes = Object.entries(x.votes || {});
+  total(r, 'rodadas'); total(r, 'votos', votes.length + Object.keys(x.rates || {}).length);
+  for (const i of x.ids) { count(r, i, 'rodadas'); clocked(r, i, x.ms?.[i]); }
+  for (const i in x.delta) count(r, i, 'pontos', x.delta[i]);
+  const tried = (i, ok) => { count(r, i, 'chutes'); if (ok) count(r, i, 'acertos'); };
+  const sides = (i, most) => count(r, i, most ? 'maioria' : 'minoria');
+  if (k === 'impostor') {
+    for (const [i, t] of votes) { count(r, t, 'suspeito'); if (!x.imps.includes(i)) tried(i, x.imps.includes(t)); }
+    for (const i of x.imps) { count(r, i, 'impostor'); count(r, i, x.caught.includes(i) ? 'pego' : 'escapou'); if (x.guesses[i]?.text) tried(i, x.guesses[i].ok); }
+  } else if (k === 'nota') {
+    for (const i in x.rates) { tried(i, x.rates[i] === x.note); if (x.rates[i] === x.note) count(r, i, 'mosca'); }
+  } else if (k === 'quemsou') {
+    x.found.forEach((i, n) => { tried(i, true); count(r, i, 'pontos', Math.max(1, 3 - n)); });
+    if (x.found.length) count(r, x.found[0], 'primeiro');
+    const left = unfound(x);
+    if (left.length === 1) count(r, left[0], 'ultimo');
+  } else if (k === 'provavel') {
+    const tie = new Set(votes.map(([, t]) => t)).size === votes.length; // cada um votou numa pessoa: não há maioria
+    for (const [i, t] of votes) { count(r, t, 'provavel'); if (!tie) sides(i, x.top.includes(t)); }
+  } else {
+    const a = votes.filter(([, v]) => v === 'a').length, b = votes.length - a;
+    for (const [i, v] of votes) { if (k === 'nunca' && v === 'a') count(r, i, 'ja'); if (a !== b) sides(i, (v === 'a') === (a > b)); }
+  }
+  const by = k === 'quemsou' ? Object.values(x.names).flatMap((w) => r.pool.find((q) => q.w === w)?.by || []) : WRITE[k] ? r.src || [] : [];
+  for (const i of by) count(r, i, 'temas');
+  r.src = null;
+}
+// marca o começo de cada fase, para medir as respostas
+function mark(r) {
+  const k = [r.game, r.phase, r.round, r.notice?.id, !!r.rew].join();
+  if (r.sinceKey !== k) { r.sinceKey = k; r.since = Date.now(); }
+  r.born ||= Date.now();
+}
+/* a retrospectiva fica por cima da fase atual; o servidor passa as telas para todo mundo */
+const REW_MS = 6500, rewT = new Map();
+function rewGo(r, i) { r.rew.i = clamp(i, 0, r.rew.cards.length - 1, r.rew.i); r.rew.at = Date.now(); }
+function rewTick(r) {
+  clearTimeout(rewT.get(r.code)); rewT.delete(r.code);
+  const w = r.rew;
+  if (!w || !w.auto || w.i >= w.cards.length - 1 || !r.players.some(online)) return;
+  rewT.set(r.code, setTimeout(() => { if (rooms.get(r.code) === r && r.rew === w) { rewGo(r, w.i + 1); push(r); } }, Math.max(1000, w.at + REW_MS - Date.now())));
+}
+function rewView(r, me) {
+  const s = r.stats?.[nameKey(me)] || {};
+  return { ...r.rew, ms: REW_MS, mine: { pontos: s.pontos || 0, vitorias: s.vitorias || 0, rodadas: s.rodadas || 0 } };
+}
+
 function startGame(r) { // junta o que todos escreveram; quem escreveu igual vira coautor
+  for (const p of r.players) { if (p.words && p.wrote) clocked(r, p.id, [p.wrote]); p.wrote = 0; }
   const seen = new Map();
   const add = (w, by) => { const k = norm(w) || w; if (seen.has(k)) seen.get(k).by.push(by); else seen.set(k, { w, by: [by] }); };
   // intercala os autores para que os temas de todo mundo tenham chance parecida
@@ -147,7 +214,7 @@ function draw(r, avoid = []) {
   const i = r.pool.findIndex((x) => !x.by.some((b) => avoid.includes(b)));
   const theirs = avoid.flatMap((b) => get(r, b)?.words || []);
   const got = i >= 0 ? r.pool.splice(i, 1)[0] : { w: fromPacks(r, r.used, theirs), by: [] };
-  r.used.push(got.w);
+  r.used.push(got.w); r.src = got.by;
   return got;
 }
 
@@ -212,12 +279,13 @@ const START = {
 function newCat(r) { const c = fromPacks(r, r.used, [r.r.cat]); if (r.used.includes(c)) r.used = []; r.used.push(c); r.r.cat = c; }
 function toTalk(r) { r.phase = 'talk'; r.r.turn = 0; }
 function toVote(r) { r.phase = 'vote'; r.r.votes = {}; }
-function pay(r) { for (const pid in r.r.delta) { const p = get(r, pid); if (p) p.score += r.r.delta[pid]; } charge(r); }
+function pay(r) { for (const pid in r.r.delta) { const p = get(r, pid); if (p) p.score += r.r.delta[pid]; } noteRound(r); charge(r); }
 function toFinal(r) {
-  if (r.phase === 'play') charge(r);
+  if (r.phase === 'play') { noteRound(r); charge(r); }
+  total(r, 'partidas');
   r.phase = 'final';
   const top = Math.max(...r.players.map((p) => p.score));
-  if (top > 0) for (const p of r.players) if (p.score === top) p.wins = (p.wins || 0) + 1;
+  if (top > 0) for (const p of r.players) if (p.score === top) { p.wins = (p.wins || 0) + 1; count(r, p.id, 'vitorias'); }
 }
 function toLobby(r) {
   r.phase = 'lobby'; r.r = null; r.round = 0; r.game++; r.pool = []; r.used = [];
@@ -432,6 +500,8 @@ function view(r, me) {
   };
   Object.assign(v, viewPrendas(r, me));
   if (ph === 'lobby') v.packs = NAMES;
+  if (r.night?.partidas) v.canRew = true;
+  if (r.rew) v.rew = rewView(r, me);
   if (ph === 'writing') {
     v.words = me.words;
     v.ideas = mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 16); // ideias diferentes para cada pessoa
@@ -470,6 +540,7 @@ const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(
 const backups = new Map();
 function push(r) {
   r.touched = Date.now(); r.rev = (r.rev || 0) + 1;
+  mark(r); rewTick(r);
   for (const p of r.players) if (online(p)) send(socks.get(p.id), view(r, p));
   save();
   if (!backups.has(r.code)) backups.set(r.code, setTimeout(() => { backups.delete(r.code); if (rooms.get(r.code) === r) backup(r); }, 900));
@@ -511,7 +582,7 @@ function attach(ws, r, p) {
   if (old && old !== ws) { old.player = old.room = null; send(old, { t: 'replaced' }); old.close(); }
   ws.player = p; ws.room = r;
   socks.set(p.id, ws);
-  p.away = 0;
+  p.away = 0; p.back = Date.now();
   if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
   send(ws, { t: 'hello', code: r.code, token: p.token });
   push(r);
@@ -601,7 +672,7 @@ const acts = {
       if (w && !out.some((o) => same(o, w))) out.push(w);
     }
     if (out.length < r.cfg.words) return r.cfg.words === 1 ? 'Falta escrever.' : `Faltam itens: são ${r.cfg.words} diferentes.`;
-    p.words = out;
+    p.words = out; clock(r, p);
     auto(r);
   },
   editWords(r, p) { if (r.phase === 'writing') p.words = null; },
@@ -632,7 +703,7 @@ const acts = {
   rate(r, p, m) {
     const x = r.r, v = clamp(m.v, 1, 10, 0);
     if (r.phase !== 'rate' || !x.order.includes(p.id) || x.rates[p.id] || !v) return;
-    x.rates[p.id] = v; auto(r);
+    x.rates[p.id] = v; clock(r, p); auto(r);
   },
   found(r, p, m) { // quem confirma o acerto é o resto da mesa
     const x = r.r;
@@ -647,24 +718,24 @@ const acts = {
   likely(r, p, m) {
     const x = r.r;
     if (r.phase !== 'likely' || !x.ids.includes(p.id) || !x.ids.includes(m.target) || x.votes[p.id]) return;
-    x.votes[p.id] = m.target; auto(r);
+    x.votes[p.id] = m.target; clock(r, p); auto(r);
   },
   choose(r, p, m) {
     const x = r.r;
     if (r.phase !== 'choose' || !x.ids.includes(p.id) || x.votes[p.id] || !['a', 'b'].includes(m.v)) return;
-    x.votes[p.id] = m.v; auto(r);
+    x.votes[p.id] = m.v; clock(r, p); auto(r);
   },
   vote(r, p, m) {
     const x = r.r;
     if (r.phase !== 'vote' || !x.ids.includes(p.id) || !x.ids.includes(m.target) || m.target === p.id || x.votes[p.id]) return;
-    x.votes[p.id] = m.target; auto(r);
+    x.votes[p.id] = m.target; clock(r, p); auto(r);
   },
   guess(r, p, m) {
     const x = r.r;
     if (r.phase !== 'guess' || !x.caught.includes(p.id) || x.guesses[p.id]) return;
     const text = clean(m.text, 28);
     if (!text) return 'Escreva um chute.';
-    x.guesses[p.id] = { text, ok: same(text, x.word) ? true : null };
+    x.guesses[p.id] = { text, ok: same(text, x.word) ? true : null }; clock(r, p);
     guessDone(r);
   },
   judge(r, p, m) {
@@ -685,12 +756,21 @@ const acts = {
     const x = myPrenda(r, p, m);
     if (x && !x.swapped) Object.assign(x, dare(r, x.id, x.raw), { swapped: true });
   },
-  prendaDone(r, p, m) { const x = myPrenda(r, p, m); if (x) x.done = true; },
+  prendaDone(r, p, m) { const x = myPrenda(r, p, m); if (x && !x.done) { x.done = true; count(r, x.id, 'prendas'); } },
   leave(r, p) { const ws = socks.get(p.id); removePlayer(r, p.id); send(ws, { t: 'gone', left: true }); },
 };
 
 const hostActs = {
   prendas(r, p, m) { return editPrendas(r, m); },
+  rewind(r, p, m) {
+    if (m.go === 'open') {
+      if (!r.night?.partidas) return 'Terminem uma partida primeiro.';
+      if (!r.rew) r.rew = { cards: retrospectiva(r.players.map((q) => ({ id: q.id, s: r.stats?.[nameKey(q)] || {} })), { ...r.night, min: Math.round((Date.now() - r.born) / 60000) }), i: 0, auto: true, at: Date.now() };
+    } else if (!r.rew) return;
+    else if (m.go === 'close') r.rew = null;
+    else if (m.go === 'pause') { r.rew.auto = !r.rew.auto; r.rew.at = Date.now(); }
+    else rewGo(r, m.go);
+  },
   cfg(r, p, m) { if (r.phase === 'lobby') setCfg(r, m.cfg); },
   kind(r, p, m) { if (r.phase === 'lobby' && Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind; },
   seats(r, p, m) { // nova ordem da mesa, em sentido horário
@@ -758,6 +838,7 @@ function handle(ws, m) {
     const now = Date.now();
     if (now - (ws.toss || 0) < 350 || m.target === p.id || !get(r, m.target)) return;
     ws.toss = now;
+    count(r, p.id, 'jogou'); count(r, m.target, 'recebeu'); save();
     return send(socks.get(m.target), { t: 'toss', from: p.name });
   }
   let err;
@@ -776,6 +857,7 @@ const FILES = {
   '/': [pub('index.html'), 'text/html; charset=utf-8'],
   '/style.css': [pub('style.css'), 'text/css; charset=utf-8'],
   '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
+  '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

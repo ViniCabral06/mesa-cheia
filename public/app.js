@@ -94,6 +94,7 @@ function hear(m) {
     if (prev && (prev.phase !== m.phase || prev.turn !== m.turn || prev.round !== m.round || prev.game !== m.game)) moved = performance.now();
     S.st = m; S.busy = false;
     changed(prev, m);
+    rewound(prev, m);
     render();
   } else if (m.t === 'save') store.set('copy', { code: S.sess?.code, rev: m.rev, blob: m.blob });
   else if (m.t === 'need') { if (S.sess) resume(true); } else if (m.t === 'hello') {
@@ -606,7 +607,7 @@ function final() {
     ${rank.length > 3 ? `<ul class="score">${rank.slice(3).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + 6}">${orn(p)}<span>${esc(p.name)}</span><em></em><b>${p.score}</b></li>`).join('')}</ul>` : ''}
     ${s.names ? `<h2>Quem era quem</h2><ul class="votes">${Object.keys(s.names).map((i) => `<li><span>${esc(P(i).name)}</span><b>${esc(s.names[i])}</b></li>`).join('')}</ul>` : ''}
     ${cups.length ? `<h2>Vitórias nesta sala</h2><ul class="votes">${cups.map((p) => `<li><span>${esc(p.name)}</span><b>${p.wins}</b></li>`).join('')}</ul>` : ''}`,
-  isHost() ? btn('again', `Jogar ${GAMES[s.kind].name} de novo`) + '<button class="link" data-a="lobby">Escolher outro jogo</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} escolher o próximo</p>`, 'final');
+  rewBtn() + (isHost() ? btn('again', `Jogar ${GAMES[s.kind].name} de novo`) + '<button class="link" data-a="lobby">Escolher outro jogo</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} escolher o próximo</p>`), 'final');
 }
 
 const SCREENS = { lobby, writing, reveal, talk, vote, guess, result, ask, rate, rated, play, likely, tally, choose, chosen, final };
@@ -619,7 +620,7 @@ function over() {
   if (s) {
     h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala">${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
-      ${prendaRack()}
+      ${rewBtn()}${prendaRack()}
       <ul class="people">${s.players.map((p) => `<li data-key="m${p.id}">${orn(p)}<span>${esc(p.name)}<small>${p.id === s.me ? 'você' : p.on ? (p.id === s.host ? 'comanda a sala' : 'na sala') : 'tela apagada ou saiu'}</small></span>${isHost() && p.id !== s.me ? `<button data-a="kick" data-id="${p.id}">${S.arm === 'kick' + p.id ? 'Confirmar' : 'Tirar'}</button>` : ''}</li>`).join('')}</ul>
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
       <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button><button class="link" data-a="menu">Voltar ao jogo</button>`}</section></div>`;
@@ -676,7 +677,7 @@ function tint(el) {
 function render() {
   const app = $('#app');
   const box = document.createElement('div');
-  box.innerHTML = S.st ? (S.show ? show() : SCREENS[S.st.phase]()) : home();
+  box.innerHTML = S.st ? (S.st.rew ? rewind() : S.show ? show() : SCREENS[S.st.phase]()) : home();
   const neu = box.firstElementChild;
   const olds = [...app.children].filter((c) => !c.classList.contains('bye'));
   const old = olds[olds.length - 1];
@@ -704,7 +705,7 @@ function render() {
     tint(neu);
   }
   if (S.st) store.set('here', { key: S.st.code + `${S.st.game}:${S.st.phase}:${S.st.round}:${S.st.notice?.id || ''}`, pick: S.pick, val: S.val, peeked: S.peeked });
-  snowing = festive && (!S.st || ['lobby', 'final'].includes(S.st.phase));
+  snowing = festive && !S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase));
   if (snowing) paint();
   over();
   cues();
@@ -719,6 +720,7 @@ function armed(k) { // devolve true no segundo toque
   render(); return false;
 }
 const A = {
+  ...REW_ACTS,
   gender(d) { S.g = d.g; store.set('g', S.g); },
   kind(d) { S.st.kind = d.k; tell({ t: 'kind', kind: d.k }); },
   dir() { S.st.cfg = { ...S.st.cfg, dir: -S.st.cfg.dir }; tell({ t: 'cfg', cfg: S.st.cfg }); },
@@ -949,6 +951,7 @@ document.addEventListener('visibilitychange', paint);
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; raf = 0;
   const W = innerWidth, H = innerHeight;
+  const d = cv.width / W; g.setTransform(d, 0, 0, d, 0, 0); // o navegador pode ter descartado o desenho e voltado sem a escala
   g.clearRect(0, 0, W, H);
   if (snowing && flakes.length < 26) flakes.push({ x: Math.random() * W, y: flakes.length < 13 && now < 3000 ? Math.random() * H : -8, r: 1.5 + Math.random() * 3, v: 22 + Math.random() * 34, p: Math.random() * 6 });
   g.fillStyle = '#fff'; g.globalAlpha = 0.85;
@@ -1076,7 +1079,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.prenda
 const bust = (p, key, mine) => `<div class="spin land vivo ${mine ? 'dono' : ''}" data-key="${key}" data-vez>${mine ? RAYS : ''}${orn(p)}</div>`;
 const STAR = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18L5-5 18 0 5 5 0 18-5 5-18 0-5-5z"/></svg>';
 const vez = { seen: null, el: null, now: null, next: null, t: 0, eat: 0 };
-const live = () => !calm.matches && !document.hidden && !S.hold && !S.menu && !S.closet && !S.shelf && !S.prendas;
+const live = () => !calm.matches && !document.hidden && !S.hold && !S.menu && !S.closet && !S.shelf && !S.prendas && !S.st?.rew;
 function cues() {
   const m = S.st;
   if (!m) { vez.seen = null; endVez(); return; }

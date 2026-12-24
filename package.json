@@ -1,0 +1,20 @@
+{
+  "name": "impostor-na-ceia",
+  "version": "1.0.0",
+  "description": "Jogo do impostor para celular, em salas",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/bagel-fat-one": "^5.3.1",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

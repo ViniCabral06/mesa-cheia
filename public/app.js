@@ -46,7 +46,7 @@ function connect() {
   ws.onopen = () => {
     clearTimeout(giveUp);
     tries = 0; setLost(false);
-    if (resuming && S.sess) resume();
+    if (pending) { tell(pending); pending = null; } else if (resuming && S.sess) resume();
   };
   ws.onmessage = (e) => { clearTimeout(pongT); pongT = null; hear(JSON.parse(e.data)); };
   ws.onclose = () => { clearTimeout(giveUp); drop(); };
@@ -59,7 +59,7 @@ function resume(full) { // com a cópia cifrada, a sala volta mesmo se o servido
 function drop() {
   if (parked) return;
   setLost(true);
-  S.busy = false;
+  S.busy = !!pending;
   clearTimeout(retryT);
   retryT = setTimeout(connect, Math.min(3000, 300 * 1.6 ** tries++));
 }
@@ -678,17 +678,20 @@ document.addEventListener('click', (e) => {
   A[b.dataset.a](b.dataset, b);
   render();
 });
+// tocou antes de a conexão abrir: guarda o pedido e envia assim que der
+let pending = null;
+function enter(o) { S.busy = true; if (!tell(o)) { pending = o; if (!sock || sock.readyState > 1) connect(); } }
 const F = {
   create() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    S.busy = tell({ t: 'create', g: S.g, name: S.name }); if (!S.busy) toast('Sem conexão com o jogo ainda. Tente de novo.');
+    enter({ t: 'create', g: S.g, name: S.name }); 
   },
   join() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (S.code.length !== 4) return need('#code', 'O código tem 4 letras.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    S.busy = tell({ t: 'join', g: S.g, name: S.name, code: S.code }); if (!S.busy) toast('Sem conexão com o jogo ainda. Tente de novo.');
+    enter({ t: 'join', g: S.g, name: S.name, code: S.code }); 
   },
   words() {
     const all = [...document.querySelectorAll('main:not(.bye) [data-w]')];

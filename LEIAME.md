@@ -9,4 +9,8 @@ Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma en
 
 O servidor (`server.js`) guarda os segredos; cada celular recebe só a própria visão, mais uma cópia cifrada da sala que serve para recuperar a partida se o servidor reiniciar. As telas ficam em `public/`.
 
-As fantasias ficam em `public/skins.js`: cada uma é uma linha com nome, seção e peças do desenho.
+Os bonecos (pessoas e fantasias) ficam em `public/skins.js`: cada um é uma linha com nome, seção e peças do desenho.
+
+O modo Prendas (desligado por padrão) fica no bloco "prendas" de cada arquivo: `PAYS` diz quem paga em cada jogo e `DARES`, as prendas prontas.
+
+Os temas prontos ficam em `temas.js`, em pacotes por tipo de grupo (Natal, Família, Crianças...). Quem comanda marca os pacotes no lobby, e eles valem para os seis jogos.

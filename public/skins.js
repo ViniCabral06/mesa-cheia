@@ -74,10 +74,103 @@ const SKINS = (() => {
   const shades = p('M24 36h32l-2 9h-10l-3-5h-2l-3 5H26z', K);
   const cheeks = (c) => n(o(27, 48, 4, c) + o(53, 48, 4, c));
 
-  const H = 'Heróis', V = 'Vilões', C = 'Cinema', D = 'Desenhos e jogos', F = 'Lendas e festa';
+  /* gente comum: peças de cabelo, roupa e acessório */
+  const T = ['#fde3d0', '#f8d3b4', '#ecbd93', '#d99f70', '#bd8151', '#9c6238', '#80502f', '#6b4230']; // tons de pele
+  const BLACK = '#2c2529', FIO = '#54444a', BROWN = '#6b3d22', HONEY = '#a8672f', BLOND = '#f2c14e', RED = '#d9642a', GREY = '#b4bcc0', WHITE = '#f4f4f0', GOLD = '#ffc83d';
+  const CILIOS = DOT + w('M31 39.200l-2-2.200M30.300 41.200l-2.800-.8M49 39.200l2-2.200M49.700 41.200l2.800-.8', K, 1.700);
+  const rope = (d, c, z = 5) => w(d, K, z + 5) + w(d, c, z); // mecha grossa com contorno
+  const puff = (x, y, a, b, m, c) => { // nuvem de cachos: m gomos em volta de uma elipse
+    const at = (i) => { const r = (i * 360 / m - 90) * Math.PI / 180; return [x + a * Math.cos(r), y + b * Math.sin(r)]; };
+    let d = `M${at(0).map((v) => v.toFixed(1)).join(' ')}`;
+    for (let i = 1; i <= m; i++) { const [u, v] = at(i), [g, j] = at(i - 1), r = (Math.hypot(u - g, v - j) * 0.56).toFixed(1); d += `A${r} ${r} 0 0 1 ${u.toFixed(1)} ${v.toFixed(1)}`; }
+    return p(d + 'z', c);
+  };
+  // risca do cabelo sobre a testa, sem linha por cima do volume de trás
+  const edge = (d, c) => n(p(`${d}C64 15 52 14 40 14S16 15 20 41z`, c)) + p(d);
+  const ROUND = 'M20 41Q23 27 40 27T60 41', CURLY = 'M19 42q0-7 6-8 0-6 7-6 3-5 8-2 5-3 8 2 7 0 7 6 6 1 6 8';
+  const fringe = (c) => p('M19 42C15 20 26 11 40 11s25 9 21 31q-3-4-4-8-17-5-34 0-1 4-4 8z', c) + p('M33 23l-1 7M41 22v8M49 23l1 7');
+  const part = (c) => p('M19 47C14 20 26 11 40 11s26 9 21 36c-5-5-7-12-8-18-6-1-10-5-13-10-3 5-7 9-13 10-1 6-3 13-8 18z', c);
+  const swept = (c) => p('M19 44C15 20 26 11 40 11s25 9 21 33c-4-4-6-9-7-14-10 0-18-3-23-9-2 9-6 17-12 23z', c);
+  const buzz = (c) => p('M21 37C19 22 28 16.500 40 16.500S61 22 59 37c-2-6-4-9-7-10H28c-3 1-5 4-7 10z', c);
+  const straight = (c, y = 72) => p(`M16 40C16 20 26 10 40 10s24 10 24 30l3 ${y - 40}q-27 8-54 0z`, c);
+  const wavy = (c) => p('M40 11C25 11 17 20 17 33q-8 6-3 13-7 7-2 14-5 7 1 13h54q6-6 1-13 5-7-2-14 5-7-2-13C63 20 55 11 40 11z', c);
+  const stubble = (c) => p('M21 43c0 13 7 21 19 21s19-8 19-21c-3 4-6 5-10 4-6-2-12-2-18 0-4 1-7 0-10-4z', c) + SMILE_HI;
+  const plait = (x, y, m, c, dx = 0) => Array.from({ length: m }, (_, i) => l(x + dx * i, y + 7 * i, 5.500, 5, c)).join('');
+  const bow = (x, y, c) => p(`M${x} ${y}l-10-7v14zM${x} ${y}l10-7v14z`, c) + o(x, y, 3, c);
+  const rings = (c = GOLD) => o(20, 51, 3, c) + o(60, 51, 3, c);
+  const freckles = n([[26, 47], [30, 48.500], [27.500, 50.500], [54, 47], [50, 48.500], [52.500, 50.500]].map(([x, y]) => o(x, y, 1.100, '#b8622f')).join(''));
+  const square = two((x) => q(x - 6.500, 35.500, 13, 11, 3, 'none')) + p('M39.500 40h1M26 39l-5-1M54 39l5-1');
+  const frames = (c) => two((x) => `<rect x="${x - 6.5}" y="35" width="13" height="11.500" rx="4" fill="none" stroke="${c}" stroke-width="2.200"/>`) + w('M39.500 39h1M26 38l-5-1M54 38l5-1', c, 2.200); // aro claro, para rosto escuro
+  // roupas
+  const neckline = (c) => rope('M31 65q9 8 18 0', c, 3);
+  const stripes = (c) => w('M2 73q38 7 76 0M0 83q40 7 80 0', c, 5);
+  const shirt = (c) => p('M40 69v20') + p('M40 69L31 60l-7 6 9 11zM40 69l9-9 7 6-9 11z', c);
+  const plaid = (c) => w('M16 68v22M28 66v24M52 66v24M64 68v22M0 76h80M0 85h80', c, 3);
+  const hoodie = (c) => p('M26 64q14 16 28 0l8 5q-22 20-44 0z', c) + w('M34 76v8M46 76v8', '#fff', 2.500);
+  const open = (c, trim) => p('M28 61l7 28h10l7-28q-12 8-24 0z', c) + w('M28 65l6 24M52 65l-6 24', K, 7) + w('M28 65l6 24M52 65l-6 24', trim, 3); // casaco aberto
+  const coat = (c) => p('M29 62l11 25 11-25q-11 9-22 0z', c) + p('M29 60l-8 8 6 4-2 4 15 13zM51 60l8 8-6 4 2 4-15 13z', '#fff') + p('M58 78h9');
+  const apron = (c) => p('M28 73L23 62M52 73l5-11') + p('M27 72h26l3 18H24z', c) + p('M34 80h12');
+  const jersey = (a, c) => n(q(15, 65, 8, 25, 0, a) + q(30, 64, 7, 26, 0, a) + q(43, 64, 7, 26, 0, a) + q(57, 65, 8, 25, 0, a)) + neckline(c);
+  const dots = (c, r = 2.200) => n([[17, 74], [26, 82], [33, 75], [46, 77], [54, 84], [62, 74], [40, 84], [13, 84], [68, 84]].map(([x, y]) => o(x, y, r, c)).join(''));
+  const flowers = (a, c) => n([[17, 77], [30, 82], [51, 80], [64, 78]].map(([x, y]) => [0, 72, 144, 216, 288].map((g) => o(+(x + 3 * Math.cos(g / 57.3)).toFixed(1), +(y + 3 * Math.sin(g / 57.3)).toFixed(1), 2.100, a)).join('') + o(x, y, 1.700, c)).join(''));
+  const round2 = (c) => p('M40 68q-3 9-12 6-5-4-3-12 7 6 15 6zM40 68q3 9 12 6 5-4 3-12-7 6-15 6z', c); // gola redonda
+  const knit = (c) => w('M4 80l8-6 8 6 8-6 8 6 8-6 8 6 8-6 8 6 8-6', c, 3);
+  const roll = (c) => q(28, 59, 24, 9, 4, c); // gola alta
+
+  const G = 'Pessoas', H = 'Heróis', V = 'Vilões', C = 'Cinema', D = 'Desenhos e jogos', F = 'Lendas e festa';
   const hair = (g, i, c, more = {}) => { const [k, f] = cut(g, i, c); return { ...more, k: (more.k || '') + k, f: f + (more.f || '') }; };
 
   const all = {
+    /* gente comum */
+    franjinha: ['Loira de franja', G, { s: T[1], b: '#fff', k: straight(BLOND), t: stripes('#e8483f') + neckline('#e8483f'), f: fringe(BLOND), e: CILIOS }],
+    blackpower: ['Black power', G, { s: T[6], b: '#f08a2c', k: puff(40, 28, 28, 25, 15, BLACK), t: neckline('#fff') + n(o(40, 80, 5, '#fff')), f: edge(ROUND, BLACK), x: rings(), e: CILIOS }],
+    ruivobarba: ['Ruivo de barba', G, hair('m', 1, RED, { s: T[0], b: '#3f8f5f', t: plaid('#1f5c3c') + shirt('#3f8f5f'), x: beard(RED), m: '' })],
+    vovodecoque: ['Vovó de coque', G, { s: T[3], b: '#b98ad0', k: o(40, 8, 10, GREY), t: open('#fff', '#8a5aa8'), f: swept(GREY), x: specs('none') + rings('#fff'), e: DOT }],
+    cacheada: ['Cacheada de óculos', G, { s: T[4], b: '#ffd75e', k: puff(40, 38, 27, 30, 13, BROWN), t: overalls('#3f6fb5'), f: edge(CURLY, BROWN), x: specs('none') }],
+    carecabarba: ['Careca de barba', G, { s: T[5], b: '#7fb8e6', t: shirt('#a9d2f2'), f: p('M29 28q2-4 7-5'), x: beard(FIO), m: '' }],
+    trancascompridas: ['Tranças compridas', G, { s: T[7], b: '#ffc83d', k: rope('M22 26Q10 44 11 74M58 26Q70 44 69 74', FIO), t: neckline('#fff') + dots('#fff'), f: part(BLACK) + w('M31 17q-5 5-7 13M49 17q5 5 7 13', '#7d6c74', 1.800), x: [15, 25, 55, 65].map((x, i) => plait(x, i % 3 ? 58 : 48, i % 3 ? 3 : 4, FIO) + o(x, i % 3 ? 79 : 76, 3.500, '#ff7aa8')).join(''), e: CILIOS }],
+    lisocomprido: ['Liso até a cintura', G, { s: T[3], b: '#2fa39a', k: straight(BLACK, 82), t: neckline('#f4e3b8') + knit('#f4e3b8'), f: part(BLACK), e: CILIOS }],
+    meninodebone: ['Menino de boné', G, { s: T[2], b: '#fff', t: jersey('#2d62c4', '#ffc83d'), f: p('M20 40l-1-12h42l-1 12-5-7H25z', HONEY) + cap('#e8483f') + o(40, 9, 2.500, '#e8483f'), m: GRIN }],
+    dreads: ['Dreads no ombro', G, { s: T[6], b: '#4fae7a', k: rope('M24 22Q13 38 14 62M56 22Q67 38 66 62M29 20Q20 44 22 66M51 20Q60 44 58 66', '#4a2d1f', 6), t: neckline('#ffc83d') + w('M0 80h80', '#ffc83d', 5), f: rope('M40 16Q26 16 21 34M40 16Q54 16 59 34M40 16Q32 18 29 29M40 16Q48 18 51 29', '#4a2d1f', 6), m: GRIN }],
+    ruivasardas: ['Ruiva de sardas', G, { s: T[0], b: '#3fa06a', k: wavy(RED), t: round2('#fff'), f: swept(RED), x: freckles, e: CILIOS }],
+    vovobigode: ['Vovô de bigode', G, { s: T[1], b: '#fff', t: w('M23 67v23M57 67v23', K, 9) + w('M23 67v23M57 67v23', '#c4483f', 4) + shirt('#fff'), k: puff(40, 38, 21, 12, 12, WHITE), f: p('M29 28q2-4 7-5'), x: specs('none') + stache(WHITE), m: '' }],
+    cabelorosa: ['Chanel rosa', G, { s: T[2], b: '#4a4f63', k: straight('#ff7aa8', 56), t: hoodie('#363a4c'), f: fringe('#ff7aa8'), e: CILIOS }],
+    lencolilas: ['Lenço lilás', G, { s: T[3], b: '#5b6fb8', f: hood('#c3a0e0') + p('M23 32Q26 20 40 20t17 12q-17-9-34 0z', '#8f6bb5'), x: p('M18 55q22 18 44 0 9 8 8 17-30 14-60 0-1-9 8-17z', '#c3a0e0') + p('M24 67q14 8 30 3'), e: CILIOS }],
+    fonedeouvido: ['Fone de ouvido', G, hair('m', 0, BLACK, { s: T[4], b: '#e8604f', t: hoodie('#c2453a'), f: rope('M18 40Q15 9 40 9t22 31', '#fff', 4) + q(12, 34, 10, 17, 5, '#2d9cdb') + q(58, 34, 10, 17, 5, '#2d9cdb') })],
+    raspadinho: ['Raspadinho', G, { s: T[7], b: '#fff', t: n(p('M0 65h22l-4 25H0zM80 65H58l4 25h18z', '#e8483f')) + p('M21 66l-3 22M59 66l3 22') + neckline('#e8483f'), f: buzz(BLACK), m: GRIN }],
+    rabodecavalo: ['Rabo de cavalo', G, { s: T[2], b: '#ffd23f', k: p('M54 14Q78 8 76 34q0 16-8 26-2-14-8-22z', BROWN) + o(58, 17, 5, '#2f9e57'), t: neckline('#2f9e57') + w('M0 79h80', '#2f9e57', 6), f: swept(BROWN), e: CILIOS }],
+    chapeudepalha: ['Chapéu de palha', G, { s: T[5], b: '#d8483f', t: plaid('#8f2822') + shirt('#d8483f'), f: p('M21 38l-1-12h40l-1 12-5-8H26z', BLACK) + brim('#efcf7a', '#8a4b22'), x: stache(FIO), m: '' }],
+    doispompons: ['Dois pompons', G, { s: T[7], b: '#fff', k: puff(17, 17, 12, 12, 9, BLACK) + puff(63, 17, 12, 12, 9, BLACK), t: stripes('#ffb3cb') + overalls('#e8609a'), f: edge(ROUND, BLACK) + p('M20 34Q22 15 40 15t20 19') + p('M40 16v11'), x: o(25, 23, 3.500, GOLD) + o(55, 23, 3.500, GOLD), m: GRIN }],
+    topeteloiro: ['Topete loiro', G, { s: T[0], b: '#4f7fb8', t: open('#fff', '#7fa9d6'), f: p('M20 38C17 24 18 17 25 15 28 3 50 0 60 9c-2 1-3 2-3 3 6 5 5 16 3 26-2-5-4-9-6-11-9 2-20 1-28-1-3 3-5 7-6 12z', BLOND) + p('M31 15q10-5 20-3') }],
+    coquecrespo: ['Coque e jaleco', G, { s: T[6], b: '#fff', k: puff(40, 6, 13, 11, 10, BLACK), t: coat('#5cc4b8'), f: edge(ROUND, BLACK) + p('M20 41C16 15 28 14 40 14S64 15 60 41') + rope('M30 16q10 4 20 0', '#5cc4b8', 3), e: CILIOS, x: rings('#fff') }],
+    deavental: ['Cachos e avental', G, { s: T[1], b: '#fff', k: puff(40, 28, 22, 17, 12, BROWN), t: apron('#e8604f') + neckline('#8fd0f0'), f: edge(CURLY, BROWN), m: GRIN }],
+    oculosescuros: ['Óculos escuros', G, { s: T[4], b: '#23a6b8', t: flowers('#fff', GOLD) + shirt('#23a6b8'), f: p('M20 38C15 18 26 10 40 10s25 8 20 28c-2-6-4-10-7-13H27c-3 3-5 7-7 13z', BLACK) + w('M31 20l2-6M40 20v-6M49 20l-2-6', '#6a5b62', 2), e: shades }],
+    chanelpreto: ['Chanel preto', G, { s: T[1], b: '#e8483f', k: straight(BLACK, 58), t: '', f: fringe(BLACK) + w('M29 17q10-4 20-1', '#6a5b62', 2), x: roll('#e8483f'), e: CILIOS }],
+    vovobarbabranca: ['Vovô de barba branca', G, { s: T[7], b: '#e2cfa5', k: puff(40, 30, 21, 18, 14, WHITE), t: p('M27 61l13 21 13-21q-13 9-26 0z', '#fff') + w('M27 61l13 21 13-21', '#8a4b22', 4), f: edge(ROUND, WHITE), x: beard(WHITE), m: '' }],
+    aparelhoauditivo: ['Aparelho auditivo', G, hair('m', 2, HONEY, { s: T[2], b: '#8f6bd0', t: neckline('#fff') + n(star(40, 79, 8, GOLD)), x: l(20, 43, 4, 6, T[2]) + l(60, 43, 4, 6, T[2]) + rope('M58 34q8 0 8 8 0 5-3 8', '#2d9cdb', 2.500), m: GRIN })],
+    turbante: ['Turbante amarelo', G, { s: T[6], b: '#c4483f', k: '', t: neckline('#ffc83d') + dots('#ffc83d'), f: p('M19 35Q12 14 26 8 40-6 54 8q14 6 7 27-21-14-42 0z', '#ffc83d') + p('M22 25Q34 10 54 9M26 28q14-12 33-10') + bow(40, 5, '#f08a2c'), x: rings('#fff'), e: CILIOS }],
+    cachosazuis: ['Cachos azuis', G, { s: T[5], b: '#fff', k: puff(40, 32, 25, 23, 12, '#3f8fe0'), t: stripes('#26323a') + neckline('#26323a'), f: edge(CURLY, '#3f8fe0'), e: CILIOS, m: GRIN }],
+    castanhaondulada: ['Castanha ondulada', G, { s: T[3], b: '#ff9dba', k: wavy(HONEY), t: round2('#fff') + dots('#fff'), f: part(HONEY), e: CILIOS }],
+    coqueebarba: ['Coque com barba', G, { s: T[4], b: '#6f8f4f', k: o(40, 7, 8, BROWN), t: neckline('#e2cfa5'), f: p('M20 38C18 20 27 13 40 13s22 7 20 25c-3-7-8-13-20-13s-17 6-20 13z', BROWN) + p('M33 15l-3 8M47 15l3 8'), x: stubble(BROWN), m: '' }],
+    vovocurtinha: ['Vovó de cachinhos', G, { s: T[0], b: '#5cb8c8', k: puff(40, 30, 23, 20, 13, WHITE), t: flowers('#fff', '#ff7aa8'), f: edge(CURLY, WHITE), x: [24, 29, 34.5, 40, 45.5, 51, 56].map((x, i) => o(x, 63 + [0, 3, 5, 5.5, 5, 3, 0][i], 2.300, '#fff')).join('') + square }],
+    tigelinha: ['Menino de franja', G, { s: T[3], b: '#ffb52e', t: stripes('#d8483f') + neckline('#d8483f'), f: p('M18 43C13 18 25 10 40 10s27 8 22 33l-4-1-1-9H23l-1 9z', BLACK) + w('M29 18q8-4 15-2', '#6a5b62', 2), x: '', m: GRIN }],
+    duastrancas: ['Duas tranças', G, { s: T[2], b: '#5b8fd6', t: round2('#fff') + dots('#cfe2fa'), f: part(HONEY), x: plait(17, 49, 4, HONEY, -0.5) + plait(63, 49, 4, HONEY, 0.5) + bow(15, 76, '#e8483f') + bow(65, 76, '#e8483f'), e: CILIOS }],
+    crespoquadrado: ['Crespo quadradinho', G, { s: T[5], b: '#26323a', t: neckline('#ffc83d') + n(p('M43 70l-10 9h6l-3 8 11-10h-6z', '#ffc83d')), f: p('M20 37L18 8q22-6 44 0l-2 29c-2-6-4-9-7-11H27c-3 2-5 5-7 11z', BLACK) }],
+    cavanhaque: ['De cavanhaque', G, hair('m', 1, BLACK, { s: T[1], b: '#3a4a6b', t: suit('#c4483f', '#fff'), x: p('M33 55q7 3 14 0 0 10-7 10t-7-10z', FIO) })],
+    degorro: ['De gorro e cachecol', G, { s: T[1], b: '#6b7f94', k: straight(HONEY, 58), t: '', f: p('M20 42l-1-14h42l-1 14-5-10H25z', HONEY) + p('M19 28C17 8 28 3 40 3s23 5 21 25z', '#2fa39a') + q(16, 22, 48, 9, 4, '#7fd0c8') + o(40, 2, 6, '#fff'), x: scarf('#ffc83d', '#e8604f') }],
+    faixanocabelo: ['Faixa no cabelo', G, { s: T[6], b: '#8fd0a8', k: puff(40, 14, 26, 17, 13, '#4a2d1f'), t: round2('#fff'), f: edge(ROUND, '#4a2d1f') + rope('M20 34Q23 21 40 21t20 13', '#e8609a', 6), e: CILIOS, x: rings() }],
+    moicano: ['Moicano verde', G, { s: T[1], b: '#3a3f4a', t: open('#fff', '#8f9fa8'), f: buzz('#8a6a4f') + p('M28 29L21 13l8 2-3-14 9 7 5-13 5 13 9-7-3 14 8-2-7 16q-12-5-24 0z', '#4fc46a'), x: o(60, 50, 2.500, GOLD) }],
+    grisalho: ['Grisalho de óculos', G, hair('m', 1, GREY, { s: T[4], b: '#e9eef2', t: shirt('#fff') + p('M37 72h6l2 13-5 5-5-5z', '#2d62c4'), x: stubble(GREY) + square, m: '' })],
+    cachinhos: ['Cachinhos no alto', G, { s: T[6], b: '#5cb8e8', t: neckline('#fff') + n(star(40, 79, 8, '#fff')), f: buzz('#4a3a38') + puff(40, 16, 18, 9, 10, BLACK), m: GRIN }],
+    lacovermelho: ['Laço vermelho', G, { s: T[4], b: '#fff', k: straight(BROWN, 66), t: dots('#e8483f') + round2('#e8483f'), f: fringe(BROWN) + bow(53, 13, '#e8483f'), e: CILIOS }],
+    nago: ['Trança nagô', G, { s: T[5], b: '#8f5fc0', k: plait(18, 46, 5, FIO, -0.8) + plait(62, 46, 5, FIO, 0.8), t: hoodie('#6f449c'), f: edge(ROUND, BLACK) + p('M20 41C16 15 28 14 40 14S64 15 60 41') + w('M40 17v9M32 18q-3 4-3 10M48 18q3 4 3 10M26 22q-3 5-3 11M54 22q3 5 3 11', '#a08c94', 1.800), x: rings(), e: CILIOS }],
+    pontasroxas: ['Pontas roxas', G, { s: T[2], b: '#26323a', k: straight(BLACK, 78) + p('M14.500 58q25 8 51 0l1.500 20q-27 8-54 0z', '#a45fd8'), t: neckline('#fff') + n(p('M40 87q-10-6-8-11 4-4 8 1 4-5 8-1 2 5-8 11z', '#ff7aa8')), f: swept(BLACK), e: CILIOS }],
+    cabeludo: ['Cabeludo', G, { s: T[0], b: '#8a5a3c', k: wavy(BROWN), t: open('#ffd75e', '#c98f5f'), f: part(BROWN), x: stubble(BROWN), m: '' }],
+    cachosgrisalhos: ['Vovó cacheada', G, { s: T[7], b: '#2d8f8a', k: puff(40, 32, 26, 25, 13, GREY), t: '', f: edge(CURLY, GREY), x: roll('#2d8f8a') + frames('#ffd75e') + rings() }],
+    chapeuzinho: ['Chapéu de pano', G, { s: T[3], b: '#fff', k: p('M20 30l-6 30q26 8 52 0l-6-30z', BROWN), t: apron('#4f9a5a') + neckline('#ff9d5c'), f: p('M20 42l-1-14h42l-1 14-5-9H25z', BROWN) + p('M23 24l4-17q13-4 26 0l4 17z', '#ff9d5c') + p('M23 21q17-5 34 0l8 12q-25-8-50 0z', '#ff9d5c'), x: freckles }],
+    bigodao: ['Bigodão', G, hair('m', 0, BLACK, { s: T[3], b: '#fff', t: n(p('M40 64h16l26 4v22H40z', '#2f9e57')) + p('M40 68v20') + neckline('#26323a'), x: stache(FIO), m: '' })],
+    loirodeoculos: ['Loiro de óculos', G, hair('m', 2, BLOND, { s: T[1], b: '#d8604a', t: knit('#fff') + neckline('#fff'), x: square })],
+
     /* heróis */
     morcego: ['Homem-Morcego', H, { b: '#6b7580', k: cape('#26323a'), t: l(40, 77, 13, 7, '#ffc83d') + n(p('M30 76q5-3 7 0l3-3 3 3q2-3 7 0-3 6-10 5-7 1-10-5z', K)), f: ears('#26323a') + cowl('#26323a'), e: LENS, m: FLAT }],
     aranha: ['Garoto-Aranha', H, { b: '#d3222a', t: p('M6 87c0-10 5-17 13-21l5 21zM74 87c0-10-5-17-13-21l-5 21z', '#2d62c4') + p('M40 72v10M35 73l10 8M45 73l-10 8'), f: full('#d3222a') + w('M40 17v44M40 42L22 30M40 42l18-12M40 42L23 53M40 42l17 11M30 24q10 7 20 0M25 35q3 10 0 16M55 35q-3 10 0 16', K, 1.500), e: p('M23 34q12 1 14 12-14 2-14-12zM57 34q-12 1-14 12 14 2 14-12z', '#fff'), m: '' }],

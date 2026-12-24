@@ -24,24 +24,25 @@ const S = {
   name: store.get('name') || '',
   code: (url.searchParams.get('s') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4),
   invited: false, busy: false, draft: [], hold: false, peeked: '', pick: null, menu: false, arm: null,
-  roll: null, suspense: false, how: false, g: store.get('g'), skin: store.get('skin') || '', closet: false, set: 'Heróis', shelf: false, val: 5, order: null, drag: null,
+  roll: null, suspense: false, how: false, g: store.get('g'), skin: store.get('skin') || '', closet: false, set: 'Pessoas', shelf: false, val: 5, order: null, drag: null,
 };
 S.invited = S.code.length === 4;
 // convite para outra sala vale mais que a sala guardada
 let resuming = !!S.sess && (!S.invited || S.sess.code === S.code);
 
 /* ---------- conexão ---------- */
-let sock, tries = 0, retryT, pongT, lost = false, lostT, parked = false;
+let moved = -1e4, sock, tries = 0, retryT, pongT, lost = false, lostT, parked = false;
 
 function connect() {
-  clearTimeout(retryT); clearTimeout(pongT);
+  clearTimeout(retryT); clearTimeout(pongT); pongT = null;
+  if (S.st) setLost(true);
   if (sock) { sock.onclose = sock.onmessage = sock.onopen = null; try { sock.close(); } catch { /* já fechou */ } }
   const ws = sock = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
   const giveUp = setTimeout(() => { if (ws === sock && ws.readyState === 0) drop(); }, 7000);
   ws.onopen = () => {
     clearTimeout(giveUp);
     tries = 0; setLost(false);
-    if (pending) { tell(pending); pending = null; } else if (resuming && S.sess) resume();
+    if (pending) tell(pending); else if (resuming && S.sess) resume();
   };
   ws.onmessage = (e) => { clearTimeout(pongT); pongT = null; hear(JSON.parse(e.data)); };
   ws.onclose = () => { clearTimeout(giveUp); drop(); };
@@ -87,8 +88,10 @@ async function awake() { // evita que a tela apague no meio da rodada, onde o na
 }
 
 function hear(m) {
+  if (/^(hello|gone|error)$/.test(m.t)) pending = null;
   if (m.t === 'state') {
     const prev = S.st;
+    if (prev && (prev.phase !== m.phase || prev.turn !== m.turn || prev.round !== m.round || prev.game !== m.game)) moved = performance.now();
     S.st = m; S.busy = false;
     changed(prev, m);
     render();
@@ -99,6 +102,7 @@ function hear(m) {
     history.replaceState(null, '', '/?s=' + m.code);
     S.code = m.code;
     awake();
+    if (store.get('dry')) tell({ t: 'dry', v: true });
   } else if (m.t === 'gone') {
     const had = S.st || resuming;
     S.sess = null; resuming = false; S.st = null; S.busy = false; S.menu = false; stopRoll();
@@ -118,6 +122,7 @@ function changed(prev, m) {
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
   if (prev && key(prev) === key(m)) return;
   S.hold = false; S.pick = null; S.val = 5; S.arm = null; S.suspense = false; S.drag = S.order = null; S.closet = S.shelf = false; stopRoll();
+  S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
   if (kept && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
   if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game) || [];
@@ -208,10 +213,10 @@ const RAYS = `<svg class="rays" viewBox="-100 -100 200 200" aria-hidden="true"><
 const BULB = (x, y, i, r) => `<circle class="bulb ${i % 2 ? 'odd' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>`;
 function wheelArt(p) {
   const n = p.ids.length, half = Math.PI / n, R = 128, at = (a, r) => `${(150 + r * Math.sin(a)).toFixed(1)} ${(150 - r * Math.cos(a)).toFixed(1)}`;
-  const w = Math.min(66, 2 * 92 * Math.sin(half) * 0.92);
+  const y = n > 8 ? 54 : 62, w = Math.min(84, 2 * (150 - y) * Math.sin(half) * 1.12); // y: centro do rosto na fatia de cima
   const slices = p.ids.map((id, i) => {
     const c = n % 6 === 1 && i === n - 1 ? 2 : i % 6;
-    return `<g transform="rotate(${(i * 360 / n).toFixed(2)} 150 150)"><path d="M150 150L${at(-half, R)}A${R} ${R} 0 0 1 ${at(half, R)}z" fill="${HUES[c]}"/>${orn(P(id)).replace(/class="[^"]*"/, `x="${(150 - w / 2).toFixed(1)}" y="${(88 - w * 0.62).toFixed(1)}" width="${w.toFixed(1)}" height="${(w * 1.1).toFixed(1)}" overflow="visible"`)}</g>`;
+    return `<g transform="rotate(${(i * 360 / n).toFixed(2)} 150 150)"><path d="M150 150L${at(-half, R)}A${R} ${R} 0 0 1 ${at(half, R)}z" fill="${HUES[c]}"/>${orn(P(id), '', true).replace(/class="[^"]*" viewBox="[^"]*"/, `viewBox="0 -8 80 72" x="${(150 - w / 2).toFixed(1)}" y="${(y - w * 0.45).toFixed(1)}" width="${w.toFixed(1)}" height="${(w * 0.9).toFixed(1)}"`)}</g>`;
   }).join('');
   const bulbs = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 2 * Math.PI; return BULB(150 + 139 * Math.sin(a), 150 - 139 * Math.cos(a), i, 5); }).join('');
   return `<svg class="wheel" viewBox="0 -14 300 316" aria-hidden="true"><circle cx="150" cy="150" r="148" fill="#d3222a" stroke="${INK}" stroke-width="4"/><g class="turning" style="--to:${p.to.toFixed(1)}deg" stroke="${INK}" stroke-width="3">${slices}</g>${bulbs}<circle cx="150" cy="150" r="17" fill="#ffc83d" stroke="${INK}" stroke-width="4"/><path class="needle" d="M132-10h36l-18 42z" fill="#fff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/></svg>`;
@@ -238,17 +243,17 @@ const SKIN = ['#f8d3b4', '#e0a878', '#b0733f', '#7a4a2b'];
 const HAIR = ['#2b1a12', '#8a4b22', '#e9b23f', '#4a4f55'];
 const month = new Date();
 const festive = (month.getMonth() === 11 && month.getDate() >= 10) || (month.getMonth() === 0 && month.getDate() <= 6); // no fim do ano a mesa usa gorro e neva
-function orn(p, cls = '') {
+function orn(p, cls = '', face = false) { // face: só a cabeça, para a roda
   const v = p.av || 0, g = p.g === 'f' ? 'f' : 'm', cut = v % 4, q = Math.floor(v / 4);
   const hair = HAIR[(q + cut) % 4], [back, front] = CUTS[g][cut], tone = SKIN[q % 4], z = SKINS[p.skin];
   const open = `<svg class="orn ${cls}" viewBox="0 0 80 88" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">`;
   const neck = (c) => `<path d="M32 54h16v10c-3 5-13 5-16 0z" fill="${c}"/>`, head = (c) => `<ellipse cx="40" cy="39" rx="19" ry="21" fill="${c}"/>`;
   if (z) {
     const c = z.s || tone;
-    return `${open}${z.k}${z.h ? `<g fill="${hair}">${back}</g>` : ''}<path d="${BODY}" fill="${z.b}"/>${neck(c)}<g clip-path="url(#torso)">${z.t}</g><path d="${BODY}" fill="none"/>${head(c)}${z.h ? `<g fill="${hair}">${front}</g>` : ''}${z.f}${z.m}${z.e}${z.x}</g></svg>`;
+    return `${open}${z.k}${z.h ? `<g fill="${hair}">${back}</g>` : ''}${face ? '' : `<path d="${BODY}" fill="${z.b}"/>${neck(c)}<g clip-path="url(#torso)">${z.t}</g><path d="${BODY}" fill="none"/>`}${head(c)}${z.h ? `<g fill="${hair}">${front}</g>` : ''}${z.f}${z.m}${z.e}${z.x}</g></svg>`;
   }
   const hat = festive ? `<path d="M19 27C20 8 34-2 52 2c9 2 14 10 15 20l-8-6c2 4 2 7 2 11z" fill="#d3222a"/><rect x="16" y="22" width="48" height="10" rx="5" fill="#fff"/><circle cx="67" cy="23" r="6" fill="#fff"/>` : '';
-  return `${open}<g fill="${hair}">${back}</g><path d="${BODY}" fill="${HUES[(v + q) % 6]}"/>${neck(tone)}${head(tone)}<g fill="${hair}">${front}</g>${hat}<path d="M35 ${cut === 3 && g === 'm' ? 52 : 49}q5 5 10 0" fill="none"/></g><circle cx="33" cy="41" r="2.6" fill="${INK}"/><circle cx="47" cy="41" r="2.6" fill="${INK}"/></svg>`;
+  return `${open}<g fill="${hair}">${back}</g>${face ? '' : `<path d="${BODY}" fill="${HUES[(v + q) % 6]}"/>${neck(tone)}`}${head(tone)}<g fill="${hair}">${front}</g>${hat}<path d="M35 ${cut === 3 && g === 'm' ? 52 : 49}q5 5 10 0" fill="none"/></g><circle cx="33" cy="41" r="2.6" fill="${INK}"/><circle cx="47" cy="41" r="2.6" fill="${INK}"/></svg>`;
 }
 const BOW = `<g fill="#ffc83d" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M160 44C130 4 88 2 90 24s40 24 70 20z"/><path d="M160 44c30-40 72-42 70-20s-40 24-70 20z"/><rect x="146" y="28" width="28" height="24" rx="8"/></g>`;
 const LID = `<svg viewBox="0 0 320 104" aria-hidden="true">${BOW}<rect x="4" y="50" width="312" height="50" rx="8" fill="#ff5a4d" stroke="${INK}" stroke-width="4"/><path d="M140 50h40v50h-40z" fill="#ffc83d" stroke="${INK}" stroke-width="4"/></svg>`;
@@ -266,17 +271,17 @@ const dial = (v, cls = '', attrs = '') => `<div class="dial ${cls}" data-key="di
 /* ---------- jogos ---------- */
 const GAMES = {
   impostor: { name: 'Impostor', line: 'Todos sabem a palavra. Menos um.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="9" y="28" width="46" height="30" rx="4" fill="#ff9dba"/><path d="M27 28h10v30H27z" fill="#ffc83d"/><path d="M4 12l54-6 1 12-54 6z" fill="#ff5a4d"/></g><circle cx="21" cy="40" r="4" fill="${INK}"/><circle cx="43" cy="40" r="4" fill="${INK}"/></svg>`,
-    how: ['Cada um escreve palavras em segredo. Elas são sorteadas a cada rodada.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'No fim, todos votam em quem parece estar fingindo.'], pts: 'Acertar o voto vale 1 ponto, e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
+    how: ['A cada rodada o jogo sorteia uma palavra, escrita em segredo pela mesa ou tirada dos temas marcados.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'No fim, todos votam em quem parece estar fingindo.'], pts: 'Acertar o voto vale 1 ponto, e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
   nota: { name: 'Nota Secreta', line: 'Um carro nota 3? Descubra a nota pelas respostas.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M32 48L4 48A28 28 0 0 1 18 24z" fill="#ff5a4d"/><path d="M32 48L18 24a28 28 0 0 1 28 0z" fill="#ffc83d"/><path d="M32 48L46 24a28 28 0 0 1 14 24z" fill="#4fbf86"/><path d="M29 48l14-20-7 23z" fill="${INK}"/><circle cx="32" cy="48" r="6" fill="#fff"/></g></svg>`,
-    how: ['Uma pessoa recebe uma nota de 1 a 10 e guarda segredo.', 'Cada um inventa a sua pergunta: um carro com essa nota, um filme, alguém da mesa. Sem ideia? Peça uma dica.', 'Ela responde com algo que, na opinião dela, vale aquela nota.', 'Depois cada um aponta no mostrador a nota que acha que é.'], pts: 'Na mosca vale 3 pontos, errar por um vale 2 e por dois vale 1. Quem deu as pistas ganha 1 por pessoa que chegou perto, até 3.' },
+    how: ['Uma pessoa recebe uma nota de 1 a 10 e guarda segredo.', 'Cada um inventa a sua pergunta: um carro com essa nota, um filme, alguém da mesa. Sem ideia? Peça uma dica, que sai dos temas marcados.', 'Ela responde com algo que, na opinião dela, vale aquela nota.', 'Depois cada um aponta no mostrador a nota que acha que é.'], pts: 'Na mosca vale 3 pontos, errar por um vale 2 e por dois vale 1. Quem deu as pistas ganha 1 por pessoa que chegou perto, até 3.' },
   quemsou: { name: 'Quem Sou Eu?', line: 'A mesa toda sabe quem você é. Você, não.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="38" r="21" fill="#e0a878"/><rect x="13" y="5" width="38" height="24" rx="5" fill="#fff"/><path d="M27 49q5 4 10 0" fill="none"/></g><text x="32" y="25" text-anchor="middle" font-size="22" fill="${INK}">?</text><circle cx="24" cy="40" r="3" fill="${INK}"/><circle cx="40" cy="40" r="3" fill="${INK}"/></svg>`,
-    how: ['Cada um escreve personagens. O jogo sorteia um para cada pessoa, nunca um que ela mesma escreveu.', 'Você vê o personagem de todo mundo, menos o seu.', 'Na sua vez, faça uma pergunta de sim ou não. Pode arriscar quem é.', 'Quando alguém acertar, outra pessoa toca em “acertou”.'], pts: 'O primeiro a descobrir ganha 3 pontos, o segundo 2, e os outros 1.' },
+    how: ['O jogo sorteia um personagem para cada pessoa, escrito pela mesa ou tirado dos temas marcados. Nunca um que ela mesma escreveu.', 'Você vê o personagem de todo mundo, menos o seu.', 'Na sua vez, faça uma pergunta de sim ou não. Pode arriscar quem é.', 'Quando alguém acertar, outra pessoa toca em “acertou”.'], pts: 'O primeiro a descobrir ganha 3 pontos, o segundo 2, e os outros 1.' },
   provavel: { name: 'Mais Provável', line: 'Quem daqui faria isso? A mesa decide.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="4" y="34" width="17" height="24" rx="3" fill="#8fd0f0"/><rect x="23" y="12" width="18" height="46" rx="3" fill="#ffc83d"/><rect x="43" y="24" width="17" height="34" rx="3" fill="#ff9dba"/></g><circle cx="28.500" cy="24" r="2.500" fill="${INK}"/><circle cx="36" cy="24" r="2.500" fill="${INK}"/></svg>`,
-    how: ['A mesa escreve situações, como dormir no meio do filme, e o jogo sorteia uma.', 'Todos votam em segredo em quem da mesa mais combina. Vale votar em si.', 'O resultado aparece de uma vez, e a pessoa pode se defender.'], pts: 'Quem votou com a maioria ganha 1 ponto.' },
+    how: ['O jogo sorteia uma situação, como dormir no meio do filme. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Todos votam em segredo em quem da mesa mais combina. Vale votar em si.', 'O resultado aparece de uma vez, e a pessoa pode se defender.'], pts: 'Quem votou com a maioria ganha 1 ponto.' },
   nunca: { name: 'Eu Nunca', line: 'Já fez ou nunca fez? A mesa descobre.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M12 12h34l-4 46H16z" fill="#8fd0f0"/><path d="M14 30h30l-2.500 28H16z" fill="#ff5a4d"/><path d="M36 26L50 4" fill="none" stroke-width="5" stroke-linecap="round"/></g></svg>`,
-    how: ['A mesa escreve confissões, como “eu nunca dormi no cinema”, e o jogo sorteia uma.', 'Cada um responde em segredo se já fez ou nunca fez.', 'O resultado aparece de uma vez. Quem já fez conta a história.'], pts: 'Cada “eu já” vale 1 ponto. No fim, vence quem mais viveu.' },
+    how: ['O jogo sorteia uma confissão, como “eu nunca dormi no cinema”. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Cada um responde em segredo se já fez ou nunca fez.', 'O resultado aparece de uma vez. Quem já fez conta a história.'], pts: 'Cada “eu já” vale 1 ponto. No fim, vence quem mais viveu.' },
   isso: { name: 'Isso ou Aquilo', line: 'Duas opções, uma escolha, muita discussão.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M5 10h30L25 54H5z" fill="#ffc83d"/><path d="M41 10h18v44H31z" fill="#8fd0f0"/></g></svg>`,
-    how: ['A mesa escreve duplas de opções. O jogo sorteia uma, e cada um escolhe em segredo.', 'O resultado mostra a mesa dividida. Defenda o seu lado.'], pts: 'Quem ficou com a maioria ganha 1 ponto. Empate não pontua.' },
+    how: ['O jogo sorteia duas opções, escritas pela mesa ou tiradas dos temas marcados, e cada um escolhe em segredo.', 'O resultado mostra a mesa dividida. Defenda o seu lado.'], pts: 'Quem ficou com a maioria ganha 1 ponto. Empate não pontua.' },
 };
 
 /* ---------- peças de tela ---------- */
@@ -362,7 +367,7 @@ function ring() {
   const ids = S.order || S.st.players.map((p) => p.id), k = Math.max(0, ids.indexOf(S.st.me));
   return [...ids.slice(k), ...ids.slice(0, k)];
 }
-const spot = (k, n) => { const a = ((90 + (k * 360) / n) * Math.PI) / 180; return [50 + 40 * Math.cos(a), 54 + 42 * Math.sin(a)]; };
+const spot = (k, n) => { const a = ((90 + (k * 360) / n) * Math.PI) / 180; const r = n > 13 ? 62 : 42; return [50 + 40 * Math.cos(a), r + 12 + r * Math.sin(a)]; }; // mesa cheia fica mais comprida
 function table() {
   const s = S.st, ids = ring(), n = ids.length, boss = isHost();
   const w = n <= 8 ? 19 : n <= 13 ? 15 : 12;
@@ -373,20 +378,25 @@ function table() {
     return `<button class="seat ${p.on ? '' : 'off'} ${d ? 'drag' : ''} ${boss && !mine ? 'mov' : ''}" data-key="t${i}" data-a="${mine ? 'closet' : 'toss'}" data-id="${i}" style="--x:${x.toFixed(2)};--y:${y.toFixed(2)};--i:${k}" aria-label="${mine ? 'Escolher minha fantasia' : esc(p.name)}"><i data-key="a${p.g}${p.av}${p.skin}">${orn(p)}</i><span>${mine ? 'Você' : esc(p.name)}</span></button>`;
   }).join('')}</div>`;
 }
+// tipos de grupo: decidem os temas prontos, as sugestões e as dicas de todos os jogos
+function packs() {
+  const s = S.st, on = s.cfg.packs, all = s.packs || [];
+  return `<h2>Quem está na mesa?</h2>${isHost() ? `<div class="modes chips" role="group" aria-label="Quem está na mesa?">${all.map(([k, n]) => `<button data-key="pk${k}" data-a="pack" data-k="${k}" aria-pressed="${on.includes(k)}">${n}</button>`).join('')}</div><p class="note">Marque quantos quiser. Os temas prontos, as sugestões e as dicas combinam com o grupo, em todos os jogos.</p>` : `<p>Temas para: <b>${all.filter(([k]) => on.includes(k)).map(([, n]) => n).join(', ')}</b></p>`}`;
+}
 function options() {
   const s = S.st, c = s.cfg, n = s.players.length, R = stepper('rounds', 'Rodadas', 1, 20);
-  if (s.kind === 'nota') return `<ul class="cfg">${R}${stepper('asks', 'Perguntas antes do chute', 1, 8)}</ul><p class="note">${c.rounds >= n ? `Com ${c.rounds} rodadas, todo mundo recebe a nota pelo menos uma vez.` : `Para todo mundo receber a nota uma vez, use ${n} rodadas.`}</p>`;
+  if (s.kind === 'nota') return `<ul class="cfg">${R}${stepper('asks', 'Perguntas antes do chute', 1, 8)}</ul><p class="note">${c.rounds >= n ? `Com ${c.rounds} rodadas, todo mundo recebe a nota pelo menos uma vez.` : `Para todo mundo receber a nota uma vez, use ${n} rodadas.`} Cada um inventa as próprias perguntas. Para quem ficar sem ideia, a dica sai dos temas marcados acima.</p>`;
   const sw = (k, label) => `<li><span>${label}</span>${isHost() ? `<button class="sw" role="switch" data-a="flip" data-k="${k}" aria-checked="${c[k]}" aria-label="${label}"><i></i></button>` : `<b>${c[k] ? 'Sim' : 'Não'}</b>`}</li>`;
-  if (s.kind === 'quemsou') return `<ul class="cfg">${stepper('words', 'Personagens que cada um escreve', 1, 10)}</ul><p class="note">${n * c.words > n ? `São ${n * c.words} personagens para ${n} pessoas. Os que sobram ninguém fica sabendo.` : 'Aumente para sobrar personagem e ninguém saber quais entraram.'} Você nunca recebe um que escreveu.</p>`;
+  if (s.kind === 'quemsou') return `<ul class="cfg">${sw('write', 'A mesa escreve os personagens')}${c.write ? stepper('words', 'Personagens que cada um escreve', 1, 10) : ''}</ul><p class="note">${!c.write ? 'Ninguém escreve nada: os personagens saem dos temas marcados acima.' : `${n * c.words > n ? `São ${n * c.words} personagens para ${n} pessoas. Os que sobram ninguém fica sabendo.` : 'Aumente para sobrar personagem e ninguém saber quais entraram.'} Você nunca recebe um que escreveu.`}</p>`;
   if (s.kind !== 'impostor') {
     const sum = n * c.words;
-    return `<ul class="cfg">${R}${sw('write', 'A mesa escreve os temas')}${c.write ? stepper('words', 'Temas que cada um escreve', 1, 10) : ''}</ul><p class="note">${!c.write ? 'O jogo usa os temas prontos dele.' : sum > c.rounds ? `${sum} temas para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}: ninguém sabe quais vão sair.` : sum === c.rounds ? 'Vai usar todos os temas. Aumente para ter surpresa.' : 'Os temas que faltarem o jogo completa.'}</p>`;
+    return `<ul class="cfg">${R}${sw('write', 'A mesa escreve os temas')}${c.write ? stepper('words', 'Temas que cada um escreve', 1, 10) : ''}</ul><p class="note">${!c.write ? 'Ninguém escreve nada: o jogo sorteia dos temas marcados acima.' : sum > c.rounds ? `${sum} temas para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}: ninguém sabe quais vão sair.` : sum === c.rounds ? 'Vai usar todos os temas. Aumente para ter surpresa.' : 'O que faltar vem dos temas marcados acima.'}</p>`;
   }
   const total = n * c.words, lack = c.rounds - total, cap = Math.max(1, Math.floor((n - 1) / 2));
   return `${isHost() ? `<div class="modes">${Object.entries(MODES).map(([k, m]) => `<button data-a="mode" data-k="${k}" aria-pressed="${Object.keys(m).every((q) => m[q] === c[q])}">${k}</button>`).join('')}</div>` : ''}
-    <ul class="cfg">${R}${stepper('words', 'Palavras que cada um escreve', 1, 10)}${stepper('laps', 'Voltas falando por rodada', 1, 4)}${stepper('impostors', 'Impostores', 1, 3)}
+    <ul class="cfg">${R}${sw('write', 'A mesa escreve as palavras')}${c.write ? stepper('words', 'Palavras que cada um escreve', 1, 10) : ''}${stepper('laps', 'Voltas falando por rodada', 1, 4)}${stepper('impostors', 'Impostores', 1, 3)}
       ${sw('guess', 'Impostor pego pode chutar a palavra')}</ul>
-    <p class="note">${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo completa.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
+    <p class="note">${!c.write ? 'Ninguém escreve nada: as palavras saem dos temas marcados acima.' : `${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo tira dos temas marcados acima.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.`}${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
 }
 function lobby() {
   const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind];
@@ -396,11 +406,12 @@ function lobby() {
     <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
     <p>${boss ? 'Arraste cada um para o lugar onde está sentado. Toque no meio para mudar o sentido.' : `${esc(P(s.host).name)} arruma os lugares. A vez segue as setas.`}</p>
     ${table()}
-    <button class="rack" data-a="closet"><span class="trio">${['aranha', 'cicatriz', 'dentuca'].map((k) => orn({ skin: k, name: '' })).join('')}</span><span><b>Fantasias</b>${Object.keys(SKINS).length} para escolher enquanto espera</span></button>
+    <button class="rack" data-a="closet"><span class="trio">${['franjinha', 'blackpower', 'aranha'].map((k) => orn({ skin: k, name: '' })).join('')}</span><span><b>Pessoas e fantasias</b>${Object.keys(SKINS).length} para escolher enquanto espera</span></button>
+    ${prendaRack()}
     <p class="note">Toque em alguém para jogar uma bolinha.</p>
     <h2>${boss ? 'Escolha o jogo' : G.name}</h2>
     ${boss ? `<ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<span><b>${g.name}</b>${g.line}</span></button></li>`).join('')}</ul>` : `<p>${G.line}</p>`}
-    <div class="opts" data-key="o${s.kind}">${options()}<button class="link left" data-a="how" aria-expanded="${S.how}">Como se joga</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}</div>`,
+    <div class="opts" data-key="o${s.kind}">${packs()}${options()}<button class="link left" data-a="how" aria-expanded="${S.how}">Como se joga</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}</div>`,
   boss ? btn('start', n < 3 ? wait(3 - n, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, n < 3 ? 'disabled' : '') : `<p class="waiting">Esperando ${esc(P(s.host).name)} começar</p>`, 'lobby');
 }
 
@@ -443,7 +454,7 @@ function talk() {
   const cur = P(s.order[s.turn % n]), mine = cur.id === s.me, lap = Math.floor(s.turn / n) + 1;
   const queue = s.order.slice(s.turn % n + 1).concat(lap < s.cfg.laps ? s.order.slice(0, s.turn % n) : []).slice(0, 4);
   const lead = mine ? 'Diga em voz alta uma palavra ligada à sua.' : cur.on ? 'Escute bem: será que está fingindo?' : 'A tela está apagada, mas pode falar.';
-  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage"><div class="spin land" data-key="p${s.turn}">${orn(cur)}</div>
+  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage">${bust(cur, `p${s.turn}`, mine)}
       <h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(mine ? 'Sua vez!' : cur.name, 340, 68)}px">${mine ? 'Sua vez!' : esc(cur.name)}</h1>
       <p class="lead" data-key="l">${s.turn === 0 && !mine ? 'Começa a rodada. ' : ''}${lead}</p></div>
       <div class="queue"><p>${queue.length ? 'Depois' : 'Depois vem a votação'}${s.cfg.laps > 1 ? `, volta ${lap} de ${s.cfg.laps}` : ''}</p><ul>${queue.map((i, k) => `<li data-key="q${s.turn + k + 1}">${orn(P(i))}<span>${i === s.me ? 'Você' : esc(P(i).name)}</span></li>`).join('')}</ul></div>`,
@@ -485,12 +496,13 @@ function result() {
   }
   const all = s.caught.length === s.imps.length, some = s.caught.length > 0;
   const names = s.imps.map((i) => i === s.me ? 'Você' : P(i).name);
-  const title = names.length > 1 ? names.slice(0, -1).join(', ') + ' e ' + names.at(-1) : names[0];
+  const title = names.length > 1 ? names.slice(0, -1).join(', ') + ' e ' + names[names.length - 1] : names[0];
   return main(all ? 'green' : 'red', key, `
     <div class="stage tight">${RAYS}<div class="unmask">${s.imps.map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div>
     <h1 class="big pop" style="font-size:${fit(title, 330, names.length > 1 ? 44 : 68)}px">${esc(title)}</h1>
     <p class="lead">${many ? 'Eram os impostores' : 'Era o impostor'}${all ? ', e a mesa descobriu.' : some ? '. A mesa pegou só uma parte.' : ', e ninguém pegou.'}${Object.values(s.guesses).some((g) => g.ok) ? ' Mas acertou a palavra!' : ''}</p></div>
     <div class="tag"><p>A palavra era</p><strong style="font-size:${fit(s.word, 280, 44)}px">${esc(s.word)}</strong><p>${s.by ? `escrita por ${esc(s.by)}` : 'sugestão do jogo'}</p></div>
+    ${prendaCard()}
     <h2>Quem acusou quem</h2>
     <ul class="votes">${s.order.map((i) => { const t = s.votes[i]; return `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${t && s.imps.includes(t) ? 'hit' : ''}">${t ? esc(P(t).name) : 'não votou'}</b></li>`; }).join('')}</ul>
     <h2>Placar</h2>
@@ -503,12 +515,12 @@ function ask() {
   const step = `Pergunta ${s.turn + 1} de ${s.cfg.asks}.`;
   if (s.giver === s.me) {
     const seen = S.peeked === key;
-    return main('green', key, `${gift(seen ? 'Responda!' : 'Sua nota', seen ? 'Diga algo que valha essa nota.' : 'Segure o presente, escondido.', seen)}<p class="lead mid" data-key="w${s.turn}">${esc(P(who).name)} vai inventar uma pergunta. ${step}</p>`, btn('turn', seen ? 'Respondi' : 'Veja sua nota primeiro', seen ? '' : 'disabled') + force('Ir para os chutes'), 'reveal ask');
+    return main('green', key, `${gift(seen ? 'Responda!' : 'Sua nota', seen ? 'Diga algo que valha essa nota.' : 'Segure o presente, escondido.', seen)}<div class="quem" data-key="w${s.turn}"><div class="vivo" data-vez>${orn(P(who))}</div><p class="lead">${esc(P(who).name)} vai inventar uma pergunta. ${step}</p></div>`, btn('turn', seen ? 'Respondi' : 'Veja sua nota primeiro', seen ? '' : 'disabled') + force('Ir para os chutes'), 'reveal ask');
   }
   const mine = who === s.me, giver = P(s.giver);
   const title = mine ? 'Invente a pergunta' : `${P(who).name} pergunta`;
-  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage"><div class="spin land" data-key="p${mine ? 'g' : who}">${orn(mine ? giver : P(who))}</div><h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(title, 330, 56)}px">${esc(title)}</h1>
-      <p class="lead" data-key="l">${mine ? `Pergunte para ${esc(giver.name)} por algo que tenha a nota secreta: um carro, um filme, alguém da mesa. O que você quiser.` : `${esc(giver.name)} sabe a nota, de 1 a 10. Escute a resposta.`} ${step}</p>
+  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage">${bust(P(who), `p${who}`, mine)}<h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(title, 330, innerHeight < 700 ? 40 : 56)}px">${esc(title)}</h1>
+      <div class="quem" data-key="l">${orn(giver)}<p class="lead">${mine && s.cat ? `Pergunte para ${esc(giver.name)}.` : mine ? `Peça a ${esc(giver.name)} algo com a nota secreta: um carro, um filme, alguém da mesa.` : `${esc(giver.name)} sabe a nota, de 1 a 10. Escute a resposta.`} ${step}</p></div>
       ${mine && s.cat ? `<div class="tag" data-key="cat${s.cat}"><p>Que tal perguntar por</p><strong style="font-size:${fit(s.cat, 280, 40)}px">${esc(s.cat)}</strong><p>com essa nota?</p></div>` : ''}</div>`,
     (mine ? `<button class="btn alt" data-a="cat">${s.cat ? 'Outra dica' : 'Quero uma dica'}</button>` : '') + (isHost() ? `<button class="link" data-a="turn">${esc(giver.name)} já respondeu</button>` : '') + force('Ir para os chutes'), 'talk');
 }
@@ -518,14 +530,14 @@ function rate() {
   if (s.giver === s.me || s.myRate) {
     return main('sky', key + 'ok', `<h1 class="big">${s.myRate ? `Você cravou ${s.myRate}` : 'Cara de paisagem'}</h1><p class="lead">${wait(left, 'Falta 1 chute.', 'Faltam # chutes.')}</p>${crowd(list)}`, peekBtn('Segure para rever sua nota') + force('Revelar sem esperar'));
   }
-  return main('sky', key, `<h1 class="big">Que nota é?</h1><p class="lead">Gire o ponteiro para a nota de ${esc(P(s.giver).name)}.</p>${dial(S.val, 'live', `data-dial role="slider" tabindex="0" aria-label="Seu chute" aria-valuemin="1" aria-valuemax="10" aria-valuenow="${S.val}"`)}<p class="huge" data-key="hv${S.val}">${S.val}</p>`, btn('rate', `Cravar ${S.val}`) + force('Revelar sem esperar'));
+  return main('sky', key, `<h1 class="big">Que nota é?</h1><div class="quem"><div class="vivo">${orn(P(s.giver))}</div><p class="lead">Gire o ponteiro para a nota de ${esc(P(s.giver).name)}.</p></div>${dial(S.val, 'live', `data-dial role="slider" tabindex="0" aria-label="Seu chute" aria-valuemin="1" aria-valuemax="10" aria-valuenow="${S.val}"`)}<p class="huge" data-key="hv${S.val}">${S.val}</p>`, btn('rate', `Cravar ${S.val}`) + force('Revelar sem esperar'));
 }
 function rated() {
   const s = S.st, key = `m${s.game}.${s.round}`, sus = S.suspense;
   const best = s.order.filter((i) => s.rates[i] === s.note);
   return main(sus ? 'sky' : 'green', key, `<h1 class="big" data-key="${sus ? 'a' : 'b'}">${sus ? 'A nota era…' : `Era ${s.note}!`}</h1>${dial(sus ? 1 : s.note, sus ? 'wobble' : 'swing')}
-    ${sus ? '' : `<p class="lead" data-key="r1">${best.length ? `${best.map(you).join(', ')} ${best.length > 1 ? 'acertaram' : 'acertou'} na mosca.` : 'Ninguém acertou na mosca.'} Nota de ${esc(P(s.giver).name)}.</p>
-    <h2 data-key="r2">Os chutes</h2><ul class="votes" data-key="r3">${[...s.order].sort((a, b) => Math.abs((s.rates[a] || 99) - s.note) - Math.abs((s.rates[b] || 99) - s.note)).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${s.rates[i] === s.note ? 'hit' : ''}">${s.rates[i] || 'não chutou'}</b></li>`).join('')}</ul><h2 data-key="r4">Placar</h2><div data-key="r5">${scores()}</div>`}`, sus ? '' : onward(), 'result');
+    ${sus ? '' : `<div class="quem" data-key="r1"><div class="vivo">${orn(P(s.giver))}</div><p class="lead">${best.length ? `${best.map(you).join(', ')} ${best.length > 1 ? 'acertaram' : 'acertou'} na mosca.` : 'Ninguém acertou na mosca.'} Nota de ${esc(P(s.giver).name)}.</p></div>
+    ${prendaCard()}<h2 data-key="r2">Os chutes</h2><ul class="votes" data-key="r3">${[...s.order].sort((a, b) => Math.abs((s.rates[a] || 99) - s.note) - Math.abs((s.rates[b] || 99) - s.note)).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${s.rates[i] === s.note ? 'hit' : ''}">${s.rates[i] || 'não chutou'}</b></li>`).join('')}</ul><h2 data-key="r4">Placar</h2><div data-key="r5">${scores()}</div>`}`, sus ? '' : onward(), 'result');
 }
 
 /* ---------- Quem Sou Eu? ---------- */
@@ -533,7 +545,7 @@ function play() {
   const s = S.st, cur = P(s.order[s.turn % s.order.length]), mine = cur.id === s.me, key = `y${s.game}`;
   const card = (i) => i === s.me && !s.found.includes(i) ? '?' : s.names[i];
   const name = card(cur.id);
-  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage"><div class="brow" data-key="b${s.turn}"><strong style="font-size:${name === '?' ? 60 : fit(name, 190, 34)}px">${esc(name)}</strong>${orn(cur)}</div>
+  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage"><div class="brow vivo ${mine ? 'dono' : ''}" data-key="b${s.turn}" data-vez>${mine ? RAYS : ''}<strong style="font-size:${name === '?' ? 60 : fit(name, 190, 34)}px">${esc(name)}</strong>${orn(cur)}</div>
       <h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(mine ? 'Sua vez!' : cur.name, 340, 60)}px">${mine ? 'Sua vez!' : esc(cur.name)}</h1>
       <p class="lead" data-key="l">${mine ? 'Faça uma pergunta de sim ou não, ou arrisque quem você é.' : 'Responda só sim ou não. Sem rir.'}</p></div>
       <ul class="roles">${s.order.map((i) => `<li data-key="w${i}" class="${s.found.includes(i) ? 'ok' : ''}">${orn(P(i))}<span>${you(i)}</span><b>${esc(card(i))}</b></li>`).join('')}</ul>`,
@@ -556,6 +568,7 @@ function tally() {
   const list = Object.keys(count).sort((a, b) => count[b] - count[a]), max = count[list[0]] || 1, many = s.top.length > 1;
   const title = !list.length ? 'Ninguém votou' : many ? 'Deu empate!' : s.top[0] === s.me ? 'É você!' : P(s.top[0]).name;
   return main('green', key, `<div class="stage tight">${RAYS}<div class="unmask">${s.top.slice(0, 3).map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div><h1 class="big pop" style="font-size:${fit(title, 330, 68)}px">${esc(title)}</h1><p class="lead">${many ? s.top.map(you).join(' e ') + ': mais provável' : 'Mais provável'} de ${esc(s.q)}.</p></div>
+    ${prendaCard()}
     <ul class="bars">${list.map((i, k) => `<li data-key="b${i}" style="--i:${k};--f:${count[i] / max}"><span>${you(i)}</span><i></i><b>${count[i]}</b></li>`).join('')}</ul>
     <h2>Quem votou em quem</h2><ul class="votes">${Object.keys(s.votes).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${s.top.includes(s.votes[i]) ? 'hit' : ''}">${s.votes[i] === i ? 'em si' : esc(P(s.votes[i]).name)}</b></li>`).join('')}</ul>
     <h2>Placar</h2>${scores()}`, onward(), 'result');
@@ -575,6 +588,7 @@ function chosen() {
   const side = (v) => Object.keys(s.votes).filter((i) => s.votes[i] === v), a = side('a'), b = side('b');
   const title = s.q ? (!a.length ? 'Que mesa santa!' : a.length === 1 ? `Só ${a[0] === s.me ? 'você' : P(a[0]).name}!` : `${a.length} já fizeram`) : a.length === b.length ? 'Mesa dividida!' : s.opts[a.length > b.length ? 0 : 1];
   return main('green', key, `<h1 class="big pop" style="font-size:${fit(title, 330, 60)}px">${esc(title)}</h1>${s.q ? `<p class="lead">Eu nunca ${esc(s.q)}.</p>` : ''}
+    ${prendaCard()}
     <div class="split">${[a, b].map((l, i) => `<section><h2>${esc(s.opts[i])}, ${l.length}</h2><ul class="crowd">${l.map((p, k) => `<li style="--i:${k}"><button data-a="toss" data-id="${p}">${orn(P(p))}<span>${you(p)}</span></button></li>`).join('')}</ul></section>`).join('')}</div><h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 
@@ -588,6 +602,7 @@ function final() {
   const cups = s.players.filter((p) => p.wins).sort((a, b) => b.wins - a.wins);
   return main('pink', `f${s.game}`, `<h1 class="big" style="font-size:${fit(title, 350, 60)}px">${esc(title)}</h1><p class="lead">${win.length > 1 && top ? win.map((p) => esc(p.name)).join(', ') + ' dividem a coroa.' : `Fim de ${GAMES[s.kind].name}`}</p>
     <div class="podium">${RAYS}${pod.map((p) => `<div class="p${Math.min(2, place(p))}" data-key="p${p.id}"><div class="who">${orn(p)}<span>${esc(p.name)}</span></div><div class="col"><b>${p.score}</b><small>${p.score === 1 ? 'ponto' : 'pontos'}</small></div></div>`).join('')}</div>
+    ${prendaCard()}
     ${rank.length > 3 ? `<ul class="score">${rank.slice(3).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + 6}">${orn(p)}<span>${esc(p.name)}</span><em></em><b>${p.score}</b></li>`).join('')}</ul>` : ''}
     ${s.names ? `<h2>Quem era quem</h2><ul class="votes">${Object.keys(s.names).map((i) => `<li><span>${esc(P(i).name)}</span><b>${esc(s.names[i])}</b></li>`).join('')}</ul>` : ''}
     ${cups.length ? `<h2>Vitórias nesta sala</h2><ul class="votes">${cups.map((p) => `<li><span>${esc(p.name)}</span><b>${p.wins}</b></li>`).join('')}</ul>` : ''}`,
@@ -602,22 +617,24 @@ function over() {
   let h = '';
   if (s && ['talk', 'vote', 'rate'].includes(s.phase) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
   if (s) {
-    h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala">
+    h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala">${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
+      ${prendaRack()}
       <ul class="people">${s.players.map((p) => `<li data-key="m${p.id}">${orn(p)}<span>${esc(p.name)}<small>${p.id === s.me ? 'você' : p.on ? (p.id === s.host ? 'comanda a sala' : 'na sala') : 'tela apagada ou saiu'}</small></span>${isHost() && p.id !== s.me ? `<button data-a="kick" data-id="${p.id}">${S.arm === 'kick' + p.id ? 'Confirmar' : 'Tirar'}</button>` : ''}</li>`).join('')}</ul>
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
-      <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button><button class="link" data-a="menu">Voltar ao jogo</button></section></div>`;
+      <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button><button class="link" data-a="menu">Voltar ao jogo</button>`}</section></div>`;
   }
   if (s) {
     const mine = P(s.me), sets = [...new Set(Object.values(SKINS).map((k) => k.set))];
     h += `<div class="sheet ${S.closet ? 'open' : ''}" data-key="closet" ${S.closet ? '' : 'inert'}><button class="shade" data-a="closet" aria-label="Fechar fantasias"></button><section role="dialog" aria-label="Fantasias">${!S.closet ? '' : `
-      <div class="mirror ${S.lucky ? 'fast' : ''}"><div data-key="m${mine.skin}${mine.g}${mine.av}">${orn(mine)}</div><div><h2>${SKINS[mine.skin]?.name || 'Seu boneco'}</h2><button class="link left" data-a="lucky">Sortear uma</button>${mine.skin ? '<button class="link left" data-a="skin" data-k="">Tirar fantasia</button>' : '<button class="link left" data-a="look">Mudar cabelo e cor</button>'}</div></div>
+      <div class="mirror ${S.lucky ? 'fast' : ''}"><div data-key="m${mine.skin}${mine.g}${mine.av}">${orn(mine)}</div><div><h2>${SKINS[mine.skin]?.name || 'Seu boneco'}</h2><button class="link left" data-a="lucky">Sortear</button>${mine.skin ? '<button class="link left" data-a="skin" data-k="">Usar meu boneco</button>' : '<button class="link left" data-a="look">Mudar cabelo e cor</button>'}</div></div>
       <div class="sets" role="tablist">${sets.map((k) => `<button role="tab" data-a="set" data-k="${k}" aria-selected="${S.set === k}">${k}</button>`).join('')}</div>
       <ul class="wardrobe" data-key="w${S.set}">${Object.entries(SKINS).filter(([, k]) => k.set === S.set).map(([id, k]) => `<li><button data-a="skin" data-k="${id}" aria-pressed="${mine.skin === id}">${orn({ ...mine, skin: id })}<span>${k.name}</span></button></li>`).join('')}</ul>
       <div class="dock"><button class="btn" data-a="closet">Pronto</button></div>`}</section></div>`;
     if (isHost()) h += `<div class="sheet ${S.shelf ? 'open' : ''}" data-key="shelf" ${S.shelf ? '' : 'inert'}><button class="shade" data-a="shelf" aria-label="Fechar jogos"></button><section role="dialog" aria-label="Trocar de jogo"><h2>Trocar de jogo</h2><p>Todo mundo continua na sala e volta para a mesa com o jogo escolhido. A partida atual acaba.</p>
       <ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="x${k}"><button data-a="swap" data-k="${k}" aria-pressed="${S.arm === 'swap' + k}">${g.art}<span><b>${S.arm === 'swap' + k ? 'Toque de novo' : g.name}</b>${S.arm === 'swap' + k ? `para trocar para ${g.name}` : g.line}</span></button></li>`).join('')}</ul><button class="link" data-a="shelf">Voltar ao jogo</button></section></div>`;
   }
+  if (s) h += prendaSheet();
   if (parked) h += '<div class="lost" data-key="park" role="alert"><p>O jogo está aberto em outra aba.</p><button class="btn" data-a="here">Usar esta</button></div>';
   else if (lost && (!sock || sock.readyState !== 1)) h += '<div class="lost" data-key="lost" role="status"><i></i><p>Reconectando. Seu lugar está guardado.</p></div>';
   const box = document.createElement('div');
@@ -662,7 +679,7 @@ function render() {
   box.innerHTML = S.st ? (S.show ? show() : SCREENS[S.st.phase]()) : home();
   const neu = box.firstElementChild;
   const olds = [...app.children].filter((c) => !c.classList.contains('bye'));
-  const old = olds.at(-1);
+  const old = olds[olds.length - 1];
   if (old && old.dataset.key === neu.dataset.key) {
     const tone = old.dataset.tone !== neu.dataset.tone;
     patch(old, neu);
@@ -690,6 +707,7 @@ function render() {
   snowing = festive && (!S.st || ['lobby', 'final'].includes(S.st.phase));
   if (snowing) paint();
   over();
+  cues();
 }
 
 /* ---------- toques ---------- */
@@ -744,6 +762,11 @@ const A = {
   step(d) { S.st.cfg = { ...S.st.cfg, [d.k]: Number(d.v) }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   mode(d) { S.st.cfg = { ...S.st.cfg, ...MODES[d.k] }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   flip(d) { S.st.cfg = { ...S.st.cfg, [d.k]: !S.st.cfg[d.k] }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  pack(d) {
+    const on = S.st.cfg.packs, l = on.includes(d.k) ? on.filter((k) => k !== d.k) : [...on, d.k];
+    if (!l.length && d.k === 'geral') return toast('Marque outro grupo antes de tirar este.');
+    S.st.cfg = { ...S.st.cfg, packs: l.length ? l : ['geral'] }; tell({ t: 'cfg', cfg: S.st.cfg });
+  },
   start() { tell({ t: 'start' }); },
   idea(d) {
     const el = $(`[data-w="${d.i}"]`);
@@ -772,13 +795,14 @@ document.addEventListener('click', (e) => {
   if (dragged) { dragged = false; return; }
   const b = e.target.closest('[data-a]');
   if (!b || b.disabled) return;
+  if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
   if (S.st && lost) return toast('Reconectando, só um instante.');
   A[b.dataset.a](b.dataset, b);
   render();
 });
 // tocou antes de a conexão abrir: guarda o pedido e envia assim que der
 let pending = null;
-function enter(o) { S.busy = true; if (!tell(o)) { pending = o; if (!sock || sock.readyState > 1) connect(); } }
+function enter(o) { S.busy = true; pending = o; if (!tell(o)) { if (!sock || sock.readyState > 1) connect(); } }
 const F = {
   create() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
@@ -959,6 +983,183 @@ function confetti(n = 110) {
     bits.push({ x: L ? innerWidth + 8 : -8, y: innerHeight * 0.72, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: Math.random() * 6, w: (Math.random() - 0.5) * 12, s: 9 + Math.random() * 8, c: HUES[Math.floor(Math.random() * 6)] });
   }
   paint();
+}
+
+/* ---------- prendas ---------- */
+const DRINKS = ['Cerveja', 'Vinho', 'Espumante', 'Caipirinha', 'Refrigerante', 'Suco', 'Água'];
+const MUCH = ['1 gole', '2 goles', 'meio copo pequeno'];
+const PAYS = {
+  impostor: 'o impostor pego. Se ele escapar, alguém que errou o voto.',
+  nota: 'quem deu o chute mais longe da nota.',
+  quemsou: 'o último a descobrir quem é, no fim do jogo.',
+  provavel: 'o mais votado.',
+  nunca: 'alguém que já fez.',
+  isso: 'alguém do lado com menos gente. Se empatar ou todos concordarem, qualquer um da mesa.',
+};
+const TOAST = `<svg class="toastart" viewBox="0 0 84 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(12 24 36)"><path d="M10 16h26l-3 42H13z" fill="#fff"/><path d="M11 30h24l-2 28H13z" fill="#ffc83d"/></g><g transform="rotate(-12 60 36)"><path d="M48 16h26l-3 42H51z" fill="#fff"/><path d="M49 26h24l-2 32H51z" fill="#ff5a4d"/></g><path d="M42 2v7M31 5l3 5M53 5l-3 5" fill="none"/></g></svg>`;
+const prSay = (t) => { const c = S.st.prendas; return t.replace(/\{(quanto|bebida)\}/g, (_, k) => k === 'quanto' ? c.much : c.drink[0].toLowerCase() + c.drink.slice(1)); };
+const prSw = (a, label, on, extra = '') => `<button type="button" class="sw" role="switch" data-a="${a}" ${extra} aria-checked="${on}" aria-label="${esc(label)}"><i></i></button>`;
+function prendaRack() {
+  const c = S.st.prendas;
+  return `<button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${c.on ? `Ligadas: ${esc(c.much)} de ${esc(prSay('{bebida}'))}` : 'Desligadas. Toque para ver como é'}</span></button>`;
+}
+function prendaCard() {
+  const s = S.st, x = s.prenda;
+  if (!x) return '';
+  const me = x.id === s.me, can = (me || isHost()) && !x.done;
+  return `<div class="tag prenda ${x.done ? 'ok' : ''}" data-key="pr${s.game}.${s.round}.${x.id}"><i class="shine"></i><svg class="stars" viewBox="0 0 300 90" aria-hidden="true"><g fill="#fff" stroke="${INK}" stroke-width="2.500" stroke-linejoin="round">${[[34, 34, 15], [262, 26, 18], [70, 70, 10], [232, 72, 11]].map(([a, b, r]) => `<path d="M${a} ${b - r}l${r * 0.28} ${r * 0.72} ${r * 0.72} ${r * 0.28}-${r * 0.72} ${r * 0.28}-${r * 0.28} ${r * 0.72}-${r * 0.28}-${r * 0.72}-${r * 0.72}-${r * 0.28} ${r * 0.72}-${r * 0.28}z"/>`).join('')}</g></svg>
+    ${orn(P(x.id))}<h2>${me ? 'Você' : esc(P(x.id).name)} paga:</h2><strong class="pop" data-key="t${esc(x.k + x.text)}" style="font-size:${fit(x.text, 260, 28)}px">${esc(x.text)}</strong>
+    ${x.done ? '<p class="pop" data-key="ok">Prenda cumprida!</p>' : can ? `<div class="pay" data-key="pay">${btn('prendaDone', 'Cumpriu')}${x.swapped ? '' : '<button class="btn alt" data-a="prendaSwap">Trocar prenda</button>'}</div>` : ''}</div>`;
+}
+function prendaForm(d) { // escrever uma nova (sem d) ou mudar uma que já existe
+  return `<form data-f="prenda" class="form prform" data-key="f${d ? d.id : 'new'}"><label for="prtxt">${d ? 'Mudar a prenda' : 'Sua prenda'}</label><input id="prtxt" maxlength="60" autocomplete="off" enterkeyhint="done" placeholder="Conte uma piada" value="${esc(S.prText)}">
+    <div class="line"><span>É de beber<small>{quanto} e {bebida} viram o que você escolheu acima.</small></span>${prSw('prendaWet', 'É de beber', S.prWet)}</div>
+    <button class="btn">Guardar</button><div class="line">${d ? `<button type="button" class="link left" data-a="prendaDel" data-id="${d.id}">Apagar</button>` : ''}<button type="button" class="link left" data-a="prendaEdit">Cancelar</button></div></form>`;
+}
+function prendaSheet() {
+  const s = S.st, c = s.prendas, boss = isHost(), low = (d) => d.drink ? '<small>de beber</small>' : '';
+  const chips = (a, list, now) => `<div class="modes chips">${list.map((k) => `<button data-key="c${esc(k)}" data-a="${a}" data-k="${esc(k)}" aria-pressed="${k === now}">${esc(k)}</button>`).join('')}</div>`;
+  const setup = () => boss ? `
+      <h2 data-key="h1">O que vai ser servido</h2><div data-key="d1">${chips('prendaDrink', DRINKS.includes(c.drink) ? DRINKS : [...DRINKS, c.drink], c.drink)}</div>
+      <form data-f="drink" class="form drinkform" data-key="df"><label for="prdrink">Outra bebida</label><input id="prdrink" maxlength="24" autocomplete="off" enterkeyhint="done" placeholder="Guaraná" value="${esc(S.prDrink)}"><button class="btn">Usar</button></form>
+      <h2 data-key="h2">Quanto</h2><div data-key="d2">${chips('prendaMuch', MUCH, c.much)}</div>
+      <h2 data-key="h3">Prendas, ${c.list.filter((d) => d.on).length} ligadas</h2>
+      <ul class="cfg prlist" data-key="d3">${c.list.map((d) => `<li data-key="i${d.id}">${S.prEdit === d.id ? prendaForm(d) : `<button data-a="prendaEdit" data-id="${d.id}" aria-label="Mudar: ${esc(prSay(d.text))}"><span>${esc(prSay(d.text))}${low(d)}</span><u>Mudar</u></button>${prSw('prendaOn', prSay(d.text), d.on, `data-id="${d.id}"`)}`}</li>`).join('')}</ul>
+      <div data-key="d4">${S.prEdit === 'new' ? prendaForm() : c.list.length < 20 ? '<button class="btn alt" data-key="add" data-a="prendaEdit" data-id="new">Escrever uma prenda</button>' : '<p class="note" data-key="full">A lista está cheia: são até 20.</p>'}</div>` : `
+      <h2 data-key="h1">O que vai ser servido</h2><p data-key="d1">${esc(c.drink)}, ${esc(c.much)} por prenda.</p>
+      <h2 data-key="h3">Prendas</h2><ul class="cfg prlist" data-key="d3">${c.list.filter((d) => d.on).map((d) => `<li data-key="i${d.id}"><span>${esc(prSay(d.text))}${low(d)}</span></li>`).join('')}</ul>`;
+  return `<div class="sheet ${S.prendas ? 'open' : ''}" data-key="prendas" ${S.prendas ? '' : 'inert'}><button class="shade" data-a="prendas" aria-label="Fechar prendas"></button><section role="dialog" aria-label="Prendas">${!S.prendas ? '' : `
+      <h2 data-key="h0">Prendas</h2><p data-key="p0">A cada rodada, no máximo uma pessoa paga. ${boss ? 'Você escolhe tudo.' : `${esc(P(s.host).name)} escolhe.`}</p>
+      <ul class="cfg" data-key="u0"><li><span>Jogar com prendas</span>${boss ? prSw('prendaFlip', 'Jogar com prendas', c.on) : `<b>${c.on ? 'Sim' : 'Não'}</b>`}</li></ul>
+      <div class="line dry" data-key="dry"><span><b>Não vou beber</b>Você só recebe prendas sem bebida. Ninguém fica sabendo.</span>${prSw('prendaDry', 'Não vou beber', s.dry)}</div>
+      <p class="note" data-key="age">Bebida é só para maiores. Quem dirige não bebe.</p>
+      ${c.on ? setup() : ''}
+      <h2 data-key="h5">Quem paga</h2><ul class="how" data-key="d5">${[s.kind, ...Object.keys(GAMES).filter((k) => k !== s.kind)].map((k) => `<li data-key="q${k}"><b>${GAMES[k].name}:</b> ${PAYS[k]}</li>`).join('')}</ul>
+      <div class="dock" data-key="dock"><button class="btn" data-a="prendas">Pronto</button></div>`}</section></div>`;
+}
+const prTell = (o) => tell({ t: 'prendas', ...o });
+Object.assign(S, { prendas: false, prEdit: null, prText: '', prWet: false, prDrink: '' });
+Object.assign(A, {
+  prendas() { S.prendas = !S.prendas; S.menu = false; },
+  prendaFlip() { S.st.prendas.on = !S.st.prendas.on; prTell({ on: S.st.prendas.on }); },
+  prendaDrink(d) { S.st.prendas.drink = d.k; prTell({ drink: d.k }); },
+  prendaMuch(d) { S.st.prendas.much = d.k; prTell({ much: d.k }); },
+  prendaOn(d) { const x = S.st.prendas.list.find((i) => i.id === d.id); x.on = !x.on; prTell({ item: { id: d.id, on: x.on } }); },
+  prendaEdit(d) {
+    const x = S.st.prendas.list.find((i) => i.id === d.id);
+    S.prEdit = d.id || null; S.prText = x ? x.text : ''; S.prWet = !!x?.drink;
+    render(); $('#prtxt')?.focus();
+  },
+  prendaWet() { S.prWet = !S.prWet; },
+  prendaDel(d) { S.prEdit = null; S.st.prendas.list = S.st.prendas.list.filter((i) => i.id !== d.id); prTell({ del: d.id }); },
+  prendaDry() { S.st.dry = !S.st.dry; store.set('dry', S.st.dry || null); tell({ t: 'dry', v: S.st.dry }); },
+  prendaSwap() { buzz(20); tell({ t: 'prendaSwap', k: S.st.prenda.k }); },
+  prendaDone() { buzz([20, 60, 40]); tell({ t: 'prendaDone', k: S.st.prenda.k }); const b = $('main:not(.bye) .prenda')?.getBoundingClientRect(); if (b) sparks(b.x + b.width / 2, b.y + b.height / 3, 26); },
+});
+Object.assign(F, {
+  prenda() {
+    const text = S.prText.trim(), flat = (t) => t.trim().toLowerCase();
+    if (!text) return need('#prtxt', 'Escreva a prenda.');
+    if (S.st.prendas.list.some((d) => d.id !== S.prEdit && flat(d.text) === flat(text))) return need('#prtxt', 'Essa prenda já está na lista.');
+    if (prTell({ item: { id: S.prEdit === 'new' ? undefined : S.prEdit, text, drink: S.prWet } })) { S.prEdit = null; S.prText = ''; }
+  },
+  drink() {
+    if (!S.prDrink.trim()) return need('#prdrink', 'Escreva qual é a bebida.');
+    if (prTell({ drink: S.prDrink })) { S.prDrink = $('#prdrink').value = ''; $('#prdrink').blur(); }
+  },
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'prtxt') S.prText = e.target.value; else if (e.target.id === 'prdrink') S.prDrink = e.target.value; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.prendas) { S.prendas = false; render(); } });
+
+/* ---------- a vez de cada um ---------- */
+// Chamado no fim de todo render: compara com o que já foi mostrado e só anima o que mudou ao vivo.
+const bust = (p, key, mine) => `<div class="spin land vivo ${mine ? 'dono' : ''}" data-key="${key}" data-vez>${mine ? RAYS : ''}${orn(p)}</div>`;
+const STAR = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18L5-5 18 0 5 5 0 18-5 5-18 0-5-5z"/></svg>';
+const vez = { seen: null, el: null, now: null, next: null, t: 0, eat: 0 };
+const live = () => !calm.matches && !document.hidden && !S.hold && !S.menu && !S.closet && !S.shelf && !S.prendas;
+function cues() {
+  const m = S.st;
+  if (!m) { vez.seen = null; endVez(); return; }
+  if (S.show) { // a roleta manda: guarda só quem ela apresentou
+    endVez();
+    vez.wheel = S.show.kind === 'wheel' && m.phase !== 'ask' ? S.show.id : null;
+    return;
+  }
+  const old = vez.seen, turning = ['talk', 'ask', 'play'].includes(m.phase);
+  const who = turning ? m.order[m.turn % m.order.length] : null, at = `${m.code}.${m.game}`;
+  const cue = who && `${at}.${m.phase}.${m.round}.${who}`, step = `${at}.${m.phase}.${m.round}`;
+  const seen = vez.seen = { at, step, cue, who, phase: m.phase, found: m.found || [], done: P(m.me).done, score: who ? P(who).score : 0 };
+  const wheel = vez.wheel; vez.wheel = null;
+  if (!old) return; // entrou agora ou recarregou: vê a tela parada
+  if (old.step === step && !old.done && seen.done && live()) react(m.phase);
+  let hit = null; // acertou no Quem Sou Eu?; o último acerto já chega com a fase final
+  if (old.at === at && old.phase === 'play') hit = m.phase === 'play' ? m.found.find((i) => !old.found.includes(i)) : m.phase === 'final' && old.who && P(old.who).score > old.score ? old.who : null;
+  const list = [];
+  if (hit) list.push({ hit: true, id: hit, title: hit === m.me ? 'Você acertou!' : `${P(hit).name} acertou!`, sub: `Era ${m.names?.[hit] || 'isso mesmo'}`, ms: 1900 });
+  if (cue && cue !== old.cue && who !== wheel) {
+    const mine = who === m.me;
+    list.push({ mine, id: who, title: mine ? 'Sua vez!' : P(who).name, sub: { talk: mine ? 'fale uma palavra' : 'fala agora', ask: mine ? 'invente a pergunta' : 'faz a pergunta', play: mine ? 'quem é você?' : 'pergunta agora' }[m.phase], ms: mine ? 1700 : 1400 });
+  }
+  if (list.length) {
+    if (!live()) { endVez(); if (list[list.length - 1].mine && !document.hidden) buzz([70, 50, 70]); return; }
+    if (vez.now?.hit && !hit) { vez.next = list[0]; return; } // não corta a comemoração, mostra a vez nova em seguida
+    vez.next = list[1] || null;
+    startVez(list[0]);
+  } else if (vez.now && !vez.now.hit && cue !== old.cue) endVez();
+}
+function startVez(c) {
+  const again = !!vez.el; // a vez mudou no meio: troca a pessoa sem fechar a cortina
+  clearTimeout(vez.t); vez.el?.remove();
+  const spot = S.st.players.findIndex((p) => p.id === c.id), el = document.createElement('div');
+  el.id = 'vez'; el.setAttribute('aria-hidden', 'true');
+  el.className = `${c.mine ? 'mine' : ''} ${c.hit ? 'hit' : ''} ${again ? 'again' : ''}`;
+  el.dataset.tone = c.mine ? 'yellow' : c.hit ? 'green' : ['sky', 'pink', 'red'][Math.max(0, spot) % 3];
+  const size = Math.min(fit(c.title, innerWidth - 44, 104), innerHeight * 0.125);
+  el.innerHTML = `<div class="vfundo"></div><div class="vluz">${RAYS}</div><div class="vcara"><div class="vivo">${orn(P(c.id))}</div></div><div class="vnome"><b style="font-size:${size.toFixed(0)}px">${esc(c.title)}</b><span>${esc(c.sub)}</span></div>${Array.from({ length: 6 }, (_, i) => `<i class="vstar" style="--i:${i}">${STAR}</i>`).join('')}`;
+  document.body.append(el); document.body.classList.add('vez-on');
+  vez.el = el; vez.now = c;
+  if (c.mine) buzz([80, 50, 80, 50, 260]); else if (c.hit) buzz([50, 40, 120]);
+  if (c.mine || c.hit) setTimeout(() => { if (vez.el === el) sparks(innerWidth / 2, innerHeight * 0.6, c.hit ? 30 : 16); }, 260);
+  if (c.hit) confetti(50);
+  vez.t = setTimeout(() => { const n = vez.next; vez.next = null; if (n) startVez(n); else settle(); }, c.ms);
+}
+function settle() { // o boneco voa até o lugar dele na tela normal
+  const el = vez.el; if (!el) return;
+  clearTimeout(vez.t); vez.now = vez.next = null;
+  el.style.pointerEvents = 'none';
+  const from = $('.vcara', el), goal = $('main:not(.bye) [data-vez] > .orn'), ease = 'cubic-bezier(.23,1,.32,1)';
+  for (const x of el.children) if (x !== from) x.animate([{ opacity: getComputedStyle(x).opacity }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+  const a = from.getBoundingClientRect(), b = goal?.getBoundingClientRect();
+  if (b?.width && b.bottom > 0 && b.top < innerHeight) {
+    const k = Math.min(b.width / 80, b.height / 88) / (a.width / 80);
+    from.animate([{ transform: 'none' }, { transform: `translate(${b.left + b.width / 2 - a.left - a.width / 2}px,${b.top + b.height / 2 - a.top - a.height / 2}px) scale(${k})` }], { duration: 380, easing: ease, fill: 'forwards' });
+    vez.t = setTimeout(() => { endVez(); goal.parentNode.animate([{ transform: 'none' }, { transform: 'scale(1.05,.95)' }, { transform: 'none' }], { duration: 240, easing: ease }); }, 380);
+  } else {
+    from.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+    vez.t = setTimeout(endVez, 200);
+  }
+}
+function endVez() {
+  if (!vez.el) return;
+  clearTimeout(vez.t); vez.el.remove(); vez.el = vez.now = vez.next = null;
+  document.body.classList.remove('vez-on');
+}
+// o toque que pula não pode cair no botão que está embaixo
+document.addEventListener('pointerdown', (e) => { vez.eat = 0; if (e.target.closest?.('#vez')) { vez.eat = Date.now(); endVez(); } }, true);
+document.addEventListener('click', (e) => { if (Date.now() - vez.eat < 700) { e.stopImmediatePropagation(); e.preventDefault(); } vez.eat = 0; }, true);
+document.addEventListener('visibilitychange', () => { if (document.hidden) endVez(); });
+
+let pipT;
+function react(phase) { // seu boneco pula na borda da tela quando você termina
+  const text = { writing: 'Guardado!', reveal: 'Pronto!', vote: 'Votei!', likely: 'Votei!', rate: 'Cravei!', choose: 'Escolhi!' }[phase];
+  if (!text) return;
+  clearTimeout(pipT); $('#pip')?.remove();
+  const d = document.createElement('div');
+  d.id = 'pip'; d.setAttribute('aria-hidden', 'true');
+  d.innerHTML = `<b>${text}</b>${orn(P(S.st.me))}`;
+  document.body.append(d); buzz([20, 40, 30]);
+  sparks(innerWidth / 2, innerHeight - 170, 16);
+  pipT = setTimeout(() => d.remove(), 1300);
 }
 
 render();

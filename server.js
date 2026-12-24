@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
+const { PACKS, NAMES, valid, mix } = require('./temas');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA = process.env.DATA_FILE || path.join(__dirname, 'data', 'salas.json');
@@ -17,56 +18,13 @@ const ROOM_TTL = 18 * 3600e3;
 const MAX_PLAYERS = 20;
 let publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '';
 
-const BANK = ['Panetone', 'Farofa', 'Uva-passa', 'Amigo secreto', 'Pisca-pisca', 'Boneco de neve', 'Pavê', 'Fogos de artifício',
-  'Chinelo', 'Ventilador', 'Karaokê', 'Dominó', 'Churrasqueira', 'Rede', 'Piscina', 'Controle remoto', 'Fila do banheiro',
-  'Soneca no sofá', 'Grupo da família', 'Sobremesa', 'Guardanapo', 'Cachorro-quente', 'Praia', 'Bicicleta', 'Elevador',
-  'Dentista', 'Aeroporto', 'Guarda-chuva', 'Pipoca', 'Travesseiro', 'Padaria', 'Violão', 'Semáforo', 'Formiga', 'Castelo',
-  'Mochila', 'Academia', 'Micro-ondas', 'Papagaio', 'Escada', 'Casamento', 'Sorvete', 'Carnaval', 'Biblioteca', 'Lua', 'Pastel'];
-const CATS = ['um carro', 'um filme', 'uma comida', 'um famoso', 'uma cidade', 'uma música', 'uma bebida', 'uma série', 'um animal',
-  'uma profissão', 'um presente', 'uma sobremesa', 'um esporte', 'um lugar para viajar', 'um cheiro', 'uma desculpa', 'um apelido',
-  'um aplicativo', 'uma novela', 'um cantor', 'uma fruta', 'uma fantasia', 'um corte de cabelo', 'um brinquedo', 'uma matéria da escola',
-  'um jeito de dormir', 'uma cantada', 'um sabor de pizza', 'um eletrodoméstico', 'um desenho animado', 'um vilão', 'uma marca',
-  'um programa de domingo', 'uma roupa', 'um emoji', 'um barulho', 'um superpoder', 'uma mania', 'um salgadinho', 'um time',
-  'uma rede social', 'um meio de transporte', 'uma pessoa desta mesa', 'um encontro', 'uma notícia', 'um feriado'];
-const FAMOUS = ['Papai Noel', 'Chaves', 'Pelé', 'Xuxa', 'Homem-Aranha', 'Mônica', 'Shrek', 'Batman', 'Cleópatra', 'Pikachu', 'Barbie',
-  'Drácula', 'Einstein', 'Scooby-Doo', 'Bob Esponja', 'Chapeuzinho Vermelho', 'Harry Potter', 'Mickey', 'Saci-Pererê', 'Tarzan',
-  'Cinderela', 'Sherlock Holmes', 'Mario', 'Elsa'];
-const LIKELY = ['dormir no meio do filme', 'chegar atrasado no próprio casamento', 'esquecer onde estacionou o carro', 'ficar famoso por acidente',
-  'sobreviver a um apocalipse zumbi', 'chorar com comercial de TV', 'rir na hora errada', 'comprar algo inútil de madrugada',
-  'mandar mensagem para a pessoa errada', 'virar meme', 'comer o último pedaço sem avisar', 'se perder usando o GPS',
-  'conversar com o cachorro como se fosse gente', 'ganhar na loteria e perder o bilhete', 'cantar alto no chuveiro',
-  'adotar dez gatos', 'fazer amizade na fila do mercado', 'desistir da academia em uma semana', 'contar o final da série',
-  'quebrar o celular hoje', 'inventar uma palavra e defender que existe', 'morar em outro país', 'escrever um livro',
-  'aceitar um desafio bobo por orgulho', 'responder só três dias depois', 'esquecer o nome de alguém na frente da pessoa',
-  'levar comida escondida para o cinema', 'pedir desconto em tudo', 'ter uma teoria da conspiração', 'dançar sem música',
-  'cair da cadeira rindo', 'guardar sacola dentro de sacola', 'ganhar um reality show', 'se emocionar no brinde',
-  'queimar o arroz', 'começar uma dieta na segunda', 'fazer uma tatuagem por impulso', 'perder a hora com três alarmes',
-  'virar chefe de todo mundo aqui', 'acreditar em qualquer pegadinha', 'falar com a TV durante o jogo', 'abrir o próprio restaurante'];
-
-const NEVER = ['dormi no meio de um filme no cinema', 'mandei mensagem para a pessoa errada', 'fingi que conhecia alguém que me cumprimentou',
-  'comi algo que caiu no chão', 'chorei vendo desenho animado', 'esqueci o aniversário de alguém da família', 'cantei em karaokê',
-  'quebrei algo e botei a culpa em outro', 'dei risada em hora séria', 'inventei desculpa para não sair de casa', 'perdi o celular com ele na mão',
-  'caí na frente de muita gente', 'usei roupa do avesso sem perceber', 'fiquei preso no elevador', 'repassei um presente que ganhei',
-  'comi sobremesa antes do jantar escondido', 'pintei o cabelo e me arrependi', 'fui ao mercado só pela amostra grátis', 'entrei no carro errado',
-  'respondi “igualmente” na hora errada', 'dormi de roupa e sapato', 'viajei sem planejar nada', 'falei mal de alguém que estava ouvindo',
-  'ri tanto que saiu água pelo nariz', 'fingi estar no telefone para evitar alguém', 'fiquei acordado mais de 24 horas', 'apareci na TV',
-  'ganhei um sorteio', 'li o final do livro antes', 'stalkeei alguém e curti sem querer'];
-const EITHER = [['Praia', 'Montanha'], ['Doce', 'Salgado'], ['Acordar cedo', 'Dormir tarde'], ['Calor de 40 graus', 'Frio de zero'],
-  ['Voar', 'Ficar invisível'], ['Só pizza para sempre', 'Só churrasco para sempre'], ['Viver sem música', 'Viver sem filmes'], ['Cachorro', 'Gato'],
-  ['Ir ao passado', 'Ir ao futuro'], ['Falar todas as línguas', 'Falar com animais'], ['Nunca mais usar garfo', 'Nunca mais usar colher'],
-  ['Café', 'Chocolate quente'], ['Ligar', 'Mandar áudio'], ['Casa no mato', 'Apartamento no centro'], ['Uva-passa em tudo', 'Coentro em tudo'],
-  ['Ser famoso', 'Ser rico em segredo'], ['Banho gelado', 'Banho pelando'], ['Cinema', 'Sofá'], ['Soltar pum alto', 'Tropeçar em público'],
-  ['Rir de nervoso', 'Chorar de rir'], ['Perder o celular', 'Perder a carteira'], ['Um mês sem internet', 'Um mês sem doce'],
-  ['Ler mentes', 'Parar o tempo'], ['Festa cheia', 'Jantar com poucos'], ['Lavar a louça', 'Cozinhar'], ['Natal', 'Ano-Novo'],
-  ['Dançar mal', 'Cantar mal'], ['Janela', 'Corredor'], ['Meia com chinelo', 'Terno na praia'], ['Rever o favorito', 'Ver um novo']];
-
 /* ---------- utilidades ---------- */
 const id = (n = 8) => crypto.randomBytes(n).toString('hex');
 const rnd = (n) => crypto.randomInt(n);
 const pick = (a) => a[rnd(a.length)];
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const clean = (s, max) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, max).join('').trim();
-const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const norm = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\p{Extended_Pictographic}]/gu, '');
 const same = (a, b) => (norm(a) || a) === (norm(b) || b);
 const clamp = (v, lo, hi, d) => { v = Math.round(Number(v)); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 
@@ -142,18 +100,22 @@ function newPlayer(r, name, g, skin) {
 const rotate = (a, k) => [...a.slice(k), ...a.slice(0, k)];
 // r.players está na ordem da mesa, em sentido horário
 const tableOrder = (r, ids) => r.cfg.dir === -1 ? [...ids].reverse() : ids;
-const bankLeft = (bank, used) => { const l = bank.filter((w) => !used.some((u) => same(u, w))); return l.length ? l : bank; };
+// Sorteia um tema dos pacotes da sala, com a mesma chance para cada pacote. "used" só repete quando tudo acabou; "never" não sai.
+function fromPacks(r, used, never = []) {
+  const free = (no) => valid(r.cfg.packs).map((k) => PACKS[k][r.kind].filter((w) => !no.some((u) => same(u, w)))).filter((l) => l.length);
+  return pick(pick([[...used, ...never], never, []].map(free).find((l) => l.length)));
+}
 const FEW = 'Precisa de pelo menos 3 pessoas conectadas.';
 
 // jogos em que a mesa escreve os temas antes; tam = tamanho máximo, tira = começo que a pessoa repete sem querer
 const WRITE = {
-  impostor: { max: 28, bank: () => BANK, always: true },
-  quemsou: { max: 28, bank: () => FAMOUS, always: true },
-  provavel: { max: 70, bank: () => LIKELY, trim: /^(quem )?(é |e )?(o |a )?(mais provável|mais provavel)( de| que)? /i, low: true },
-  nunca: { max: 70, bank: () => NEVER, trim: /^(eu )?(nunca|já|ja) /i, low: true },
-  isso: { max: 60, bank: () => EITHER.map((o) => o.join(' ou ')), pair: true },
+  impostor: { max: 28 },
+  quemsou: { max: 28 },
+  provavel: { max: 70, trim: /^(quem )?(é |e )?(o |a )?(mais provável|mais provavel)( de| que)? /i, low: true },
+  nunca: { max: 70, trim: /^(eu )?(nunca|já|ja) /i, low: true },
+  isso: { max: 60, pair: true },
 };
-const writes = (r) => WRITE[r.kind] && (WRITE[r.kind].always || r.cfg.write);
+const writes = (r) => WRITE[r.kind] && r.cfg.write;
 function tidy(kind, raw) {
   const W = WRITE[kind];
   let t = clean(raw, W.max + 24);
@@ -180,11 +142,11 @@ function startGame(r) { // junta o que todos escreveram; quem escreveu igual vir
   return startRound(r);
 }
 
-// Tira um tema do sorteio. Quem está em "avoid" nunca recebe algo que escreveu: se só sobrar tema dessas pessoas, entra um do jogo.
+// Tira um tema do sorteio. Quem está em "avoid" nunca recebe algo que escreveu: se só sobrar tema dessas pessoas, entra um dos pacotes.
 function draw(r, avoid = []) {
   const i = r.pool.findIndex((x) => !x.by.some((b) => avoid.includes(b)));
-  const theirs = r.pool.filter((x) => x.by.some((b) => avoid.includes(b))).map((x) => x.w);
-  const got = i >= 0 ? r.pool.splice(i, 1)[0] : { w: pick(bankLeft(WRITE[r.kind].bank(), [...r.used, ...theirs])), by: [] };
+  const theirs = avoid.flatMap((b) => get(r, b)?.words || []);
+  const got = i >= 0 ? r.pool.splice(i, 1)[0] : { w: fromPacks(r, r.used, theirs), by: [] };
   r.used.push(got.w);
   return got;
 }
@@ -229,7 +191,7 @@ const START = {
       if (Object.keys(got).length > Object.keys(names).length) names = got;
       if (Object.keys(names).length === ids.length) break;
     }
-    for (const p of list) if (!names[p.id]) names[p.id] = pick(bankLeft(FAMOUS, [...Object.values(names), ...(p.words || [])]));
+    for (const p of list) if (!names[p.id]) names[p.id] = fromPacks(r, Object.values(names), p.words || []);
     r.r = { ids, names, found: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0 };
     r.phase = 'play';
   },
@@ -247,11 +209,12 @@ const START = {
   },
 };
 
-function newCat(r) { const c = pick(bankLeft(CATS, r.used)); r.used.push(c); if (r.used.length > CATS.length - 5) r.used = [c]; r.r.cat = c; }
+function newCat(r) { const c = fromPacks(r, r.used, [r.r.cat]); if (r.used.includes(c)) r.used = []; r.used.push(c); r.r.cat = c; }
 function toTalk(r) { r.phase = 'talk'; r.r.turn = 0; }
 function toVote(r) { r.phase = 'vote'; r.r.votes = {}; }
-function pay(r) { for (const pid in r.r.delta) { const p = get(r, pid); if (p) p.score += r.r.delta[pid]; } }
+function pay(r) { for (const pid in r.r.delta) { const p = get(r, pid); if (p) p.score += r.r.delta[pid]; } charge(r); }
 function toFinal(r) {
+  if (r.phase === 'play') charge(r);
   r.phase = 'final';
   const top = Math.max(...r.players.map((p) => p.score));
   if (top > 0) for (const p of r.players) if (p.score === top) p.wins = (p.wins || 0) + 1;
@@ -321,6 +284,8 @@ function removePlayer(r, pid) {
   socks.delete(pid);
   if (ws) { ws.player = ws.room = null; }
   r.players = r.players.filter((q) => q !== p);
+  // se a pessoa voltar, terá outro id: os temas dela não podem mais ser sorteados
+  if (r.kind === 'impostor' || r.kind === 'quemsou') r.pool = r.pool.filter((w) => !w.by.includes(pid) || !r.used.push(w.w));
   if (!r.players.length) { rooms.delete(r.code); return; }
   if (r.owner === pid) r.owner = (r.players.find(online) || r.players[0]).id;
   const x = r.r;
@@ -342,7 +307,11 @@ function removePlayer(r, pid) {
     return;
   }
   if (x.order && at >= 0) {
-    if (r.phase === 'ask') x.turn -= 0; // as perguntas são contadas, não as voltas
+    if (r.phase === 'ask') { // as perguntas são contadas, não as voltas: gira a ordem para manter quem estava perguntando
+      const n = x.order.length, cur = order[at === pos ? (pos + 1) % order.length : pos];
+      if (at === pos) x.cat = '';
+      x.order = rotate(x.order, (((x.order.indexOf(cur) - x.turn) % n) + n) % n);
+    }
     else x.turn = lap * x.order.length + pos - (at < pos ? 1 : 0);
   }
   if (r.phase === 'talk' && x.turn >= x.order.length * r.cfg.laps) toVote(r);
@@ -366,6 +335,88 @@ function auto(r) {
   else if (r.phase === 'choose' && x.ids.every((i) => x.votes[i])) closeChoose(r);
 }
 
+/* ---------- prendas ---------- */
+// Modo à parte, igual para todos os jogos: no máximo uma pessoa paga por rodada, e a bebida é sempre pouca.
+const MUCH = ['1 gole', '2 goles', 'meio copo pequeno'];
+const MAX_PRENDAS = 20;
+const DARES = ['Beba {quanto} de {bebida}', 'Escolha alguém para brindar com você', 'Faça um brinde em voz alta e beba {quanto} de {bebida}',
+  'Imite alguém da mesa até descobrirem quem é', 'Conte uma história engraçada de Natal', 'Cante o refrão de uma música que todos conhecem',
+  'Elogie quem está à sua direita', 'Busque algo na cozinha para alguém da mesa', 'Dance 10 segundos sem música',
+  'Fale com voz de Papai Noel até a próxima rodada', 'Faça uma mímica para a mesa adivinhar', 'Conte sua melhor lembrança deste ano'];
+// na dúvida conta como bebida: é o que protege quem marcou "Não vou beber"
+const DRINKY = /\{(bebida|quanto)\}|\b(beb(a|am|e|em|er|ida|idas|endo|erique|ericar|erricar)|brind\w*|gol(e|es|inho|inhos)|dose|doses|shots?|drinks?|drinques?|cerveja\w*|chopp?|vinhos?|espumantes?|champanhe|sidra|caipir\w*|cachaca|pinga|vodka|gin|rum|tequila|licor|whisky|uisque|alcool\w*)\b|\bvir\w+ (o|um|seu) copo|\btom(a|e|ar) (um|uma|o|a|mais|meio|todo)\b/;
+const plain = (s) => s.toLowerCase().replace(/bebês?/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const isDrink = (r, d) => !!d.drink || DRINKY.test(plain(d.text)) || (norm(r.prendas.drink).length > 2 && norm(d.text).includes(norm(r.prendas.drink)));
+function prendas(r) { // sala antiga ainda não tem: nasce desligado
+  return r.prendas ||= { on: false, drink: 'Cerveja', much: MUCH[0], list: DARES.map((text, i) => ({ id: 'p' + i, text, on: true, drink: i < 3 })) };
+}
+function dare(r, pid, not) { // sorteia uma prenda para a pessoa; quem não bebe só recebe as outras
+  const c = prendas(r), dry = get(r, pid)?.dry, ok = (d) => d.on && d.text !== not && !(dry && isDrink(r, d));
+  let pool = c.list.filter(ok);
+  if (!pool.length) pool = DARES.slice(3).map((text) => ({ id: text, text, on: true })).filter(ok);
+  let left = pool.filter((d) => !(r.dared || []).includes(d.id));
+  if (!left.length) { r.dared = []; left = pool; }
+  const d = pick(left);
+  r.dared = [...(r.dared || []), d.id];
+  const low = c.drink[0].toLowerCase() + c.drink.slice(1);
+  return { raw: d.text, drink: isDrink(r, d), text: d.text.replace(/\{(quanto|bebida)\}/g, (_, k) => k === 'quanto' ? c.much : low) };
+}
+const PAYS = { // quem pode pagar em cada jogo; havendo mais de um, sorteia
+  impostor: (x) => x.caught.length ? x.caught : x.ids.filter((i) => !x.imps.includes(i) && x.votes[i] && !x.imps.includes(x.votes[i])),
+  nota(x) {
+    const off = (i) => x.rates[i] ? Math.abs(x.rates[i] - x.note) : 0, far = Math.max(0, ...x.order.map(off));
+    return far ? x.order.filter((i) => off(i) === far) : []; // todos na mosca: ninguém paga
+  },
+  provavel: (x) => x.top,
+  nunca: (x) => x.ids.filter((i) => x.votes[i] === 'a'),
+  isso(x) {
+    const a = x.ids.filter((i) => x.votes[i] === 'a'), b = x.ids.filter((i) => x.votes[i] === 'b');
+    const few = a.length < b.length ? a : b;
+    return a.length === b.length || !few.length ? x.ids : few;
+  },
+  quemsou: (x) => { const l = unfound(x); return l.length ? l : x.found.slice(-1); },
+};
+function charge(r) {
+  if (!prendas(r).on) return;
+  let who = PAYS[r.kind](r.r).filter((i) => get(r, i));
+  if (who.length > 1) who = who.filter((i) => i !== r.paid); // não repete a pessoa se houver outra
+  if (!who.length) return;
+  r.paid = pick(who);
+  r.r.prenda = { k: id(4), id: r.paid, swapped: false, done: false, ...dare(r, r.paid) };
+}
+function viewPrendas(r, me) {
+  const c = prendas(r), x = r.r?.prenda;
+  const v = { prendas: { ...c, list: c.list.map((d) => ({ ...d, drink: isDrink(r, d) })) }, dry: !!me.dry }; // só a própria pessoa sabe do seu "não vou beber"
+  if (c.on && x && get(r, x.id) && (RESULTS.includes(r.phase) || (r.phase === 'final' && r.kind === 'quemsou'))) v.prenda = { k: x.k, id: x.id, text: x.text, swapped: x.swapped, done: x.done };
+  return v;
+}
+function editPrendas(r, m) {
+  const c = prendas(r);
+  if (typeof m.on === 'boolean') c.on = m.on;
+  if (MUCH.includes(m.much)) c.much = m.much;
+  if (typeof m.drink === 'string') { const d = clean(m.drink, 24); if (!d) return 'Escreva qual é a bebida.'; c.drink = d; }
+  if (typeof m.del === 'string') c.list = c.list.filter((d) => d.id !== m.del);
+  const it = m.item;
+  if (!it || typeof it !== 'object') return;
+  const old = c.list.find((d) => d.id === it.id);
+  if (it.id && !old) return;
+  if (!old && c.list.length >= MAX_PRENDAS) return `Cabem até ${MAX_PRENDAS} prendas. Apague uma antes.`;
+  const d = old || { id: id(4), text: '', on: true, drink: false };
+  if (!old || typeof it.text === 'string') {
+    const text = clean(typeof it.text === 'string' ? it.text : '', 60);
+    if (!text) return 'Escreva a prenda.';
+    if (c.list.some((o) => o !== d && same(o.text, text))) return 'Essa prenda já está na lista.';
+    d.text = text;
+  }
+  if (typeof it.on === 'boolean') d.on = it.on;
+  if (typeof it.drink === 'boolean') d.drink = it.drink;
+  if (!old) c.list.push(d);
+}
+const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prenda que está na tela
+  const x = viewPrendas(r, p).prenda;
+  return x && x.k === m.k && !x.done && (x.id === p.id || hostId(r) === p.id) ? r.r.prenda : null;
+};
+
 /* ---------- o que cada celular enxerga ---------- */
 function view(r, me) {
   const x = r.r, ph = r.phase;
@@ -375,14 +426,15 @@ function view(r, me) {
       : ph === 'vote' || ph === 'likely' || ph === 'choose' ? !!x.votes[p.id]
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
-    t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: r.cfg, game: r.game, notice: r.notice || null, url: publicUrl,
+    t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: { ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
     me: me.id, host: hostId(r),
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
+  Object.assign(v, viewPrendas(r, me));
+  if (ph === 'lobby') v.packs = NAMES;
   if (ph === 'writing') {
     v.words = me.words;
-    const bank = WRITE[r.kind].bank(); // ideias diferentes para cada pessoa
-    v.ideas = rotate(bank, (me.av * 7 + r.game * 3) % bank.length).slice(0, 16);
+    v.ideas = mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 16); // ideias diferentes para cada pessoa
   }
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
   if (!inGame) return v;
@@ -392,7 +444,9 @@ function view(r, me) {
     v.word = v.role === 'palavra' ? x.word : null;
     v.nImps = x.imps.length; v.order = x.order; v.turn = x.turn;
     if (ph === 'vote') v.myVote = x.votes[me.id] || null;
-    if (ph === 'guess') { v.caught = x.caught; v.guesses = x.guesses; }
+    if (ph === 'guess') { v.caught = x.caught;
+      const wait = x.caught.includes(me.id) && !x.guesses[me.id]; // quem ainda vai chutar não vê o chute dos outros
+      v.guesses = wait ? {} : x.guesses; }
     if (ph === 'result') Object.assign(v, { word: x.word, by: x.by, imps: x.imps, caught: x.caught, guesses: x.guesses, votes: x.votes, delta: x.delta });
   } else if (r.kind === 'nota') {
     Object.assign(v, { giver: x.giver, order: x.order, turn: x.turn, cat: x.order[x.turn % x.order.length] === me.id ? x.cat : '' }); // a dica só aparece para quem pediu
@@ -458,6 +512,7 @@ function attach(ws, r, p) {
   ws.player = p; ws.room = r;
   socks.set(p.id, ws);
   p.away = 0;
+  if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
   send(ws, { t: 'hello', code: r.code, token: p.token });
   push(r);
 }
@@ -481,6 +536,7 @@ function setCfg(r, c = {}) {
     asks: clamp(c.asks, 1, 8, r.cfg.asks),
     write: typeof c.write === 'boolean' ? c.write : r.cfg.write,
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
+    packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
   };
 }
@@ -492,7 +548,7 @@ const entry = {
     if (rooms.size >= 300) return 'Muitas salas abertas agora. Tente daqui a pouco.';
     const r = {
       code: newCode(), kind: 'impostor', phase: 'lobby', round: 0, game: 1, rev: 0, players: [], pool: [], used: [], r: null, touched: Date.now(),
-      cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, write: true, dir: 1 },
+      cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, write: true, packs: ['geral'], dir: 1 },
     };
     const p = newPlayer(r, name, m.g, m.skin);
     r.owner = p.id;
@@ -525,7 +581,7 @@ const entry = {
     const mine = (r) => r && r.players.find((q) => q.token === m.token);
     let r = rooms.get(code);
     if (!r || (r.fresh && m.rev > r.rev)) {
-      if (!m.blob) return void send(ws, { t: 'need' });
+      if (!m.blob) { ws.wait = true; return void send(ws, { t: 'need' }); }
       const b = openBackup(m.blob);
       if (b && b.code === code && mine(b) && (!r || b.rev > r.rev)) { restore(b); r = b; }
     }
@@ -620,10 +676,21 @@ const acts = {
   look(r, p, m) {
     if (typeof m.skin === 'string') p.skin = skinId(m.skin); else if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
   },
+  dry(r, p, m) { // "não vou beber": vale na hora, até para a prenda que já saiu
+    p.dry = m.v === true;
+    const x = r.r?.prenda;
+    if (p.dry && x && x.id === p.id && x.drink && !x.done) Object.assign(x, dare(r, p.id, x.raw), { k: id(4) });
+  },
+  prendaSwap(r, p, m) {
+    const x = myPrenda(r, p, m);
+    if (x && !x.swapped) Object.assign(x, dare(r, x.id, x.raw), { swapped: true });
+  },
+  prendaDone(r, p, m) { const x = myPrenda(r, p, m); if (x) x.done = true; },
   leave(r, p) { const ws = socks.get(p.id); removePlayer(r, p.id); send(ws, { t: 'gone', left: true }); },
 };
 
 const hostActs = {
+  prendas(r, p, m) { return editPrendas(r, m); },
   cfg(r, p, m) { if (r.phase === 'lobby') setCfg(r, m.cfg); },
   kind(r, p, m) { if (r.phase === 'lobby' && Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind; },
   seats(r, p, m) { // nova ordem da mesa, em sentido horário
@@ -659,7 +726,7 @@ const hostActs = {
     return startRound(r);
   },
   finish(r) { if (RESULTS.includes(r.phase)) toFinal(r); },
-  again(r) { if (r.phase === 'final') { const e = begin(r); if (e) return e; r.game++; } },
+  again(r) { if (r.phase === 'final') { if (r.players.length < 3) return FEW; const e = begin(r); if (e) return e; r.game++; } },
   lobby(r, p, m) { // troca de jogo sem ninguém sair da sala
     if (r.phase !== 'lobby') toLobby(r);
     if (Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind;
@@ -686,7 +753,7 @@ function handle(ws, m) {
     return;
   }
   const { room: r, player: p } = ws;
-  if (!r || !p) return send(ws, { t: 'gone' });
+  if (!r || !p) return ws.wait ? undefined : send(ws, { t: 'gone' });
   if (m.t === 'toss') { // bolinha de papel: diversão para quem espera
     const now = Date.now();
     if (now - (ws.toss || 0) < 350 || m.target === p.id || !get(r, m.target)) return;

@@ -1,8 +1,10 @@
-# Impostor na Ceia
+# Mesa Cheia
 
-Jogo do impostor para celular, em salas de 3 a 20 pessoas.
+Jogos para jogar em volta da mesa, cada um no seu celular, em salas de 3 a 20 pessoas: Impostor, Nota Secreta, Quem Sou Eu?, Mais Provável, Eu Nunca e Isso ou Aquilo.
+
+Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma entrada em `GAMES` e as telas em `public/app.js`.
 
 - Rodar no computador: `npm install` e `npm start`, depois abrir http://localhost:3000
 - Publicar: no Render, New > Blueprint, escolher este repositório (usa o `render.yaml`)
 
-O servidor (`server.js`) guarda os segredos; cada celular recebe só a própria visão. As telas ficam em `public/`.
+O servidor (`server.js`) guarda os segredos; cada celular recebe só a própria visão, mais uma cópia cifrada da sala que serve para recuperar a partida se o servidor reiniciar. As telas ficam em `public/`.

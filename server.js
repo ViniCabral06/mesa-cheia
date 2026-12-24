@@ -1,10 +1,11 @@
-// Impostor na Ceia: servidor de salas.
+// Mesa Cheia: servidor de salas.
 // Tudo que é segredo (palavra, impostor, votos) fica aqui; cada celular recebe só a própria visão.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 
@@ -16,12 +17,48 @@ const ROOM_TTL = 18 * 3600e3;
 const MAX_PLAYERS = 20;
 let publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '';
 
-const BANK = ['Panetone', 'Rabanada', 'Peru de Natal', 'Farofa', 'Uva-passa', 'Amigo secreto', 'Papai Noel', 'Rena',
-  'Pisca-pisca', 'Presépio', 'Trenó', 'Chaminé', 'Boneco de neve', 'Missa do Galo', 'Pavê', 'Tender', 'Salpicão',
-  'Meia na lareira', 'Árvore de Natal', 'Papel de presente', 'Sidra', 'Roupa nova', 'Fogos de artifício', 'Chinelo',
-  'Ventilador', 'Karaokê', 'Dominó', 'Churrasqueira', 'Rede', 'Piscina', 'Controle remoto', 'Fila do banheiro',
-  'Soneca no sofá', 'Vídeo no grupo da família', 'Foto em família', 'Sobremesa', 'Guardanapo', 'Cachorro-quente',
-  'Praia', 'Bicicleta', 'Elevador', 'Dentista', 'Aeroporto', 'Guarda-chuva', 'Pipoca', 'Travesseiro'];
+const BANK = ['Panetone', 'Farofa', 'Uva-passa', 'Amigo secreto', 'Pisca-pisca', 'Boneco de neve', 'Pavê', 'Fogos de artifício',
+  'Chinelo', 'Ventilador', 'Karaokê', 'Dominó', 'Churrasqueira', 'Rede', 'Piscina', 'Controle remoto', 'Fila do banheiro',
+  'Soneca no sofá', 'Grupo da família', 'Sobremesa', 'Guardanapo', 'Cachorro-quente', 'Praia', 'Bicicleta', 'Elevador',
+  'Dentista', 'Aeroporto', 'Guarda-chuva', 'Pipoca', 'Travesseiro', 'Padaria', 'Violão', 'Semáforo', 'Formiga', 'Castelo',
+  'Mochila', 'Academia', 'Micro-ondas', 'Papagaio', 'Escada', 'Casamento', 'Sorvete', 'Carnaval', 'Biblioteca', 'Lua', 'Pastel'];
+const CATS = ['um carro', 'um filme', 'uma comida', 'um famoso', 'uma cidade', 'uma música', 'uma bebida', 'uma série', 'um animal',
+  'uma profissão', 'um presente', 'uma sobremesa', 'um esporte', 'um lugar para viajar', 'um cheiro', 'uma desculpa', 'um apelido',
+  'um aplicativo', 'uma novela', 'um cantor', 'uma fruta', 'uma fantasia', 'um corte de cabelo', 'um brinquedo', 'uma matéria da escola',
+  'um jeito de dormir', 'uma cantada', 'um sabor de pizza', 'um eletrodoméstico', 'um desenho animado', 'um vilão', 'uma marca',
+  'um programa de domingo', 'uma roupa', 'um emoji', 'um barulho', 'um superpoder', 'uma mania', 'um salgadinho', 'um time',
+  'uma rede social', 'um meio de transporte', 'uma pessoa desta mesa', 'um encontro', 'uma notícia', 'um feriado'];
+const FAMOUS = ['Papai Noel', 'Chaves', 'Pelé', 'Xuxa', 'Homem-Aranha', 'Mônica', 'Shrek', 'Batman', 'Cleópatra', 'Pikachu', 'Barbie',
+  'Drácula', 'Einstein', 'Scooby-Doo', 'Bob Esponja', 'Chapeuzinho Vermelho', 'Harry Potter', 'Mickey', 'Saci-Pererê', 'Tarzan',
+  'Cinderela', 'Sherlock Holmes', 'Mario', 'Elsa'];
+const LIKELY = ['dormir no meio do filme', 'chegar atrasado no próprio casamento', 'esquecer onde estacionou o carro', 'ficar famoso por acidente',
+  'sobreviver a um apocalipse zumbi', 'chorar com comercial de TV', 'rir na hora errada', 'comprar algo inútil de madrugada',
+  'mandar mensagem para a pessoa errada', 'virar meme', 'comer o último pedaço sem avisar', 'se perder usando o GPS',
+  'conversar com o cachorro como se fosse gente', 'ganhar na loteria e perder o bilhete', 'cantar alto no chuveiro',
+  'adotar dez gatos', 'fazer amizade na fila do mercado', 'desistir da academia em uma semana', 'contar o final da série',
+  'quebrar o celular hoje', 'inventar uma palavra e defender que existe', 'morar em outro país', 'escrever um livro',
+  'aceitar um desafio bobo por orgulho', 'responder só três dias depois', 'esquecer o nome de alguém na frente da pessoa',
+  'levar comida escondida para o cinema', 'pedir desconto em tudo', 'ter uma teoria da conspiração', 'dançar sem música',
+  'cair da cadeira rindo', 'guardar sacola dentro de sacola', 'ganhar um reality show', 'se emocionar no brinde',
+  'queimar o arroz', 'começar uma dieta na segunda', 'fazer uma tatuagem por impulso', 'perder a hora com três alarmes',
+  'virar chefe de todo mundo aqui', 'acreditar em qualquer pegadinha', 'falar com a TV durante o jogo', 'abrir o próprio restaurante'];
+
+const NEVER = ['dormi no meio de um filme no cinema', 'mandei mensagem para a pessoa errada', 'fingi que conhecia alguém que me cumprimentou',
+  'comi algo que caiu no chão', 'chorei vendo desenho animado', 'esqueci o aniversário de alguém da família', 'cantei em karaokê',
+  'quebrei algo e botei a culpa em outro', 'dei risada em hora séria', 'inventei desculpa para não sair de casa', 'perdi o celular com ele na mão',
+  'caí na frente de muita gente', 'usei roupa do avesso sem perceber', 'fiquei preso no elevador', 'repassei um presente que ganhei',
+  'comi sobremesa antes do jantar escondido', 'pintei o cabelo e me arrependi', 'fui ao mercado só pela amostra grátis', 'entrei no carro errado',
+  'respondi “igualmente” na hora errada', 'dormi de roupa e sapato', 'viajei sem planejar nada', 'falei mal de alguém que estava ouvindo',
+  'ri tanto que saiu água pelo nariz', 'fingi estar no telefone para evitar alguém', 'fiquei acordado mais de 24 horas', 'apareci na TV',
+  'ganhei um sorteio', 'li o final do livro antes', 'stalkeei alguém e curti sem querer'];
+const EITHER = [['Praia', 'Montanha'], ['Doce', 'Salgado'], ['Acordar cedo', 'Dormir tarde'], ['Calor de 40 graus', 'Frio de zero'],
+  ['Voar', 'Ficar invisível'], ['Só pizza para sempre', 'Só churrasco para sempre'], ['Viver sem música', 'Viver sem filmes'], ['Cachorro', 'Gato'],
+  ['Ir ao passado', 'Ir ao futuro'], ['Falar todas as línguas', 'Falar com animais'], ['Nunca mais usar garfo', 'Nunca mais usar colher'],
+  ['Café', 'Chocolate quente'], ['Ligar', 'Mandar áudio'], ['Casa no mato', 'Apartamento no centro'], ['Uva-passa em tudo', 'Coentro em tudo'],
+  ['Ser famoso', 'Ser rico em segredo'], ['Banho gelado', 'Banho pelando'], ['Cinema', 'Sofá'], ['Soltar pum alto', 'Tropeçar em público'],
+  ['Rir de nervoso', 'Chorar de rir'], ['Perder o celular', 'Perder a carteira'], ['Um mês sem internet', 'Um mês sem doce'],
+  ['Ler mentes', 'Parar o tempo'], ['Festa cheia', 'Jantar com poucos'], ['Lavar a louça', 'Cozinhar'], ['Natal', 'Ano-Novo'],
+  ['Dançar mal', 'Cantar mal'], ['Janela', 'Corredor'], ['Meia com chinelo', 'Terno na praia'], ['Rever o favorito', 'Ver um novo']];
 
 /* ---------- utilidades ---------- */
 const id = (n = 8) => crypto.randomBytes(n).toString('hex');
@@ -45,6 +82,15 @@ function load() {
       rooms.set(r.code, r);
     }
   } catch { /* primeira vez */ }
+}
+// chave das cópias que ficam nos celulares: no Render vem do ambiente, aqui fica num arquivo
+const KEY = crypto.createHash('sha256').update(process.env.ROOM_KEY || localKey()).digest();
+function localKey() {
+  const f = path.join(path.dirname(DATA), 'chave');
+  try { return fs.readFileSync(f); } catch { /* primeira vez */ }
+  const k = crypto.randomBytes(32).toString('hex');
+  try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, k); } catch { /* disco só de leitura */ }
+  return k;
 }
 let saveT;
 function save() {
@@ -79,21 +125,33 @@ function hostId(r) {
   return next ? next.id : r.owner;
 }
 
-function newPlayer(r, name) {
+const LOOKS = 48;
+function freeLook(r, from) {
   const used = new Set(r.players.map((p) => p.av));
-  const free = Array.from({ length: 24 }, (_, i) => i).filter((i) => !used.has(i));
-  const p = { id: id(5), token: id(16), name, av: pick(free), score: 0, words: null, away: 0 };
+  for (let i = 0; i < LOOKS; i++) { const a = (from + i) % LOOKS; if (!used.has(a)) return a; }
+  return from % LOOKS;
+}
+function newPlayer(r, name, g) {
+  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), score: 0, wins: 0, words: null, away: 0 };
   r.players.push(p);
   return p;
 }
 
 /* ---------- partida ---------- */
-function startWriting(r) {
-  r.phase = 'writing'; r.round = 0; r.pool = []; r.used = []; r.r = null;
-  for (const p of r.players) { p.score = 0; p.words = null; }
+const rotate = (a, k) => [...a.slice(k), ...a.slice(0, k)];
+// r.players está na ordem da mesa, em sentido horário
+const tableOrder = (r, ids) => r.cfg.dir === -1 ? [...ids].reverse() : ids;
+const bankLeft = (bank, used) => { const l = bank.filter((w) => !used.some((u) => same(u, w))); return l.length ? l : bank; };
+const FEW = 'Precisa de pelo menos 3 pessoas conectadas.';
+
+function begin(r) {
+  r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null;
+  for (const p of r.players) { p.score = 0; p.words = null; p.gave = 0; }
+  if (r.kind === 'impostor') { r.phase = 'writing'; return; }
+  return startRound(r);
 }
 
-function startGame(r) {
+function startGame(r) { // Impostor: junta as palavras de todos
   const seen = new Set();
   const pool = [];
   const add = (w, by) => { const k = norm(w) || w; if (!seen.has(k)) { seen.add(k); pool.push({ w, by }); } };
@@ -101,40 +159,85 @@ function startGame(r) {
   const lists = shuffle(r.players.filter((p) => p.words)).map((p) => shuffle(p.words).map((w) => [w, p.id]));
   for (let i = 0; lists.some((l) => l[i]); i++) for (const l of shuffle(lists)) if (l[i]) add(...l[i]);
   for (const w of shuffle(BANK)) { if (pool.length >= r.cfg.rounds) break; add(w, null); }
-  r.pool = pool;
-  r.round = 0;
-  startRound(r);
+  r.pool = pool; r.round = 0;
+  return startRound(r);
 }
 
 function startRound(r, redo) {
   const now = Date.now();
   const list = r.players.filter((p) => online(p) || now - p.away < AWAY_LIMIT);
-  if (list.length < 3) return 'Precisa de pelo menos 3 pessoas conectadas.';
+  if (list.length < 3) return FEW;
   if (!redo) r.round++;
-  const n = Math.min(r.cfg.impostors, maxImpostors(list.length));
-  const here = list.filter(online);
-  const imps = shuffle(here.length >= n ? here : list).slice(0, n).map((p) => p.id);
-  // uma rodada refeita gasta uma palavra a mais: completa com o banco se acabar
-  if (!r.pool.length) {
-    const left = BANK.filter((w) => !r.used.some((u) => same(u, w)));
-    r.pool.push({ w: pick(left.length ? left : BANK), by: null });
-  }
-  // prefere uma palavra que não foi o próprio impostor que escreveu
-  let i = r.pool.findIndex((x) => !imps.includes(x.by));
-  if (i < 0) i = 0;
-  const [word] = r.pool.splice(i, 1);
-  r.used.push(word.w);
-  const ids = list.map((p) => p.id);
-  const s = rnd(ids.length);
-  r.r = {
-    ids, imps, word: word.w, by: word.by && get(r, word.by) ? get(r, word.by).name : null,
-    seen: [], order: [...ids.slice(s), ...ids.slice(0, s)], turn: 0, votes: {}, guesses: {}, caught: [], delta: {},
-  };
-  r.phase = 'reveal';
+  START[r.kind](r, list, list.map((p) => p.id));
 }
 
+const START = {
+  impostor(r, list, ids) {
+    const n = Math.min(r.cfg.impostors, maxImpostors(list.length));
+    const here = list.filter(online);
+    const imps = shuffle(here.length >= n ? here : list).slice(0, n).map((p) => p.id);
+    // uma rodada refeita gasta uma palavra a mais: completa com o banco se acabar
+    if (!r.pool.length) r.pool.push({ w: pick(bankLeft(BANK, r.used)), by: null });
+    // prefere uma palavra que não foi o próprio impostor que escreveu
+    const i = Math.max(0, r.pool.findIndex((x) => !imps.includes(x.by)));
+    const [word] = r.pool.splice(i, 1);
+    r.used.push(word.w);
+    r.r = {
+      ids, imps, word: word.w, by: word.by && get(r, word.by) ? get(r, word.by).name : null,
+      seen: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0, votes: {}, guesses: {}, caught: [], delta: {},
+    };
+    r.phase = 'reveal';
+  },
+  nota(r, list, ids) {
+    // a nota vai passando pela mesa: quem recebeu menos vezes, a partir do último
+    const ring = tableOrder(r, ids);
+    const from = ring.includes(r.last) ? rotate(ring, ring.indexOf(r.last) + 1) : rotate(ring, rnd(ring.length));
+    const least = Math.min(...list.map((p) => p.gave || 0));
+    const giver = from.find((i) => (get(r, i).gave || 0) === least);
+    get(r, giver).gave = least + 1; r.last = giver;
+    r.r = { ids, giver, note: 1 + rnd(10), order: rotate(ring, ring.indexOf(giver) + 1).filter((i) => i !== giver), turn: 0, cat: '', rates: {}, delta: {} };
+    newCat(r);
+    r.phase = 'ask';
+  },
+  quemsou(r, list, ids) {
+    const ring = tableOrder(r, ids);
+    const to = {};
+    ring.forEach((i, k) => { to[i] = ring[(k + 1) % ring.length]; }); // cada um escreve para quem vem depois na mesa
+    r.r = { ids, to, names: {}, found: [], order: rotate(ring, rnd(ring.length)), turn: 0 };
+    r.phase = 'cast';
+  },
+  provavel(r, list, ids) {
+    const q = pick(bankLeft(LIKELY, r.used));
+    r.used.push(q);
+    r.r = { ids, q, votes: {}, delta: {} };
+    r.phase = 'likely';
+  },
+  nunca(r, list, ids) {
+    const q = pick(bankLeft(NEVER, r.used)); r.used.push(q);
+    r.r = { ids, q, opts: ['Eu já', 'Eu nunca'], votes: {}, delta: {} };
+    r.phase = 'choose';
+  },
+  isso(r, list, ids) {
+    const left = EITHER.filter((o) => !r.used.includes(o[0]));
+    const opts = pick(left.length ? left : EITHER); r.used.push(opts[0]);
+    r.r = { ids, q: '', opts, votes: {}, delta: {} };
+    r.phase = 'choose';
+  },
+};
+
+function newCat(r) { const c = pick(bankLeft(CATS, r.used)); r.used.push(c); if (r.used.length > CATS.length - 5) r.used = [c]; r.r.cat = c; }
 function toTalk(r) { r.phase = 'talk'; r.r.turn = 0; }
 function toVote(r) { r.phase = 'vote'; r.r.votes = {}; }
+function pay(r) { for (const pid in r.r.delta) { const p = get(r, pid); if (p) p.score += r.r.delta[pid]; } }
+function toFinal(r) {
+  r.phase = 'final';
+  const top = Math.max(...r.players.map((p) => p.score));
+  if (top > 0) for (const p of r.players) if (p.score === top) p.wins = (p.wins || 0) + 1;
+}
+function toLobby(r) {
+  r.phase = 'lobby'; r.r = null; r.round = 0; r.game++; r.pool = []; r.used = [];
+  for (const p of r.players) { p.score = 0; p.words = null; }
+}
 
 function closeVote(r) {
   const x = r.r;
@@ -144,22 +247,54 @@ function closeVote(r) {
   x.caught = x.imps.filter((i) => count[i] && x.ids.filter((o) => (count[o] || 0) >= count[i]).length <= x.imps.length);
   if (x.caught.length && r.cfg.guess) { r.phase = 'guess'; x.guesses = {}; } else finish(r);
 }
-
 function guessDone(r) {
   if (r.r.caught.every((i) => r.r.guesses[i] && r.r.guesses[i].ok !== null)) finish(r);
 }
-
 function finish(r) {
-  const x = r.r;
-  const d = {};
+  const x = r.r, d = {};
   const all = x.caught.length === x.imps.length;
   for (const pid of x.ids) {
     if (x.imps.includes(pid)) d[pid] = !x.caught.includes(pid) ? 3 : x.guesses[pid]?.ok ? 2 : 0;
     else d[pid] = (x.imps.includes(x.votes[pid]) ? 1 : 0) + (all ? 1 : 0);
   }
-  x.delta = d;
-  for (const pid in d) { const p = get(r, pid); if (p) p.score += d[pid]; }
-  r.phase = 'result';
+  x.delta = d; pay(r); r.phase = 'result';
+}
+
+function closeRate(r) { // Nota Secreta: na mosca 3, a um ponto 2, a dois pontos 1
+  const x = r.r, d = {};
+  let near = 0;
+  for (const i of x.order) {
+    const off = x.rates[i] ? Math.abs(x.rates[i] - x.note) : 9;
+    d[i] = Math.max(0, 3 - off);
+    if (off <= 1) near++;
+  }
+  d[x.giver] = Math.min(3, near); // quem deu boas pistas também ganha
+  x.delta = d; pay(r); r.phase = 'rated';
+}
+
+function toPlay(r) {
+  const x = r.r;
+  for (const i of x.ids) if (!x.names[i]) x.names[i] = pick(bankLeft(FAMOUS, Object.values(x.names)));
+  x.turn = 0; r.phase = 'play';
+}
+const unfound = (x) => x.order.filter((i) => !x.found.includes(i));
+function passTurn(x) {
+  for (let k = 0; k < x.order.length; k++) { x.turn++; if (!x.found.includes(x.order[x.turn % x.order.length])) return; }
+}
+
+function closeLikely(r) {
+  const x = r.r, count = {}, d = {};
+  for (const t of Object.values(x.votes)) count[t] = (count[t] || 0) + 1;
+  const max = Math.max(0, ...Object.values(count));
+  x.top = Object.keys(count).filter((i) => count[i] === max);
+  for (const i of x.ids) d[i] = max > 1 && x.top.includes(x.votes[i]) ? 1 : 0; // votou com a maioria
+  x.delta = d; pay(r); r.phase = 'tally';
+}
+
+function closeChoose(r) {
+  const x = r.r, all = Object.values(x.votes), a = all.filter((v) => v === 'a').length, b = all.length - a;
+  for (const i of x.ids) x.delta[i] = r.kind === 'nunca' ? (x.votes[i] === 'a' ? 1 : 0) : a !== b && x.votes[i] === (a > b ? 'a' : 'b') ? 1 : 0;
+  pay(r); r.phase = 'chosen';
 }
 
 function removePlayer(r, pid) {
@@ -173,69 +308,134 @@ function removePlayer(r, pid) {
   if (r.owner === pid) r.owner = (r.players.find(online) || r.players[0]).id;
   const x = r.r;
   if (!x) return auto(r);
-  if (!x.ids.includes(pid) || r.phase === 'result' || r.phase === 'final') return;
-  const cur = x.order[x.turn % x.order.length];
-  const lap = Math.floor(x.turn / x.order.length);
-  const pos = x.turn % x.order.length;
-  const at = x.order.indexOf(pid);
+  if (!x.ids.includes(pid) || RESULTS.includes(r.phase) || r.phase === 'final') return;
+  const order = x.order || x.ids;
+  const pos = (x.turn || 0) % order.length, lap = Math.floor((x.turn || 0) / order.length), at = order.indexOf(pid);
+  const drop = (o) => { if (!o) return; delete o[pid]; for (const k in o) if (o[k] === pid) delete o[k]; };
   x.ids = x.ids.filter((i) => i !== pid);
-  x.order = x.order.filter((i) => i !== pid);
-  x.seen = x.seen.filter((i) => i !== pid);
-  delete x.votes[pid];
-  for (const v in x.votes) if (x.votes[v] === pid) delete x.votes[v];
-  if (x.imps.includes(pid) || x.ids.length < 3) {
-    // sem impostor (ou sem gente) a rodada não faz sentido: refaz com outra palavra
-    r.notice = { id: id(4), text: 'Alguém saiu e a rodada recomeçou com outra palavra.' };
-    if (startRound(r, true)) { r.phase = 'lobby'; r.r = null; r.notice.text = 'Faltou gente para continuar. Chamem mais alguém.'; }
+  if (x.order) x.order = x.order.filter((i) => i !== pid);
+  if (x.seen) x.seen = x.seen.filter((i) => i !== pid);
+  if (x.found) x.found = x.found.filter((i) => i !== pid);
+  drop(x.votes);
+  if (x.rates) delete x.rates[pid];
+  if (x.ids.length < 3 || (x.imps && x.imps.includes(pid)) || x.giver === pid) {
+    // sem impostor, sem dono da nota ou sem gente a rodada não faz sentido: refaz
+    r.notice = { id: id(4), text: 'Alguém saiu e a rodada recomeçou.' };
+    if (startRound(r, true)) { toLobby(r); r.notice.text = 'Faltou gente para continuar. Chamem mais alguém.'; }
     return;
   }
-  if (r.phase === 'talk') {
-    x.turn = lap * x.order.length + pos - (cur !== pid && at < pos ? 1 : 0);
-    if (x.turn >= x.order.length * r.cfg.laps) toVote(r);
+  if (x.order && at >= 0) {
+    if (r.phase === 'ask') x.turn -= 0; // as perguntas são contadas, não as voltas
+    else x.turn = lap * x.order.length + pos - (at < pos ? 1 : 0);
+  }
+  if (r.phase === 'talk' && x.turn >= x.order.length * r.cfg.laps) toVote(r);
+  if (x.to) {
+    const writer = Object.keys(x.to).find((k) => x.to[k] === pid);
+    const next = x.to[pid];
+    delete x.to[pid]; delete x.names[pid];
+    if (writer) x.to[writer] = next;
+    if (r.phase === 'play') {
+      if (unfound(x).length <= 1) toFinal(r);
+      else if (x.found.includes(x.order[x.turn % x.order.length])) passTurn(x);
+    }
   }
   auto(r);
 }
 
-// Avança sozinho quando todos terminaram. Quem está com a tela apagada segura a fase; o anfitrião pode pular.
+const RESULTS = ['result', 'rated', 'tally', 'chosen'];
+// Avança sozinho quando todos terminaram. Quem está com a tela apagada segura a fase; quem comanda pode pular.
 function auto(r) {
   const x = r.r;
   if (r.phase === 'writing' && r.players.length >= 3 && r.players.every((p) => p.words)) startGame(r);
   else if (r.phase === 'reveal' && x.ids.every((i) => x.seen.includes(i))) toTalk(r);
   else if (r.phase === 'vote' && x.ids.every((i) => x.votes[i])) closeVote(r);
+  else if (r.phase === 'rate' && x.order.every((i) => x.rates[i])) closeRate(r);
+  else if (r.phase === 'cast' && x.ids.every((i) => x.names[i])) toPlay(r);
+  else if (r.phase === 'likely' && x.ids.every((i) => x.votes[i])) closeLikely(r);
+  else if (r.phase === 'choose' && x.ids.every((i) => x.votes[i])) closeChoose(r);
 }
 
 /* ---------- o que cada celular enxerga ---------- */
 function view(r, me) {
-  const x = r.r;
-  const host = hostId(r);
-  const inGame = x && ['reveal', 'talk', 'vote', 'guess', 'result'].includes(r.phase);
-  const done = (p) => r.phase === 'writing' ? !!p.words
-    : r.phase === 'reveal' ? x.seen.includes(p.id)
-      : r.phase === 'vote' ? !!x.votes[p.id] : false;
+  const x = r.r, ph = r.phase;
+  const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
+  const done = (p) => ph === 'writing' ? !!p.words
+    : ph === 'reveal' ? x.seen.includes(p.id)
+      : ph === 'vote' || ph === 'likely' || ph === 'choose' ? !!x.votes[p.id]
+        : ph === 'rate' ? !!x.rates[p.id]
+          : ph === 'cast' ? !!x.names[x.to[p.id]] : false;
   const v = {
-    t: 'state', code: r.code, phase: r.phase, round: r.round, cfg: r.cfg, game: r.game, notice: r.notice || null, url: publicUrl,
-    me: me.id, host,
-    players: r.players.map((p) => ({ id: p.id, name: p.name, av: p.av, score: p.score, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
+    t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: r.cfg, game: r.game, notice: r.notice || null, url: publicUrl,
+    me: me.id, host: hostId(r),
+    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
-  if (r.phase === 'writing') v.words = me.words;
-  if (inGame) {
-    const playing = x.ids.includes(me.id);
-    v.role = !playing ? 'fora' : x.imps.includes(me.id) ? 'impostor' : 'palavra';
+  if (ph === 'writing') v.words = me.words;
+  if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
+  if (!inGame) return v;
+  v.fora = !x.ids.includes(me.id);
+  if (r.kind === 'impostor') {
+    v.role = v.fora ? 'fora' : x.imps.includes(me.id) ? 'impostor' : 'palavra';
     v.word = v.role === 'palavra' ? x.word : null;
-    v.nImps = x.imps.length;
-    v.order = x.order; v.turn = x.turn;
-    if (r.phase === 'vote') v.myVote = x.votes[me.id] || null;
-    if (r.phase === 'guess') { v.caught = x.caught; v.guesses = x.guesses; }
-    if (r.phase === 'result') Object.assign(v, { word: x.word, by: x.by, imps: x.imps, caught: x.caught, guesses: x.guesses, votes: x.votes, delta: x.delta });
+    v.nImps = x.imps.length; v.order = x.order; v.turn = x.turn;
+    if (ph === 'vote') v.myVote = x.votes[me.id] || null;
+    if (ph === 'guess') { v.caught = x.caught; v.guesses = x.guesses; }
+    if (ph === 'result') Object.assign(v, { word: x.word, by: x.by, imps: x.imps, caught: x.caught, guesses: x.guesses, votes: x.votes, delta: x.delta });
+  } else if (r.kind === 'nota') {
+    Object.assign(v, { giver: x.giver, order: x.order, turn: x.turn, cat: x.cat });
+    v.note = me.id === x.giver || ph === 'rated' ? x.note : null;
+    v.myRate = x.rates[me.id] || null;
+    if (ph === 'rated') Object.assign(v, { rates: x.rates, delta: x.delta });
+  } else if (r.kind === 'quemsou') {
+    v.to = x.to[me.id] || null; v.order = x.order; v.turn = x.turn; v.found = x.found;
+    if (ph === 'cast') v.wrote = v.to && x.names[v.to] ? x.names[v.to] : null;
+    // cada um vê o papel de todos, menos o próprio
+    if (ph === 'play') v.names = Object.fromEntries(Object.entries(x.names).filter(([i]) => i !== me.id || x.found.includes(i)));
+  } else {
+    v.q = x.q; v.opts = x.opts;
+    if (ph === 'chosen') Object.assign(v, { votes: x.votes, delta: x.delta });
+    v.myVote = x.votes[me.id] || null;
+    if (ph === 'tally') Object.assign(v, { votes: x.votes, top: x.top, delta: x.delta });
   }
   return v;
 }
 
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const backups = new Map();
 function push(r) {
-  r.touched = Date.now();
+  r.touched = Date.now(); r.rev = (r.rev || 0) + 1;
   for (const p of r.players) if (online(p)) send(socks.get(p.id), view(r, p));
   save();
+  if (!backups.has(r.code)) backups.set(r.code, setTimeout(() => { backups.delete(r.code); if (rooms.get(r.code) === r) backup(r); }, 900));
+}
+
+/* Cópia cifrada da sala em cada celular. Se o servidor reiniciar e perder o disco (Render grátis),
+   o primeiro celular que voltar devolve a sala inteira. Só o servidor consegue ler ou alterar a cópia. */
+function backup(r) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', KEY, iv);
+  const body = Buffer.concat([c.update(zlib.deflateRawSync(JSON.stringify(r))), c.final()]);
+  const blob = Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
+  for (const p of r.players) if (online(p)) send(socks.get(p.id), { t: 'save', rev: r.rev, blob });
+}
+function openBackup(blob) {
+  try {
+    const b = Buffer.from(String(blob), 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', KEY, b.subarray(0, 12), { authTagLength: 16 });
+    d.setAuthTag(b.subarray(12, 28));
+    const r = JSON.parse(zlib.inflateRawSync(Buffer.concat([d.update(b.subarray(28)), d.final()])));
+    return Date.now() - r.touched < ROOM_TTL ? r : null;
+  } catch { return null; }
+}
+function restore(r) {
+  const old = rooms.get(r.code);
+  for (const p of r.players) {
+    p.away = p.away || Date.now();
+    const ws = socks.get(p.id);
+    if (ws) { ws.room = r; ws.player = p; p.away = 0; }
+  }
+  if (old) for (const p of old.players) if (!get(r, p.id)) { const ws = socks.get(p.id); socks.delete(p.id); if (ws) { ws.player = ws.room = null; send(ws, { t: 'gone' }); } }
+  r.fresh = true; // até alguém jogar, uma cópia mais nova ainda pode substituir esta
+  rooms.set(r.code, r);
 }
 
 /* ---------- mensagens ---------- */
@@ -259,12 +459,15 @@ function detach(ws) {
 }
 
 function setCfg(r, c = {}) {
+  c = c || {};
   r.cfg = {
     rounds: clamp(c.rounds, 1, 20, r.cfg.rounds),
     words: clamp(c.words, 1, 10, r.cfg.words),
     laps: clamp(c.laps, 1, 4, r.cfg.laps),
     impostors: clamp(c.impostors, 1, 3, r.cfg.impostors),
+    asks: clamp(c.asks, 1, 8, r.cfg.asks),
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
+    dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
   };
 }
 
@@ -274,10 +477,10 @@ const entry = {
     if (!name) return 'Escreva seu nome.';
     if (rooms.size >= 300) return 'Muitas salas abertas agora. Tente daqui a pouco.';
     const r = {
-      code: newCode(), phase: 'lobby', round: 0, game: 1, players: [], pool: [], used: [], r: null, touched: Date.now(),
-      cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, guess: true },
+      code: newCode(), kind: 'impostor', phase: 'lobby', round: 0, game: 1, rev: 0, players: [], pool: [], used: [], r: null, touched: Date.now(),
+      cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, dir: 1 },
     };
-    const p = newPlayer(r, name);
+    const p = newPlayer(r, name, m.g);
     r.owner = p.id;
     rooms.set(r.code, r);
     attach(ws, r, p);
@@ -301,11 +504,18 @@ const entry = {
     }
     if (twin) return void attach(ws, r, twin); // mesmo nome e desconectado: é a pessoa voltando por outro navegador
     if (r.players.length >= MAX_PLAYERS) return 'A sala está cheia (20 pessoas).';
-    attach(ws, r, newPlayer(r, name));
+    attach(ws, r, newPlayer(r, name, m.g));
   },
   resume(ws, m) {
-    const r = rooms.get(String(m.code || '').toUpperCase());
-    const p = r && r.players.find((q) => q.token === m.token);
+    const code = String(m.code || '').toUpperCase();
+    const mine = (r) => r && r.players.find((q) => q.token === m.token);
+    let r = rooms.get(code);
+    if (!r || (r.fresh && m.rev > r.rev)) {
+      if (!m.blob) return void send(ws, { t: 'need' });
+      const b = openBackup(m.blob);
+      if (b && b.code === code && mine(b) && (!r || b.rev > r.rev)) { restore(b); r = b; }
+    }
+    const p = mine(r);
     if (!p) return void send(ws, { t: 'gone' });
     attach(ws, r, p);
   },
@@ -331,10 +541,54 @@ const acts = {
   turn(r, p, m) {
     const x = r.r;
     // "at" evita que dois toques ao mesmo tempo pulem duas pessoas
-    if (r.phase !== 'talk' || m.at !== x.turn) return;
-    if (x.order[x.turn % x.order.length] !== p.id && hostId(r) !== p.id) return;
+    if (!['talk', 'ask', 'play'].includes(r.phase) || m.at !== x.turn) return;
+    const boss = hostId(r) === p.id;
+    if (r.phase === 'ask') { // quem tem a nota avisa que respondeu
+      if (p.id !== x.giver && !boss) return;
+      x.turn++;
+      if (x.turn >= r.cfg.asks) r.phase = 'rate'; else newCat(r);
+      return;
+    }
+    if (x.order[x.turn % x.order.length] !== p.id && !boss) return;
+    if (r.phase === 'play') return passTurn(x);
     x.turn++;
     if (x.turn >= x.order.length * r.cfg.laps) toVote(r);
+  },
+  cat(r, p) {
+    const x = r.r;
+    if (r.phase === 'ask' && (x.order[x.turn % x.order.length] === p.id || hostId(r) === p.id)) newCat(r);
+  },
+  rate(r, p, m) {
+    const x = r.r, v = clamp(m.v, 1, 10, 0);
+    if (r.phase !== 'rate' || !x.order.includes(p.id) || x.rates[p.id] || !v) return;
+    x.rates[p.id] = v; auto(r);
+  },
+  cast(r, p, m) {
+    const x = r.r, to = r.phase === 'cast' && x.to[p.id];
+    if (!to || x.names[to]) return;
+    const n = clean(m.text, 28);
+    if (!n) return 'Escreva um nome.';
+    x.names[to] = n; auto(r);
+  },
+  found(r, p, m) { // quem confirma o acerto é o resto da mesa
+    const x = r.r;
+    if (r.phase !== 'play' || m.at !== x.turn) return;
+    const cur = x.order[x.turn % x.order.length];
+    if (cur === p.id || !x.ids.includes(p.id)) return;
+    x.found.push(cur);
+    const q = get(r, cur);
+    if (q) q.score += Math.max(1, 4 - x.found.length);
+    if (unfound(x).length <= 1) toFinal(r); else passTurn(x);
+  },
+  likely(r, p, m) {
+    const x = r.r;
+    if (r.phase !== 'likely' || !x.ids.includes(p.id) || !x.ids.includes(m.target) || x.votes[p.id]) return;
+    x.votes[p.id] = m.target; auto(r);
+  },
+  choose(r, p, m) {
+    const x = r.r;
+    if (r.phase !== 'choose' || !x.ids.includes(p.id) || x.votes[p.id] || !['a', 'b'].includes(m.v)) return;
+    x.votes[p.id] = m.v; auto(r);
   },
   vote(r, p, m) {
     const x = r.r;
@@ -351,42 +605,55 @@ const acts = {
   },
   judge(r, p, m) {
     if (r.phase !== 'guess' || !r.r.ids.includes(p.id) || r.r.imps.includes(p.id)) return; // quem sabe a palavra é que julga
-    const g = r.phase === 'guess' && r.r.caught.includes(m.id) && r.r.guesses[m.id];
+    const g = r.r.caught.includes(m.id) && r.r.guesses[m.id];
     if (!g || g.ok !== null) return;
     g.ok = !!m.ok; guessDone(r);
   },
-  av(r, p) {
-    const used = new Set(r.players.map((q) => q.av));
-    for (let i = 1; i < 24; i++) { const a = (p.av + i * 5) % 24; if (!used.has(a)) { p.av = a; return; } }
+  look(r, p, m) {
+    if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
   },
   leave(r, p) { const ws = socks.get(p.id); removePlayer(r, p.id); send(ws, { t: 'gone', left: true }); },
 };
 
 const hostActs = {
   cfg(r, p, m) { if (r.phase === 'lobby') setCfg(r, m.cfg); },
+  kind(r, p, m) { if (r.phase === 'lobby' && Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind; },
+  seats(r, p, m) { // nova ordem da mesa, em sentido horário
+    if (r.phase !== 'lobby' || !Array.isArray(m.ids)) return;
+    const list = [...new Set(m.ids)].map((i) => get(r, i)).filter(Boolean);
+    r.players = [...list, ...r.players.filter((q) => !list.includes(q))];
+  },
   start(r) {
     if (r.phase !== 'lobby') return;
     if (r.players.length < 3) return 'Precisa de pelo menos 3 pessoas.';
-    startWriting(r);
+    return begin(r);
   },
   force(r) { // seguir sem esperar quem falta
-    if (r.phase === 'writing') { if (r.players.length < 3) return 'Precisa de pelo menos 3 pessoas.'; const n = r.players.filter((p) => online(p)).length; if (n < 3) return 'Precisa de pelo menos 3 pessoas conectadas.'; startGame(r); }
-    else if (r.phase === 'reveal') toTalk(r);
-    else if (r.phase === 'talk') toVote(r);
-    else if (r.phase === 'vote') closeVote(r);
-    else if (r.phase === 'guess') { for (const i of r.r.caught) { const g = r.r.guesses[i]; if (!g) r.r.guesses[i] = { text: '', ok: false }; else if (g.ok === null) g.ok = false; } finish(r); }
+    const x = r.r;
+    switch (r.phase) {
+      case 'writing': return startGame(r);
+      case 'reveal': return toTalk(r);
+      case 'talk': return toVote(r);
+      case 'vote': return closeVote(r);
+      case 'guess':
+        for (const i of x.caught) { const g = x.guesses[i]; if (!g) x.guesses[i] = { text: '', ok: false }; else if (g.ok === null) g.ok = false; }
+        return finish(r);
+      case 'ask': r.phase = 'rate'; return;
+      case 'rate': return closeRate(r);
+      case 'cast': return toPlay(r);
+      case 'play': return toFinal(r);
+      case 'likely': return closeLikely(r);
+      case 'choose': return closeChoose(r);
+    }
   },
   next(r) {
-    if (r.phase !== 'result') return;
-    if (r.round >= r.cfg.rounds) { r.phase = 'final'; return; }
+    if (!RESULTS.includes(r.phase)) return;
+    if (r.round >= r.cfg.rounds) return toFinal(r);
     return startRound(r);
   },
-  finish(r) { if (r.phase === 'result') r.phase = 'final'; },
-  again(r) {
-    if (r.phase !== 'final') return;
-    r.phase = 'lobby'; r.r = null; r.round = 0; r.game++; r.pool = []; r.used = [];
-    for (const p of r.players) { p.score = 0; p.words = null; }
-  },
+  finish(r) { if (RESULTS.includes(r.phase)) toFinal(r); },
+  again(r) { if (r.phase === 'final') { const e = begin(r); if (e) return e; r.game++; } },
+  lobby(r) { if (r.phase !== 'lobby') toLobby(r); },
   kick(r, p, m) {
     if (m.id === p.id || !get(r, m.id)) return;
     const ws = socks.get(m.id);
@@ -410,16 +677,17 @@ function handle(ws, m) {
   }
   const { room: r, player: p } = ws;
   if (!r || !p) return send(ws, { t: 'gone' });
-  if (m.t === 'snow') { // bolinha de neve: diversão para quem espera
+  if (m.t === 'toss') { // bolinha de papel: diversão para quem espera
     const now = Date.now();
-    if (now - (ws.snow || 0) < 350 || m.target === p.id || !get(r, m.target)) return;
-    ws.snow = now;
-    return send(socks.get(m.target), { t: 'snow', from: p.name });
+    if (now - (ws.toss || 0) < 350 || m.target === p.id || !get(r, m.target)) return;
+    ws.toss = now;
+    return send(socks.get(m.target), { t: 'toss', from: p.name });
   }
   let err;
   if (own(acts, m.t)) err = acts[m.t](r, p, m);
   else if (own(hostActs, m.t)) err = hostId(r) === p.id ? hostActs[m.t](r, p, m) : 'Só quem comanda a sala pode fazer isso.';
   else return;
+  r.fresh = false;
   if (err) send(ws, { t: 'error', text: err });
   if (rooms.get(r.code) === r) push(r); else save();
 }
@@ -453,7 +721,7 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(400); res.end(); }
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 8192 });
+const wss = new WebSocketServer({ server, maxPayload: 131072 });
 wss.on('connection', (ws) => {
   ws.alive = true;
   ws.on('pong', () => { ws.alive = true; });
@@ -485,4 +753,4 @@ process.on('SIGTERM', () => { saveNow(); process.exit(0); });
 const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { if (!publicUrl) publicUrl = lanUrl(); ok(); }); });
 
 module.exports = { ready, PORT, lanUrl, setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
-if (require.main === module) ready.then(() => console.log(`Impostor na Ceia em ${publicUrl}`), (e) => { console.error(e.message); process.exit(1); });
+if (require.main === module) ready.then(() => console.log(`Mesa Cheia em ${publicUrl}`), (e) => { console.error(e.message); process.exit(1); });

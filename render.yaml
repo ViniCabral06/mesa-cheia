@@ -1,8 +1,11 @@
 services:
   - type: web
-    name: impostor-na-ceia
+    name: mesa-cheia
     runtime: node
     plan: free
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /saude
+    envVars:
+      - key: ROOM_KEY
+        generateValue: true

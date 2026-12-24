@@ -1,7 +1,7 @@
 {
-  "name": "impostor-na-ceia",
+  "name": "mesa-cheia",
   "version": "1.0.0",
-  "description": "Jogo do impostor para celular, em salas",
+  "description": "Jogos de mesa para celular, em salas",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

@@ -126,13 +126,14 @@ function hostId(r) {
 }
 
 const LOOKS = 48;
+const skinId = (v) => /^[a-z]{1,16}$/.test(v) ? v : ''; // os desenhos ficam em public/skins.js
 function freeLook(r, from) {
   const used = new Set(r.players.map((p) => p.av));
   for (let i = 0; i < LOOKS; i++) { const a = (from + i) % LOOKS; if (!used.has(a)) return a; }
   return from % LOOKS;
 }
-function newPlayer(r, name, g) {
-  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), score: 0, wins: 0, words: null, away: 0 };
+function newPlayer(r, name, g, skin) {
+  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), skin: skinId(skin), score: 0, wins: 0, words: null, away: 0 };
   r.players.push(p);
   return p;
 }
@@ -144,23 +145,48 @@ const tableOrder = (r, ids) => r.cfg.dir === -1 ? [...ids].reverse() : ids;
 const bankLeft = (bank, used) => { const l = bank.filter((w) => !used.some((u) => same(u, w))); return l.length ? l : bank; };
 const FEW = 'Precisa de pelo menos 3 pessoas conectadas.';
 
+// jogos em que a mesa escreve os temas antes; tam = tamanho máximo, tira = começo que a pessoa repete sem querer
+const WRITE = {
+  impostor: { max: 28, bank: () => BANK, always: true },
+  quemsou: { max: 28, bank: () => FAMOUS, always: true },
+  provavel: { max: 70, bank: () => LIKELY, trim: /^(quem )?(é |e )?(o |a )?(mais provável|mais provavel)( de| que)? /i, low: true },
+  nunca: { max: 70, bank: () => NEVER, trim: /^(eu )?(nunca|já|ja) /i, low: true },
+  isso: { max: 60, bank: () => EITHER.map((o) => o.join(' ou ')), pair: true },
+};
+const writes = (r) => WRITE[r.kind] && (WRITE[r.kind].always || r.cfg.write);
+function tidy(kind, raw) {
+  const W = WRITE[kind];
+  let t = clean(raw, W.max + 24);
+  if (W.trim) t = t.replace(W.trim, '');
+  if (W.max > 28) t = t.replace(/[\s.?!]+$/, '');
+  t = clean(t, W.max);
+  return W.low && t ? t[0].toLowerCase() + t.slice(1) : t;
+}
+
 function begin(r) {
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null;
   for (const p of r.players) { p.score = 0; p.words = null; p.gave = 0; }
-  if (r.kind === 'impostor') { r.phase = 'writing'; return; }
+  if (writes(r)) { r.phase = 'writing'; return; }
   return startRound(r);
 }
 
-function startGame(r) { // Impostor: junta as palavras de todos
-  const seen = new Set();
-  const pool = [];
-  const add = (w, by) => { const k = norm(w) || w; if (!seen.has(k)) { seen.add(k); pool.push({ w, by }); } };
-  // intercala os autores para que as palavras de todo mundo tenham chance parecida
+function startGame(r) { // junta o que todos escreveram; quem escreveu igual vira coautor
+  const seen = new Map();
+  const add = (w, by) => { const k = norm(w) || w; if (seen.has(k)) seen.get(k).by.push(by); else seen.set(k, { w, by: [by] }); };
+  // intercala os autores para que os temas de todo mundo tenham chance parecida
   const lists = shuffle(r.players.filter((p) => p.words)).map((p) => shuffle(p.words).map((w) => [w, p.id]));
   for (let i = 0; lists.some((l) => l[i]); i++) for (const l of shuffle(lists)) if (l[i]) add(...l[i]);
-  for (const w of shuffle(BANK)) { if (pool.length >= r.cfg.rounds) break; add(w, null); }
-  r.pool = pool; r.round = 0;
+  r.pool = [...seen.values()]; r.round = 0;
   return startRound(r);
+}
+
+// Tira um tema do sorteio. Quem está em "avoid" nunca recebe algo que escreveu: se só sobrar tema dessas pessoas, entra um do jogo.
+function draw(r, avoid = []) {
+  const i = r.pool.findIndex((x) => !x.by.some((b) => avoid.includes(b)));
+  const theirs = r.pool.filter((x) => x.by.some((b) => avoid.includes(b))).map((x) => x.w);
+  const got = i >= 0 ? r.pool.splice(i, 1)[0] : { w: pick(bankLeft(WRITE[r.kind].bank(), [...r.used, ...theirs])), by: [] };
+  r.used.push(got.w);
+  return got;
 }
 
 function startRound(r, redo) {
@@ -176,14 +202,9 @@ const START = {
     const n = Math.min(r.cfg.impostors, maxImpostors(list.length));
     const here = list.filter(online);
     const imps = shuffle(here.length >= n ? here : list).slice(0, n).map((p) => p.id);
-    // uma rodada refeita gasta uma palavra a mais: completa com o banco se acabar
-    if (!r.pool.length) r.pool.push({ w: pick(bankLeft(BANK, r.used)), by: null });
-    // prefere uma palavra que não foi o próprio impostor que escreveu
-    const i = Math.max(0, r.pool.findIndex((x) => !imps.includes(x.by)));
-    const [word] = r.pool.splice(i, 1);
-    r.used.push(word.w);
+    const word = draw(r, imps);
     r.r = {
-      ids, imps, word: word.w, by: word.by && get(r, word.by) ? get(r, word.by).name : null,
+      ids, imps, word: word.w, by: word.by.map((b) => get(r, b)?.name).filter(Boolean).join(' e ') || null,
       seen: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0, votes: {}, guesses: {}, caught: [], delta: {},
     };
     r.phase = 'reveal';
@@ -196,31 +217,32 @@ const START = {
     const giver = from.find((i) => (get(r, i).gave || 0) === least);
     get(r, giver).gave = least + 1; r.last = giver;
     r.r = { ids, giver, note: 1 + rnd(10), order: rotate(ring, ring.indexOf(giver) + 1).filter((i) => i !== giver), turn: 0, cat: '', rates: {}, delta: {} };
-    newCat(r);
     r.phase = 'ask';
   },
   quemsou(r, list, ids) {
-    const ring = tableOrder(r, ids);
-    const to = {};
-    ring.forEach((i, k) => { to[i] = ring[(k + 1) % ring.length]; }); // cada um escreve para quem vem depois na mesa
-    r.r = { ids, to, names: {}, found: [], order: rotate(ring, rnd(ring.length)), turn: 0 };
-    r.phase = 'cast';
+    // cada um recebe um personagem que não escreveu; os que sobram ficam em segredo
+    let names = {};
+    for (let t = 0; t < 300; t++) {
+      const left = shuffle(r.pool);
+      const got = {};
+      for (const i of shuffle(ids)) { const k = left.findIndex((x) => !x.by.includes(i)); if (k >= 0) got[i] = left.splice(k, 1)[0].w; }
+      if (Object.keys(got).length > Object.keys(names).length) names = got;
+      if (Object.keys(names).length === ids.length) break;
+    }
+    for (const p of list) if (!names[p.id]) names[p.id] = pick(bankLeft(FAMOUS, [...Object.values(names), ...(p.words || [])]));
+    r.r = { ids, names, found: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0 };
+    r.phase = 'play';
   },
   provavel(r, list, ids) {
-    const q = pick(bankLeft(LIKELY, r.used));
-    r.used.push(q);
-    r.r = { ids, q, votes: {}, delta: {} };
+    r.r = { ids, q: draw(r).w, votes: {}, delta: {} };
     r.phase = 'likely';
   },
   nunca(r, list, ids) {
-    const q = pick(bankLeft(NEVER, r.used)); r.used.push(q);
-    r.r = { ids, q, opts: ['Eu já', 'Eu nunca'], votes: {}, delta: {} };
+    r.r = { ids, q: draw(r).w, opts: ['Eu já', 'Eu nunca'], votes: {}, delta: {} };
     r.phase = 'choose';
   },
   isso(r, list, ids) {
-    const left = EITHER.filter((o) => !r.used.includes(o[0]));
-    const opts = pick(left.length ? left : EITHER); r.used.push(opts[0]);
-    r.r = { ids, q: '', opts, votes: {}, delta: {} };
+    r.r = { ids, q: '', opts: draw(r).w.split(/ ou /i).slice(0, 2), votes: {}, delta: {} };
     r.phase = 'choose';
   },
 };
@@ -272,11 +294,6 @@ function closeRate(r) { // Nota Secreta: na mosca 3, a um ponto 2, a dois pontos
   x.delta = d; pay(r); r.phase = 'rated';
 }
 
-function toPlay(r) {
-  const x = r.r;
-  for (const i of x.ids) if (!x.names[i]) x.names[i] = pick(bankLeft(FAMOUS, Object.values(x.names)));
-  x.turn = 0; r.phase = 'play';
-}
 const unfound = (x) => x.order.filter((i) => !x.found.includes(i));
 function passTurn(x) {
   for (let k = 0; k < x.order.length; k++) { x.turn++; if (!x.found.includes(x.order[x.turn % x.order.length])) return; }
@@ -329,15 +346,10 @@ function removePlayer(r, pid) {
     else x.turn = lap * x.order.length + pos - (at < pos ? 1 : 0);
   }
   if (r.phase === 'talk' && x.turn >= x.order.length * r.cfg.laps) toVote(r);
-  if (x.to) {
-    const writer = Object.keys(x.to).find((k) => x.to[k] === pid);
-    const next = x.to[pid];
-    delete x.to[pid]; delete x.names[pid];
-    if (writer) x.to[writer] = next;
-    if (r.phase === 'play') {
-      if (unfound(x).length <= 1) toFinal(r);
-      else if (x.found.includes(x.order[x.turn % x.order.length])) passTurn(x);
-    }
+  if (r.phase === 'play') {
+    delete x.names[pid];
+    if (unfound(x).length <= 1) toFinal(r);
+    else if (x.found.includes(x.order[x.turn % x.order.length])) passTurn(x);
   }
   auto(r);
 }
@@ -350,7 +362,6 @@ function auto(r) {
   else if (r.phase === 'reveal' && x.ids.every((i) => x.seen.includes(i))) toTalk(r);
   else if (r.phase === 'vote' && x.ids.every((i) => x.votes[i])) closeVote(r);
   else if (r.phase === 'rate' && x.order.every((i) => x.rates[i])) closeRate(r);
-  else if (r.phase === 'cast' && x.ids.every((i) => x.names[i])) toPlay(r);
   else if (r.phase === 'likely' && x.ids.every((i) => x.votes[i])) closeLikely(r);
   else if (r.phase === 'choose' && x.ids.every((i) => x.votes[i])) closeChoose(r);
 }
@@ -362,14 +373,17 @@ function view(r, me) {
   const done = (p) => ph === 'writing' ? !!p.words
     : ph === 'reveal' ? x.seen.includes(p.id)
       : ph === 'vote' || ph === 'likely' || ph === 'choose' ? !!x.votes[p.id]
-        : ph === 'rate' ? !!x.rates[p.id]
-          : ph === 'cast' ? !!x.names[x.to[p.id]] : false;
+        : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: r.cfg, game: r.game, notice: r.notice || null, url: publicUrl,
     me: me.id, host: hostId(r),
-    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
+    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
-  if (ph === 'writing') v.words = me.words;
+  if (ph === 'writing') {
+    v.words = me.words;
+    const bank = WRITE[r.kind].bank(); // ideias diferentes para cada pessoa
+    v.ideas = rotate(bank, (me.av * 7 + r.game * 3) % bank.length).slice(0, 16);
+  }
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
   if (!inGame) return v;
   v.fora = !x.ids.includes(me.id);
@@ -381,13 +395,12 @@ function view(r, me) {
     if (ph === 'guess') { v.caught = x.caught; v.guesses = x.guesses; }
     if (ph === 'result') Object.assign(v, { word: x.word, by: x.by, imps: x.imps, caught: x.caught, guesses: x.guesses, votes: x.votes, delta: x.delta });
   } else if (r.kind === 'nota') {
-    Object.assign(v, { giver: x.giver, order: x.order, turn: x.turn, cat: x.cat });
+    Object.assign(v, { giver: x.giver, order: x.order, turn: x.turn, cat: x.order[x.turn % x.order.length] === me.id ? x.cat : '' }); // a dica só aparece para quem pediu
     v.note = me.id === x.giver || ph === 'rated' ? x.note : null;
     v.myRate = x.rates[me.id] || null;
     if (ph === 'rated') Object.assign(v, { rates: x.rates, delta: x.delta });
   } else if (r.kind === 'quemsou') {
-    v.to = x.to[me.id] || null; v.order = x.order; v.turn = x.turn; v.found = x.found;
-    if (ph === 'cast') v.wrote = v.to && x.names[v.to] ? x.names[v.to] : null;
+    v.order = x.order; v.turn = x.turn; v.found = x.found;
     // cada um vê o papel de todos, menos o próprio
     if (ph === 'play') v.names = Object.fromEntries(Object.entries(x.names).filter(([i]) => i !== me.id || x.found.includes(i)));
   } else {
@@ -466,6 +479,7 @@ function setCfg(r, c = {}) {
     laps: clamp(c.laps, 1, 4, r.cfg.laps),
     impostors: clamp(c.impostors, 1, 3, r.cfg.impostors),
     asks: clamp(c.asks, 1, 8, r.cfg.asks),
+    write: typeof c.write === 'boolean' ? c.write : r.cfg.write,
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
   };
@@ -478,9 +492,9 @@ const entry = {
     if (rooms.size >= 300) return 'Muitas salas abertas agora. Tente daqui a pouco.';
     const r = {
       code: newCode(), kind: 'impostor', phase: 'lobby', round: 0, game: 1, rev: 0, players: [], pool: [], used: [], r: null, touched: Date.now(),
-      cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, dir: 1 },
+      cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, write: true, dir: 1 },
     };
-    const p = newPlayer(r, name, m.g);
+    const p = newPlayer(r, name, m.g, m.skin);
     r.owner = p.id;
     rooms.set(r.code, r);
     attach(ws, r, p);
@@ -504,7 +518,7 @@ const entry = {
     }
     if (twin) return void attach(ws, r, twin); // mesmo nome e desconectado: é a pessoa voltando por outro navegador
     if (r.players.length >= MAX_PLAYERS) return 'A sala está cheia (20 pessoas).';
-    attach(ws, r, newPlayer(r, name, m.g));
+    attach(ws, r, newPlayer(r, name, m.g, m.skin));
   },
   resume(ws, m) {
     const code = String(m.code || '').toUpperCase();
@@ -526,10 +540,11 @@ const acts = {
     if (r.phase !== 'writing') return;
     const out = [];
     for (const raw of Array.isArray(m.words) ? m.words.slice(0, r.cfg.words) : []) {
-      const w = clean(raw, 28);
+      const w = tidy(r.kind, raw);
+      if (w && WRITE[r.kind].pair && !/\S ou \S/i.test(w)) return 'Escreva duas opções com “ou” no meio.';
       if (w && !out.some((o) => same(o, w))) out.push(w);
     }
-    if (out.length < r.cfg.words) return `Faltam palavras: são ${r.cfg.words} diferentes.`;
+    if (out.length < r.cfg.words) return r.cfg.words === 1 ? 'Falta escrever.' : `Faltam itens: são ${r.cfg.words} diferentes.`;
     p.words = out;
     auto(r);
   },
@@ -546,7 +561,7 @@ const acts = {
     if (r.phase === 'ask') { // quem tem a nota avisa que respondeu
       if (p.id !== x.giver && !boss) return;
       x.turn++;
-      if (x.turn >= r.cfg.asks) r.phase = 'rate'; else newCat(r);
+      if (x.turn >= r.cfg.asks) r.phase = 'rate'; else x.cat = '';
       return;
     }
     if (x.order[x.turn % x.order.length] !== p.id && !boss) return;
@@ -556,19 +571,12 @@ const acts = {
   },
   cat(r, p) {
     const x = r.r;
-    if (r.phase === 'ask' && (x.order[x.turn % x.order.length] === p.id || hostId(r) === p.id)) newCat(r);
+    if (r.phase === 'ask' && (x.order[x.turn % x.order.length] === p.id)) newCat(r);
   },
   rate(r, p, m) {
     const x = r.r, v = clamp(m.v, 1, 10, 0);
     if (r.phase !== 'rate' || !x.order.includes(p.id) || x.rates[p.id] || !v) return;
     x.rates[p.id] = v; auto(r);
-  },
-  cast(r, p, m) {
-    const x = r.r, to = r.phase === 'cast' && x.to[p.id];
-    if (!to || x.names[to]) return;
-    const n = clean(m.text, 28);
-    if (!n) return 'Escreva um nome.';
-    x.names[to] = n; auto(r);
   },
   found(r, p, m) { // quem confirma o acerto é o resto da mesa
     const x = r.r;
@@ -610,7 +618,7 @@ const acts = {
     g.ok = !!m.ok; guessDone(r);
   },
   look(r, p, m) {
-    if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
+    if (typeof m.skin === 'string') p.skin = skinId(m.skin); else if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
   },
   leave(r, p) { const ws = socks.get(p.id); removePlayer(r, p.id); send(ws, { t: 'gone', left: true }); },
 };
@@ -640,7 +648,6 @@ const hostActs = {
         return finish(r);
       case 'ask': r.phase = 'rate'; return;
       case 'rate': return closeRate(r);
-      case 'cast': return toPlay(r);
       case 'play': return toFinal(r);
       case 'likely': return closeLikely(r);
       case 'choose': return closeChoose(r);
@@ -653,7 +660,10 @@ const hostActs = {
   },
   finish(r) { if (RESULTS.includes(r.phase)) toFinal(r); },
   again(r) { if (r.phase === 'final') { const e = begin(r); if (e) return e; r.game++; } },
-  lobby(r) { if (r.phase !== 'lobby') toLobby(r); },
+  lobby(r, p, m) { // troca de jogo sem ninguém sair da sala
+    if (r.phase !== 'lobby') toLobby(r);
+    if (Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind;
+  },
   kick(r, p, m) {
     if (m.id === p.id || !get(r, m.id)) return;
     const ws = socks.get(m.id);
@@ -698,6 +708,7 @@ const pub = (f) => path.join(__dirname, 'public', f);
 const FILES = {
   '/': [pub('index.html'), 'text/html; charset=utf-8'],
   '/style.css': [pub('style.css'), 'text/css; charset=utf-8'],
+  '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

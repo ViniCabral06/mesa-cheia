@@ -8,3 +8,5 @@ Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma en
 - Publicar: no Render, New > Blueprint, escolher este repositório (usa o `render.yaml`)
 
 O servidor (`server.js`) guarda os segredos; cada celular recebe só a própria visão, mais uma cópia cifrada da sala que serve para recuperar a partida se o servidor reiniciar. As telas ficam em `public/`.
+
+As fantasias ficam em `public/skins.js`: cada uma é uma linha com nome, seção e peças do desenho.

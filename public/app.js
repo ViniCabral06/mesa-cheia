@@ -98,6 +98,8 @@ function hear(m) {
     render();
   } else if (m.t === 'save') store.set('copy', { code: S.sess?.code, rev: m.rev, blob: m.blob });
   else if (m.t === 'need') { if (S.sess) resume(true); } else if (m.t === 'hello') {
+    if (S.ver && m.ver && S.ver !== m.ver) { store.set('sess', { code: m.code, token: m.token }); return location.reload(); }
+    S.ver = m.ver;
     S.sess = { code: m.code, token: m.token }; resuming = true;
     store.set('sess', S.sess); store.set('name', S.name);
     history.replaceState(null, '', '/?s=' + m.code);
@@ -311,7 +313,7 @@ function onward() { // rodapé dos resultados
 const suspense = (ids, text) => `<div class="stage"><div class="parade">${ids.slice(0, 7).map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div><h1 class="big">${text}</h1></div>`;
 function bar() {
   const s = S.st;
-  const t = ['lobby', 'writing', 'final', 'play'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : `Rodada ${s.round} de ${s.cfg.rounds}`;
+  const t = ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : `Rodada ${s.round} de ${s.cfg.rounds}`;
   return `<header class="bar"><span>${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : ''}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
 }
 const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${tone}" data-key="${key}">${S.st ? bar() : ''}<div class="body">${body}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
@@ -329,7 +331,7 @@ function paper(small = false) {
 }
 const gift = (title, text, calmly) => `<div class="gift ${S.hold ? 'open' : ''} ${calmly ? 'calm' : ''}" data-hold role="button" tabindex="0" aria-label="Segure para espiar"><div class="gtext"><h1 class="big">${title}</h1><p>${text}</p></div>${paper()}<div class="gbox">${BOX}</div><div class="glid">${LID}</div></div>`;
 const peekBtn = (t = 'Segure para rever sua palavra') => secret() ? `<button class="link hold" data-key="peek" data-hold>${t}</button>` : '';
-const rules = (k) => `<ol class="how">${GAMES[k].how.map((t) => `<li>${t}</li>`).join('')}</ol><p>${GAMES[k].pts}</p>`;
+const rules = (k) => `<button class="btn alt tsee" data-a="solo" data-k="${k}">Ver o tutorial</button><ol class="how">${GAMES[k].how.map((t) => `<li>${t}</li>`).join('')}</ol><p>${GAMES[k].pts}</p>`;
 
 /* ---------- entrada ---------- */
 function home() {
@@ -610,7 +612,7 @@ function final() {
   rewBtn() + (isHost() ? btn('again', `Jogar ${GAMES[s.kind].name} de novo`) + '<button class="link" data-a="lobby">Escolher outro jogo</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} escolher o próximo</p>`), 'final');
 }
 
-const SCREENS = { lobby, writing, reveal, talk, vote, guess, result, ask, rate, rated, play, likely, tally, choose, chosen, final };
+const SCREENS = { lobby, writing, reveal, talk, vote, guess, result, ask, rate, rated, play, likely, tally, choose, chosen, final, tutorial };
 
 /* ---------- camada por cima: menu, espiada, conexão ---------- */
 function over() {
@@ -635,7 +637,7 @@ function over() {
     if (isHost()) h += `<div class="sheet ${S.shelf ? 'open' : ''}" data-key="shelf" ${S.shelf ? '' : 'inert'}><button class="shade" data-a="shelf" aria-label="Fechar jogos"></button><section role="dialog" aria-label="Trocar de jogo"><h2>Trocar de jogo</h2><p>Todo mundo continua na sala e volta para a mesa com o jogo escolhido. A partida atual acaba.</p>
       <ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="x${k}"><button data-a="swap" data-k="${k}" aria-pressed="${S.arm === 'swap' + k}">${g.art}<span><b>${S.arm === 'swap' + k ? 'Toque de novo' : g.name}</b>${S.arm === 'swap' + k ? `para trocar para ${g.name}` : g.line}</span></button></li>`).join('')}</ul><button class="link" data-a="shelf">Voltar ao jogo</button></section></div>`;
   }
-  if (s) h += prendaSheet();
+  if (s) h += prendaSheet() + tutLayers();
   if (parked) h += '<div class="lost" data-key="park" role="alert"><p>O jogo está aberto em outra aba.</p><button class="btn" data-a="here">Usar esta</button></div>';
   else if (lost && (!sock || sock.readyState !== 1)) h += '<div class="lost" data-key="lost" role="status"><i></i><p>Reconectando. Seu lugar está guardado.</p></div>';
   const box = document.createElement('div');
@@ -769,7 +771,7 @@ const A = {
     if (!l.length && d.k === 'geral') return toast('Marque outro grupo antes de tirar este.');
     S.st.cfg = { ...S.st.cfg, packs: l.length ? l : ['geral'] }; tell({ t: 'cfg', cfg: S.st.cfg });
   },
-  start() { tell({ t: 'start' }); },
+  ...TUT_ACTS, // start e o tutorial
   idea(d) {
     const el = $(`[data-w="${d.i}"]`);
     const used = [...document.querySelectorAll('[data-w]')].map((x) => x.value);

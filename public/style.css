@@ -543,3 +543,50 @@ input { scroll-margin-bottom: 110px; }
 .rwfour b, .rwfour strong { display: block; }
 .rwfour strong { font: 400 21px/1.05 Festa, sans-serif; margin: 1px 0 3px; }
 @media (max-height: 700px) { .rw .cta { padding: 8px 0 12px; } .rw .btn { min-height: 52px; } .rwfour li { padding-top: 4px; } .rwfour .orn { width: 60px; } }
+
+/* tutorial */
+.tut .body { padding-bottom: 6px; }
+.tsegs { display: flex; gap: 6px; margin: 6px 0 10px; flex: none; }
+.tsegs i { flex: 1; height: 12px; border-radius: 6px; background: var(--low); border: 2px solid currentColor; overflow: hidden; }
+.tsegs i::after { content: ''; display: block; height: 100%; background: currentColor; transform: scaleX(0); transform-origin: 0 50%; }
+.tsegs .ok::after { transform: none; }
+.tsegs .now::after { transform: none; animation: tseg var(--ms) linear both; }
+@keyframes tseg { from { transform: scaleX(0); } }
+.tart { flex: 1; display: flex; align-items: center; min-height: 0; }
+.tart > svg { width: 100%; max-height: calc(100vh - 290px); max-height: calc(100dvh - 290px); min-height: 280px; overflow: visible; }
+.tcap { font: 400 28px/1.08 Festa, sans-serif; text-align: center; text-wrap: balance; min-height: 2.16em; display: grid; place-content: center; margin-top: 8px; flex: none; }
+.tctl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tctl button { min-height: 48px; border-radius: 24px; background: var(--low); font: 400 21px/1 Festa, sans-serif; transition: transform 160ms var(--out), opacity 160ms ease; }
+.tctl button:active, .task .btn:active { transform: scale(.97); }
+.tctl button:disabled { opacity: .45; }
+.tut .btn, .task .btn { font-size: 26px; }
+.waiting.hush { visibility: hidden; }
+.tut .waiting { font-size: 20px; }
+.tsolo { position: fixed; inset: 0; z-index: 42; min-height: 0; overflow-y: auto; animation: up 300ms var(--out); }
+.task h2 { font-size: 34px; text-align: center; } .task .btn { min-height: 72px; } .task .btn + .btn { margin-top: 10px; }
+.howbox .tsee, .sheet .tsee { margin: 4px 0 18px; }
+.tpop, .tfly, .tout, .thop, .tgrow, .tpress, .tfall, .tdrop, .ttype { transform-box: fill-box; transform-origin: 50% 100%; }
+.tpop { animation: tpop 420ms var(--out) var(--d) both; }
+.tfly { animation: tfly 700ms var(--out) var(--d) both; }
+.tout { animation: tout 220ms ease-out var(--d) forwards; }
+.thop { animation: thop 620ms var(--out) var(--d); }
+.tgrow { animation: tgrow 620ms var(--out) var(--d) both; }
+.tpress { animation: tpress 460ms var(--out) var(--d); }
+.tfall { animation: tfall 900ms cubic-bezier(.5, 0, .8, .4) var(--d) forwards; }
+.tdrop { animation: tdrop 520ms var(--inout) var(--d) forwards; }
+.ttype { transform-origin: 100% 50%; animation: ttype 1200ms steps(14) var(--d) both; }
+.tneedle { transform-origin: 160px 164px; transform: rotate(var(--to)); animation: tneedle 1500ms var(--out) var(--d) both; }
+@keyframes tpop { from { opacity: 0; transform: scale(.7); } }
+@keyframes tfly { from { opacity: 0; transform: translate(var(--x), var(--y)); } 40% { opacity: 1; } }
+@keyframes tout { to { opacity: 0; } }
+@keyframes thop { 40% { transform: translateY(-16px) rotate(4deg); } }
+@keyframes tgrow { to { transform: scale(1.18); } }
+@keyframes tpress { 40% { transform: scale(.93); } }
+@keyframes tfall { 25% { transform: translateY(-14px) rotate(-10deg); opacity: 1; } 90% { opacity: 1; } to { transform: translate(60px, 190px) rotate(75deg); opacity: 0; } }
+@keyframes tdrop { 85% { opacity: 1; } to { transform: translate(var(--x), var(--y)) scale(.6); opacity: 0; } }
+@keyframes ttype { to { transform: scaleX(0); } }
+@keyframes tneedle { from { transform: rotate(81deg); } 35% { transform: rotate(-81deg); } 65% { transform: rotate(40deg); } }
+@media (max-height: 630px) { /* navegador com a barra de endereço aberta */
+  .tart > svg { max-height: calc(100vh - 274px); max-height: calc(100dvh - 274px); min-height: 200px; }
+  .tcap { margin-top: 2px; } .tctl button { min-height: 44px; } .tut .btn { min-height: 48px; padding: 4px 22px; } .tut .cta { padding: 8px 0; } .tut .waiting { padding: 8px 0; }
+}

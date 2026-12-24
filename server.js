@@ -485,6 +485,27 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
   return x && x.k === m.k && !x.done && (x.id === p.id || hostId(r) === p.id) ? r.r.prenda : null;
 };
 
+/* ---------- tutorial ---------- */
+const TUT = { impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
+const TUT_MS = 5000;
+const tutT = new WeakMap(); // sala -> relógio da cena; depois de um reinício, volta a andar quando alguém entra
+const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
+function tutStep(r, i) {
+  r.phase = 'tutorial';
+  r.tut = { n: TUT[r.kind] + (writes(r) ? 1 : 0), k: (r.tut?.k || 0) + 1 };
+  r.tut.i = clamp(i, 0, r.tut.n - 1, 0);
+  if (r.tut.i === r.tut.n - 1) learn(r);
+  tutArm(r);
+}
+function tutArm(r) {
+  clearTimeout(tutT.get(r));
+  if (r.phase !== 'tutorial' || r.tut.i >= r.tut.n - 1) return void tutT.delete(r);
+  tutT.set(r, setTimeout(() => {
+    tutT.delete(r);
+    if (rooms.get(r.code) === r && r.phase === 'tutorial') { tutStep(r, r.tut.i + 1); push(r); }
+  }, TUT_MS).unref());
+}
+
 /* ---------- o que cada celular enxerga ---------- */
 function view(r, me) {
   const x = r.r, ph = r.phase;
@@ -499,7 +520,8 @@ function view(r, me) {
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   Object.assign(v, viewPrendas(r, me));
-  if (ph === 'lobby') v.packs = NAMES;
+  if (ph === 'lobby') { v.packs = NAMES; v.known = r.known || []; }
+  if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
   if (r.rew) v.rew = rewView(r, me);
   if (ph === 'writing') {
@@ -583,8 +605,9 @@ function attach(ws, r, p) {
   ws.player = p; ws.room = r;
   socks.set(p.id, ws);
   p.away = 0; p.back = Date.now();
+  if (!tutT.has(r)) tutArm(r);
   if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
-  send(ws, { t: 'hello', code: r.code, token: p.token });
+  send(ws, { t: 'hello', code: r.code, token: p.token, ver: VER });
   push(r);
 }
 
@@ -778,11 +801,15 @@ const hostActs = {
     const list = [...new Set(m.ids)].map((i) => get(r, i)).filter(Boolean);
     r.players = [...list, ...r.players.filter((q) => !list.includes(q))];
   },
-  start(r) {
-    if (r.phase !== 'lobby') return;
+  start(r, p, m) {
+    if (r.phase !== 'lobby' && r.phase !== 'tutorial') return;
     if (r.players.length < 3) return 'Precisa de pelo menos 3 pessoas.';
-    return begin(r);
+    if (m.tut === true) return r.phase === 'lobby' ? tutStep(r, 0) : undefined;
+    const e = begin(r);
+    if (!e) learn(r);
+    return e;
   },
+  tut(r, p, m) { if (r.phase === 'tutorial' && m.at === r.tut.i) tutStep(r, m.to); }, // "at" evita pular duas cenas
   force(r) { // seguir sem esperar quem falta
     const x = r.r;
     switch (r.phase) {
@@ -858,11 +885,14 @@ const FILES = {
   '/style.css': [pub('style.css'), 'text/css; charset=utf-8'],
   '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
   '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],
+  '/tutorial.js': [pub('tutorial.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],
   '/text.woff2': [nm('@fontsource-variable', 'figtree', 'files', 'figtree-latin-wght-normal.woff2'), 'font/woff2'],
 };
+// muda quando sai uma versão nova: o celular com a página antiga recarrega sozinho
+const VER = crypto.createHash('sha1').update(Object.keys(FILES).filter((k) => /js$|css$/.test(k)).map((k) => fs.readFileSync(FILES[k][0])).join()).digest('hex').slice(0, 8);
 
 const server = http.createServer(async (req, res) => {
   try {

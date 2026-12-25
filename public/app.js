@@ -226,7 +226,7 @@ function wheelArt(p) {
 }
 function reelArt(p) {
   const cell = (t) => t && t.svg ? t.svg : esc(t);
-  const size = (t) => t && t.svg ? 20 : typeof t === 'number' || String(t).length < 3 ? 76 : String(t).length > 64 ? 14 : String(t).length > 42 ? 17 : String(t).length > 34 ? 21 : String(t).length > 14 ? 26 : fit(t, 230, 38);
+  const size = (t) => t && t.svg ? 20 : typeof t === 'number' || String(t).length < 3 ? 76 : String(t).length > 64 ? 14 : String(t).length > 42 ? 17 : String(t).length > 28 ? 21 : String(t).length > 11 ? 26 : fit(t, 230, 38);
   const lamps = `<div class="lamps">${'<i></i>'.repeat(9)}</div>`;
   return `<div class="slot">${lamps}<div class="glass"><ul style="--n:${p.strip.length - 2}">${p.strip.map((t, i) => `<li class="${i === p.strip.length - 2 ? 'hit' : ''}" style="font-size:${size(t)}px">${cell(t)}</li>`).join('')}</ul></div>${lamps}</div>`;
 }

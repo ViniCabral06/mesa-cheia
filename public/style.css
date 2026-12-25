@@ -255,6 +255,9 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .board b { background: #fff; color: var(--ink); border-radius: 12px; padding: 7px 12px; font-weight: 700; animation: pop 320ms var(--back) both; }
 .post { grid-template-columns: 1fr auto; }
 .post .btn { min-height: 58px; }
+.notes { margin-top: 20px; }
+.notes p { font-weight: 700; margin-bottom: 8px; }
+.notes .post { margin-top: 10px; }
 .said { margin: 0 0 6px; gap: 6px; }
 .sides.duel { flex: none; min-height: 0; }
 .sides.duel button { min-height: 112px; font-size: 32px; }

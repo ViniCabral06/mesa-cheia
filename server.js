@@ -295,10 +295,12 @@ function closeMore(r) { // empate ou ninguém votou: segue para a votação, par
 // última volta em que a pessoa já falou (-1: ainda não falou)
 function spoke(x, pid) { const n = x.order.length, i = x.order.indexOf(pid); return i < 0 ? -1 : Math.floor(x.turn / n) - (x.turn % n > i ? 0 : 1); }
 // registro opcional do que a pessoa falou; todos veem assim que ela posta
-function postClue(r, pid, lap, raw) {
+// quem comanda também pode anotar pelos outros (by = quem está digitando)
+function postClue(r, by, pid, lap, raw) {
   const x = r.r, text = clean(raw, 40);
   if (!x.open || !text || lap < 0) return;
-  if (same(text, x.word) && !x.imps.includes(pid)) return 'Essa é a palavra secreta! Escreva só o que você falou.';
+  // a recusa depende só de quem digita já saber a palavra: assim não entrega a palavra nem quem é o impostor
+  if (same(text, x.word) && x.ids.includes(by) && !x.imps.includes(by)) return 'Essa é a palavra secreta! Escreva só o que foi falado.';
   const mine = (x.clues ||= {})[pid] ||= [];
   if (!mine[lap]) mine[lap] = text;
 }
@@ -745,12 +747,13 @@ const acts = {
     }
     if (x.order[x.turn % x.order.length] !== p.id && !boss) return;
     if (r.phase === 'play') return passTurn(x);
-    if (m.text && x.order[x.turn % x.order.length] === p.id) { const e = postClue(r, p.id, Math.floor(x.turn / x.order.length), m.text); if (e) return e; }
+    if (m.text) { const e = postClue(r, p.id, x.order[x.turn % x.order.length], Math.floor(x.turn / x.order.length), m.text); if (e) return e; }
     x.turn++;
     if (x.turn % x.order.length === 0) lapEnd(r);
   },
   clue(r, p, m) { // quem não escreveu na hora ainda pode postar o que falou na última volta
-    if (r.kind === 'impostor' && ['talk', 'more'].includes(r.phase)) return postClue(r, p.id, spoke(r.r, p.id), m.text);
+    const who = m.id && hostId(r) === p.id ? m.id : p.id;
+    if (r.kind === 'impostor' && ['talk', 'more'].includes(r.phase) && r.r.ids.includes(who)) return postClue(r, p.id, who, spoke(r.r, who), m.text);
   },
   more(r, p, m) {
     const x = r.r;

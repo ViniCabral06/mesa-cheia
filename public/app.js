@@ -275,7 +275,7 @@ const dial = (v, cls = '', attrs = '') => `<div class="dial ${cls}" data-key="di
 /* ---------- jogos ---------- */
 const GAMES = {
   impostor: { name: 'Impostor', line: 'Todos sabem a palavra. Menos um.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="9" y="28" width="46" height="30" rx="4" fill="#ff9dba"/><path d="M27 28h10v30H27z" fill="#ffc83d"/><path d="M4 12l54-6 1 12-54 6z" fill="#ff5a4d"/></g><circle cx="21" cy="40" r="4" fill="${INK}"/><circle cx="43" cy="40" r="4" fill="${INK}"/></svg>`,
-    how: ['A cada rodada o jogo sorteia uma palavra, escrita em segredo pela mesa ou tirada dos temas marcados.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'Com 4 pessoas ou mais, dá para escrever o que você falou e rever depois. A cada volta completa, a mesa escolhe: mais uma rodada de palavras ou seguir para a votação.', 'No fim, todos votam em quem parece estar fingindo.'], pts: 'Acertar o voto vale 1 ponto, e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
+    how: ['A cada rodada o jogo sorteia uma palavra, escrita em segredo pela mesa ou tirada dos temas marcados.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'Com 4 pessoas ou mais, dá para escrever o que você falou e rever depois. Quem comanda também pode anotar pelos outros. A cada volta completa, a mesa escolhe: mais uma rodada de palavras ou seguir para a votação.', 'No fim, todos votam em quem parece estar fingindo.'], pts: 'Acertar o voto vale 1 ponto, e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
   nota: { name: 'Nota Secreta', line: 'Um carro nota 3? Descubra a nota pelas respostas.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M32 48L4 48A28 28 0 0 1 18 24z" fill="#ff5a4d"/><path d="M32 48L18 24a28 28 0 0 1 28 0z" fill="#ffc83d"/><path d="M32 48L46 24a28 28 0 0 1 14 24z" fill="#4fbf86"/><path d="M29 48l14-20-7 23z" fill="${INK}"/><circle cx="32" cy="48" r="6" fill="#fff"/></g></svg>`,
     how: ['Uma pessoa recebe uma nota de 1 a 10 e guarda segredo.', 'Cada um inventa a sua pergunta: um carro com essa nota, um filme, alguém da mesa. Sem ideia? Peça uma dica, que sai dos temas marcados.', 'Ela responde com algo que, na opinião dela, vale aquela nota.', 'Depois cada um aponta no mostrador a nota que acha que é.'], pts: 'Na mosca vale 3 pontos, errar por um vale 2 e por dois vale 1. Quem deu as pistas ganha 1 por pessoa que chegou perto, até 3.' },
   quemsou: { name: 'Quem Sou Eu?', line: 'A mesa toda sabe quem você é. Você, não.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="38" r="21" fill="#e0a878"/><rect x="13" y="5" width="38" height="24" rx="5" fill="#fff"/><path d="M27 49q5 4 10 0" fill="none"/></g><text x="32" y="25" text-anchor="middle" font-size="22" fill="${INK}">?</text><circle cx="24" cy="40" r="3" fill="${INK}"/><circle cx="40" cy="40" r="3" fill="${INK}"/></svg>`,
@@ -493,12 +493,20 @@ function outside(key) {
 }
 
 const CLUE = (extra) => `<input name="clue" data-clue="${extra}" maxlength="40" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="O que você falou" placeholder="O que você falou" value="${esc(S.clue?.k === extra ? S.clue.v : '')}">`;
-const clueKey = (lap) => `${S.st.game}.${S.st.round}.${S.st.notice?.id || ''}.${lap}`;
+const clueKey = (lap, id = S.st.me) => `${S.st.game}.${S.st.round}.${S.st.notice?.id || ''}.${lap}.${id}`;
+const lastLap = (id) => { const s = S.st, n = s.order.length, at = s.order.indexOf(id); return at < 0 ? -1 : Math.floor(s.turn / n) - (s.turn % n > at ? 0 : 1); };
+const lacks = (id) => { const lap = lastLap(id); return S.st.open && lap >= 0 && !S.st.clues[id]?.[lap]; };
 function lateClue() { // já falei e não escrevi: ainda dá para postar
-  const s = S.st, n = s.order.length, at = s.order.indexOf(s.me), lap = Math.floor(s.turn / n) - (s.turn % n > at ? 0 : 1);
-  if (!s.open || at < 0 || lap < 0 || s.clues[s.me]?.[lap]) return '';
-  const k = clueKey(lap);
-  return `<form data-f="clue" class="form post" data-key="post${lap}">${CLUE(k)}<button class="btn alt">Postar</button></form>`;
+  const me = S.st.me, lap = lastLap(me);
+  return (lacks(me) ? `<form data-f="clue" class="form post" data-key="post${lap}">${CLUE(clueKey(lap))}<button class="btn alt">Postar</button></form>` : '') + hostClue();
+}
+function hostClue() { // quem comanda anota pelos que falaram e não escreveram
+  const s = S.st, left = isHost() ? s.order.filter((i) => i !== s.me && lacks(i)) : [];
+  if (!left.length) return '';
+  // estava digitando e a pessoa passou a vez: o texto continua aqui
+  const to = left.find((i) => i === S.clueFor) || left.find((i) => S.clue?.v && S.clue.k === clueKey(lastLap(i), i));
+  return `<section class="notes" data-key="notes"><p>Anotar o que falou:</p><div class="modes chips">${left.map((i) => `<button data-key="n${i}" data-a="clueFor" data-id="${i}" aria-pressed="${i === to}">${esc(P(i).name)}</button>`).join('')}</div>
+    ${to ? `<form data-f="clue" data-id="${to}" class="form post" data-key="for${to}${lastLap(to)}">${CLUE(clueKey(lastLap(to), to)).replaceAll('O que você falou', `O que ${esc(P(to).name)} falou`)}<button class="btn alt">Postar</button></form>` : ''}</section>`;
 }
 function board(title = 'O que cada um falou') {
   const s = S.st, said = s.order.filter((i) => s.clues[i]?.some(Boolean));
@@ -522,7 +530,7 @@ function talk() {
       <h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(mine ? 'Sua vez!' : cur.name, 340, 68)}px">${mine ? 'Sua vez!' : esc(cur.name)}</h1>
       <p class="lead" data-key="l">${s.turn === 0 && !mine ? 'Começa a rodada. ' : s.turn === n * (lap - 1) && s.poll ? `Mais uma: ${s.poll.a} a ${s.poll.b}. ` : ''}${lead}</p></div>
       <div class="queue"><p>${queue.length ? 'Depois' : s.open ? 'Depois a mesa decide se continua' : 'Depois vem a votação'}${s.open ? (lap > 1 ? `, volta ${lap}` : '') : s.cfg.laps > 1 ? `, volta ${lap} de ${s.cfg.laps}` : ''}</p><ul>${queue.map((i, k) => `<li data-key="q${s.turn + k + 1}">${orn(P(i))}<span>${i === s.me ? 'Você' : esc(P(i).name)}</span></li>`).join('')}</ul></div>${mine ? '' : lateClue()}${board()}`,
-  (mine ? (s.open ? `<form data-f="spoke" class="form said" data-key="said${lap}"><label for="clue">Escreva o que falou (opcional)</label>${CLUE(clueKey(lap - 1)).replace('<input', '<input id="clue"')}</form>` : '') + btn('turn', 'Já falei') : isHost() ? `<button class="btn alt" data-a="turn">${cur.on ? `${esc(cur.name)} já falou` : 'Passar a vez'}</button>` : '') + peekBtn() + force('Ir para a votação'), 'talk');
+  (mine ? (s.open ? `<form data-f="spoke" class="form said" data-key="said${lap}"><label for="clue">Escreva o que falou (opcional)</label>${CLUE(clueKey(lap - 1)).replace('<input', '<input id="clue"')}</form>` : '') + btn('turn', 'Já falei') : isHost() ? (s.open ? `<form data-f="spoke" class="form said" data-key="note${s.turn}"><label for="clue">Escreva o que ${esc(cur.name)} falou (opcional)</label>${CLUE(clueKey(lap - 1, cur.id)).replace('<input', '<input id="clue"').replaceAll('O que você falou', `O que ${esc(cur.name)} falou`)}</form>` : '') + `<button class="btn alt" data-a="turn">${cur.on ? `${esc(cur.name)} já falou` : 'Passar a vez'}</button>` : '') + peekBtn() + force('Ir para a votação'), 'talk');
 }
 
 function vote() {
@@ -853,6 +861,7 @@ const A = {
   force() { if (armed('force')) tell({ t: 'force' }); },
   seen() { tell({ t: 'seen' }); },
   turn() { tell({ t: 'turn', at: S.st.turn, text: $('main:not(.bye) #clue')?.value || '' }); },
+  clueFor(d) { S.clueFor = S.clueFor === d.id ? null : d.id; if (!S.clueFor) S.clue = null; },
   more(d) { buzz(12); tell({ t: 'more', v: d.v }); },
   pick(d) { S.pick = S.pick === d.id ? null : d.id; buzz(10); },
   vote() { if (S.pick) tell({ t: 'vote', target: S.pick }); },
@@ -915,10 +924,10 @@ const F = {
     tell({ t: 'words', words: all.map((x) => x.value) });
   },
   spoke() { document.activeElement?.blur(); A.turn(); },
-  clue() { const c = $('main:not(.bye) .post input'); if (!c.value.trim()) return need(c, 'Escreva o que você falou.'); c.blur(); tell({ t: 'clue', text: c.value }); },
+  clue(f) { const c = $('input', f); if (!c.value.trim()) return need(c, 'Escreva a palavra falada.'); c.blur(); tell({ t: 'clue', id: f.dataset.id, text: c.value }); },
   guess() { const g = $('#g'); if (!g.value.trim()) return need(g, 'Escreva um chute.'); g.blur(); tell({ t: 'guess', text: g.value }); },
 };
-document.addEventListener('submit', (e) => { e.preventDefault(); F[e.target.dataset.f]?.(); render(); });
+document.addEventListener('submit', (e) => { e.preventDefault(); F[e.target.dataset.f]?.(e.target); render(); });
 function need(q, text) {
   const el = typeof q === 'string' ? $(q) : q;
   toast(text); el.focus(); shake(el);

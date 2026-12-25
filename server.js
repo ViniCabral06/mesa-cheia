@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
-const { PACKS, NAMES, valid, mix } = require('./temas');
+const { join, split, PACKS, NAMES, valid, mix } = require('./temas');
 const retrospectiva = require('./retrospectiva');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -115,12 +115,16 @@ const WRITE = {
   quemsou: { max: 28 },
   provavel: { max: 70, trim: /^(quem )?(é |e )?(o |a )?(mais provável|mais provavel)( de| que)? /i, low: true },
   nunca: { max: 70, trim: /^(eu )?(nunca|já|ja) /i, low: true },
-  isso: { max: 100, pair: true },
+  isso: { max: 50, pair: true },
 };
 // no Isso ou Aquilo o normal é sair dilema pronto; a escolha fica à parte (own) para não mudar os outros jogos
 const writes = (r) => WRITE[r.kind] && (r.kind === 'isso' ? r.cfg.own : r.cfg.write);
 function tidy(kind, raw) {
   const W = WRITE[kind];
+  if (W.pair) { // duas opções separadas; vazio se faltar alguma
+    const { opts, worse } = split(raw), [a, b] = [0, 1].map((i) => clean(clean(opts[i], W.max + 24).replace(/[\s.?!]+$/, ''), W.max));
+    return a && b ? join(a, b, worse) : '';
+  }
   let t = clean(raw, W.max + 24);
   if (W.trim) t = t.replace(W.trim, '');
   if (W.max > 28) t = t.replace(/[\s.?!]+$/, '');
@@ -273,7 +277,7 @@ const START = {
     r.phase = 'choose';
   },
   isso(r, list, ids) {
-    r.r = { ids, q: '', opts: draw(r).w.split(/ ou /i).slice(0, 2), votes: {}, delta: {} };
+    r.r = { ids, q: '', ...split(draw(r).w), votes: {}, delta: {} };
     r.phase = 'choose';
   },
 };
@@ -574,7 +578,7 @@ function view(r, me) {
     // cada um vê o papel de todos, menos o próprio
     if (ph === 'play') v.names = Object.fromEntries(Object.entries(x.names).filter(([i]) => i !== me.id || x.found.includes(i)));
   } else {
-    v.q = x.q; v.opts = x.opts;
+    v.q = x.q; v.opts = x.opts; v.worse = !!x.worse;
     if (ph === 'chosen') Object.assign(v, { votes: x.votes, delta: x.delta });
     v.myVote = x.votes[me.id] || null;
     if (ph === 'tally') Object.assign(v, { votes: x.votes, top: x.top, delta: x.delta });
@@ -716,7 +720,7 @@ const acts = {
     const out = [];
     for (const raw of Array.isArray(m.words) ? m.words.slice(0, r.cfg.words) : []) {
       const w = tidy(r.kind, raw);
-      if (w && WRITE[r.kind].pair && !/\S ou \S/i.test(w)) return 'Escreva duas opções com “ou” no meio.';
+      if (w && WRITE[r.kind].pair && same(...split(w).opts)) return 'As duas opções estão iguais.';
       if (w && !out.some((o) => same(o, w))) out.push(w);
     }
     if (out.length < r.cfg.words) return r.cfg.words === 1 ? 'Falta escrever.' : `Faltam itens: são ${r.cfg.words} diferentes.`;
@@ -929,6 +933,7 @@ const FILES = {
 // muda quando sai uma versão nova: o celular com a página antiga recarrega sozinho
 const VER = crypto.createHash('sha1').update(Object.keys(FILES).filter((k) => /js$|css$/.test(k)).map((k) => fs.readFileSync(FILES[k][0])).join()).digest('hex').slice(0, 8);
 
+const LIBRARY = JSON.stringify(NAMES.map(([k, name]) => ({ k, name, list: PACKS[k].isso })));
 const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
@@ -937,6 +942,10 @@ const server = http.createServer(async (req, res) => {
       const svg = await QRCode.toString(link || 'x', { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0c2e25', light: '#ffffff' } });
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=3600' });
       return res.end(svg);
+    }
+    if (u.pathname === '/dilemas.json') { // biblioteca do Isso ou Aquilo
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return res.end(LIBRARY);
     }
     if (u.pathname === '/saude') { res.writeHead(200, { 'Cache-Control': 'no-store' }); return res.end('ok'); }
     const f = FILES[u.pathname];

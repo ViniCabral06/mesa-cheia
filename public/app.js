@@ -128,6 +128,7 @@ function changed(prev, m) {
   S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
   if (kept && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
+  S.lib = null;
   if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game) || [];
   if (!prev || calm.matches) return;
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
@@ -170,14 +171,14 @@ function plan(prev, m) {
     case 'ask': return wheel('Quem recebe a nota?', m.giver, m.giver === m.me ? 'a nota é sua' : 'recebe a nota', [...m.order, m.giver].sort());
     case 'play': return fresh && wheel('Quem começa?', m.order[0], 'começa perguntando');
     case 'likely': return reel('Quem é mais provável de…', DOODLES, 'Saiu!', m.q);
-    case 'choose': return m.q ? reel('Eu nunca…', DOODLES, 'Saiu!', m.q) : reel('Isso ou aquilo?', DOODLES, 'Saiu!', m.opts.join(' ou ').length > 40 ? 'Essa é difícil…' : m.opts.join(' ou '));
+    case 'choose': return m.q ? reel('Eu nunca…', DOODLES, 'Saiu!', m.q) : reel(asks(m.worse), DOODLES, 'Saiu!', m.opts.join(' ou ').length > 40 ? 'Essa é difícil…' : m.opts.join(' ou '));
     case 'result': return prev.phase !== 'guess' && wheel(m.imps.length > 1 ? 'Um dos impostores é…' : 'O impostor é…', m.imps[0], 'estava fingindo');
     case 'rated': return reel('A nota era…', [3, 8, 1, 10, 6, 2, 9, 4, 7, 5], `Nota ${m.note}!`, m.note);
     case 'tally': return m.top.length === 1 && wheel('A mesa decidiu…', m.top[0], 'levou essa', m.players.filter((p) => p.playing).map((p) => p.id));
     case 'chosen': {
       const x = count('a'), y = count('b');
       if (m.q) return reel('Quantos já fizeram?', [2, 0, 4, 1, 3, 5], x ? `${x} de ${x + y}` : 'Ninguém!', x);
-      return reel('A mesa escolheu…', [m.opts[0], m.opts[1]], x === y ? 'Empate!' : 'Deu maioria!', x === y ? 'Empate' : m.opts[x > y ? 0 : 1]);
+      return reel(m.worse ? 'Para a mesa, o pior é…' : 'A mesa prefere…', [m.opts[0], m.opts[1]], x === y ? 'Empate!' : 'Deu maioria!', x === y ? 'Empate' : m.opts[x > y ? 0 : 1]);
     }
   }
 }
@@ -284,7 +285,7 @@ const GAMES = {
   nunca: { name: 'Eu Nunca', line: 'Já fez ou nunca fez? A mesa descobre.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M12 12h34l-4 46H16z" fill="#8fd0f0"/><path d="M14 30h30l-2.500 28H16z" fill="#ff5a4d"/><path d="M36 26L50 4" fill="none" stroke-width="5" stroke-linecap="round"/></g></svg>`,
     how: ['O jogo sorteia uma confissão, como “eu nunca dormi no cinema”. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Cada um responde em segredo se já fez ou nunca fez.', 'O resultado aparece de uma vez. Quem já fez conta a história.'], pts: 'Cada “eu já” vale 1 ponto. No fim, vence quem mais viveu.' },
   isso: { name: 'Isso ou Aquilo', line: 'Duas opções, uma escolha, muita discussão.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M5 10h30L25 54H5z" fill="#ffc83d"/><path d="M41 10h18v44H31z" fill="#8fd0f0"/></g></svg>`,
-    how: ['O jogo sorteia duas opções, escritas pela mesa ou tiradas dos temas marcados, e cada um escolhe em segredo.', 'O resultado mostra a mesa dividida. Defenda o seu lado.'], pts: 'Quem ficou com a maioria ganha 1 ponto. Empate não pontua.' },
+    how: ['O jogo sorteia duas opções, da biblioteca ou escritas pela mesa. A pergunta diz se é para marcar o que você prefere ou o que é pior, e cada um escolhe em segredo.', 'O resultado mostra a mesa dividida. Defenda o seu lado.'], pts: 'Quem ficou com a maioria ganha 1 ponto. Empate não pontua.' },
 };
 
 /* ---------- peças de tela ---------- */
@@ -394,7 +395,7 @@ function options() {
   if (s.kind === 'quemsou') return `<ul class="cfg">${sw('write', 'A mesa escreve os personagens')}${c.write ? stepper('words', 'Personagens que cada um escreve', 1, 10) : ''}</ul><p class="note">${!c.write ? 'Ninguém escreve nada: os personagens saem dos temas marcados acima.' : `${n * c.words > n ? `São ${n * c.words} personagens para ${n} pessoas. Os que sobram ninguém fica sabendo.` : 'Aumente para sobrar personagem e ninguém saber quais entraram.'} Você nunca recebe um que escreveu.`}</p>`;
   if (s.kind === 'isso') {
     const pick = (v, t, sub) => `<button data-a="own" data-v="${v ? 1 : ''}" aria-pressed="${!!c.own === v}" ${isHost() ? '' : 'disabled'}><b>${t}</b>${sub}</button>`;
-    return `<h2>De onde vêm os dilemas?</h2><div class="source" role="group" aria-label="De onde vêm os dilemas?">${pick(false, 'Aleatórios', 'O jogo sorteia, ninguém escreve')}${pick(true, 'A mesa escreve', 'Cada um inventa em segredo')}</div>
+    return `<h2>De onde vêm os dilemas?</h2><div class="source" role="group" aria-label="De onde vêm os dilemas?">${pick(false, 'Aleatórios', 'O jogo sorteia, ninguém escreve')}${pick(true, 'A mesa escreve', 'Cada um inventa ou escolhe na biblioteca')}</div>
       <ul class="cfg">${R}${c.own ? stepper('words', 'Dilemas que cada um escreve', 1, 10) : ''}</ul><p class="note">${c.own ? 'O que faltar vem dos temas marcados acima.' : 'Os dilemas saem dos temas marcados acima. Marque mais de um para misturar.'}</p>`;
   }
   if (s.kind !== 'impostor') {
@@ -430,8 +431,37 @@ const WRITING = {
   quemsou: { one: 'Escreva um personagem', many: 'Escreva # personagens', lead: 'Famosos, personagens ou gente que a mesa conhece. Vão para outras pessoas, nunca para você.', max: 28 },
   provavel: { one: 'Quem é mais provável de…', many: 'Quem é mais provável de…', lead: 'Complete a frase. Ninguém sabe quem escreveu.', max: 70 },
   nunca: { one: 'Eu nunca…', many: 'Eu nunca…', lead: 'Complete a frase. Ninguém sabe quem escreveu.', max: 70 },
-  isso: { one: 'Isso ou aquilo?', many: 'Isso ou aquilo?', lead: 'Escreva duas opções com “ou” no meio.', max: 100 },
+  isso: { one: 'Isso ou aquilo?', many: 'Isso ou aquilo?', max: 50 },
 };
+/* Isso ou Aquilo: duas opções separadas e a pergunta. Circula como "A ¦ B" ou "pior ¦ A ¦ B" */
+const asks = (worse) => worse ? 'O que é pior?' : 'O que você prefere?';
+function dil(t) {
+  if (t && typeof t === 'object') return t;
+  const l = String(t || '').split('¦').map((x) => x.trim()), p = l.length > 2 && l[0] === 'pior', [a = '', b = ''] = p ? l.slice(1) : l;
+  return { a, b, p };
+}
+const undil = (d) => `${d.p ? 'pior ¦ ' : ''}${d.a.replace(/¦/g, ' ')} ¦ ${d.b.replace(/¦/g, ' ')}`;
+const duos = () => Array.from({ length: S.st.cfg.words }, (_, i) => ({ a: '', b: '', p: false, ...dil(S.draft[i]) }));
+function setDuo(i, d) {
+  S.draft = duos(); Object.assign(S.draft[i], d); S.fill = null;
+  store.set('draft:' + S.st.code + S.st.game, S.draft);
+}
+function duoCards() {
+  return duos().map((d, i, all) => `<fieldset class="duo2" data-key="d${i}" style="--i:${i}"><legend>${all.length > 1 ? `Dilema ${i + 1}` : 'Seu dilema'}</legend>
+    <div class="ask2" role="group" aria-label="Pergunta">${[false, true].map((p) => `<button type="button" data-a="duoAsk" data-i="${i}" data-v="${p ? 1 : ''}" aria-pressed="${d.p === p}">${asks(p)}</button>`).join('')}</div>
+    <label class="isso"><span>Isso</span><input data-duo="${i}" data-s="a" maxlength="50" autocomplete="off" autocapitalize="sentences" enterkeyhint="next" placeholder="Escreva a 1ª opção" value="${esc(d.a)}"></label>
+    <i>ou</i>
+    <label class="aquilo"><span>Aquilo</span><input data-duo="${i}" data-s="b" maxlength="50" autocomplete="off" autocapitalize="sentences" enterkeyhint="${i === all.length - 1 ? 'done' : 'next'}" placeholder="Escreva a 2ª opção" value="${esc(d.b)}"></label>
+    <button type="button" class="link" data-a="lib" data-i="${i}">Escolher um pronto na biblioteca</button></fieldset>`).join('');
+}
+let LIB = null;
+function library() { // folha com todos os dilemas prontos, por tema
+  const t = LIB?.find((x) => x.k === S.lib.tab) || LIB?.[0], mine = duos().map(undil);
+  return `<h2>Biblioteca de dilemas</h2><p>Toque em um para usar${S.st.cfg.words > 1 ? ` no dilema ${S.lib.i + 1}` : ''}. Depois dá para mudar o texto.</p>${!t ? '<p class="waiting">Abrindo…</p>' : `
+    <div class="sets" role="tablist">${LIB.map((x) => `<button role="tab" data-a="libTab" data-k="${x.k}" aria-selected="${x === t}">${x.name}</button>`).join('')}</div>
+    <ul class="shelf2" data-key="l${t.k}">${t.list.map((x, i) => { const d = dil(x), got = mine.includes(x); return `<li><button data-a="libPick" data-n="${i}" ${got ? 'disabled' : ''}><small>${got ? 'Você já escolheu' : asks(d.p)}</small><span>${esc(d.a)}</span><em>ou</em><span>${esc(d.b)}</span></button></li>`; }).join('')}</ul>`}
+    <div class="dock"><button class="btn" data-a="libClose">Voltar</button></div>`;
+}
 function writing() {
   const s = S.st, left = s.players.filter((p) => !p.done).length, W = WRITING[s.kind];
   if (s.words) {
@@ -439,6 +469,10 @@ function writing() {
       force('Começar sem esperar') + '<button class="link" data-a="editwords">Mudar o que escrevi</button>');
   }
   const n = s.cfg.words;
+  if (s.kind === 'isso') return main('yellow', `w${s.game}`, `<h1 class="big">${n === 1 ? 'Monte um dilema' : `Monte ${n} dilemas`}</h1><p class="lead">Cada dilema tem duas opções, e a mesa vai ter que escolher uma. Ninguém sabe quem escreveu.</p>
+    <form data-f="words" class="form" id="wf">${duoCards()}</form>
+    <p class="note">${left - 1 <= 0 ? 'Só falta você.' : `${s.players.length - left} de ${s.players.length} já terminaram.`}</p>`,
+  `<button class="btn fill ${S.fill || ''}" form="wf" data-fill>${S.fill ? 'Segure para completar com dilemas prontos' : 'Seguir'}</button>${force('Começar sem esperar')}`);
   return main('yellow', `w${s.game}`, `<h1 class="big">${n === 1 ? W.one : W.many.replace('#', n)}</h1><p class="lead">${W.lead}</p>
     <form data-f="words" class="form words" id="wf">${Array.from({ length: n }, (_, i) => `<div class="w" data-key="w${i}" style="--i:${i}"><input name="w${i}" data-w="${i}" maxlength="${W.max}" autocomplete="off" autocapitalize="${W.max > 28 ? 'none' : 'sentences'}" enterkeyhint="${i === n - 1 ? 'done' : 'next'}" aria-label="Item ${i + 1}" placeholder="Toque e escreva" value="${esc(S.draft[i] || '')}"></div>`).join('')}</form>
     <p class="note">${left - 1 <= 0 ? 'Só falta você.' : `${s.players.length - left} de ${s.players.length} já terminaram.`}</p>`,
@@ -609,16 +643,16 @@ function tally() {
 function choose() {
   const s = S.st, key = `h${s.game}.${s.round}`, list = s.players.filter((p) => p.playing), left = list.filter((p) => !p.done).length;
   if (s.fora) return outside(key);
-  const q = `<h1 class="big ${s.q ? 'q' : ''}">${s.q ? `Eu nunca ${esc(s.q)}` : 'Isso ou aquilo?'}</h1>`;
+  const q = `<h1 class="big ${s.q ? 'q' : ''}">${s.q ? `Eu nunca ${esc(s.q)}` : asks(s.worse)}</h1>`;
   if (s.myVote) return main('sky', key + 'ok', `${q}<p class="lead">Você respondeu: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])}. ${wait(left, 'Falta 1 pessoa.', 'Faltam # pessoas.')}</p>${crowd(list)}`, force('Revelar sem esperar'));
   return main('sky', key, `${q}<div class="sides">${s.opts.map((o, i) => `<button data-a="choose" data-v="${'ab'[i]}" style="font-size:${roomy(o, 270, 100, 46)}px">${esc(o)}</button>`).join('')}</div>`, force('Revelar sem esperar'));
 }
 function chosen() {
   const s = S.st, key = `j${s.game}.${s.round}`;
-  if (S.suspense) return main('sky', key + 's', suspense(s.players.map((p) => p.id), s.q ? 'Quem já fez…' : 'A mesa escolheu…'));
+  if (S.suspense) return main('sky', key + 's', suspense(s.players.map((p) => p.id), s.q ? 'Quem já fez…' : s.worse ? 'Para a mesa, o pior é…' : 'A mesa prefere…'));
   const side = (v) => Object.keys(s.votes).filter((i) => s.votes[i] === v), a = side('a'), b = side('b');
   const title = s.q ? (!a.length ? 'Que mesa santa!' : a.length === 1 ? `Só ${a[0] === s.me ? 'você' : P(a[0]).name}!` : `${a.length} já fizeram`) : a.length === b.length ? 'Mesa dividida!' : s.opts[a.length > b.length ? 0 : 1];
-  return main('green', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 140, 60)}px">${esc(title)}</h1>${s.q ? `<p class="lead">Eu nunca ${esc(s.q)}.</p>` : ''}
+  return main('green', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 140, 60)}px">${esc(title)}</h1>${s.q ? `<p class="lead">Eu nunca ${esc(s.q)}.</p>` : a.length === b.length ? `<p class="lead">${asks(s.worse)}</p>` : `<p class="lead">${s.worse ? 'É o pior, segundo a mesa.' : 'É o que a mesa prefere.'}</p>`}
     ${prendaCard()}
     <div class="split">${[a, b].map((l, i) => `<section><h2>${esc(s.opts[i])}${s.q ? ', ' : ': '}${l.length}</h2><ul class="crowd">${l.map((p, k) => `<li style="--i:${k}"><button data-a="toss" data-id="${p}">${orn(P(p))}<span>${you(p)}</span></button></li>`).join('')}</ul></section>`).join('')}</div><h2>Placar</h2>${scores()}`, onward(), 'result');
 }
@@ -665,6 +699,7 @@ function over() {
     if (isHost()) h += `<div class="sheet ${S.shelf ? 'open' : ''}" data-key="shelf" ${S.shelf ? '' : 'inert'}><button class="shade" data-a="shelf" aria-label="Fechar jogos"></button><section role="dialog" aria-label="Trocar de jogo"><h2>Trocar de jogo</h2><p>Todo mundo continua na sala e volta para a mesa com o jogo escolhido. A partida atual acaba.</p>
       <ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="x${k}"><button data-a="swap" data-k="${k}" aria-pressed="${S.arm === 'swap' + k}">${g.art}<span><b>${S.arm === 'swap' + k ? 'Toque de novo' : g.name}</b>${S.arm === 'swap' + k ? `para trocar para ${g.name}` : g.line}</span></button></li>`).join('')}</ul><button class="link" data-a="shelf">Voltar ao jogo</button></section></div>`;
   }
+  if (s) h += `<div class="sheet ${S.lib ? 'open' : ''}" data-key="lib" ${S.lib ? '' : 'inert'}><button class="shade" data-a="libClose" aria-label="Fechar biblioteca"></button><section role="dialog" aria-label="Biblioteca de dilemas">${S.lib ? library() : ''}</section></div>`;
   if (s) h += prendaSheet() + tutLayers();
   if (parked) h += '<div class="lost" data-key="park" role="alert"><p>O jogo está aberto em outra aba.</p><button class="btn" data-a="here">Usar esta</button></div>';
   else if (lost && (!sock || sock.readyState !== 1)) h += '<div class="lost" data-key="lost" role="status"><i></i><p>Reconectando. Seu lugar está guardado.</p></div>';
@@ -801,6 +836,19 @@ const A = {
     S.st.cfg = { ...S.st.cfg, packs: l.length ? l : ['geral'] }; tell({ t: 'cfg', cfg: S.st.cfg });
   },
   ...TUT_ACTS, // start e o tutorial
+  duoAsk(d) { setDuo(Number(d.i), { p: !!d.v }); buzz(10); },
+  lib(d) {
+    document.activeElement?.blur();
+    S.lib = { i: Number(d.i), tab: S.libTab || S.st.cfg.packs[0] };
+    if (!LIB) fetch('/dilemas.json').then((r) => r.json()).then((l) => { LIB = l; render(); }).catch(() => { S.lib = null; render(); toast('A biblioteca não abriu. Tente de novo.'); });
+  },
+  libTab(d) { S.lib.tab = S.libTab = d.k; const el = $('.sheet.open section'); if (el) el.scrollTop = 0; },
+  libClose() { S.lib = null; },
+  libPick(d) {
+    const i = S.lib.i, v = dil((LIB.find((x) => x.k === S.lib.tab) || LIB[0]).list[d.n]);
+    setDuo(i, v); S.lib = null; buzz(15);
+    for (const k of ['a', 'b']) { const el = $(`main:not(.bye) [data-duo="${i}"][data-s="${k}"]`); if (el) el.value = v[k]; }
+  },
   editwords() { S.draft = S.st.words || []; tell({ t: 'editWords' }); },
   force() { if (armed('force')) tell({ t: 'force' }); },
   seen() { tell({ t: 'seen' }); },
@@ -841,6 +889,18 @@ const F = {
     enter({ t: 'join', g: S.g, skin: S.skin, name: S.name, code: S.code }); 
   },
   words() {
+    if (S.st.kind === 'isso') {
+      if (S.st.words || Date.now() - filled < 900) return;
+      const all = duos(), half = all.findIndex((d) => !d.a.trim() !== !d.b.trim()), none = all.filter((d) => !d.a.trim() && !d.b.trim()).length;
+      const box = (i, k) => $(`main:not(.bye) [data-duo="${i}"][data-s="${k}"]`);
+      if (half >= 0) return need(box(half, all[half].a.trim() ? 'b' : 'a'), 'Falta a outra opção deste dilema.');
+      if (none) {
+        S.fill = 'ask'; toast(none === 1 ? 'Falta 1 dilema. Escreva ou segure o botão.' : `Faltam ${none} dilemas. Escreva ou segure o botão.`);
+        return all.forEach((d, i) => { if (!d.a.trim()) shake(box(i, 'a').closest('fieldset')); });
+      }
+      document.activeElement?.blur();
+      return tell({ t: 'words', words: all.map(undil) });
+    }
     const all = [...document.querySelectorAll('main:not(.bye) [data-w]')];
     if (!all.length || Date.now() - filled < 900) return; // soltou o botão depois de completar
     const empty = all.filter((x) => !x.value.trim());
@@ -873,9 +933,13 @@ function draft(el) {
 }
 document.addEventListener('input', (e) => {
   const t = e.target;
-  if (t.name === 'name') { S.name = t.value; } else if (t.name === 'code') { t.value = S.code = t.value.toUpperCase().replace(/[^A-Z]/g, ''); } else if (t.dataset.w) draft(t); else if (t.dataset.clue) S.clue = { k: t.dataset.clue, v: t.value };
+  if (t.name === 'name') { S.name = t.value; } else if (t.name === 'code') { t.value = S.code = t.value.toUpperCase().replace(/[^A-Z]/g, ''); } else if (t.dataset.w) draft(t); else if (t.dataset.duo) { const ask = S.fill; setDuo(Number(t.dataset.duo), { [t.dataset.s]: t.value }); if (ask) render(); } else if (t.dataset.clue) S.clue = { k: t.dataset.clue, v: t.value };
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.dataset?.duo) {
+    const all = [...document.querySelectorAll('main:not(.bye) [data-duo]')], nx = all[all.indexOf(e.target) + 1];
+    if (nx) { e.preventDefault(); nx.focus(); }
+  }
   if (e.key === 'Enter' && e.target.dataset?.w) {
     const nx = $(`main:not(.bye) [data-w="${Number(e.target.dataset.w) + 1}"]`);
     if (nx) { e.preventDefault(); nx.focus(); }
@@ -883,7 +947,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ' && !e.repeat && e.target.closest?.('[data-fill]')) fillHold(true);
   if (e.key === ' ' && !e.repeat && e.target.closest?.('[data-hold]')) { e.preventDefault(); hold(true); }
   if (e.target.closest?.('[data-dial]') && /^Arrow/.test(e.key)) { e.preventDefault(); aim(S.val + (/Right|Up/.test(e.key) ? 1 : -1)); }
-  if (e.key === 'Escape' && (S.menu || S.closet || S.shelf)) { S.menu = S.closet = S.shelf = false; render(); }
+  if (e.key === 'Escape' && (S.menu || S.closet || S.shelf || S.lib)) { S.menu = S.closet = S.shelf = false; S.lib = null; render(); }
 });
 document.addEventListener('keyup', (e) => { if (e.key === ' ' && S.fill === 'holding') fillHold(false); if (e.key === ' ' && S.hold) { e.preventDefault(); hold(false); } });
 
@@ -892,9 +956,18 @@ let fillT, filled = 0;
 function fillHold(v) {
   clearTimeout(fillT);
   if (!v) { if (S.fill === 'holding') { S.fill = 'ask'; render(); } return; }
-  if (![...document.querySelectorAll('main:not(.bye) [data-w]')].some((x) => !x.value.trim())) return;
+  const duo = S.st.kind === 'isso', blank = (d) => !d.a.trim() && !d.b.trim();
+  if (duo ? S.st.words || !duos().some(blank) || duos().some((d) => !blank(d) && !(d.a.trim() && d.b.trim())) : ![...document.querySelectorAll('main:not(.bye) [data-w]')].some((x) => !x.value.trim())) return;
   S.fill = 'holding'; buzz(15); render();
   fillT = setTimeout(() => {
+    if (duo) {
+      S.fill = null;
+      if (lost || S.st.words) return render();
+      const all = duos(), used = all.map(undil), free = S.st.ideas.filter((t) => !used.includes(t));
+      filled = Date.now(); $('#toast').classList.remove('on'); buzz(60);
+      tell({ t: 'words', words: all.map((d) => blank(d) ? free.splice(Math.floor(Math.random() * free.length), 1)[0] || '' : undil(d)) });
+      return render();
+    }
     const all = [...document.querySelectorAll('main:not(.bye) [data-w]')], low = (t) => t.trim().toLowerCase();
     S.fill = null;
     if (!all.length || lost) return render();
@@ -1131,7 +1204,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.prenda
 const bust = (p, key, mine) => `<div class="spin land vivo ${mine ? 'dono' : ''}" data-key="${key}" data-vez>${mine ? RAYS : ''}${orn(p)}</div>`;
 const STAR = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18L5-5 18 0 5 5 0 18-5 5-18 0-5-5z"/></svg>';
 const vez = { seen: null, el: null, now: null, next: null, t: 0, eat: 0 };
-const live = () => !calm.matches && !document.hidden && !S.hold && !S.menu && !S.closet && !S.shelf && !S.prendas && !S.st?.rew;
+const live = () => !calm.matches && !document.hidden && !S.hold && !S.menu && !S.closet && !S.shelf && !S.lib && !S.prendas && !S.st?.rew;
 function cues() {
   const m = S.st;
   if (!m) { vez.seen = null; endVez(); return; }

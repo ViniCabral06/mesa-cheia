@@ -159,6 +159,26 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .source b { display: block; font: 400 21px/1.1 Festa, sans-serif; margin-bottom: 4px; }
 .source [aria-pressed=true] { background: #0f5a41; color: #fff; }
 
+/* montar um dilema: a pergunta e as duas opções, nas cores dos botões da votação */
+.duo2 { border: 4px solid var(--ink); border-radius: 24px; background: #fff3cf; color: var(--ink); padding: 14px; min-width: 0; display: grid; gap: 8px; margin-bottom: 10px; animation: up 380ms var(--out) both; animation-delay: calc(200ms + min(var(--i), 6) * 50ms); }
+.duo2 legend { font: 400 22px/1 Festa, sans-serif; padding: 0 8px; background: #ffc83d; border-radius: 10px; }
+.ask2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 6px; }
+.ask2 button { min-height: 46px; padding: 4px 8px; border-radius: 23px; background: #ffe09a; font-weight: 700; font-size: 15px; line-height: 1.1; }
+.ask2 [aria-pressed=true] { background: var(--ink); color: #fff; }
+.duo2 label { display: block; border-radius: 20px; padding: 8px; }
+.duo2 label span { display: block; font: 400 18px/1 Festa, sans-serif; margin: 2px 0 6px 10px; }
+.duo2 .isso { background: #ffc83d; } .duo2 .aquilo { background: #ff9dba; }
+.duo2 input { min-height: 52px; font-size: 17px; padding: 0 14px; border-radius: 14px; }
+.duo2 > i { justify-self: center; z-index: 1; margin: -16px 0; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 3px solid var(--ink); font: 400 17px/1 Festa, sans-serif; }
+.duo2 .link { justify-self: center; }
+.shelf2 { display: grid; gap: 8px; padding: 6px 0 14px; }
+.shelf2 button { width: 100%; padding: 12px; border-radius: 18px; background: #dff0e8; display: grid; gap: 4px; text-align: left; font-weight: 700; line-height: 1.25; transition: transform 160ms var(--out); }
+.shelf2 button:active { transform: scale(.98); }
+.shelf2 button:disabled { opacity: .55; }
+.shelf2 small { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.shelf2 span { border-radius: 12px; padding: 8px 12px; background: #ffc83d; } .shelf2 em + span { background: #ff9dba; }
+.shelf2 em { font: 400 15px/1 Festa, sans-serif; justify-self: center; }
+
 /* palavras */
 .words .w { position: relative; animation: up 380ms var(--out) both; animation-delay: calc(200ms + min(var(--i), 6) * 50ms); }
 /* Seguir com campo vazio: segurar enche o botão */

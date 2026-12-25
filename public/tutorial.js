@@ -89,7 +89,7 @@ const TWRITE = {
 function tutScenes(kind) {
   const s = S.st, n = s.players.length, k = kind === 'quemsou' ? s.players.findIndex((p) => p.id === s.me) : s.game % n;
   const c = Array.from({ length: 4 }, (_, i) => i < n ? s.players[(k + i) % n] : CAST[i]); // mesa pequena ganha um figurante
-  return [...(TWRITE[kind] && s.cfg.write ? [tWrite(c, ...TWRITE[kind])] : []), ...TUT[kind](c, s.cfg, n)];
+  return [...(TWRITE[kind] && (kind === 'isso' ? s.cfg.own : s.cfg.write) ? [tWrite(c, ...TWRITE[kind])] : []), ...TUT[kind](c, s.cfg, n)];
 }
 
 /* telas */

@@ -152,6 +152,13 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .sw[aria-checked=true] { background: #0f5a41; }
 .sw[aria-checked=true] i { transform: translateX(26px); }
 
+/* Isso ou Aquilo: dilema pronto, escrito pela mesa */
+.source { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.source button { padding: 14px; min-height: 96px; border-radius: 20px; background: var(--low); text-align: left; font-size: 15px; line-height: 1.25; transition: transform 160ms var(--out), background-color 180ms ease, color 180ms ease; }
+.source button:active { transform: scale(.97); }
+.source b { display: block; font: 400 21px/1.1 Festa, sans-serif; margin-bottom: 4px; }
+.source [aria-pressed=true] { background: #0f5a41; color: #fff; }
+
 /* palavras */
 .words .w { position: relative; animation: up 380ms var(--out) both; animation-delay: calc(200ms + min(var(--i), 6) * 50ms); }
 /* Seguir com campo vazio: segurar enche o botão */

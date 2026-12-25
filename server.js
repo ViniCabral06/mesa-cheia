@@ -115,9 +115,10 @@ const WRITE = {
   quemsou: { max: 28 },
   provavel: { max: 70, trim: /^(quem )?(é |e )?(o |a )?(mais provável|mais provavel)( de| que)? /i, low: true },
   nunca: { max: 70, trim: /^(eu )?(nunca|já|ja) /i, low: true },
-  isso: { max: 60, pair: true },
+  isso: { max: 100, pair: true },
 };
-const writes = (r) => WRITE[r.kind] && r.cfg.write;
+// no Isso ou Aquilo o normal é sair dilema pronto; a escolha fica à parte (own) para não mudar os outros jogos
+const writes = (r) => WRITE[r.kind] && (r.kind === 'isso' ? r.cfg.own : r.cfg.write);
 function tidy(kind, raw) {
   const W = WRITE[kind];
   let t = clean(raw, W.max + 24);
@@ -652,6 +653,7 @@ function setCfg(r, c = {}) {
     impostors: clamp(c.impostors, 1, 3, r.cfg.impostors),
     asks: clamp(c.asks, 1, 8, r.cfg.asks),
     write: typeof c.write === 'boolean' ? c.write : r.cfg.write,
+    own: typeof c.own === 'boolean' ? c.own : !!r.cfg.own,
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
@@ -665,7 +667,7 @@ const entry = {
     if (rooms.size >= 300) return 'Muitas salas abertas agora. Tente daqui a pouco.';
     const r = {
       code: newCode(), kind: 'impostor', phase: 'lobby', round: 0, game: 1, rev: 0, players: [], pool: [], used: [], r: null, touched: Date.now(),
-      cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, write: true, packs: ['geral'], dir: 1 },
+      cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, write: true, own: false, packs: ['geral'], dir: 1 },
     };
     const p = newPlayer(r, name, m.g, m.skin);
     r.owner = p.id;

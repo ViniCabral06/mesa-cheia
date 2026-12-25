@@ -170,7 +170,7 @@ function plan(prev, m) {
     case 'ask': return wheel('Quem recebe a nota?', m.giver, m.giver === m.me ? 'a nota é sua' : 'recebe a nota', [...m.order, m.giver].sort());
     case 'play': return fresh && wheel('Quem começa?', m.order[0], 'começa perguntando');
     case 'likely': return reel('Quem é mais provável de…', DOODLES, 'Saiu!', m.q);
-    case 'choose': return m.q ? reel('Eu nunca…', DOODLES, 'Saiu!', m.q) : reel('Isso ou aquilo?', DOODLES, 'Saiu!', m.opts.join(' ou '));
+    case 'choose': return m.q ? reel('Eu nunca…', DOODLES, 'Saiu!', m.q) : reel('Isso ou aquilo?', DOODLES, 'Saiu!', m.opts.join(' ou ').length > 40 ? 'Essa é difícil…' : m.opts.join(' ou '));
     case 'result': return prev.phase !== 'guess' && wheel(m.imps.length > 1 ? 'Um dos impostores é…' : 'O impostor é…', m.imps[0], 'estava fingindo');
     case 'rated': return reel('A nota era…', [3, 8, 1, 10, 6, 2, 9, 4, 7, 5], `Nota ${m.note}!`, m.note);
     case 'tally': return m.top.length === 1 && wheel('A mesa decidiu…', m.top[0], 'levou essa', m.players.filter((p) => p.playing).map((p) => p.id));
@@ -226,7 +226,7 @@ function wheelArt(p) {
 }
 function reelArt(p) {
   const cell = (t) => t && t.svg ? t.svg : esc(t);
-  const size = (t) => t && t.svg ? 20 : typeof t === 'number' || String(t).length < 3 ? 76 : String(t).length > 34 ? 21 : String(t).length > 14 ? 26 : fit(t, 230, 38);
+  const size = (t) => t && t.svg ? 20 : typeof t === 'number' || String(t).length < 3 ? 76 : String(t).length > 64 ? 14 : String(t).length > 42 ? 17 : String(t).length > 34 ? 21 : String(t).length > 14 ? 26 : fit(t, 230, 38);
   const lamps = `<div class="lamps">${'<i></i>'.repeat(9)}</div>`;
   return `<div class="slot">${lamps}<div class="glass"><ul style="--n:${p.strip.length - 2}">${p.strip.map((t, i) => `<li class="${i === p.strip.length - 2 ? 'hit' : ''}" style="font-size:${size(t)}px">${cell(t)}</li>`).join('')}</ul></div>${lamps}</div>`;
 }
@@ -290,6 +290,7 @@ const GAMES = {
 /* ---------- peças de tela ---------- */
 // tamanho da fonte para uma palavra (ou nome) caber na largura dada, em px
 const fit = (s, w, max) => Math.round(Math.max(22, Math.min(max, w / (Math.max(...String(s).split(/\s+/).map((x) => [...x].length)) * 0.62))));
+const roomy = (s, w, h, max) => Math.min(fit(s, w, max), Math.round(Math.sqrt((w * h) / (0.6 * [...String(s)].length)))); // frase longa: cabe também na altura
 const P = (i) => S.st.players.find((p) => p.id === i) || { id: i, name: 'Quem saiu', av: 2, g: 'm', score: 0 };
 const isHost = () => S.st.host === S.st.me;
 const you = (i) => i === S.st.me ? 'Você' : esc(P(i).name);
@@ -391,6 +392,11 @@ function options() {
   if (s.kind === 'nota') return `<ul class="cfg">${R}${stepper('asks', 'Perguntas antes do chute', 1, 8)}</ul><p class="note">${c.rounds >= n ? `Com ${c.rounds} rodadas, todo mundo recebe a nota pelo menos uma vez.` : `Para todo mundo receber a nota uma vez, use ${n} rodadas.`} Cada um inventa as próprias perguntas. Para quem ficar sem ideia, a dica sai dos temas marcados acima.</p>`;
   const sw = (k, label) => `<li><span>${label}</span>${isHost() ? `<button class="sw" role="switch" data-a="flip" data-k="${k}" aria-checked="${c[k]}" aria-label="${label}"><i></i></button>` : `<b>${c[k] ? 'Sim' : 'Não'}</b>`}</li>`;
   if (s.kind === 'quemsou') return `<ul class="cfg">${sw('write', 'A mesa escreve os personagens')}${c.write ? stepper('words', 'Personagens que cada um escreve', 1, 10) : ''}</ul><p class="note">${!c.write ? 'Ninguém escreve nada: os personagens saem dos temas marcados acima.' : `${n * c.words > n ? `São ${n * c.words} personagens para ${n} pessoas. Os que sobram ninguém fica sabendo.` : 'Aumente para sobrar personagem e ninguém saber quais entraram.'} Você nunca recebe um que escreveu.`}</p>`;
+  if (s.kind === 'isso') {
+    const pick = (v, t, sub) => `<button data-a="own" data-v="${v ? 1 : ''}" aria-pressed="${!!c.own === v}" ${isHost() ? '' : 'disabled'}><b>${t}</b>${sub}</button>`;
+    return `<h2>De onde vêm os dilemas?</h2><div class="source" role="group" aria-label="De onde vêm os dilemas?">${pick(false, 'Aleatórios', 'O jogo sorteia, ninguém escreve')}${pick(true, 'A mesa escreve', 'Cada um inventa em segredo')}</div>
+      <ul class="cfg">${R}${c.own ? stepper('words', 'Dilemas que cada um escreve', 1, 10) : ''}</ul><p class="note">${c.own ? 'O que faltar vem dos temas marcados acima.' : 'Os dilemas saem dos temas marcados acima. Marque mais de um para misturar.'}</p>`;
+  }
   if (s.kind !== 'impostor') {
     const sum = n * c.words;
     return `<ul class="cfg">${R}${sw('write', 'A mesa escreve os temas')}${c.write ? stepper('words', 'Temas que cada um escreve', 1, 10) : ''}</ul><p class="note">${!c.write ? 'Ninguém escreve nada: o jogo sorteia dos temas marcados acima.' : sum > c.rounds ? `${sum} temas para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}: ninguém sabe quais vão sair.` : sum === c.rounds ? 'Vai usar todos os temas. Aumente para ter surpresa.' : 'O que faltar vem dos temas marcados acima.'}</p>`;
@@ -424,7 +430,7 @@ const WRITING = {
   quemsou: { one: 'Escreva um personagem', many: 'Escreva # personagens', lead: 'Famosos, personagens ou gente que a mesa conhece. Vão para outras pessoas, nunca para você.', max: 28 },
   provavel: { one: 'Quem é mais provável de…', many: 'Quem é mais provável de…', lead: 'Complete a frase. Ninguém sabe quem escreveu.', max: 70 },
   nunca: { one: 'Eu nunca…', many: 'Eu nunca…', lead: 'Complete a frase. Ninguém sabe quem escreveu.', max: 70 },
-  isso: { one: 'Isso ou aquilo?', many: 'Isso ou aquilo?', lead: 'Escreva duas opções com “ou” no meio.', max: 60 },
+  isso: { one: 'Isso ou aquilo?', many: 'Isso ou aquilo?', lead: 'Escreva duas opções com “ou” no meio.', max: 100 },
 };
 function writing() {
   const s = S.st, left = s.players.filter((p) => !p.done).length, W = WRITING[s.kind];
@@ -605,16 +611,16 @@ function choose() {
   if (s.fora) return outside(key);
   const q = `<h1 class="big ${s.q ? 'q' : ''}">${s.q ? `Eu nunca ${esc(s.q)}` : 'Isso ou aquilo?'}</h1>`;
   if (s.myVote) return main('sky', key + 'ok', `${q}<p class="lead">Você respondeu: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])}. ${wait(left, 'Falta 1 pessoa.', 'Faltam # pessoas.')}</p>${crowd(list)}`, force('Revelar sem esperar'));
-  return main('sky', key, `${q}<div class="sides">${s.opts.map((o, i) => `<button data-a="choose" data-v="${'ab'[i]}" style="font-size:${fit(o, 300, 46)}px">${esc(o)}</button>`).join('')}</div>`, force('Revelar sem esperar'));
+  return main('sky', key, `${q}<div class="sides">${s.opts.map((o, i) => `<button data-a="choose" data-v="${'ab'[i]}" style="font-size:${roomy(o, 300, 130, 46)}px">${esc(o)}</button>`).join('')}</div>`, force('Revelar sem esperar'));
 }
 function chosen() {
   const s = S.st, key = `j${s.game}.${s.round}`;
   if (S.suspense) return main('sky', key + 's', suspense(s.players.map((p) => p.id), s.q ? 'Quem já fez…' : 'A mesa escolheu…'));
   const side = (v) => Object.keys(s.votes).filter((i) => s.votes[i] === v), a = side('a'), b = side('b');
   const title = s.q ? (!a.length ? 'Que mesa santa!' : a.length === 1 ? `Só ${a[0] === s.me ? 'você' : P(a[0]).name}!` : `${a.length} já fizeram`) : a.length === b.length ? 'Mesa dividida!' : s.opts[a.length > b.length ? 0 : 1];
-  return main('green', key, `<h1 class="big pop" style="font-size:${fit(title, 330, 60)}px">${esc(title)}</h1>${s.q ? `<p class="lead">Eu nunca ${esc(s.q)}.</p>` : ''}
+  return main('green', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 140, 60)}px">${esc(title)}</h1>${s.q ? `<p class="lead">Eu nunca ${esc(s.q)}.</p>` : ''}
     ${prendaCard()}
-    <div class="split">${[a, b].map((l, i) => `<section><h2>${esc(s.opts[i])}, ${l.length}</h2><ul class="crowd">${l.map((p, k) => `<li style="--i:${k}"><button data-a="toss" data-id="${p}">${orn(P(p))}<span>${you(p)}</span></button></li>`).join('')}</ul></section>`).join('')}</div><h2>Placar</h2>${scores()}`, onward(), 'result');
+    <div class="split">${[a, b].map((l, i) => `<section><h2>${esc(s.opts[i])}${s.q ? ', ' : ': '}${l.length}</h2><ul class="crowd">${l.map((p, k) => `<li style="--i:${k}"><button data-a="toss" data-id="${p}">${orn(P(p))}<span>${you(p)}</span></button></li>`).join('')}</ul></section>`).join('')}</div><h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 
 /* ---------- pódio ---------- */
@@ -787,6 +793,7 @@ const A = {
   },
   step(d) { S.st.cfg = { ...S.st.cfg, [d.k]: Number(d.v) }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   mode(d) { S.st.cfg = { ...S.st.cfg, ...MODES[d.k] }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  own(d) { S.st.cfg = { ...S.st.cfg, own: !!d.v }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   flip(d) { S.st.cfg = { ...S.st.cfg, [d.k]: !S.st.cfg[d.k] }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   pack(d) {
     const on = S.st.cfg.packs, l = on.includes(d.k) ? on.filter((k) => k !== d.k) : [...on, d.k];

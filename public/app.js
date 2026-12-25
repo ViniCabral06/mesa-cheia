@@ -320,11 +320,14 @@ function bar() {
 }
 const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${tone}" data-key="${key}">${S.st ? bar() : ''}<div class="body">${body}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
 
+// a mesa pode escrever “impostor” como palavra: aí ela vai entre aspas e o papel diz que a pessoa não é
+const isImp = (w) => /impost[oô]r/i.test(w || '');
+const quoted = (w) => isImp(w) ? `“${w}”` : w;
 function secret() { // o que o papel do presente mostra para mim
   const s = S.st;
   if (s.kind === 'nota') return s.note ? ['Sua nota é', String(s.note), 'numa escala de 1 a 10'] : null;
   if (s.role === 'impostor') return ['Você é o', 'Impostor', 'Finja que sabe.'];
-  return s.word ? ['Sua palavra é', s.word, 'Não entregue fácil.'] : null;
+  return s.word ? ['Sua palavra é', quoted(s.word), isImp(s.word) ? 'É só a palavra. Você NÃO é o impostor!' : 'Não entregue fácil.'] : null;
 }
 function paper(small = false) {
   // os papéis têm sempre a mesma cor e o mesmo desenho: de longe ninguém descobre
@@ -510,7 +513,7 @@ function hostClue() { // quem comanda anota pelos que falaram e não escreveram
 }
 function board(title = 'O que cada um falou') {
   const s = S.st, said = s.order.filter((i) => s.clues[i]?.some(Boolean));
-  return said.length ? `<section class="board" data-key="board"><h2>${title}</h2><ul>${said.map((i) => `<li data-key="b${i}">${orn(P(i))}<span>${you(i)}</span><p>${s.clues[i].map((t, k) => t ? `<b data-key="c${k}">${esc(t)}</b>` : '').join('')}</p></li>`).join('')}</ul></section>` : '';
+  return said.length ? `<section class="board" data-key="board"><h2>${title}</h2><ul>${said.map((i) => `<li data-key="b${i}">${orn(P(i))}<span>${you(i)}</span><p>${s.clues[i].map((t, k) => t ? `<b data-key="c${k}">${isImp(t) ? 'falou ' : ''}${esc(quoted(t))}</b>` : '').join('')}</p></li>`).join('')}</ul></section>` : '';
 }
 function more() {
   const s = S.st, n = s.order.length, lap = Math.round(s.turn / n), key = `m${s.game}.${s.round}.${lap}.${s.notice?.id || ''}`;
@@ -556,7 +559,7 @@ function guess() {
     const g = s.guesses[i], p = P(i);
     const judge = g && g.ok === null && s.role === 'palavra';
     return `<li data-key="g${i}">${orn(p, g ? '' : 'nervous')}<div><h2>${i === s.me ? 'Você' : esc(p.name)}</h2><p>${!g ? 'está pensando no chute' : `chutou “${esc(g.text)}”`}</p>
-      ${judge ? `<p>A palavra era ${esc(s.word)}. Vale?</p><div class="two"><button class="btn" data-a="judge" data-id="${i}" data-ok="1">Vale</button><button class="btn alt" data-a="judge" data-id="${i}">Não vale</button></div>` : g?.ok === null ? '<p>O grupo está decidindo se vale.</p>' : g ? `<p>${g.ok ? 'Acertou!' : 'Errou.'}</p>` : ''}</div></li>`;
+      ${judge ? `<p>A palavra era ${esc(quoted(s.word))}. Vale?</p><div class="two"><button class="btn" data-a="judge" data-id="${i}" data-ok="1">Vale</button><button class="btn alt" data-a="judge" data-id="${i}">Não vale</button></div>` : g?.ok === null ? '<p>O grupo está decidindo se vale.</p>' : g ? `<p>${g.ok ? 'Acertou!' : 'Errou.'}</p>` : ''}</div></li>`;
   }).join('');
   return main('yellow', key, `<h1 class="big">Pegaram ${s.caught.length > 1 ? 'os impostores!' : 'o impostor!'}</h1><p class="lead">Se acertar a palavra, ainda leva 2 pontos.</p><ul class="caught">${rows}</ul>${board()}`, force('Seguir sem o chute'));
 }
@@ -573,7 +576,7 @@ function result() {
     <div class="stage tight">${RAYS}<div class="unmask">${s.imps.map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div>
     <h1 class="big pop" style="font-size:${fit(title, 330, names.length > 1 ? 44 : 68)}px">${esc(title)}</h1>
     <p class="lead">${many ? 'Eram os impostores' : 'Era o impostor'}${all ? ', e a mesa descobriu.' : some ? '. A mesa pegou só uma parte.' : ', e ninguém pegou.'}${Object.values(s.guesses).some((g) => g.ok) ? ' Mas acertou a palavra!' : ''}</p></div>
-    <div class="tag"><p>A palavra era</p><strong style="font-size:${fit(s.word, 280, 44)}px">${esc(s.word)}</strong><p>${s.by ? `escrita por ${esc(s.by)}` : 'sugestão do jogo'}</p></div>
+    <div class="tag"><p>A palavra era</p><strong style="font-size:${fit(s.word, 280, 44)}px">${esc(quoted(s.word))}</strong><p>${s.by ? `escrita por ${esc(s.by)}` : 'sugestão do jogo'}</p></div>
     ${prendaCard()}
     <h2>Quem acusou quem</h2>
     <ul class="votes">${s.order.map((i) => { const t = s.votes[i]; return `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${t && s.imps.includes(t) ? 'hit' : ''}">${t ? esc(P(t).name) : 'não votou'}</b></li>`; }).join('')}</ul>

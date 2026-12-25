@@ -611,7 +611,7 @@ function choose() {
   if (s.fora) return outside(key);
   const q = `<h1 class="big ${s.q ? 'q' : ''}">${s.q ? `Eu nunca ${esc(s.q)}` : 'Isso ou aquilo?'}</h1>`;
   if (s.myVote) return main('sky', key + 'ok', `${q}<p class="lead">Você respondeu: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])}. ${wait(left, 'Falta 1 pessoa.', 'Faltam # pessoas.')}</p>${crowd(list)}`, force('Revelar sem esperar'));
-  return main('sky', key, `${q}<div class="sides">${s.opts.map((o, i) => `<button data-a="choose" data-v="${'ab'[i]}" style="font-size:${roomy(o, 300, 130, 46)}px">${esc(o)}</button>`).join('')}</div>`, force('Revelar sem esperar'));
+  return main('sky', key, `${q}<div class="sides">${s.opts.map((o, i) => `<button data-a="choose" data-v="${'ab'[i]}" style="font-size:${roomy(o, 270, 100, 46)}px">${esc(o)}</button>`).join('')}</div>`, force('Revelar sem esperar'));
 }
 function chosen() {
   const s = S.st, key = `j${s.game}.${s.round}`;

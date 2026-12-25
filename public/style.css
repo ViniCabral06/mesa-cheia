@@ -58,7 +58,7 @@ h2 { font: 400 26px/1.1 Festa, sans-serif; margin: 36px 0 12px; }
 
 .btn { display: block; width: 100%; min-height: 60px; padding: 10px 22px; border-radius: 30px; background: var(--btn); color: var(--btn-fg); font: 400 22px/1.1 Festa, sans-serif; transition: transform 160ms var(--out), opacity 200ms ease; }
 .btn.alt { background: var(--low); color: var(--fg); }
-.btn:active, .modes button:active, .step button:active, .w button:active, .crowd button:active { transform: scale(.96); }
+.btn:active, .modes button:active, .step button:active, .crowd button:active { transform: scale(.96); }
 .btn:disabled { opacity: .55; }
 .link { min-height: 46px; padding: 8px 12px; font-weight: 700; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; align-self: center; }
 .cta { position: sticky; bottom: 0; z-index: 3; background: var(--bg); padding: 12px 0 max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
@@ -154,8 +154,11 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 
 /* palavras */
 .words .w { position: relative; animation: up 380ms var(--out) both; animation-delay: calc(200ms + min(var(--i), 6) * 50ms); }
-.w input { padding-right: 108px; }
-.w button { position: absolute; right: 6px; top: 6px; height: 46px; padding: 0 14px; border-radius: 14px; background: #ffe9ae; font-weight: 700; font-size: 16px; color: var(--ink); transition: transform 140ms var(--out); }
+/* Seguir com campo vazio: segurar enche o botão */
+.fill { position: relative; overflow: hidden; isolation: isolate; touch-action: none; -webkit-touch-callout: none; }
+.fill.ask, .fill.holding { font-size: 20px; }
+.fill::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #0f5a41; transform: scaleX(0); transform-origin: 0 50%; transition: transform 160ms ease; }
+.fill.holding::before { transform: scaleX(1); transition: transform 1100ms linear; }
 
 /* gente */
 .crowd { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 14px 8px; margin-top: 24px; }

@@ -124,7 +124,7 @@ function changed(prev, m) {
   const key = (x) => `${x.game}:${x.phase}:${x.round}:${x.notice?.id || ''}`;
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
   if (prev && key(prev) === key(m)) return;
-  S.hold = false; S.pick = null; S.val = 5; S.arm = null; S.suspense = false; S.drag = S.order = null; S.closet = S.shelf = false; stopRoll();
+  S.hold = false; S.pick = null; S.val = 5; S.arm = null; S.fill = null; clearTimeout(fillT); S.suspense = false; S.drag = S.order = null; S.closet = S.shelf = false; stopRoll();
   S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
   if (kept && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
@@ -434,9 +434,9 @@ function writing() {
   }
   const n = s.cfg.words;
   return main('yellow', `w${s.game}`, `<h1 class="big">${n === 1 ? W.one : W.many.replace('#', n)}</h1><p class="lead">${W.lead}</p>
-    <form data-f="words" class="form words" id="wf">${Array.from({ length: n }, (_, i) => `<div class="w" data-key="w${i}" style="--i:${i}"><input name="w${i}" data-w="${i}" maxlength="${W.max}" autocomplete="off" autocapitalize="${W.max > 28 ? 'none' : 'sentences'}" enterkeyhint="${i === n - 1 ? 'done' : 'next'}" aria-label="Item ${i + 1}" placeholder="${esc(s.ideas[i % s.ideas.length])}" value="${esc(S.draft[i] || '')}"><button type="button" data-a="idea" data-i="${i}" aria-label="Sugerir">Sugerir</button></div>`).join('')}</form>
+    <form data-f="words" class="form words" id="wf">${Array.from({ length: n }, (_, i) => `<div class="w" data-key="w${i}" style="--i:${i}"><input name="w${i}" data-w="${i}" maxlength="${W.max}" autocomplete="off" autocapitalize="${W.max > 28 ? 'none' : 'sentences'}" enterkeyhint="${i === n - 1 ? 'done' : 'next'}" aria-label="Item ${i + 1}" placeholder="Toque e escreva" value="${esc(S.draft[i] || '')}"></div>`).join('')}</form>
     <p class="note">${left - 1 <= 0 ? 'Só falta você.' : `${s.players.length - left} de ${s.players.length} já terminaram.`}</p>`,
-  `<button class="btn" form="wf">Guardar</button>${force('Começar sem esperar')}`);
+  `<button class="btn fill ${S.fill || ''}" form="wf" data-fill>${S.fill ? 'Segure para completar com ideias aleatórias' : 'Seguir'}</button>${force('Começar sem esperar')}`);
 }
 
 function reveal() {
@@ -794,15 +794,6 @@ const A = {
     S.st.cfg = { ...S.st.cfg, packs: l.length ? l : ['geral'] }; tell({ t: 'cfg', cfg: S.st.cfg });
   },
   ...TUT_ACTS, // start e o tutorial
-  idea(d) {
-    const el = $(`[data-w="${d.i}"]`);
-    const used = [...document.querySelectorAll('[data-w]')].map((x) => x.value);
-    const free = S.st.ideas.filter((x) => !used.includes(x));
-    if (!free.length) return toast('Acabaram as sugestões. Essa é com você.');
-    el.value = free[Math.floor(Math.random() * free.length)];
-    draft(el);
-    if (!calm.matches) el.animate([{ transform: 'translateY(6px)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'cubic-bezier(.23,1,.32,1)' });
-  },
   editwords() { S.draft = S.st.words || []; tell({ t: 'editWords' }); },
   force() { if (armed('force')) tell({ t: 'force' }); },
   seen() { tell({ t: 'seen' }); },
@@ -844,8 +835,12 @@ const F = {
   },
   words() {
     const all = [...document.querySelectorAll('main:not(.bye) [data-w]')];
-    const empty = all.find((x) => !x.value.trim());
-    if (empty) return need(empty, 'Falta preencher esta.');
+    if (!all.length || Date.now() - filled < 900) return; // soltou o botão depois de completar
+    const empty = all.filter((x) => !x.value.trim());
+    if (empty.length) { // toque simples não completa nada: mostra o que falta e ensina a segurar
+      S.fill = 'ask'; toast(empty.length === 1 ? 'Falta 1. Escreva ou segure o botão.' : `Faltam ${empty.length}. Escreva ou segure o botão.`);
+      return empty.forEach(shake);
+    }
     const low = all.map((x) => x.value.trim().toLowerCase());
     const dup = low.findIndex((x, i) => low.indexOf(x) !== i);
     if (dup >= 0) return need(all[dup], 'Essa você já escreveu.');
@@ -859,10 +854,13 @@ const F = {
 document.addEventListener('submit', (e) => { e.preventDefault(); F[e.target.dataset.f]?.(); render(); });
 function need(q, text) {
   const el = typeof q === 'string' ? $(q) : q;
-  toast(text); el.focus();
+  toast(text); el.focus(); shake(el);
+}
+function shake(el) {
   if (!calm.matches) el.animate([0, -7, 6, -4, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 280, easing: 'ease-out' });
 }
 function draft(el) {
+  if (S.fill) { S.fill = null; render(); }
   S.draft[el.dataset.w] = el.value;
   store.set('draft:' + S.st.code + S.st.game, S.draft); // se a tela apagar no meio, nada se perde
 }
@@ -875,11 +873,31 @@ document.addEventListener('keydown', (e) => {
     const nx = $(`main:not(.bye) [data-w="${Number(e.target.dataset.w) + 1}"]`);
     if (nx) { e.preventDefault(); nx.focus(); }
   }
+  if (e.key === ' ' && !e.repeat && e.target.closest?.('[data-fill]')) fillHold(true);
   if (e.key === ' ' && !e.repeat && e.target.closest?.('[data-hold]')) { e.preventDefault(); hold(true); }
   if (e.target.closest?.('[data-dial]') && /^Arrow/.test(e.key)) { e.preventDefault(); aim(S.val + (/Right|Up/.test(e.key) ? 1 : -1)); }
   if (e.key === 'Escape' && (S.menu || S.closet || S.shelf)) { S.menu = S.closet = S.shelf = false; render(); }
 });
-document.addEventListener('keyup', (e) => { if (e.key === ' ' && S.hold) { e.preventDefault(); hold(false); } });
+document.addEventListener('keyup', (e) => { if (e.key === ' ' && S.fill === 'holding') fillHold(false); if (e.key === ' ' && S.hold) { e.preventDefault(); hold(false); } });
+
+// segurar o Seguir com campo vazio: completa o que falta com ideias dos temas marcados
+let fillT, filled = 0;
+function fillHold(v) {
+  clearTimeout(fillT);
+  if (!v) { if (S.fill === 'holding') { S.fill = 'ask'; render(); } return; }
+  if (![...document.querySelectorAll('main:not(.bye) [data-w]')].some((x) => !x.value.trim())) return;
+  S.fill = 'holding'; buzz(15); render();
+  fillT = setTimeout(() => {
+    const all = [...document.querySelectorAll('main:not(.bye) [data-w]')], low = (t) => t.trim().toLowerCase();
+    S.fill = null;
+    if (!all.length || lost) return render();
+    const used = all.map((x) => low(x.value)), free = S.st.ideas.filter((t) => !used.includes(low(t)));
+    const words = all.map((x) => x.value.trim() || free.splice(Math.floor(Math.random() * free.length), 1)[0] || '');
+    filled = Date.now(); $('#toast').classList.remove('on'); buzz(60); document.activeElement?.blur();
+    tell({ t: 'words', words }); render();
+  }, 1100);
+}
+document.addEventListener('pointerdown', (e) => { if (e.isPrimary && e.button === 0 && e.target.closest('[data-fill]')) fillHold(true); });
 
 // segurar para espiar: soltou, escondeu
 let holdT;
@@ -893,8 +911,8 @@ function hold(v) {
   render();
 }
 document.addEventListener('pointerdown', (e) => { if (S.st && e.isPrimary && e.button === 0 && e.target.closest('[data-hold]')) hold(true); });
-for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => S.hold && hold(false));
-document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold],[data-a]')) e.preventDefault(); });
+for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, () => { if (S.hold) hold(false); if (S.fill === 'holding') fillHold(false); });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold],[data-a],[data-fill]')) e.preventDefault(); });
 
 /* girar o ponteiro */
 function aim(v) { v = Math.min(10, Math.max(1, v)); if (v === S.val) return; S.val = v; buzz(8); render(); }

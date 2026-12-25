@@ -106,6 +106,7 @@ function fromPacks(r, used, never = []) {
   const free = (no) => valid(r.cfg.packs).map((k) => PACKS[k][r.kind].filter((w) => !no.some((u) => same(u, w)))).filter((l) => l.length);
   return pick(pick([[...used, ...never], never, []].map(free).find((l) => l.length)));
 }
+const OPEN_MIN = 4; // Impostor: a partir daqui a mesa vota se quer mais uma volta e pode postar o que falou; com 3 vale r.cfg.laps
 const FEW = 'Precisa de pelo menos 3 pessoas conectadas.';
 
 // jogos em que a mesa escreve os temas antes; tam = tamanho máximo, tira = começo que a pessoa repete sem querer
@@ -234,7 +235,7 @@ const START = {
     const word = draw(r, imps);
     r.r = {
       ids, imps, word: word.w, by: word.by.map((b) => get(r, b)?.name).filter(Boolean).join(' e ') || null,
-      seen: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0, votes: {}, guesses: {}, caught: [], delta: {},
+      seen: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0, open: ids.length >= OPEN_MIN, clues: {}, more: {}, poll: null, votes: {}, guesses: {}, caught: [], delta: {},
     };
     r.phase = 'reveal';
   },
@@ -278,6 +279,24 @@ const START = {
 
 function newCat(r) { const c = fromPacks(r, r.used, [r.r.cat]); if (r.used.includes(c)) r.used = []; r.used.push(c); r.r.cat = c; }
 function toTalk(r) { r.phase = 'talk'; r.r.turn = 0; }
+// fechou uma volta: a mesa decide se fala mais uma vez ou se já vota
+function lapEnd(r) { if (r.r.open) toMore(r); else if (r.r.turn >= r.r.order.length * r.cfg.laps) toVote(r); }
+function toMore(r) { r.phase = 'more'; r.r.more = {}; }
+function closeMore(r) { // empate ou ninguém votou: segue para a votação, para a rodada não se arrastar
+  const x = r.r, all = Object.values(x.more), a = all.filter((v) => v === 'a').length, b = all.length - a;
+  x.poll = { a, b };
+  if (a > b) r.phase = 'talk'; else toVote(r);
+}
+// última volta em que a pessoa já falou (-1: ainda não falou)
+function spoke(x, pid) { const n = x.order.length, i = x.order.indexOf(pid); return i < 0 ? -1 : Math.floor(x.turn / n) - (x.turn % n > i ? 0 : 1); }
+// registro opcional do que a pessoa falou; todos veem assim que ela posta
+function postClue(r, pid, lap, raw) {
+  const x = r.r, text = clean(raw, 40);
+  if (!x.open || !text || lap < 0) return;
+  if (same(text, x.word) && !x.imps.includes(pid)) return 'Essa é a palavra secreta! Escreva só o que você falou.';
+  const mine = (x.clues ||= {})[pid] ||= [];
+  if (!mine[lap]) mine[lap] = text;
+}
 function toVote(r) { r.phase = 'vote'; r.r.votes = {}; }
 function pay(r) { for (const pid in r.r.delta) { const p = get(r, pid); if (p) p.score += r.r.delta[pid]; } noteRound(r); charge(r); }
 function toFinal(r) {
@@ -366,7 +385,8 @@ function removePlayer(r, pid) {
   if (x.order) x.order = x.order.filter((i) => i !== pid);
   if (x.seen) x.seen = x.seen.filter((i) => i !== pid);
   if (x.found) x.found = x.found.filter((i) => i !== pid);
-  drop(x.votes);
+  drop(x.votes); drop(x.more);
+  if (x.clues) delete x.clues[pid];
   if (x.rates) delete x.rates[pid];
   if (x.ids.length < 3 || (x.imps && x.imps.includes(pid)) || x.giver === pid) {
     // sem impostor, sem dono da nota ou sem gente a rodada não faz sentido: refaz
@@ -382,7 +402,7 @@ function removePlayer(r, pid) {
     }
     else x.turn = lap * x.order.length + pos - (at < pos ? 1 : 0);
   }
-  if (r.phase === 'talk' && x.turn >= x.order.length * r.cfg.laps) toVote(r);
+  if (r.phase === 'talk' && Math.floor(x.turn / x.order.length) > lap) lapEnd(r); // quem saiu era o último da volta
   if (r.phase === 'play') {
     delete x.names[pid];
     if (unfound(x).length <= 1) toFinal(r);
@@ -397,6 +417,7 @@ function auto(r) {
   const x = r.r;
   if (r.phase === 'writing' && r.players.length >= 3 && r.players.every((p) => p.words)) startGame(r);
   else if (r.phase === 'reveal' && x.ids.every((i) => x.seen.includes(i))) toTalk(r);
+  else if (r.phase === 'more' && x.ids.every((i) => x.more[i])) closeMore(r);
   else if (r.phase === 'vote' && x.ids.every((i) => x.votes[i])) closeVote(r);
   else if (r.phase === 'rate' && x.order.every((i) => x.rates[i])) closeRate(r);
   else if (r.phase === 'likely' && x.ids.every((i) => x.votes[i])) closeLikely(r);
@@ -512,7 +533,7 @@ function view(r, me) {
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
   const done = (p) => ph === 'writing' ? !!p.words
     : ph === 'reveal' ? x.seen.includes(p.id)
-      : ph === 'vote' || ph === 'likely' || ph === 'choose' ? !!x.votes[p.id]
+      : ph === 'more' ? !!x.more[p.id] : ph === 'vote' || ph === 'likely' || ph === 'choose' ? !!x.votes[p.id]
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: { ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
@@ -535,6 +556,8 @@ function view(r, me) {
     v.role = v.fora ? 'fora' : x.imps.includes(me.id) ? 'impostor' : 'palavra';
     v.word = v.role === 'palavra' ? x.word : null;
     v.nImps = x.imps.length; v.order = x.order; v.turn = x.turn;
+    v.open = !!x.open; v.clues = x.clues || {}; v.poll = x.poll || null;
+    if (ph === 'more') v.myMore = x.more[me.id] || null;
     if (ph === 'vote') v.myVote = x.votes[me.id] || null;
     if (ph === 'guess') { v.caught = x.caught;
       const wait = x.caught.includes(me.id) && !x.guesses[me.id]; // quem ainda vai chutar não vê o chute dos outros
@@ -716,8 +739,17 @@ const acts = {
     }
     if (x.order[x.turn % x.order.length] !== p.id && !boss) return;
     if (r.phase === 'play') return passTurn(x);
+    if (m.text && x.order[x.turn % x.order.length] === p.id) { const e = postClue(r, p.id, Math.floor(x.turn / x.order.length), m.text); if (e) return e; }
     x.turn++;
-    if (x.turn >= x.order.length * r.cfg.laps) toVote(r);
+    if (x.turn % x.order.length === 0) lapEnd(r);
+  },
+  clue(r, p, m) { // quem não escreveu na hora ainda pode postar o que falou na última volta
+    if (r.kind === 'impostor' && ['talk', 'more'].includes(r.phase)) return postClue(r, p.id, spoke(r.r, p.id), m.text);
+  },
+  more(r, p, m) {
+    const x = r.r;
+    if (r.phase !== 'more' || !x.ids.includes(p.id) || x.more[p.id] || !['a', 'b'].includes(m.v)) return;
+    x.more[p.id] = m.v; auto(r);
   },
   cat(r, p) {
     const x = r.r;
@@ -816,6 +848,7 @@ const hostActs = {
       case 'writing': return startGame(r);
       case 'reveal': return toTalk(r);
       case 'talk': return toVote(r);
+      case 'more': return closeMore(r);
       case 'vote': return closeVote(r);
       case 'guess':
         for (const i of x.caught) { const g = x.guesses[i]; if (!g) x.guesses[i] = { text: '', ok: false }; else if (g.ok === null) g.ok = false; }

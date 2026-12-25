@@ -166,7 +166,7 @@ function plan(prev, m) {
   const count = (o) => Object.values(m.votes || {}).filter((v) => v === o).length;
   switch (m.phase) {
     case 'reveal': return fresh && reel('Sorteando a palavra e o impostor', DOODLES, 'É segredo!', '?');
-    case 'talk': return fresh && wheel('Quem começa?', m.order[0], 'começa a rodada');
+    case 'talk': return fresh && m.turn === 0 && wheel('Quem começa?', m.order[0], 'começa a rodada');
     case 'ask': return wheel('Quem recebe a nota?', m.giver, m.giver === m.me ? 'a nota é sua' : 'recebe a nota', [...m.order, m.giver].sort());
     case 'play': return fresh && wheel('Quem começa?', m.order[0], 'começa perguntando');
     case 'likely': return reel('Quem é mais provável de…', DOODLES, 'Saiu!', m.q);
@@ -274,7 +274,7 @@ const dial = (v, cls = '', attrs = '') => `<div class="dial ${cls}" data-key="di
 /* ---------- jogos ---------- */
 const GAMES = {
   impostor: { name: 'Impostor', line: 'Todos sabem a palavra. Menos um.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="9" y="28" width="46" height="30" rx="4" fill="#ff9dba"/><path d="M27 28h10v30H27z" fill="#ffc83d"/><path d="M4 12l54-6 1 12-54 6z" fill="#ff5a4d"/></g><circle cx="21" cy="40" r="4" fill="${INK}"/><circle cx="43" cy="40" r="4" fill="${INK}"/></svg>`,
-    how: ['A cada rodada o jogo sorteia uma palavra, escrita em segredo pela mesa ou tirada dos temas marcados.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'No fim, todos votam em quem parece estar fingindo.'], pts: 'Acertar o voto vale 1 ponto, e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
+    how: ['A cada rodada o jogo sorteia uma palavra, escrita em segredo pela mesa ou tirada dos temas marcados.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'Com 4 pessoas ou mais, dá para escrever o que você falou e rever depois. A cada volta completa, a mesa escolhe: mais uma rodada de palavras ou seguir para a votação.', 'No fim, todos votam em quem parece estar fingindo.'], pts: 'Acertar o voto vale 1 ponto, e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
   nota: { name: 'Nota Secreta', line: 'Um carro nota 3? Descubra a nota pelas respostas.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M32 48L4 48A28 28 0 0 1 18 24z" fill="#ff5a4d"/><path d="M32 48L18 24a28 28 0 0 1 28 0z" fill="#ffc83d"/><path d="M32 48L46 24a28 28 0 0 1 14 24z" fill="#4fbf86"/><path d="M29 48l14-20-7 23z" fill="${INK}"/><circle cx="32" cy="48" r="6" fill="#fff"/></g></svg>`,
     how: ['Uma pessoa recebe uma nota de 1 a 10 e guarda segredo.', 'Cada um inventa a sua pergunta: um carro com essa nota, um filme, alguém da mesa. Sem ideia? Peça uma dica, que sai dos temas marcados.', 'Ela responde com algo que, na opinião dela, vale aquela nota.', 'Depois cada um aponta no mostrador a nota que acha que é.'], pts: 'Na mosca vale 3 pontos, errar por um vale 2 e por dois vale 1. Quem deu as pistas ganha 1 por pessoa que chegou perto, até 3.' },
   quemsou: { name: 'Quem Sou Eu?', line: 'A mesa toda sabe quem você é. Você, não.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="38" r="21" fill="#e0a878"/><rect x="13" y="5" width="38" height="24" rx="5" fill="#fff"/><path d="M27 49q5 4 10 0" fill="none"/></g><text x="32" y="25" text-anchor="middle" font-size="22" fill="${INK}">?</text><circle cx="24" cy="40" r="3" fill="${INK}"/><circle cx="40" cy="40" r="3" fill="${INK}"/></svg>`,
@@ -397,7 +397,7 @@ function options() {
   }
   const total = n * c.words, lack = c.rounds - total, cap = Math.max(1, Math.floor((n - 1) / 2));
   return `${isHost() ? `<div class="modes">${Object.entries(MODES).map(([k, m]) => `<button data-a="mode" data-k="${k}" aria-pressed="${Object.keys(m).every((q) => m[q] === c[q])}">${k}</button>`).join('')}</div>` : ''}
-    <ul class="cfg">${R}${sw('write', 'A mesa escreve as palavras')}${c.write ? stepper('words', 'Palavras que cada um escreve', 1, 10) : ''}${stepper('laps', 'Voltas falando por rodada', 1, 4)}${stepper('impostors', 'Impostores', 1, 3)}
+    <ul class="cfg">${R}${sw('write', 'A mesa escreve as palavras')}${c.write ? stepper('words', 'Palavras que cada um escreve', 1, 10) : ''}${n < 4 ? stepper('laps', 'Voltas falando por rodada', 1, 4) : ''}${stepper('impostors', 'Impostores', 1, 3)}
       ${sw('guess', 'Impostor pego pode chutar a palavra')}</ul>
     <p class="note">${!c.write ? 'Ninguém escreve nada: as palavras saem dos temas marcados acima.' : `${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo tira dos temas marcados acima.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.`}${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
 }
@@ -452,16 +452,37 @@ function outside(key) {
   return main('green', key + 'f', `<h1 class="big">Você entra na próxima</h1><p class="lead">Esta rodada já tinha começado. Assista, dê palpites e jogue bolinhas.</p>${crowd(S.st.players.filter((p) => p.id !== S.st.me), false)}`);
 }
 
+const CLUE = (extra) => `<input name="clue" data-clue="${extra}" maxlength="40" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="O que você falou" placeholder="O que você falou" value="${esc(S.clue?.k === extra ? S.clue.v : '')}">`;
+const clueKey = (lap) => `${S.st.game}.${S.st.round}.${S.st.notice?.id || ''}.${lap}`;
+function lateClue() { // já falei e não escrevi: ainda dá para postar
+  const s = S.st, n = s.order.length, at = s.order.indexOf(s.me), lap = Math.floor(s.turn / n) - (s.turn % n > at ? 0 : 1);
+  if (!s.open || at < 0 || lap < 0 || s.clues[s.me]?.[lap]) return '';
+  const k = clueKey(lap);
+  return `<form data-f="clue" class="form post" data-key="post${lap}">${CLUE(k)}<button class="btn alt">Postar</button></form>`;
+}
+function board(title = 'O que cada um falou') {
+  const s = S.st, said = s.order.filter((i) => s.clues[i]?.some(Boolean));
+  return said.length ? `<section class="board" data-key="board"><h2>${title}</h2><ul>${said.map((i) => `<li data-key="b${i}">${orn(P(i))}<span>${you(i)}</span><p>${s.clues[i].map((t, k) => t ? `<b data-key="c${k}">${esc(t)}</b>` : '').join('')}</p></li>`).join('')}</ul></section>` : '';
+}
+function more() {
+  const s = S.st, n = s.order.length, lap = Math.round(s.turn / n), key = `m${s.game}.${s.round}.${lap}.${s.notice?.id || ''}`;
+  if (s.role === 'fora') return outside(key);
+  if (!s.myMore) return main('pink', key, `<h1 class="big">Mais uma rodada?</h1><p class="lead">Todos já falaram ${lap === 1 ? 'uma vez' : `${lap} vezes`}. O que a mesa faz agora?</p>
+    <div class="sides duel"><button data-a="more" data-v="a">Mais uma rodada</button><button data-a="more" data-v="b">Ir para a votação</button></div>${lateClue()}${board()}`, peekBtn() + force('Encerrar a escolha'));
+  const list = s.players.filter((p) => p.playing), left = list.filter((p) => !p.done).length;
+  return main('pink', key + 'ok', `<h1 class="big">${s.myMore === 'a' ? 'Mais uma rodada' : 'Ir para a votação'}</h1><p class="lead">Escolha guardada. ${wait(left, 'Falta 1 pessoa.', 'Faltam # pessoas.')} Se empatar, a mesa vai para a votação.</p>${crowd(list)}${lateClue()}${board()}`, peekBtn() + force('Encerrar a escolha'));
+}
+
 function talk() {
   const s = S.st, n = s.order.length, key = `t${s.game}.${s.round}`;
   const cur = P(s.order[s.turn % n]), mine = cur.id === s.me, lap = Math.floor(s.turn / n) + 1;
-  const queue = s.order.slice(s.turn % n + 1).concat(lap < s.cfg.laps ? s.order.slice(0, s.turn % n) : []).slice(0, 4);
+  const queue = s.order.slice(s.turn % n + 1).concat(!s.open && lap < s.cfg.laps ? s.order.slice(0, s.turn % n) : []).slice(0, 4);
   const lead = mine ? 'Diga em voz alta uma palavra ligada à sua.' : cur.on ? 'Escute bem: será que está fingindo?' : 'A tela está apagada, mas pode falar.';
   return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage">${bust(cur, `p${s.turn}`, mine)}
       <h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(mine ? 'Sua vez!' : cur.name, 340, 68)}px">${mine ? 'Sua vez!' : esc(cur.name)}</h1>
-      <p class="lead" data-key="l">${s.turn === 0 && !mine ? 'Começa a rodada. ' : ''}${lead}</p></div>
-      <div class="queue"><p>${queue.length ? 'Depois' : 'Depois vem a votação'}${s.cfg.laps > 1 ? `, volta ${lap} de ${s.cfg.laps}` : ''}</p><ul>${queue.map((i, k) => `<li data-key="q${s.turn + k + 1}">${orn(P(i))}<span>${i === s.me ? 'Você' : esc(P(i).name)}</span></li>`).join('')}</ul></div>`,
-  (mine ? btn('turn', 'Já falei') : isHost() ? `<button class="btn alt" data-a="turn">${cur.on ? `${esc(cur.name)} já falou` : 'Passar a vez'}</button>` : '') + peekBtn() + force('Ir para a votação'), 'talk');
+      <p class="lead" data-key="l">${s.turn === 0 && !mine ? 'Começa a rodada. ' : s.turn === n * (lap - 1) && s.poll ? `Mais uma: ${s.poll.a} a ${s.poll.b}. ` : ''}${lead}</p></div>
+      <div class="queue"><p>${queue.length ? 'Depois' : s.open ? 'Depois a mesa decide se continua' : 'Depois vem a votação'}${s.open ? (lap > 1 ? `, volta ${lap}` : '') : s.cfg.laps > 1 ? `, volta ${lap} de ${s.cfg.laps}` : ''}</p><ul>${queue.map((i, k) => `<li data-key="q${s.turn + k + 1}">${orn(P(i))}<span>${i === s.me ? 'Você' : esc(P(i).name)}</span></li>`).join('')}</ul></div>${mine ? '' : lateClue()}${board()}`,
+  (mine ? (s.open ? `<form data-f="spoke" class="form said" data-key="said${lap}"><label for="clue">Escreva o que falou (opcional)</label>${CLUE(clueKey(lap - 1)).replace('<input', '<input id="clue"')}</form>` : '') + btn('turn', 'Já falei') : isHost() ? `<button class="btn alt" data-a="turn">${cur.on ? `${esc(cur.name)} já falou` : 'Passar a vez'}</button>` : '') + peekBtn() + force('Ir para a votação'), 'talk');
 }
 
 function vote() {
@@ -469,11 +490,11 @@ function vote() {
   if (s.role === 'fora') return outside(key);
   if (s.myVote) {
     const left = list.filter((p) => !p.done).length;
-    return main('red', key + 'ok', `<h1 class="big">Voto guardado</h1><p class="lead">Você acusou ${esc(P(s.myVote).name)}. ${wait(left, 'Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(list)}`, force('Encerrar a votação'));
+    return main('red', key + 'ok', `<h1 class="big">Voto guardado</h1><p class="lead">Você acusou ${esc(P(s.myVote).name)}. ${wait(left, 'Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(list)}${board()}`, force('Encerrar a votação'));
   }
   const t = S.pick && P(S.pick);
   return main('red', key, `<h1 class="big">Quem está fingindo?</h1><p class="lead">${s.nImps > 1 ? `São ${s.nImps} impostores. Acuse um.` : 'O voto é secreto até o fim da rodada.'}</p>
-    ${ballot(list.filter((p) => p.id !== s.me))}`,
+    ${ballot(list.filter((p) => p.id !== s.me))}${board()}`,
   btn('vote', t ? `Acusar ${esc(t.name)}` : 'Escolha alguém', t ? '' : 'disabled') + peekBtn() + force('Encerrar a votação'));
 }
 
@@ -489,7 +510,7 @@ function guess() {
     return `<li data-key="g${i}">${orn(p, g ? '' : 'nervous')}<div><h2>${i === s.me ? 'Você' : esc(p.name)}</h2><p>${!g ? 'está pensando no chute' : `chutou “${esc(g.text)}”`}</p>
       ${judge ? `<p>A palavra era ${esc(s.word)}. Vale?</p><div class="two"><button class="btn" data-a="judge" data-id="${i}" data-ok="1">Vale</button><button class="btn alt" data-a="judge" data-id="${i}">Não vale</button></div>` : g?.ok === null ? '<p>O grupo está decidindo se vale.</p>' : g ? `<p>${g.ok ? 'Acertou!' : 'Errou.'}</p>` : ''}</div></li>`;
   }).join('');
-  return main('yellow', key, `<h1 class="big">Pegaram ${s.caught.length > 1 ? 'os impostores!' : 'o impostor!'}</h1><p class="lead">Se acertar a palavra, ainda leva 2 pontos.</p><ul class="caught">${rows}</ul>`, force('Seguir sem o chute'));
+  return main('yellow', key, `<h1 class="big">Pegaram ${s.caught.length > 1 ? 'os impostores!' : 'o impostor!'}</h1><p class="lead">Se acertar a palavra, ainda leva 2 pontos.</p><ul class="caught">${rows}</ul>${board()}`, force('Seguir sem o chute'));
 }
 
 function result() {
@@ -508,6 +529,7 @@ function result() {
     ${prendaCard()}
     <h2>Quem acusou quem</h2>
     <ul class="votes">${s.order.map((i) => { const t = s.votes[i]; return `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${t && s.imps.includes(t) ? 'hit' : ''}">${t ? esc(P(t).name) : 'não votou'}</b></li>`; }).join('')}</ul>
+    ${board()}
     <h2>Placar</h2>
     ${scores()}`, onward(), 'result');
 }
@@ -612,13 +634,13 @@ function final() {
   rewBtn() + (isHost() ? btn('again', `Jogar ${GAMES[s.kind].name} de novo`) + '<button class="link" data-a="lobby">Escolher outro jogo</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} escolher o próximo</p>`), 'final');
 }
 
-const SCREENS = { lobby, writing, reveal, talk, vote, guess, result, ask, rate, rated, play, likely, tally, choose, chosen, final, tutorial };
+const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, rate, rated, play, likely, tally, choose, chosen, final, tutorial };
 
 /* ---------- camada por cima: menu, espiada, conexão ---------- */
 function over() {
   const s = S.st;
   let h = '';
-  if (s && ['talk', 'vote', 'rate'].includes(s.phase) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
+  if (s && ['talk', 'more', 'vote', 'rate'].includes(s.phase) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
   if (s) {
     h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala">${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
@@ -784,7 +806,8 @@ const A = {
   editwords() { S.draft = S.st.words || []; tell({ t: 'editWords' }); },
   force() { if (armed('force')) tell({ t: 'force' }); },
   seen() { tell({ t: 'seen' }); },
-  turn() { tell({ t: 'turn', at: S.st.turn }); },
+  turn() { tell({ t: 'turn', at: S.st.turn, text: $('main:not(.bye) #clue')?.value || '' }); },
+  more(d) { buzz(12); tell({ t: 'more', v: d.v }); },
   pick(d) { S.pick = S.pick === d.id ? null : d.id; buzz(10); },
   vote() { if (S.pick) tell({ t: 'vote', target: S.pick }); },
   judge(d) { tell({ t: 'judge', id: d.id, ok: !!d.ok }); },
@@ -799,7 +822,7 @@ document.addEventListener('click', (e) => {
   if (dragged) { dragged = false; return; }
   const b = e.target.closest('[data-a]');
   if (!b || b.disabled) return;
-  if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
+  if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found|more)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
   if (S.st && lost) return toast('Reconectando, só um instante.');
   A[b.dataset.a](b.dataset, b);
   render();
@@ -829,6 +852,8 @@ const F = {
     document.activeElement?.blur();
     tell({ t: 'words', words: all.map((x) => x.value) });
   },
+  spoke() { document.activeElement?.blur(); A.turn(); },
+  clue() { const c = $('main:not(.bye) .post input'); if (!c.value.trim()) return need(c, 'Escreva o que você falou.'); c.blur(); tell({ t: 'clue', text: c.value }); },
   guess() { const g = $('#g'); if (!g.value.trim()) return need(g, 'Escreva um chute.'); g.blur(); tell({ t: 'guess', text: g.value }); },
 };
 document.addEventListener('submit', (e) => { e.preventDefault(); F[e.target.dataset.f]?.(); render(); });
@@ -843,7 +868,7 @@ function draft(el) {
 }
 document.addEventListener('input', (e) => {
   const t = e.target;
-  if (t.name === 'name') { S.name = t.value; } else if (t.name === 'code') { t.value = S.code = t.value.toUpperCase().replace(/[^A-Z]/g, ''); } else if (t.dataset.w) draft(t);
+  if (t.name === 'name') { S.name = t.value; } else if (t.name === 'code') { t.value = S.code = t.value.toUpperCase().replace(/[^A-Z]/g, ''); } else if (t.dataset.w) draft(t); else if (t.dataset.clue) S.clue = { k: t.dataset.clue, v: t.value };
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.dataset?.w) {
@@ -1156,7 +1181,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) endVe
 
 let pipT;
 function react(phase) { // seu boneco pula na borda da tela quando você termina
-  const text = { writing: 'Guardado!', reveal: 'Pronto!', vote: 'Votei!', likely: 'Votei!', rate: 'Cravei!', choose: 'Escolhi!' }[phase];
+  const text = { writing: 'Guardado!', reveal: 'Pronto!', more: 'Escolhi!', vote: 'Votei!', likely: 'Votei!', rate: 'Cravei!', choose: 'Escolhi!' }[phase];
   if (!text) return;
   clearTimeout(pipT); $('#pip')?.remove();
   const d = document.createElement('div');

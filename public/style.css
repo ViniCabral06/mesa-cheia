@@ -215,6 +215,20 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .queue .orn { width: 40px; margin: 0 auto 4px; }
 @keyframes slide { from { opacity: 0; transform: translateX(26px); } }
 
+/* o que cada um falou */
+.board { margin-top: 28px; }
+.board h2 { margin-top: 0; }
+.board ul { display: grid; gap: 10px; }
+.board li { display: grid; grid-template-columns: 36px minmax(70px, 1fr) 2fr; gap: 12px; align-items: center; min-height: 44px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.board .orn { width: 36px; }
+.board p { display: flex; flex-wrap: wrap; gap: 6px; }
+.board b { background: #fff; color: var(--ink); border-radius: 12px; padding: 7px 12px; font-weight: 700; animation: pop 320ms var(--back) both; }
+.post { grid-template-columns: 1fr auto; }
+.post .btn { min-height: 58px; }
+.said { margin: 0 0 6px; gap: 6px; }
+.sides.duel { flex: none; min-height: 0; }
+.sides.duel button { min-height: 112px; font-size: 32px; }
+
 /* roletas */
 .show { position: relative; gap: 18px; }
 .s:has(.rays) { overflow: clip; }

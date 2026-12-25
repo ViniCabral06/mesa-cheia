@@ -115,7 +115,7 @@ function hear(m) {
     else if (had && !m.left) toast('Essa sala não existe mais.');
     render();
   } else if (m.t === 'error') { S.busy = false; toast(m.text); render(); }
-  else if (m.t === 'toss') splat(m.from);
+  else if (m.t === 'toss') tossed(m);
   else if (m.t === 'replaced') { parked = true; over(); }
 }
 
@@ -303,7 +303,7 @@ function force(label) { // dois toques, para ninguém pular a fase sem querer
   return `<button class="link" data-key="force" data-a="force">${S.arm === 'force' ? 'Toque de novo para confirmar' : label}</button>`;
 }
 function crowd(list, mark = true) {
-  return `<ul class="crowd">${list.map((p, i) => `<li data-key="c${p.id}" style="--i:${i}"><button data-a="toss" data-id="${p.id}" class="${mark && !p.done ? 'todo' : ''} ${p.on ? '' : 'off'}" aria-label="${p.id === S.st.me ? 'Você' : 'Jogar bolinha em ' + esc(p.name)}">${orn(p, mark && p.done ? 'hop' : '')}<span>${you(p.id)}</span><small>${!p.on ? 'tela apagada' : mark ? (p.done ? 'pronto' : 'falta') : ''}</small></button></li>`).join('')}</ul>${S.st.phase === 'chosen' ? '' : '<button class="link left" data-a="closet">Trocar minha fantasia</button>'}`;
+  return `${ammo()}<ul class="crowd">${list.map((p, i) => `<li data-key="c${p.id}" style="--i:${i}"><button data-a="toss" data-id="${p.id}" class="${mark && !p.done ? 'todo' : ''} ${p.on ? '' : 'off'}" aria-label="${p.id === S.st.me ? 'Você' : 'Jogar em ' + esc(p.name)}">${orn(p, mark && p.done ? 'hop' : '')}<span>${you(p.id)}</span><small>${!p.on ? 'tela apagada' : mark ? (p.done ? 'pronto' : 'falta') : ''}</small></button></li>`).join('')}</ul>${S.st.phase === 'chosen' ? '' : '<button class="link left" data-a="closet">Trocar minha fantasia</button>'}`;
 }
 const ballot = (list) => `<ul class="crowd vote ${S.pick ? 'has' : ''}">${list.map((p, i) => `<li data-key="v${p.id}" style="--i:${i}"><button data-a="pick" data-id="${p.id}" aria-pressed="${S.pick === p.id}">${orn(p)}<span>${you(p.id)}</span></button></li>`).join('')}</ul>`;
 const scores = (delay = 0) => `<ul class="score">${[...S.st.players].sort((a, b) => b.score - a.score).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + delay}">${orn(p)}<span>${esc(p.name)}</span><em>${S.st.delta?.[p.id] ? `+${S.st.delta[p.id]}` : ''}</em><b>${p.score}</b></li>`).join('')}</ul>`;
@@ -419,9 +419,9 @@ function lobby() {
     <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
     <p>${boss ? 'Arraste cada um para o lugar onde está sentado. Toque no meio para mudar o sentido.' : `${esc(P(s.host).name)} arruma os lugares. A vez segue as setas.`}</p>
     ${table()}
+    ${n > 1 ? ammo() : ''}
     <button class="rack" data-a="closet"><span class="trio">${['franjinha', 'blackpower', 'aranha'].map((k) => orn({ skin: k, name: '' })).join('')}</span><span><b>Pessoas e fantasias</b>${Object.keys(SKINS).length} para escolher enquanto espera</span></button>
     ${prendaRack()}
-    <p class="note">Toque em alguém para jogar uma bolinha.</p>
     <h2>${boss ? 'Escolha o jogo' : G.name}</h2>
     ${boss ? `<ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<span><b>${g.name}</b>${g.line}</span></button></li>`).join('')}</ul>` : `<p>${G.line}</p>`}
     <div class="opts" data-key="o${s.kind}">${packs()}${options()}<button class="link left" data-a="how" aria-expanded="${S.how}">Como se joga</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}</div>`,
@@ -468,7 +468,7 @@ function library() { // folha com todos os dilemas prontos, por tema
 function writing() {
   const s = S.st, left = s.players.filter((p) => !p.done).length, W = WRITING[s.kind];
   if (s.words) {
-    return main('yellow', `w${s.game}ok`, `<h1 class="big">Tudo guardado!</h1><p class="lead">${wait(left, 'Falta 1 pessoa terminar.', 'Faltam # pessoas terminar.')} Enquanto isso, toque em alguém para jogar uma bolinha.</p>${crowd(s.players)}`,
+    return main('yellow', `w${s.game}ok`, `<h1 class="big">Tudo guardado!</h1><p class="lead">${wait(left, 'Falta 1 pessoa terminar.', 'Faltam # pessoas terminar.')} Enquanto isso, jogue alguma coisa em alguém.</p>${crowd(s.players)}`,
       force('Começar sem esperar') + '<button class="link" data-a="editwords">Mudar o que escrevi</button>');
   }
   const n = s.cfg.words;
@@ -492,7 +492,7 @@ function reveal() {
 }
 
 function outside(key) {
-  return main('green', key + 'f', `<h1 class="big">Você entra na próxima</h1><p class="lead">Esta rodada já tinha começado. Assista, dê palpites e jogue bolinhas.</p>${crowd(S.st.players.filter((p) => p.id !== S.st.me), false)}`);
+  return main('green', key + 'f', `<h1 class="big">Você entra na próxima</h1><p class="lead">Esta rodada já tinha começado. Assista, dê palpites e jogue coisas nos outros.</p>${crowd(S.st.players.filter((p) => p.id !== S.st.me), false)}`);
 }
 
 const CLUE = (extra) => `<input name="clue" data-clue="${extra}" maxlength="40" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="O que você falou" placeholder="O que você falou" value="${esc(S.clue?.k === extra ? S.clue.v : '')}">`;
@@ -874,7 +874,7 @@ const A = {
   again() { tell({ t: 'again' }); },
   kick(d) { if (armed('kick' + d.id)) tell({ t: 'kick', id: d.id }); },
   leave() { if (armed('leave')) tell({ t: 'leave' }); },
-  toss(d, el) { if (d.id === S.st.me) A.closet(); else throwBall(el, d.id); },
+  ...THROW_ACTS, // jogar coisas nos outros
 };
 document.addEventListener('click', (e) => {
   if (dragged) { dragged = false; return; }
@@ -1058,26 +1058,6 @@ addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
 /* ---------- avisos, neve e confete ---------- */
 let toastT;
 function toast(text) { const t = $('#toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
-
-function throwBall(el, target) {
-  if (!tell({ t: 'toss', target })) return;
-  const o = $('.orn', el) || el, r = o.getBoundingClientRect();
-  if (calm.matches) return;
-  const b = document.createElement('i');
-  b.className = 'ball'; document.body.append(b);
-  const x = r.left + r.width / 2, y = r.top + r.height / 2, x0 = innerWidth / 2, y0 = innerHeight + 20;
-  b.animate([{ transform: `translate(${x0}px,${y0}px) scale(1.7)` }, { transform: `translate(${(x0 + x) / 2}px,${Math.min(y, y0) - 50}px) scale(1.3)`, offset: 0.6 }, { transform: `translate(${x}px,${y}px) scale(.8)` }], { duration: 380, easing: 'linear' })
-    .onfinish = () => { b.remove(); o.animate([{ transform: 'none' }, { transform: 'rotate(-20deg) scale(.92)' }, { transform: 'rotate(13deg)' }, { transform: 'rotate(-6deg)' }, { transform: 'none' }], { duration: 520, easing: 'ease-out' }); };
-}
-function splat(from) {
-  if (document.querySelectorAll('.splat').length > 4) return;
-  const d = document.createElement('div');
-  d.className = 'splat';
-  d.style.left = 22 + Math.random() * 56 + '%'; d.style.top = 24 + Math.random() * 45 + '%';
-  d.innerHTML = `<svg viewBox="0 0 200 200" aria-hidden="true"><path d="M100 22c16-4 22 14 36 12s26 4 24 20 20 20 18 38-18 18-16 34-14 26-30 24-20 22-36 22-20-18-36-18-28-10-26-26-20-20-18-36 20-18 18-34 14-24 30-22 20-10 36-14z" fill="#fff" stroke="${INK}" stroke-width="4"/><g fill="#fff" stroke="${INK}" stroke-width="4"><circle cx="22" cy="40" r="9"/><circle cx="182" cy="170" r="11"/><circle cx="176" cy="24" r="6"/></g></svg><span>${esc(from)}<br>acertou você!</span>`;
-  document.body.append(d); buzz([30, 30, 60]);
-  setTimeout(() => d.remove(), 1700);
-}
 
 const cv = $('#fx'), g = cv.getContext('2d');
 let bits = [], flakes = [], snowing = false, raf = 0, last = 0;

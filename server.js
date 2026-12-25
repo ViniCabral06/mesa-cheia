@@ -903,12 +903,14 @@ function handle(ws, m) {
   }
   const { room: r, player: p } = ws;
   if (!r || !p) return ws.wait ? undefined : send(ws, { t: 'gone' });
-  if (m.t === 'toss') { // bolinha de papel: diversão para quem espera
+  if (m.t === 'toss') { // jogar coisas nos outros: diversão para quem espera; o desenho de cada uma fica em public/throws.js
     const now = Date.now();
     if (now - (ws.toss || 0) < 350 || m.target === p.id || !get(r, m.target)) return;
     ws.toss = now;
     count(r, p.id, 'jogou'); count(r, m.target, 'recebeu'); save();
-    return send(socks.get(m.target), { t: 'toss', from: p.name });
+    const hit = { t: 'toss', from: p.name, to: m.target, k: skinId(m.k) };
+    for (const q of r.players) if (q !== p) send(socks.get(q.id), hit); // a mesa toda vê a pancada
+    return;
   }
   let err;
   if (own(acts, m.t)) err = acts[m.t](r, p, m);
@@ -928,6 +930,7 @@ const FILES = {
   '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
   '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],
   '/tutorial.js': [pub('tutorial.js'), 'text/javascript; charset=utf-8'],
+  '/throws.js': [pub('throws.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

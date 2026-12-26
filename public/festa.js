@@ -30,7 +30,7 @@ Object.assign(NEW_GAMES, {
   mimica: {
     name: 'Mímica do Caos', line: 'Telefone sem fio de mímica, ou só com barulhos.', art: artF(mimicoG),
     how: ['Só a primeira pessoa vê a cena. Ela faz a mímica para a segunda, a segunda passa para a terceira, e assim por diante. Quem espera fica de costas.', 'A última pessoa da fila chuta o que era, e a mesa vê no que a cena virou.', 'No Rádio Caos não tem fila: uma pessoa faz só barulhos, todos de olhos fechados, e cada um escreve o que ouviu.'],
-    pts: 'Chegou perto: 2 para cada um da fila. Melhor ator ganha 2, e quem julga ganha 1. No Rádio Caos, o melhor chute ganha 3 e o ator, 2.',
+    pts: 'Melhor ator ganha 3, e quem está fora da fila ganha 1 por votar. No Rádio Caos, o melhor chute ganha 3 e o ator, 2.',
   },
 });
 
@@ -305,20 +305,18 @@ function mimVota() {
     if (s.actor === s.me || s.myStar) return main('pink', key + 'ok', `${cron()}${espera(s.actor === s.me ? 'A mesa está votando' : 'Voto enviado', missing())}`, force('Revelar o resultado'));
     return main('pink', key, `${cron()}<div class="cartona mini" data-key="ct"><small>A cena era</small><b>${esc(s.cena)}</b></div><h2>Qual chute foi o melhor?</h2><div class="opcoes">${(s.guessList || []).map((g) => `<button data-a="mimRadioVote" data-v="${g.id}" ${g.id === s.me ? 'disabled' : ''}>${esc(g.text)}${g.id === s.me ? ' (seu)' : ''}</button>`).join('')}<button data-a="mimRadioVote" data-v="ninguem">Ninguém chegou perto</button></div>`, force('Revelar o resultado'));
   }
-  const judges = s.judges || [], juiz = !judges.length || judges.includes(s.me);
-  if ((!juiz || !!s.myHit) && !!s.myStar) return main('pink', key + 'ok', `${cron()}${espera('Voto enviado', missing())}`, force('Revelar o resultado'));
-  if (!S.mimDraft || S.mimDraft.k !== key) S.mimDraft = { k: key, hit: s.myHit, star: s.myStar };
-  const d = S.mimDraft, falta = juiz && !d.hit ? 'Diga se chegou perto' : !d.star ? 'Falta o melhor ator' : '';
+  if (s.myStar) return main('pink', key + 'ok', `${cron()}${espera('Voto enviado', missing())}`, force('Revelar o resultado'));
+  if (!S.mimDraft || S.mimDraft.k !== key) S.mimDraft = { k: key, star: s.myStar };
+  const d = S.mimDraft, falta = !d.star ? 'Escolha o melhor ator' : '';
   return main('pink', key, `${cron()}<div class="virou"><div><small>Começou assim</small><b>${esc(s.cena)}</b></div><i></i><div class="fimv"><small>E virou</small><b>${esc(s.guess)}</b></div></div>
-    ${juiz ? `<h2>Chegou perto?</h2><div class="acoes dois">${[['s', 'Chegou'], ['n', 'Viajou']].map(([v, t]) => `<button class="acao" data-a="mimDraftHit" data-v="${v}" aria-pressed="${d.hit === v}"><b>${t}</b></button>`).join('')}</div>` : '<p class="lead mid">A plateia julga se chegou perto.</p>'}
     <h2>Quem foi o melhor ator?</h2><ul class="crowd vote ${d.star ? 'has' : ''}">${s.chain.filter((i) => i !== s.me && P(i)).map((i, k) => `<li data-key="v${i}" style="--i:${k}"><button data-a="mimDraftStar" data-v="${i}" aria-pressed="${d.star === i}">${orn(P(i))}<span>${nomeF(i)}</span></button></li>`).join('')}</ul>`,
     btn('mimConfirm', falta || 'Votar', falta ? 'disabled' : '') + force('Revelar o resultado'));
 }
 function mimFim() {
   const s = S.st, key = rkey('mx'), radio = s.modo === 'radio';
-  if (S.suspense) return main('night', key + 's', palco(radio ? radioG : mimico('duvida'), radio ? 'O melhor chute foi…' : 'A mesa julgou…', '', 'treme2'));
+  if (S.suspense) return main('night', key + 's', palco(radio ? radioG : mimico('duvida'), radio ? 'O melhor chute foi…' : 'O melhor ator foi…', '', 'treme2'));
   const b = s.best[0], g = radio && s.guessList.find((x) => x.id === b);
-  return main(s.hit ? 'green' : 'red', key, `<div class="stage tight">${s.hit ? RAYS : ''}${b && P(b) ? `<div class="culpado">${orn(P(b))}</div>` : ''}<h1 class="big pop">${radio ? g ? esc(g.text) : 'Ninguém acertou' : s.hit ? 'Chegou perto!' : 'Perdeu tudo no caminho'}</h1>${s.best.length ? `<p class="lead">${s.best.map(nomeF).join(' e ')}: ${radio ? 'o melhor chute' : 'melhor ator'}</p>` : ''}</div>
+  return main(s.hit ? 'green' : 'red', key, `<div class="stage tight">${s.hit ? RAYS : ''}${b && P(b) ? `<div class="culpado">${orn(P(b))}</div>` : ''}<h1 class="big pop">${radio ? g ? esc(g.text) : 'Ninguém acertou' : s.hit ? 'Melhor atuação' : 'Ninguém votou'}</h1>${s.best.length ? `<p class="lead">${s.best.map(nomeF).join(' e ')}: ${radio ? 'o melhor chute' : 'melhor ator'}</p>` : ''}</div>
     ${radio ? `<div class="cartona mini"><small>A cena era</small><b>${esc(s.cena)}</b></div>` : `<div class="virou"><div><small>Começou assim</small><b>${esc(s.cena)}</b></div><i></i><div class="fimv"><small>E virou</small><b>${esc(s.guess)}</b></div></div>`}${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 

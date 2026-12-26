@@ -658,7 +658,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'mimica', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -838,7 +838,7 @@ function setCfg(r, c = {}) {
     chave: c.chave === 'surpresa' || times.CHAVE_NOMES.some(([k]) => k === c.chave) ? c.chave : r.cfg.chave ?? NEW_CFG.chave,
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
     mundo: ['br', 'todos'].includes(c.mundo) ? c.mundo : r.cfg.mundo || 'br',
-    mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'mimica',
+    mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'som',
     palModo: ['edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'edit',
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,

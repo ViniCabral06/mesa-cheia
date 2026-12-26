@@ -324,7 +324,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
 
   /* ---------- 5. Mímica do Caos (+ Rádio Caos reformulado para presencial!) ---------- */
   function mimica(r, list, ids) {
-    const modo = r.cfg.mimModo === 'som' ? 'radio' : 'mimica';
+    const modo = r.cfg.mimModo === 'mimica' ? 'mimica' : 'radio';
     if (modo === 'radio') {
       const actor = least(r, ids, 'mim');
       r.r = {
@@ -386,14 +386,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       return;
     }
     const judges = x.ids.filter((i) => !x.chain.includes(i));
-    const voterIds = judges.length ? judges : x.ids;
-    const vs = voterIds.map((i) => x.votes[i]).filter(Boolean);
-    const sim = vs.filter((v) => v === 's').length;
-    x.hit = vs.length ? sim >= vs.length / 2 : false;
     const sc = {}; for (const who of Object.values(x.star)) sc[who] = (sc[who] || 0) + 1;
     const topS = Math.max(0, ...Object.values(sc));
     x.best = topS ? Object.keys(sc).filter((k) => sc[k] === topS) : [];
-    for (const i of x.ids) x.delta[i] = (x.hit && x.chain.includes(i) ? 2 : 0) + (x.best.includes(i) ? 2 : 0) + (judges.includes(i) && x.votes[i] ? 1 : 0);
+    x.hit = x.best.length > 0;
+    for (const i of x.ids) x.delta[i] = (x.best.includes(i) ? 3 : 0) + (judges.includes(i) && x.star[i] ? 1 : 0);
     x.end = 0; pay(r); r.phase = 'mim_fim';
   }
 
@@ -431,9 +428,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       case 'mim_chute': return x.modo === 'radio' ? (i === x.actor || !!x.guesses[i]) : i !== x.chain.at(-1);
       case 'mim_vota': {
         if (x.modo === 'radio') return i === x.actor || !!x.star[i];
-        const judges = x.ids.filter((id) => !x.chain.includes(id));
-        const needHit = judges.length ? judges.includes(i) : true;
-        return (!needHit || !!x.votes[i]) && !!x.star[i];
+        return !!x.star[i];
       }
     }
     return false;

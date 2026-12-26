@@ -239,7 +239,7 @@ function wheelArt(p) {
   const y = n > 8 ? 54 : 62, w = Math.min(84, 2 * (150 - y) * Math.sin(half) * 1.12); // y: centro do rosto na fatia de cima
   const slices = p.ids.map((id, i) => {
     const c = n % 6 === 1 && i === n - 1 ? 2 : i % 6;
-    return `<g transform="rotate(${(i * 360 / n).toFixed(2)} 150 150)"><path d="M150 150L${at(-half, R)}A${R} ${R} 0 0 1 ${at(half, R)}z" fill="${HUES[c]}"/>${orn(P(id), '', true).replace(/class="[^"]*" viewBox="[^"]*"/, `viewBox="0 -8 80 72" x="${(150 - w / 2).toFixed(1)}" y="${(y - w * 0.45).toFixed(1)}" width="${w.toFixed(1)}" height="${(w * 0.9).toFixed(1)}"`)}</g>`;
+    return `<g transform="rotate(${(i * 360 / n).toFixed(2)} 150 150)"><path d="M150 150L${at(-half, R)}A${R} ${R} 0 0 1 ${at(half, R)}z" fill="${HUES[c]}"/>${orn(P(id), '', true).replace(/class="[^"]*"(?:\s+data-p="[^"]*")?\s+viewBox="[^"]*"/, `viewBox="0 -8 80 72" x="${(150 - w / 2).toFixed(1)}" y="${(y - w * 0.45).toFixed(1)}" width="${w.toFixed(1)}" height="${(w * 0.9).toFixed(1)}"`)}</g>`;
   }).join('');
   const bulbs = Array.from({ length: 20 }, (_, i) => { const a = (i / 20) * 2 * Math.PI; return BULB(150 + 139 * Math.sin(a), 150 - 139 * Math.cos(a), i, 5); }).join('');
   return `<svg class="wheel" viewBox="0 -14 300 316" aria-hidden="true"><circle cx="150" cy="150" r="148" fill="#d3222a" stroke="${INK}" stroke-width="4"/><g class="turning" style="--to:${p.to.toFixed(1)}deg" stroke="${INK}" stroke-width="3">${slices}</g>${bulbs}<circle cx="150" cy="150" r="17" fill="#ffc83d" stroke="${INK}" stroke-width="4"/><path class="needle" d="M132-10h36l-18 42z" fill="#fff" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/></svg>`;

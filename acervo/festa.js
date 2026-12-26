@@ -1,5 +1,5 @@
 // Banco massivo dos 5 novos jogos de festa — 1.500+ variações, frases, temas, armadilhas, cenas e cartas!
-// Itens prefixados com "+ " são filtrados automaticamente quando o pacote "Crianças" está ativo.
+// Itens prefixados com “+ ” são filtrados automaticamente quando o pacote “Crianças” está ativo.
 const parse = (raw) => raw.trim().split('\n').map((s) => s.trim()).filter(Boolean).map((s) => (
   s.startsWith('+ ') ? { t: s.slice(2), adult: true } : { t: s }
 ));
@@ -7,7 +7,7 @@ const parsePipe = (raw) => raw.split('|').map((s) => s.trim()).filter(Boolean).m
   s.startsWith('+ ') ? { t: s.slice(2), adult: true } : { t: s }
 ));
 
-/* ==================== 1. DETETIVE ("Quem Matou o Mostarda?") ==================== */
+/* ==================== 1. DETETIVE (“Quem Matou o Mostarda?”) ==================== */
 // 60 suspeitos + 60 cômodos + 60 armas = 180 cartas + 30 eventos de reviravolta!
 const DETETIVE = {
   suspeitos: parse(`
@@ -197,24 +197,24 @@ Tábua de Carne
 + Ticket de Estacionamento Perdido
 `),
   eventos: parse(`
-⚡ APAGÃO NA MANSÃO: quem desmentir nesta rodada tem que inventar o álibi sussurrando!
-📢 FOFOCA NA PORTARIA: o detetive da vez pode olhar o bloquinho com calma (+10s extras)!
-🎭 ÁLIBI DRAMÁTICO: quem mostrar uma carta precisa defender seu álibi como novela mexicana!
-🔍 LUPA DOURADA: se acertar o crime nesta rodada, ganha +2 pontos extras de bônus!
-🤫 SILÊNCIO NO CORREDOR: quem refutar só pode dar o álibi usando 3 palavras!
-👀 TESTEMUNHA OCULAR: todos apontam agora para quem acham mais suspeito na mesa!
-🎙️ DEPOIMENTO AO VIVO: o detetive da vez faz o palpite com voz de jornalista policial!
-🏃 FUGA PELA LAJE: palpite relâmpago — só 15 segundos para decidir!
-🧾 NOTA FISCAL SUSPEITA: quem mostrar carta tem que explicar onde estava ontem às 20h!
-🐕 LATIDO DO CARAMELO: o cachorro entrega que tem alguém mentindo — olhem nos olhos!
-📞 LIGAÇÃO ANÔNIMA: ninguém pode usar a palavra "eu" no álibi desta rodada!
-☕ PAUSA PRO CAFÉ: quem der o álibi mais convincente ganha aplausos da mesa!
-📸 FOTO NA PORTARIA: quem refutar precisa fazer pose de inocente enquanto fala!
-🔦 LANTERNA FALHANDO: fale seu palpite bem devagar e com suspense!
-💼 MALETA TROCADA: quem estiver com menos cartas na mão escolhe quem faz cara de culpado!
-🎵 TRILHA DE SUSPENSE: a mesa inteira faz "tan-tan-taaaan" antes do palpite!
-🚪 PORTA RANGENDO: antes de refutar, bata 2 vezes na mesa!
-🕰️ RELÓGIO ATRASADO: quem errar acusação hoje só perde 1 turno — arrisque sem medo!
+APAGÃO NA MANSÃO: quem desmentir nesta rodada tem que inventar o álibi sussurrando!
+FOFOCA NA PORTARIA: o detetive da vez pode olhar o bloquinho com calma (mais 10 segundos)!
+ÁLIBI DRAMÁTICO: quem mostrar uma carta precisa defender seu álibi como novela mexicana!
+LUPA DOURADA: se acertar o crime nesta rodada, ganha +2 pontos extras de bônus!
+SILÊNCIO NO CORREDOR: quem mostrar carta só pode dar o álibi usando 3 palavras!
+TESTEMUNHA OCULAR: todos apontam agora para quem acham mais suspeito na mesa!
+DEPOIMENTO AO VIVO: o detetive da vez faz o palpite com voz de jornalista policial!
+FUGA PELA LAJE: palpite relâmpago, só 15 segundos para decidir!
+NOTA FISCAL SUSPEITA: quem mostrar carta tem que explicar onde estava ontem às 20h!
+LATIDO DO CARAMELO: o cachorro entrega que tem alguém mentindo: olhem nos olhos!
+LIGAÇÃO ANÔNIMA: ninguém pode usar a palavra “eu” no álibi desta rodada!
+PAUSA PRO CAFÉ: quem der o álibi mais convincente ganha aplausos da mesa!
+FOTO NA PORTARIA: quem mostrar carta precisa fazer pose de inocente enquanto fala!
+LANTERNA FALHANDO: fale seu palpite bem devagar e com suspense!
+MALETA TROCADA: quem estiver com menos cartas na mão escolhe quem faz cara de culpado!
+TRILHA DE SUSPENSE: a mesa inteira faz “tan-tan-taaaan” antes do palpite!
+PORTA RANGENDO: antes de mostrar a carta, bata 2 vezes na mesa!
+RELÓGIO ATRASADO: quem errar acusação só perde uma vez: arrisque sem medo!
 `),
 };
 
@@ -299,14 +299,14 @@ Por que todo churrasco tem um primo que traz violão
 Como ganhar o respeito de uma galinha brava no sítio
 A influência secreta da novela das 9 no PIB brasileiro
 Por que a pipoca sempre queima nos últimos 10 segundos
-Como parecer um gênio dizendo apenas "depende do contexto"
+Como parecer um gênio dizendo apenas “depende do contexto”
 A arqueologia das coisas perdidas embaixo do sofá
 Por que ninguém consegue dobrar lençol de elástico direito
 Como montar uma banda de pagode usando utensílios de cozinha
 A história não contada do primeiro ser humano que comeu quiabo
 Por que o cachorro late pro nada às 2 da manhã
 Como economizar 1 milhão cortando o cafezinho (ou não)
-A filosofia por trás do "depois a gente combina"
+A filosofia por trás do “depois a gente combina”
 Por que o papel higiênico sempre acaba na sua vez
 Como sobreviver a uma viagem de 8 horas com 5 pessoas no carro
 A estratégia militar de escolher a melhor cadeira na praia
@@ -318,7 +318,7 @@ Como sobreviver ao frio de 18 graus usando 4 cobertores
 A ciência exata de quanto tempo olhar pro micro-ondas acelera a comida
 Por que o arroz da vó nunca empapa e o seu vira argamassa
 Como convencer a família de que uva-passa é patrimônio histórico
-A psicologia de quem manda "oi" e só responde 3 dias depois
+A psicologia de quem manda “oi” e só responde 3 dias depois
 Por que a impressora sente cheiro de medo e trava na hora H
 Como vencer no jogo da vida jogando no modo econômico
 A verdadeira origem do som de caminhão de gás na rua
@@ -356,7 +356,7 @@ Por que o despertador toca mais baixo quando você tá com sono
 Como abrir um pote de palmito sem pedir ajuda pra ninguém
 A ciência de escolher a melancia batendo nela com o dedo
 Por que o controle da TV sempre cai no vão impossível do sofá
-Como ganhar qualquer debate usando a frase "está nos dados"
+Como ganhar qualquer debate usando a frase “está nos dados”
 A teoria da evolução do sofá que virou cabide de roupa
 Por que ninguém nunca consegue parar no primeiro brigadeiro
 Como montar um plano de fuga para festas sem comida
@@ -369,12 +369,12 @@ Como sobreviver ao primeiro dia de academia sem desistir
 A política externa do gato que entra na casa do vizinho
 Por que ninguém lembra o nome da pessoa 2 segundos após apertar a mão
 Como transformar 3 ingredientes vencidos em alta gastronomia
-A psicologia do botão "adiar 5 minutos" no despertador
+A psicologia do botão “adiar 5 minutos” no despertador
 Por que o salgadinho acaba antes mesmo do filme começar
 Como liderar uma equipe usando apenas memes de bom dia
 A economia secreta dos pontos de fidelidade que nunca viram nada
-Por que o chuveiro elétrico tem modo "lava vulcânica" e "Ártico"
-Como sobreviver ao Natal sem responder "e os namoradinhos?"
+Por que o chuveiro elétrico tem modo “lava vulcânica” e “Ártico”
+Como sobreviver ao Natal sem responder “e os namoradinhos?”
 A ciência de achar o começo da fita durex em menos de 10 minutos
 Por que todo gato prefere a caixa de papelão ao brinquedo caro
 Como convencer seu chefe de que sexta-feira é feriado emocional
@@ -403,7 +403,7 @@ A verdade definitiva sobre quem inventou o horário de verão
 + A diplomacia de dividir a conta com quem pediu camarão e você pediu água
 + Como cancelar um rolê em cima da hora mantendo a amizade intacta
 + Por que todo mundo tem um amigo que some no meio da festa
-+ A psicologia de quem diz "hoje vou ficar de boa" e fecha o bar
++ A psicologia de quem diz “hoje vou ficar de boa” e fecha o bar
 + Como sobreviver a uma viagem em casal sem voltar solteiro
 + A verdadeira razão de ninguém gostar de áudio de 4 minutos na sexta
 + Por que a fila do banheiro da balada cria amizades eternas
@@ -495,7 +495,7 @@ Tudo começou com uma ideia terrível
 Se funcionar, a ideia foi minha
 Se der errado, a culpa é do algoritmo
 Previsão do tempo: 100% chance de caos
-O verdadeiro significado de "depois a gente vê"
+O verdadeiro significado de “depois a gente vê”
 A prova de que dormimos pouco demais
 Resumo da ópera: ninguém sabe o que faz
 A imagem fala por si (ainda bem!)
@@ -580,7 +580,7 @@ Historiador das guerras pela janela do avião
 Cientista comportamental de gatos que ignoram o dono
 Especialista em sobrevivência em churrasco sem carvão
 Curador de museu de sacolas plásticas guardadas
-Professor emérito de "depois a gente marca"
+Professor emérito de “depois a gente marca”
 Consultor financeiro para quem compra por impulso
 Médico veterinário de plantas que já morreram
 Especialista em física quântica de fones embolados
@@ -593,7 +593,7 @@ Consultor de etiqueta para comer coxinha pela ponta
 Psicanalista de cachorros que latem pro porteiro
 Especialista em decifrar letra de médico
 Geólogo de pedras no sapato
-Meteorologista de "vai chover porque lavei o carro"
+Meteorologista de “vai chover porque lavei o carro”
 Cientista de dados do jogo do bicho imaginário
 Instrutor de yoga para pessoas sem flexibilidade
 Especialista em achar o começo da fita durex
@@ -681,19 +681,19 @@ Especialista em física de derrubar a tampa no chão
 + Economista especializado em fatura do cartão na segunda-feira
 + Terapeuta de ressaca moral coletiva
 + Consultor estratégico para sair de fininho da balada
-+ Cientista comportamental de quem diz "hoje vou beber pouco"
++ Cientista comportamental de quem diz “hoje vou beber pouco”
 + Diplomata de divisão de conta de bar com 12 pessoas
 + Especialista em stalkear o ex sem curtir foto de 2019
 + Engenheiro de desculpas para cancelar rolê em cima da hora
 + Sommelier de caipirinha de festa de faculdade
-+ Analista de risco para mandar "oi sumido" na sexta à noite
++ Analista de risco para mandar “oi sumido” na sexta à noite
 + Consultor de sobrevivência no amigo secreto da firma
 + Psicólogo de quem corta a própria franja de madrugada
 + Especialista em fingir sobriedade na frente da família
 + Historiador de amizades feitas na fila do banheiro da festa
 + Estrategista de paquera em casamento de primo
 + Consultor financeiro para quem parcela ingresso em 10x
-+ Especialista em disfarçar ciúme com "achei ótimo"
++ Especialista em disfarçar ciúme com “achei ótimo”
 + Cientista de memória seletiva pós-karaokê
 + Treinador de cara de paisagem ao cruzar com o ex no mercado
 + Consultor de crises para mensagem enviada no grupo errado
@@ -828,7 +828,7 @@ O verdadeiro motivo de as meias sumirem na máquina de lavar
 Uma coisa que NÃO se deve falar na primeira visita à casa da sogra
 O pior tema possível para uma festa de aniversário infantil
 O que o gato está tramando às 3 da manhã
-A pior resposta para "você sabe por que eu te parei?"
+A pior resposta para “você sabe por que eu te parei?”
 Um slogan péssimo para uma empresa de paraquedas
 A pior coisa para descobrir que esqueceu em casa quando chega na praia
 O que realmente acontece atrás do balcão do cartório
@@ -842,7 +842,7 @@ O que realmente existe no fundo da bolsa da sua mãe
 Uma regra nova e absurda para o grupo do condomínio
 O pior presente de amigo secreto que alguém já ganhou
 O que o GPS gostaria de gritar quando você erra a saída pela 3ª vez
-A pior coisa para acontecer bem na hora do "sim" no casamento
+A pior coisa para acontecer bem na hora do “sim” no casamento
 Um nome péssimo para um cruzeiro de luxo
 O que os móveis falam sobre você quando você sai de casa
 A pior frase para começar um discurso de formatura
@@ -869,7 +869,7 @@ O que a geladeira pensa quando você abre pela 8ª vez em 10 minutos
 Um conselho de vida péssimo que parece profundo
 A pior coisa para esquecer ligado antes de viajar por 15 dias
 O que os peixes do aquário fofocam sobre a sua sala
-A pior resposta para "esse prato ficou bom?" feito pela sua vó
+A pior resposta para “esse prato ficou bom?” feito pela sua vó
 Um nome péssimo para um aplicativo de entregas
 A pior coisa para ouvir no meio de uma montanha-russa
 O que o roteador de Wi-Fi faz quando você reinicia ele
@@ -900,7 +900,7 @@ A pior coisa para descobrir sobre o seu novo vizinho
 O que realmente existe no final do arco-íris no Brasil
 A pior coisa para ouvir de um salva-vidas na praia
 Um nome horrível para uma marca de café
-A pior resposta para "a gente precisa conversar"
+A pior resposta para “a gente precisa conversar”
 O que o carrinho de supermercado com rodinha torta pensa da vida
 A pior coisa para acontecer durante uma apresentação importante
 Um presente péssimo para levar num chá de bebê
@@ -934,7 +934,7 @@ A pior coisa para acontecer quando o celular cai de tela pra baixo
 O que o espantalho faz quando ninguém está olhando
 A pior coisa para ouvir num passeio de barco no meio do mar
 Um slogan péssimo para uma funerária
-A pior resposta para "quanto você acha que eu tenho de idade?"
+A pior resposta para “quanto você acha que eu tenho de idade?”
 O que o abacaxi disse quando foi colocado em cima da pizza
 A pior coisa para levar na mala de uma viagem pra neve
 Um nome horrível para uma marca de colchões
@@ -961,13 +961,13 @@ O que a caixa de papelão tem de tão especial pros gatos
 A pior frase para escrever numa tatuagem permanente
 Um nome horrível para um energético
 A pior coisa para ouvir de um guia turístico na floresta
-O que realmente acontece quando você clica em "aceitar cookies"
+O que realmente acontece quando você clica em “aceitar cookies”
 A pior coisa para acontecer na fila do buffet de casamento
 Um motivo ridículo para começar uma briga de família no Natal
 A pior frase para ouvir de um personal trainer no primeiro dia
 O que o chuveiro elétrico pensa quando você muda pra modo inverno
 Um nome péssimo para uma marca de chocolate
-A pior coisa para responder quando alguém diz "te amo"
+A pior coisa para responder quando alguém diz “te amo”
 O que a cadeira de plástico branca sente ao ver o tio chegando
 A pior coisa para acontecer bem na hora do espirro
 Um slogan terrível para uma empresa de segurança
@@ -984,7 +984,7 @@ O que a planta da sala pensa quando você esquece de regar por 3 meses
 Um nome péssimo para um podcast de produtividade
 A pior coisa para acontecer quando você tenta sair de fininho
 O que o travesseiro ouve todas as noites e guarda segredo
-A pior resposta para "posso ver seu celular rapidinho?"
+A pior resposta para “posso ver seu celular rapidinho?”
 Um nome terrível para uma marca de pasta de dente
 A pior coisa para ouvir dentro de um táxi à meia-noite
 O que a uva-passa pensa do ódio que os brasileiros têm por ela
@@ -1002,7 +1002,7 @@ A pior frase para colocar na bio de uma rede social
 O que o pão francês pensa quando esfria em 4 minutos
 A pior coisa para acontecer no meio de uma aula de yoga
 Um nome péssimo para um shopping center
-A pior resposta para "você lembra que dia é hoje?"
+A pior resposta para “você lembra que dia é hoje?”
 O que a bateria de 1% faz para durar 40 minutos milagrosos
 A pior coisa para ouvir de um caixa de supermercado passando suas compras
 Um nome terrível para uma marca de protetor solar
@@ -1016,7 +1016,7 @@ A pior coisa para ouvir no consultório antes de tomar injeção
 Um nome péssimo para um canal de culinária
 A pior coisa para descobrir sobre o chef do restaurante onde você comeu
 O que o carro popular pensa quando você liga o ar-condicionado na subida
-A pior frase para responder quando o chefe pergunta "está ocupado?"
+A pior frase para responder quando o chefe pergunta “está ocupado?”
 Um motivo ridículo para ser bloqueado no WhatsApp da família
 A pior coisa para acontecer quando você senta numa cadeira silenciosa
 O que o cérebro faz às 2h da manhã em vez de dormir
@@ -1037,7 +1037,7 @@ A pior frase para escrever num pedido de demissão
 O que a geladeira esconde na gaveta de legumes desde 2023
 A pior coisa para acontecer quando você tenta abrir um pote de palmito
 Um nome péssimo para uma pizzaria artesanal
-A pior resposta para "você engordou?" (só vale resposta genial)
+A pior resposta para “você engordou?” (só vale resposta genial)
 O que o ventilador de teto pensa enquanto balança perigosamente
 A pior coisa para ouvir no meio de uma sessão de terapia
 Um nome horrível para um sabonete
@@ -1046,18 +1046,18 @@ O que a formiga pensa quando vê um grão de açúcar no chão
 A pior frase para dizer ao ganhar um troféu
 Um motivo bizarro para atrasar o voo em 3 horas
 A pior coisa para descobrir que está escrito nas costas da sua camisa
-O que o botão "fechar porta" do elevador realmente faz
+O que o botão “fechar porta” do elevador realmente faz
 A pior maneira de terminar um discurso de casamento
 Um nome péssimo para uma sorveteria
 A pior coisa para ouvir quando você entra numa sala e todo mundo fica quieto
 O que o sabonete pensa quando cai no chão do banheiro
-A pior frase para colocar num cartaz de "procura-se"
+A pior frase para colocar num cartaz de “procura-se”
 Um nome terrível para uma marca de fraldas
 A pior coisa para acontecer quando você dá tchau pra alguém que não era pra você
 O que a cafeteira pensa de quem toma café descafeinado
 A pior coisa para ouvir na hora de tirar sangue
 Um motivo absurdo para criar um feriado nacional
-A pior frase para dizer quando o garçom deseja "bom apetite"
+A pior frase para dizer quando o garçom deseja “bom apetite”
 O que a vassoura pensa da poeira escondida embaixo do tapete
 A pior coisa para acontecer numa entrevista de emprego online
 Um nome péssimo para uma escola de idiomas
@@ -1067,14 +1067,14 @@ A pior coisa para encontrar boiando na piscina do clube
 + A pior coisa para descobrir na manhã seguinte de uma festa
 + Um nome péssimo para um motel de beira de estrada
 + A pior desculpa para explicar um gasto misterioso no cartão de crédito
-+ O que o garçom pensa quando você pede "só mais uma saideira" pela 6ª vez
++ O que o garçom pensa quando você pede “só mais uma saideira” pela 6ª vez
 + A pior frase para ouvir no meio de um primeiro encontro
 + O verdadeiro motivo de todo mundo ficar filosófico na 4ª dose
 + A pior coisa para falar sem querer na frente do chefe no happy hour
 + Um nome horrível para uma bebida energética alcoólica
 + A pior coisa para postar nos stories e só perceber no dia seguinte
 + O que o segurança da balada pensa olhando pra fila VIP
-+ A pior resposta para "e aí, a gente é o quê?"
++ A pior resposta para “e aí, a gente é o quê?”
 + O verdadeiro segredo para sobreviver à ressaca depois dos 30
 + A pior coisa para acontecer no carro voltando do after
 + Um motivo péssimo para voltar com o ex
@@ -1083,7 +1083,7 @@ A pior coisa para encontrar boiando na piscina do clube
 + A pior coisa para descobrir sobre o crush depois de 3 encontros
 + Um nome terrível para um aplicativo de paquera brasileiro
 + A pior coisa para acontecer quando você encontra o ex no mercado de pijama
-+ O que o fígado grita quando você diz "hoje é só uma cervejinha"
++ O que o fígado grita quando você diz “hoje é só uma cervejinha”
 + A pior desculpa para mandar atestado numa segunda-feira de sol
 + A pior frase para ouvir de um amigo segurando seu celular desbloqueado
 + Um nome péssimo para um drink chique de R$ 65
@@ -1097,10 +1097,10 @@ A pior coisa para encontrar boiando na piscina do clube
 + Um motivo bizarro para ser expulso de um karaokê
 + A pior frase para dizer ao acordar sem lembrar onde estacionou o carro
 + O que o espelho do banheiro da balada já viu e nunca superou
-+ A pior coisa para responder quando a sogra pergunta "quais são suas intenções?"
++ A pior coisa para responder quando a sogra pergunta “quais são suas intenções?”
 + Um nome horrível para uma festa de réveillon open bar
 + A pior coisa para acontecer quando você tenta pagar a conta e o cartão recusa
-+ O que o bartender pensa quando você pede "algo forte mas sem gosto de álcool"
++ O que o bartender pensa quando você pede “algo forte mas sem gosto de álcool”
 + A pior frase para ouvir às 4h da manhã de um amigo animado demais
 + Um motivo ridículo para cancelar o date faltando 15 minutos
 + A pior coisa para fazer depois de tomar 3 cafés e 2 energéticos
@@ -1109,12 +1109,12 @@ A pior coisa para encontrar boiando na piscina do clube
 + Um nome péssimo para um podcast de conselhos amorosos
 + A pior coisa para ouvir na volta de um casamento open bar
 + O que o boleto vencido conversa com o cheque especial
-+ A pior desculpa para sumir por 2 semanas e voltar dizendo "oi sumido"
++ A pior desculpa para sumir por 2 semanas e voltar dizendo “oi sumido”
 + A pior coisa para acontecer no amigo secreto da firma depois do chope
-+ O que realmente acontece quando você diz "eu nunca" e todo mundo te olha
++ O que realmente acontece quando você diz “eu nunca” e todo mundo te olha
 `);
 
-// 40 perguntas épicas para a rodada final coletiva "PÉROLA DE OURO" (todos respondem à mesma pergunta, pontos em dobro!)
+// 40 perguntas épicas para a rodada final coletiva “PÉROLA DE OURO” (todos respondem à mesma pergunta, pontos em dobro!)
 const PEROLAS_OURO = parse(`
 Em até 5 palavras, qual deveria ser o lema oficial desta mesa?
 Se o Brasil virasse um filme de comédia, qual seria o título?
@@ -1135,8 +1135,8 @@ Em uma frase, qual o pior conselho que você daria para o seu eu de 10 anos atr�
 Qual seria o nome da nossa banda de pagode/rock formada hoje?
 O que você gritaria se ganhasse 100 milhões agora mesmo?
 Se o cachorro caramelo fosse eleito prefeito, qual seria a primeira obra?
-Qual seria a regra número 1 de um parque temático chamado "Brasilzão"?
-Se sua vida tivesse uma tela de "loading", qual dica apareceria nela?
+Qual seria a regra número 1 de um parque temático chamado “Brasilzão”?
+Se sua vida tivesse uma tela de “loading”, qual dica apareceria nela?
 Qual seria a desculpa oficial da humanidade se a Terra falisse?
 Qual seria o nome do perfume com cheiro de domingo à tarde?
 Se você pudesse mandar 1 mensagem para todos os celulares do planeta, o que escreveria?
@@ -1145,7 +1145,7 @@ Se o café desaparecesse da Terra amanhã, o que aconteceria em 24 horas?
 Qual seria o slogan de uma agência de viagens que só dá errado?
 Se você virasse fantasma hoje, qual seria a primeira travessura?
 Qual é a frase que todo mundo nesta mesa já falou mentindo?
-Se inventassem um botão de "desfazer" na vida real, onde você usaria primeiro?
+Se inventassem um botão de “desfazer” na vida real, onde você usaria primeiro?
 + Qual seria o nome do documentário sobre o último rolê desta turma?
 + Se existisse um tribunal da vergonha alheia, qual seria sua condenação?
 + Qual seria a placa de aviso na porta do nosso churrasco?
@@ -1432,7 +1432,7 @@ Alguém tentando pegar o controle remoto com o pé sem levantar do sofá
 + Alguém tentando fingir que gostou do presente horrível do amigo secreto
 `);
 
-// 40 desafios próprios para o modo "Rádio Caos" (1 ator faz efeitos sonoros para a mesa inteira adivinhar — resolve o vazamento de som no presencial!)
+// 40 desafios próprios para o modo “Rádio Caos” (1 ator faz efeitos sonoros para a mesa inteira adivinhar — resolve o vazamento de som no presencial!)
 const RADIO_CAOS = parse(`
 Um carro velho tentando pegar num dia frio e morrendo
 Uma panela de pressão pegando pressão e apitando alto

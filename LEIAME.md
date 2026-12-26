@@ -2,6 +2,8 @@
 
 Jogos para jogar em volta da mesa, cada um no seu celular, em salas de 3 a 20 pessoas: Cidade Dorme (a partir de 4), Impostor, Nota Secreta, Quem Sou Eu?, Mais Provável, Eu Nunca, Isso ou Aquilo, Quem Disse Isso?, Ordem Secreta, Desenho sem Fio, Mata-mata, Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio, Tribunal da Mesa, Sem Querer Querendo (a partir de 4) e os jogos de times: Agentes na Mesa, Palavra Proibida e Três Tempos (a partir de 4) e Infiltrado (a partir de 6).
 
+Quem Matou o Mostarda?, Apresentação no Escuro, Falso Especialista, Duelo de Pérolas e Mímica do Caos têm regras em `festa.js`, telas e tutoriais em `public/festa.js`, desenhos em `public/desenhos.js` (ícones, personagens e os 36 slides) e conteúdo em `acervo/festa.js`.
+
 Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma entrada em `GAMES` e as telas em `public/app.js`.
 
 - Rodar no computador: `npm install` e `npm start`, depois abrir http://localhost:3000

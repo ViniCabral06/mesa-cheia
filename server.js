@@ -955,6 +955,15 @@ function handle(ws, m) {
     for (const q of r.players) if (q !== p) send(socks.get(q.id), hit); // a mesa toda vê a pancada
     return;
   }
+  if (m.t === 'emote') { // o que a pessoa está achando; nada fica guardado. O desenho de cada um fica em public/emotes.js
+    const now = Date.now(), k = skinId(m.k);
+    if (!k || now - (ws.emote || 0) < 800) return;
+    ws.emote = now;
+    const dorme = r.kind === 'cidade' && city.PHASES.includes(r.phase) && r.phase !== 'ended', out = (q) => !r.r.alive.includes(q.id);
+    if (dorme && r.phase === 'night') return; // de noite ninguém pode dar pista
+    for (const q of r.players) if (q !== p && !(dorme && out(p) && !out(q))) send(socks.get(q.id), { t: 'emote', from: p.id, k }); // quem morreu só fala com quem morreu
+    return;
+  }
   if (m.t === 'lib') return r.phase === 'writing' && LIB_KINDS.includes(r.kind) ? send(ws, { t: 'lib', key: r.game + r.kind, packs: shelf(r, p) }) : undefined;
   let err;
   if (own(acts, m.t)) err = acts[m.t](r, p, m);
@@ -977,6 +986,7 @@ const FILES = {
   '/cidade.js': [pub('cidade.js'), 'text/javascript; charset=utf-8'],
   '/mortes.js': [pub('mortes.js'), 'text/javascript; charset=utf-8'],
   '/throws.js': [pub('throws.js'), 'text/javascript; charset=utf-8'],
+  '/emotes.js': [pub('emotes.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

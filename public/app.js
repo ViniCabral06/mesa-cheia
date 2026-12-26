@@ -117,7 +117,7 @@ function hear(m) {
     else if (had && !m.left) toast('Essa sala não existe mais.');
     render();
   } else if (m.t === 'error') { S.busy = false; toast(m.text); render(); }
-  else if (m.t === 'toss') tossed(m); else if (m.t === 'lib') { LIB = m; render(); }
+  else if (m.t === 'toss') tossed(m); else if (m.t === 'emote') emoted(m); else if (m.t === 'lib') { LIB = m; render(); }
   else if (m.t === 'replaced') { parked = true; over(); }
 }
 
@@ -126,6 +126,7 @@ function changed(prev, m) {
   const key = (x) => `${x.game}:${x.phase}:${x.round}:${x.notice?.id || ''}`;
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
   if (prev && key(prev) === key(m)) return;
+  document.querySelectorAll('.pop').forEach((d) => d.remove()); // o boneco saiu dali
   S.hold = false; S.pick = null; S.picks = []; S.val = 5; S.arm = null; S.fill = null; clearTimeout(fillT); S.suspense = false; S.drag = S.order = null; S.closet = S.shelf = false; stopRoll();
   S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
@@ -268,14 +269,14 @@ function dots(p, rows = [0, 1, 2, 3]) { // bolinhas para montar o boneco
 function orn(p, cls = '', face = false) { // face: só a cabeça, para a roda
   const g = p.g === 'f' ? 'f' : 'm', [sk, hr, cut, rp] = lookOf(p);
   const hair = HAIR[hr], [back, front] = CUTS[g][cut], tone = SKIN[sk], z = SKINS[p.skin];
-  const open = `<svg class="orn ${cls}" viewBox="0 0 80 88" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">`;
+  const open = `<svg class="orn ${cls}"${p.id ? ` data-p="${p.id}"` : ''} viewBox="0 0 80 88" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">`;
   const neck = (c) => `<path d="M32 54h16v10c-3 5-13 5-16 0z" fill="${c}"/>`, head = (c) => `<ellipse cx="40" cy="39" rx="19" ry="21" fill="${c}"/>`;
   if (z) {
     const c = z.s || tone;
-    return `${open}${z.k}${z.h ? `<g fill="${hair}">${back}</g>` : ''}${face ? '' : `<path d="${BODY}" fill="${z.b}"/>${neck(c)}<g clip-path="url(#torso)">${z.t}</g><path d="${BODY}" fill="none"/>`}${head(c)}${z.h ? `<g fill="${hair}">${front}</g>` : ''}${z.f}${z.m}${z.e}${z.x}</g></svg>`;
+    return `${open}${z.k}${z.h ? `<g fill="${hair}">${back}</g>` : ''}${face ? '' : `<path d="${BODY}" fill="${z.b}"/>${neck(c)}<g clip-path="url(#torso)">${z.t}</g><path d="${BODY}" fill="none"/>`}${head(c)}${z.h ? `<g fill="${hair}">${front}</g>` : ''}${z.f}${z.m}${z.e}${z.x}${face ? '' : z.a}</g></svg>`;
   }
   const hat = festive ? `<path d="M19 27C20 8 34-2 52 2c9 2 14 10 15 20l-8-6c2 4 2 7 2 11z" fill="#d3222a"/><rect x="16" y="22" width="48" height="10" rx="5" fill="#fff"/><circle cx="67" cy="23" r="6" fill="#fff"/>` : '';
-  return `${open}<g fill="${hair}">${back}</g>${face ? '' : `<path d="${BODY}" fill="${HUES[rp]}"/>${neck(tone)}`}${head(tone)}<g fill="${hair}">${front}</g>${hat}<path d="M35 ${cut === 3 && g === 'm' ? 52 : 49}q5 5 10 0" fill="none"/></g><circle cx="33" cy="41" r="2.6" fill="${INK}"/><circle cx="47" cy="41" r="2.6" fill="${INK}"/></svg>`;
+  return `${open}<g fill="${hair}">${back}</g>${face ? '' : `<path d="${BODY}" fill="${HUES[rp]}"/>${neck(tone)}`}${head(tone)}<g fill="${hair}">${front}</g>${hat}<path d="M35 ${cut === 3 && g === 'm' ? 52 : 49}q5 5 10 0" fill="none"/></g><circle class="ol" cx="33" cy="41" r="2.6" fill="${INK}"/><circle class="ol" cx="47" cy="41" r="2.6" fill="${INK}"/></svg>`;
 }
 const BOW = `<g fill="#ffc83d" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M160 44C130 4 88 2 90 24s40 24 70 20z"/><path d="M160 44c30-40 72-42 70-20s-40 24-70 20z"/><rect x="146" y="28" width="28" height="24" rx="8"/></g>`;
 const LID = `<svg viewBox="0 0 320 104" aria-hidden="true">${BOW}<rect x="4" y="50" width="312" height="50" rx="8" fill="#ff5a4d" stroke="${INK}" stroke-width="4"/><path d="M140 50h40v50h-40z" fill="#ffc83d" stroke="${INK}" stroke-width="4"/></svg>`;
@@ -728,6 +729,7 @@ function over() {
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
       ${rewBtn()}${prendaRack()}
       <ul class="people">${s.players.map((p) => `<li data-key="m${p.id}">${orn(p)}<span>${esc(p.name)}<small>${p.id === s.me ? 'você' : p.on ? (p.id === s.host ? 'comanda a sala' : 'na sala') : 'tela apagada ou saiu'}</small></span>${isHost() && p.id !== s.me ? `<button data-a="kick" data-id="${p.id}">${S.arm === 'kick' + p.id ? 'Confirmar' : 'Tirar'}</button>` : ''}</li>`).join('')}</ul>
+      <div class="line emoset"><span>Emotes da mesa<small>Mostrar e mandar neste celular</small></span><button class="sw" role="switch" aria-checked="${!muted()}" aria-label="Emotes da mesa" data-a="emotes"><i></i></button></div>
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
       <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button>`}</section></div>`;
   }
@@ -851,6 +853,7 @@ function hintMore() {
   const at = sheet ? el.closest('.sheet').dataset.key : $('main:not(.bye)')?.dataset.key + (S.tab || ''), y = sheet ? el.scrollTop : scrollY;
   if (y > 90) seenMore = at; // já rolou nesta tela: não precisa mais avisar
   moreEl.classList.toggle('on', left > (S.st?.phase === 'talk' ? 220 : 60) && !quiet && seenMore !== at);
+  placeEmo(quiet, foot);
   moreEl.style.bottom = (foot ? foot.offsetHeight : 14) + 10 + 'px';
 }
 moreEl.addEventListener('click', () => { const el = scroller(); (el === document.documentElement ? window : el).scrollBy({ top: innerHeight * 0.55, behavior: calm.matches ? 'auto' : 'smooth' }); });
@@ -908,6 +911,7 @@ const A = {
   },
   how() { S.how = !S.how; },
   nocode() { S.invited = false; S.code = ''; history.replaceState(null, '', '/'); },
+  emotes() { store.set('semEmotes', muted() ? null : true); },
   menu() { S.menu = !S.menu; S.arm = null; },
   here() { parked = false; resuming = true; connect(); },
   async share() {

@@ -138,7 +138,7 @@ function changed(prev, m) {
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
   if (startShow(prev, m)) return;
   if (m.phase === 'sorted') setTimeout(() => { if (S.st?.phase === 'sorted' && S.st.all) { buzz(200); confetti(); } }, 500 + m.list.length * 160);
-  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted'].includes(m.phase)) {
+  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao'].includes(m.phase)) {
     if (prev.phase === 'guess') setTimeout(() => confetti(), 500);
     else {
       S.suspense = true;
@@ -175,7 +175,7 @@ function plan(prev, m) {
   switch (m.phase) {
     case 'verdict': return m.out && !m.judged && upNow() && wheel('A mesa decidiu…', m.out, 'sai do jogo', [...m.alive, m.out]);
     case 'defense': return upNow() && wheel('Quem vai se explicar?', m.accused, 'vai se defender', m.alive);
-    case 'reveal': return fresh && reel(m.kind === 'cidade' ? 'Sorteando os papéis' : 'Sorteando a palavra e o impostor', DOODLES, 'É segredo!', '?');
+    case 'reveal': return fresh && reel(m.kind === 'cidade' || m.kind === 'infiltrado' ? 'Sorteando os papéis' : 'Sorteando a palavra e o impostor', DOODLES, 'É segredo!', '?');
     case 'talk': return fresh && m.turn === 0 && wheel('Quem começa?', m.order[0], 'começa a rodada');
     case 'ask': return wheel('Quem recebe a nota?', m.giver, m.giver === m.me ? 'a nota é sua' : 'recebe a nota', [...m.order, m.giver].sort());
     case 'play': return fresh && wheel('Quem começa?', m.order[0], 'começa perguntando');
@@ -332,7 +332,7 @@ function crowd(list, mark = true) {
 }
 const chosenOne = (id) => S.pick === id || !!S.picks?.includes(id);
 const ballot = (list) => `<ul class="crowd vote ${S.pick || S.picks?.length ? 'has' : ''}">${list.map((p, i) => `<li data-key="v${p.id}" style="--i:${i}"><button data-a="pick" data-id="${p.id}" aria-pressed="${chosenOne(p.id)}">${orn(p)}<span>${you(p.id)}</span></button></li>`).join('')}</ul>`;
-const scores = (delay = 0) => `<ul class="score">${[...S.st.players].sort((a, b) => b.score - a.score).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + delay}">${orn(p)}<span>${esc(p.name)}</span><em>${S.st.delta?.[p.id] ? `+${S.st.delta[p.id]}` : ''}</em><b>${p.score}</b></li>`).join('')}</ul>`;
+const scores = (delay = 0) => S.st.whole ? versus() : `<ul class="score">${[...S.st.players].sort((a, b) => b.score - a.score).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + delay}">${orn(p)}<span>${esc(p.name)}</span><em>${S.st.delta?.[p.id] ? `+${S.st.delta[p.id]}` : ''}</em><b>${p.score}</b></li>`).join('')}</ul>`;
 function onward() { // rodapé dos resultados
   const s = S.st, last = s.round >= s.rounds;
   if (!isHost()) return `<p class="waiting">Esperando ${esc(P(s.host).name)} seguir</p>`;
@@ -342,8 +342,9 @@ function onward() { // rodapé dos resultados
 const suspense = (ids, text) => `<div class="stage"><div class="parade">${ids.slice(0, 7).map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div><h1 class="big">${text}</h1></div>`;
 function bar() {
   const s = S.st;
-  const t = s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : `Rodada ${s.round} de ${s.rounds}`;
-  return `<header class="bar"><span>${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : ''}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
+  const t = s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : ['proibida', 'tempos'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
+  const mine = s.sides && s.phase !== 'lobby' && meuT(); // nos jogos de times, a bolinha lembra a sua cor
+  return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : ''}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
 }
 const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${tone}" data-key="${key}">${S.st ? bar() : ''}<div class="body">${body}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
 
@@ -353,6 +354,7 @@ const quoted = (w) => isImp(w) ? `“${w}”` : w;
 function secret() { // o que o papel do presente mostra para mim
   const s = S.st;
   if (s.kind === 'cidade') return citySecret();
+  if (s.kind === 'infiltrado') return s.role && s.role !== 'fora' ? spySecret() : null;
   if (s.kind === 'nota') return s.note ? ['Sua nota é', String(s.note), 'numa escala de 1 a 10'] : null;
   if (s.role === 'impostor') return ['Você é o', 'Impostor', 'Finja que sabe.'];
   if (s.word && s.twin) return ['Sua palavra é', s.word, 'Alguém recebeu outra. Pode ser você!'];
@@ -413,7 +415,7 @@ function table() {
     <button class="dir ${s.cfg.dir === -1 ? 'back' : ''}" data-a="dir" ${boss ? '' : 'disabled'} aria-label="Sentido da vez: ${s.cfg.dir === 1 ? 'horário' : 'anti-horário'}"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 74A41 41 0 0 1 92 35"/><path d="M98 46a41 41 0 0 1-70 39"/><path d="M95 18l-2 18-18-1M25 102l2-18 18 1"/></g></svg><span>${s.cfg.dir === 1 ? 'Horário' : 'Anti-horário'}</span></button>
     ${ids.map((i, k) => {
     const p = P(i), d = S.drag?.id === i, [x, y] = d ? [S.drag.x, S.drag.y] : spot(k, n), mine = i === s.me;
-    return `<button class="seat ${p.on ? '' : 'off'} ${d ? 'drag' : ''} ${boss && !mine ? 'mov' : ''}" data-key="t${i}" data-a="${mine ? 'closet' : 'toss'}" data-id="${i}" style="--x:${x.toFixed(2)};--y:${y.toFixed(2)};--i:${k}" aria-label="${mine ? 'Escolher minha fantasia' : esc(p.name)}"><i data-key="a${p.g}${p.av}${p.skin}">${orn(p)}</i><span>${mine ? 'Você' : esc(p.name)}</span></button>`;
+    return `<button class="seat ${p.on ? '' : 'off'} ${d ? 'drag' : ''} ${boss && !mine ? 'mov' : ''}" data-key="t${i}" data-a="${mine ? 'closet' : 'toss'}" data-id="${i}" style="--x:${x.toFixed(2)};--y:${y.toFixed(2)};--i:${k}" aria-label="${mine ? 'Escolher minha fantasia' : esc(p.name)}"><i data-key="a${p.g}${p.av}${p.skin}">${orn(p)}</i><span ${s.sides ? `class="tm" style="${corT(p.tm)}"` : ''}>${mine ? 'Você' : esc(p.name)}</span></button>`;
   }).join('')}</div>`;
 }
 // tipos de grupo: decidem os temas prontos, as sugestões e as dicas de todos os jogos
@@ -424,6 +426,7 @@ function packs() {
 function options() {
   const s = S.st, c = s.cfg, n = s.players.length, R = stepper('rounds', 'Rodadas', 1, 20);
   if (s.kind === 'cidade') return cityOptions();
+  if (T_KINDS.includes(s.kind)) return teamOptions();
   if (NEW_GAMES[s.kind]) return newOptions(R);
   const sw = (k, label) => `<li><span>${label}</span>${isHost() ? `<button class="sw" role="switch" data-a="flip" data-k="${k}" aria-checked="${c[k]}" aria-label="${label}"><i></i></button>` : `<b>${c[k] ? 'Sim' : 'Não'}</b>`}</li>`;
   if (s.kind === 'nota') return `<ul class="cfg">${sw('todos', 'Todo mundo recebe a nota uma vez')}${c.todos ? '' : R}${stepper('asks', 'Perguntas antes do chute', 1, 8)}</ul><p class="note">${c.todos ? `São ${n} rodadas, uma para cada pessoa.` : c.rounds >= n ? `Com ${c.rounds} rodadas, todo mundo recebe a nota pelo menos uma vez.` : `Para todo mundo receber a nota uma vez, use ${n} rodadas.`} Cada um inventa as próprias perguntas. Para quem ficar sem ideia, a dica sai dos temas marcados acima.</p>`;
@@ -445,16 +448,16 @@ function options() {
     <p class="note">${!c.write ? 'Ninguém escreve nada: as palavras saem dos temas marcados acima.' : `${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo tira dos temas marcados acima.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.`}${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
 }
 function lobby() {
-  const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'cidade' ? 4 : 3, on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
+  const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = T_MIN[s.kind] || 3, on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
   const tab = boss ? S.tab || 'mesa' : S.tab === 'mesa' || !S.tab ? 'mesa' : 'jogo', tabs = boss ? [['mesa', 'Mesa'], ['jogo', 'Jogo'], ['ajustes', 'Ajustes']] : [['mesa', 'Mesa'], ['jogo', 'Jogo']];
   const how = `<button class="link left" data-a="how" aria-expanded="${S.how}">${S.how ? 'Fechar' : `Como se joga ${G.name}`}</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}`;
-  const setup = `<div class="opts" data-key="o${s.kind}">${s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
+  const setup = `<div class="opts" data-key="o${s.kind}">${s.sides && boss ? teamBox() : ''}${T_NOPACK.includes(s.kind) || s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
   const box = {
     mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
       <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
       <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
       ${table()}
-      ${n > 1 ? ammo() : ''}
+      ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}
       <div class="racks"><button class="rack" data-a="closet"><span class="trio">${['blackpower', 'aranha'].map((k) => orn({ skin: k, name: '' })).join('')}</span><b>Fantasias</b></button><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
     jogo: () => boss ? `<h2>Escolha o jogo</h2><ul class="games grid">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b></button></li>`).join('')}</ul><p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
       : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul>${how}${setup}`,
@@ -717,6 +720,7 @@ function chosen() {
 
 /* ---------- pódio ---------- */
 function final() {
+  if (S.st.whole) return finalT();
   const s = S.st, rank = [...s.players].sort((a, b) => b.score - a.score), top = rank[0].score;
   const win = rank.filter((p) => p.score === top);
   const title = !top ? 'Ninguém pontuou' : win.length === 1 ? (win[0].id === s.me ? 'Você venceu!' : `${win[0].name} venceu!`) : 'Empate no topo!';
@@ -739,7 +743,7 @@ const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, 
 function over() {
   const s = S.st;
   let h = '';
-  if (s && (['talk', 'more', 'vote', 'rate'].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
+  if (s && (['talk', 'more', 'vote', 'rate', 'missao'].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
   if (s) {
     h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala"><div class="back" data-key="back"><button data-a="menu">Voltar</button></div>${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
@@ -795,7 +799,7 @@ function patch(o, n) {
   kids(o, n);
 }
 
-const TONES = { red: '#d3222a', pink: '#ffbfd0', yellow: '#ffc83d', night: '#1b2550', green: '#0f5a41', sky: '#b5dff5' };
+const TONES = { red: '#d3222a', pink: '#ffbfd0', yellow: '#ffc83d', night: '#1b2550', green: '#0f5a41', sky: '#b5dff5', ...Object.fromEntries(Object.entries(TINTAS).map(([k, [c]]) => ['t-' + k, c])) };
 function tint(el) {
   const c = TONES[el.dataset.tone];
   $('meta[name=theme-color]').content = c;

@@ -123,7 +123,16 @@ function fromPacks(r, used, never = []) {
 }
 const OPEN_MIN = 4; // Impostor: a partir daqui a mesa vota se quer mais uma volta e pode postar o que falou; com 3 vale r.cfg.laps
 const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, ids) => tableOrder(r, ids), pay: (r) => pay(r), later });
-const novos = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio
+const antes = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio
+const times = require('./times')({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, later, boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p), toFinal: (r) => toFinal(r) }); // jogos de times e o Mata-mata
+// os dois módulos têm a mesma forma: daqui para baixo são um só
+const modOf = (k) => times.has(k) ? times : antes;
+const novos = {
+  RESULTS: [...antes.RESULTS, ...times.RESULTS], start: { ...antes.start, ...times.start }, PAYS: { ...antes.PAYS, ...times.PAYS }, acts: { ...antes.acts, ...times.acts },
+  has: (k) => antes.has(k) || times.has(k), sketch: antes.sketch, pics: antes.pics,
+  ...Object.fromEntries(['settle', 'done', 'auto', 'force', 'next', 'leave', 'note', 'view'].map((f) => [f, (r, ...a) => modOf(r.kind)[f](r, ...a)])),
+};
+const teamed = (r) => times.TEAMS.includes(r.kind);
 const nightT = new WeakMap(); // sala -> hora de amanhecer; depois de um reinício, volta a contar quando alguém entra
 function later(r, ms, fn) {
   clearTimeout(nightT.get(r));
@@ -156,11 +165,11 @@ function tidy(kind, raw) {
 }
 
 // quantas rodadas tem a partida: na Nota Secreta, uma por pessoa; o Desenho sem Fio é uma volta só
-const totalRounds = (r) => r.kind === 'desenho' ? 1 : r.kind === 'nota' && r.cfg.todos !== false ? r.players.length : r.cfg.rounds;
+const totalRounds = (r) => ['desenho', 'proibida', 'tempos'].includes(r.kind) ? 1 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false ? r.players.length : r.cfg.rounds;
 
 function begin(r) {
-  r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null;
-  for (const p of r.players) { p.score = 0; p.words = null; p.gave = 0; p.hot = 0; }
+  r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
+  for (const p of r.players) { p.score = 0; p.chief = 0; p.words = null; p.gave = 0; p.hot = 0; }
   r.titles = {};
   if (writes(r)) { r.phase = 'writing'; return; }
   return startRound(r);
@@ -263,7 +272,9 @@ function startRound(r, redo) {
   const list = r.players.filter((p) => (online(p) || now - p.away < AWAY_LIMIT) && !(r.kind === 'cidade' && p.cafe));
   if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas jogando, sem contar café com leite.';
   if (list.length < 3) return FEW;
+  if (times.few(r, list.length)) return times.few(r, list.length);
   if (!redo) r.round++;
+  else if (['proibida', 'tempos'].includes(r.kind)) r.tp = { a: 0, b: 0 }; // a rodada é a partida inteira
   START[r.kind](r, list, list.map((p) => p.id));
 }
 
@@ -360,6 +371,7 @@ function toFinal(r) {
   if (r.phase === 'play') { noteRound(r); charge(r); }
   total(r, 'partidas');
   r.phase = 'final';
+  if (times.WHOLE.includes(r.kind)) { for (const p of times.winners(r)) { p.wins = (p.wins || 0) + 1; count(r, p.id, 'vitorias'); } return; } // vence o time inteiro
   const top = Math.max(...r.players.map((p) => p.score));
   if (top > 0) for (const p of r.players) if (p.score === top) { p.wins = (p.wins || 0) + 1; count(r, p.id, 'vitorias'); }
 }
@@ -560,7 +572,7 @@ function charge(r) {
 function viewPrendas(r, me) {
   const c = prendas(r), x = r.r?.prenda;
   const v = { prendas: { ...c, list: c.list.map((d) => ({ ...d, drink: isDrink(r, d) })) }, dry: !!me.dry }; // só a própria pessoa sabe do seu "não vou beber"
-  if (c.on && x && get(r, x.id) && (RESULTS.includes(r.phase) || (r.phase === 'final' && r.kind === 'quemsou'))) v.prenda = { k: x.k, id: x.id, text: x.text, swapped: x.swapped, done: x.done };
+  if (c.on && x && get(r, x.id) && (RESULTS.includes(r.phase) || (r.phase === 'final' && ['quemsou', 'proibida', 'tempos'].includes(r.kind)))) v.prenda = { k: x.k, id: x.id, text: x.text, swapped: x.swapped, done: x.done };
   return v;
 }
 function editPrendas(r, m) {
@@ -591,7 +603,7 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
 };
 
 /* ---------- tutorial ---------- */
-const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
+const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
 const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
 function tutStep(r, i) {
   r.phase = 'tutorial';
@@ -601,7 +613,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos' }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -614,8 +626,10 @@ function view(r, me) {
     me: me.id, host: hostId(r),
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
+  if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
+  if (ph === 'final' && times.has(r.kind)) Object.assign(v, times.after(r));
   Object.assign(v, viewPrendas(r, me));
-  if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.known = r.known || []; }
+  if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.chaves = times.CHAVE_NOMES; v.known = r.known || []; }
   if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
   if (r.rew) v.rew = rewView(r, me);
@@ -714,6 +728,7 @@ function attach(ws, r, p) {
   socks.set(p.id, ws);
   p.away = 0; p.back = Date.now();
   if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
+  if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
   if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
   send(ws, { t: 'hello', code: r.code, token: p.token, ver: VER });
   push(r);
@@ -741,6 +756,8 @@ function setCfg(r, c = {}) {
     ...city.setCfg(r.cfg, c),
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
     ...Object.fromEntries(['todos', 'twin', 'alvo', 'dica'].map((k) => [k, typeof c[k] === 'boolean' ? c[k] : r.cfg[k] ?? NEW_CFG[k]])),
+    voltas: clamp(c.voltas, 1, 5, r.cfg.voltas ?? NEW_CFG.voltas), vez: clamp(c.vez, 1, 3, r.cfg.vez ?? NEW_CFG.vez), tempo: [30, 45, 60, 90].includes(c.tempo) ? c.tempo : r.cfg.tempo ?? NEW_CFG.tempo,
+    chave: c.chave === 'surpresa' || times.CHAVE_NOMES.some(([k]) => k === c.chave) ? c.chave : r.cfg.chave ?? NEW_CFG.chave,
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
@@ -919,6 +936,7 @@ const acts = {
 };
 
 const hostActs = {
+  ...times.hostActs,
   prendas(r, p, m) { return editPrendas(r, m); },
   rewind(r, p, m) {
     if (m.go === 'open') {
@@ -971,8 +989,8 @@ const hostActs = {
     }
   },
   next(r) {
+    if (r.r && novos.has(r.kind) && novos.next(r)) return;
     if (!RESULTS.includes(r.phase)) return;
-    if (novos.has(r.kind) && novos.next(r)) return;
     if (r.kind !== 'cidade' && r.round >= totalRounds(r)) return toFinal(r);
     return startRound(r);
   },
@@ -1052,6 +1070,7 @@ const FILES = {
   '/throws.js': [pub('throws.js'), 'text/javascript; charset=utf-8'],
   '/emotes.js': [pub('emotes.js'), 'text/javascript; charset=utf-8'],
   '/novos.js': [pub('novos.js'), 'text/javascript; charset=utf-8'],
+  '/times.js': [pub('times.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

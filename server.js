@@ -201,7 +201,7 @@ function tidy(kind, raw) {
 }
 
 // quantas rodadas tem a partida: na Nota Secreta, uma por pessoa; o Desenho sem Fio e Detetive são uma volta só; Pérolas tem 3 rodadas (2 de duelos + final Pérola de Ouro)
-const totalRounds = (r) => ['desenho', 'proibida', 'tempos', 'detetive'].includes(r.kind) ? 1 : r.kind === 'perolas' ? Math.min(3, r.cfg.rounds || 3) : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false ? r.players.length : r.cfg.rounds;
+const totalRounds = (r) => ['desenho', 'proibida', 'tempos', 'detetive'].includes(r.kind) ? 1 : r.kind === 'perolas' ? 3 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false ? r.players.length : r.cfg.rounds;
 
 function begin(r) {
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
@@ -1201,6 +1201,7 @@ const FILES = {
   '/novos.js': [pub('novos.js'), 'text/javascript; charset=utf-8'],
   '/times.js': [pub('times.js'), 'text/javascript; charset=utf-8'],
   '/zoeira.js': [pub('zoeira.js'), 'text/javascript; charset=utf-8'],
+  '/desenhos.js': [pub('desenhos.js'), 'text/javascript; charset=utf-8'],
   '/festa.js': [pub('festa.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],

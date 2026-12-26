@@ -144,7 +144,7 @@ function changed(prev, m) {
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
   if (startShow(prev, m)) return;
   if (m.phase === 'sorted') setTimeout(() => { if (S.st?.phase === 'sorted' && S.st.all) { buzz(200); confetti(); } }, 500 + m.list.length * 160);
-  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola'].includes(m.phase)) {
+  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'mim_fim'].includes(m.phase)) {
     if (prev.phase === 'guess') setTimeout(() => confetti(), 500);
     else {
       S.suspense = true;
@@ -153,6 +153,8 @@ function changed(prev, m) {
     }
   }
   if (m.phase === 'bum') buzz([500, 80, 300]);
+  if (m.phase === 'mim_passa' && (m.nextP === m.me || m.cur === m.me)) { buzz([300, 90, 300, 90, 300]); sinal(); } // quem está de costas sente que é a vez
+  if (m.kind === 'mimica' && m.modo === 'radio' && m.phase === 'mim_chute') { buzz([300, 90, 300]); sinal(); } // pode abrir os olhos
   if (m.phase === 'provou' && m.ok) setTimeout(() => confetti(), 300);
   if (m.phase === 'ended') { buzz([80, 60, 200]); setTimeout(() => confetti(150), 700); }
   if (m.phase === 'day' && m.news.length) buzz([200, 80, 200]);
@@ -915,7 +917,7 @@ addEventListener('popstate', () => {
 });
 // aviso quando sobra conteúdo para baixo, na página ou na folha aberta
 const moreEl = document.createElement('button');
-moreEl.id = 'more'; moreEl.type = 'button'; moreEl.innerHTML = 'Tem mais embaixo<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v13M4 10l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+moreEl.id = 'more'; moreEl.type = 'button'; moreEl.setAttribute('aria-label', 'Tem mais embaixo'); moreEl.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v13M4 10l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 document.body.append(moreEl);
 let seenMore = '';
 const scroller = () => $('.sheet.open section') || document.documentElement;

@@ -172,6 +172,7 @@ function missionCard(q, r, label, style) {
   if (q.k === 'cofre') detail = `<p>Alvo: <b>${q.alvo}</b> moedas · Cofre deu <b>${r.sum}</b>${r.sum !== q.alvo ? ` (${r.sum > q.alvo ? `+${r.sum - q.alvo}` : r.sum - q.alvo})` : ' na mosca!'}</p>`;
   else if (q.k === 'termo') detail = `<p>${esc(q.q)} · distância entre notas: <b>${r.span}</b></p><ul>${r.n.map((c, i) => c ? `<li><span>Nota ${i + 1}</span><b>${c} ${c === 1 ? 'pessoa' : 'pessoas'}</b></li>` : '').join('')}</ul>`;
   else detail = `<p>${esc(q.q)}</p><ul>${q.op.map((o, i) => `<li><span>${esc(o)}</span><b>${r.n[i]}</b></li>`).join('')}</ul>`;
+  if (r.quem) detail += `<p>${r.quem.map(([i, v]) => `${esc(P(i).name)}: <b>${q.k === 'termo' ? v : esc(q.op[v])}</b>`).join(' · ')}</p>`; // quem marcou o quê: é o que dá assunto para acusar
   return `<section class="balanco" style="${style}"><h2>${label}: ${verdict}<em>+${r.pts}</em></h2>${detail}</section>`;
 }
 function missionEnd() {

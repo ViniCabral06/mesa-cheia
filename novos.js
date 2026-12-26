@@ -1,5 +1,5 @@
 // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio: as regras. O servidor passa as ferramentas; as telas ficam em public/novos.js.
-const { QUEM, FALAS, PERGUNTAS, ESCALAS, CENAS } = require('./frases');
+const { QUEM, FALAS, PESADOS, PERGUNTAS, ESCALAS, CENAS } = require('./frases');
 
 module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder, rotate, past, played, pay, clock, boss }) => {
   const KINDS = ['disse', 'ordem', 'desenho'];
@@ -14,7 +14,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
     }
     const kids = valid(r.cfg.packs).includes('criancas'); // com crianças na mesa, as frases adultas ficam de fora
     const [who, q, rivals, where] = fresh(r, FALAS.filter((f) => !(kids && f[4])), (f) => f[1]);
-    r.r = { ids, q, who, where, duo: shuffle([who, pick(rivals)]), votes: {}, delta: {}, hits: [] };
+    r.r = { ids, q, who, where, duo: shuffle([who, pick(rivals.filter((k) => !(kids && PESADOS.includes(k))))]), votes: {}, delta: {}, hits: [] };
     r.phase = 'quote';
   }
   function closeQuote(r) {

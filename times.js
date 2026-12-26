@@ -86,7 +86,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   }
   const card = (r) => { // a carta da vez; a Palavra Proibida sorteia na hora
     const x = r.r;
-    if (r.kind === 'proibida' && !x.deck.length) x.deck = many(r, PROIBIDAS.filter((c) => !(c.adult && kids(r))), 12, (c) => c.w);
+    if (r.kind === 'proibida' && !x.deck.length) x.deck = many(r, PROIBIDAS.filter((c) => !(c.adult && !valid(r.cfg.packs).includes('adultos'))), 12, (c) => c.w);
     return x.deck[0];
   };
   function toGo(r) {
@@ -147,15 +147,15 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   }
   const groupOf = (r, x, t) => x.solo ? x.ids : team(r, t, x.ids);
   function rate(r, t) { // resultado da missão de um grupo, sem dizer quem marcou o quê
-    const x = r.r, q = x.mis[x.m][t], l = groupOf(r, x, t), v = l.map((i) => x.ans[i]).filter((n) => n !== undefined);
+    const x = r.r, q = x.mis[x.m][t], l = groupOf(r, x, t), quem = l.filter((i) => x.ans[i] !== undefined).map((i) => [i, x.ans[i]]), v = l.map((i) => x.ans[i]).filter((n) => n !== undefined);
     if (q.k === 'cofre') { const sum = v.reduce((a, b) => a + b, 0), off = Math.abs(sum - q.alvo); return { pts: off === 0 ? 2 : off <= 2 ? 1 : 0, sum }; }
     if (q.k === 'termo') {
       const n = [1, 2, 3, 4, 5].map((k) => v.filter((a) => a === k).length);
       const span = v.length ? Math.max(...v) - Math.min(...v) : 4;
-      return { n, span, pts: !v.length ? 0 : span <= 1 ? 2 : span <= 2 ? 1 : 0 };
+      return { n, span, quem, pts: !v.length ? 0 : span <= 1 ? 2 : span <= 2 ? 1 : 0 };
     }
     const n = q.op.map((_, i) => v.filter((k) => k === i).length), top = Math.max(...n);
-    const off = l.length - top; return { n, pts: off === 0 ? 2 : off <= (l.length > 5 ? 2 : 1) ? 1 : 0 };
+    const off = l.length - top; return { n, quem, pts: off === 0 ? 2 : off <= (l.length > 5 ? 2 : 1) ? 1 : 0 };
   }
   function closeMission(r) {
     const x = r.r, res = x.solo ? { a: rate(r, 'a') } : { a: rate(r, 'a'), b: rate(r, 'b') };

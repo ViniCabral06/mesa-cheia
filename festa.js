@@ -11,7 +11,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   const RESULTS = ['det_fim', 'pal_fim', 'esp_fim', 'per_fim', 'mim_fim'];
   const MIN = { mimica: 4 }, NO = { mimica: 'Mímica do Caos' };
   const TIMED = [
-    'det_vez', 'det_refuta', 'det_mostra',
+    'det_vez', 'det_refuta', 'det_mostra', 'det_final',
     'pal_prep', 'pal_show', 'pal_vota',
     'esp_arm', 'esp_live', 'esp_check', 'esp_pesca',
     'per_resp', 'per_duelo', 'per_res', 'per_ouro_vota',
@@ -57,7 +57,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   const ring = {
     det_vez: nextDet,
     det_refuta: autoRefute,
-    det_mostra: nextDet,
+    det_mostra: nextDet, det_final: closeFinal,
     pal_prep: startShow,
     pal_show: nextSlide,
     pal_vota: closePal,
@@ -85,18 +85,19 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     'Jogue a culpa em outra pessoa da sala enquanto se defende!',
   ];
   function detetive(r, list, ids) {
-    const S = freshMany(r, DETETIVE.suspeitos, 6).map((x) => x.t);
-    const C = freshMany(r, DETETIVE.comodos, 6).map((x) => x.t);
-    const A = freshMany(r, DETETIVE.armas, 6).map((x) => x.t);
+    const n = ids.length > 5 ? 5 : 4;
+    const S = freshMany(r, DETETIVE.suspeitos, n).map((x) => x.t);
+    const C = freshMany(r, DETETIVE.comodos, n).map((x) => x.t);
+    const A = freshMany(r, DETETIVE.armas, n).map((x) => x.t);
     const crime = [S[0], C[0], A[0]];
-    const deck = shuffle([...S.slice(1), ...C.slice(1), ...A.slice(1)]); // 15 cartas
+    const deck = shuffle([...S.slice(1), ...C.slice(1), ...A.slice(1)]);
+    const abertas = deck.splice(0, 2); // duas inocentes viradas para todos
     const hands = Object.fromEntries(ids.map((i) => [i, []]));
     deck.forEach((card, k) => hands[ids[k % ids.length]].push(card));
-    const seen = Object.fromEntries(ids.map((i) => [i, Object.fromEntries(hands[i].map((c) => [c, 'eu']))]));
+    const seen = Object.fromEntries(ids.map((i) => [i, Object.fromEntries([...abertas.map((c) => [c, 'saiu']), ...hands[i].map((c) => [c, 'eu'])])]));
     const order = rotate(tableOrder(r, ids), rnd(ids.length));
-    const evento = fresh(r, DETETIVE.eventos).t;
     r.r = {
-      ids, order, turn: 0, turnsPlayed: 0, evento,
+      ids, order, turn: 0, turnsPlayed: 0, used: {}, final: {}, pub: abertas,
       cards: { s: shuffle(S), c: shuffle(C), a: shuffle(A) },
       crime, hands, seen, skip: {}, wrong: [], ask: null, refuter: null, shown: null,
       alibiPrompt: null, alibiVotes: [], alibiPts: {},
@@ -105,7 +106,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     r.phase = 'det_vez';
     due(r, detSec(r.r) + 15); // a primeira vez tem tempo de ler as próprias cartas
   }
-  const detSec = (x) => x.evento?.includes('FUGA PELA LAJE') ? 15 : x.evento?.includes('FOFOCA NA PORTARIA') ? 65 : 55;
+  const detSec = () => 55;
+  function closeFinal(r) {
+    const x = r.r, certos = x.ids.filter((i) => x.final[i]?.every((v, k) => v === x.crime[k]));
+    x.winners = certos; endDet(r, certos[0] || null);
+  }
   function autoRefute(r) {
     const x = r.r;
     if (!x.refuter || !x.ask) return nextDet(r);
@@ -122,12 +127,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     const x = r.r;
     if (!x.order.length) return endDet(r, null);
     x.turnsPlayed++;
-    x.laudo = null;
-    if (x.turnsPlayed % Math.min(5, Math.max(3, x.order.length)) === 0) { // a cada volta: fato novo, e a perícia descarta uma carta para todos (a partida não se arrasta)
-      x.evento = fresh(r, DETETIVE.eventos).t;
-      const fora = x.pub ||= [], cartas = Object.values(x.cards).flat().filter((c) => !x.crime.includes(c) && !fora.includes(c));
-      if (cartas.length) { x.laudo = pick(cartas); fora.push(x.laudo); for (const i of x.ids) (x.seen[i] ||= {})[x.laudo] ||= 'saiu'; }
-    }
+    if (x.turnsPlayed >= 10) { r.phase = 'det_final'; due(r, 60); return; }
     for (let k = 0; k < x.order.length * 2; k++) {
       x.turn++;
       const cur = x.order[x.turn % x.order.length];
@@ -139,8 +139,8 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   }
   function endDet(r, winner) {
     const x = r.r; x.win = winner; x.end = 0;
-    const bonus = x.evento && x.evento.includes('LUPA DOURADA') ? 2 : 0;
-    for (const i of x.ids) x.delta[i] = (i === winner ? 4 + bonus : 0) + Math.min(2, x.alibiPts[i] || 0); // álibi soma no máximo 2: quem resolve o caso sempre vence
+    const certos = x.winners || [winner];
+    for (const i of x.ids) x.delta[i] = (certos.includes(i) ? 4 : 0) + Math.min(2, x.alibiPts[i] || 0); // álibi soma no máximo 2: quem resolve o caso sempre vence
     pay(r); r.phase = 'det_fim';
   }
 
@@ -417,7 +417,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
 
   /* ---------- interface comum ---------- */
   const close = {
-    det_vez: nextDet, det_refuta: autoRefute, det_mostra: nextDet,
+    det_vez: nextDet, det_refuta: autoRefute, det_mostra: nextDet, det_final: closeFinal,
     pal_prep: startShow, pal_show: nextSlide, pal_vota: closePal,
     esp_arm: startInterview, esp_live: toCheck, esp_check: resolveCheck, esp_pesca: (r) => closeEsp(r, ''),
     per_resp: startDuels, per_duelo: closePerDuel, per_res: advancePerDuel, per_ouro_vota: closeOuro,
@@ -429,6 +429,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       case 'det_vez': return x.order[x.turn % x.order.length] !== i;
       case 'det_refuta': return x.refuter !== i;
       case 'det_mostra': return x.order[x.turn % x.order.length] !== i;
+      case 'det_final': return x.final[i] !== undefined;
       case 'pal_prep': return i === x.speaker ? !!x.style : !!x.subs[i];
       case 'pal_vota': return i === x.speaker || (x.rates[i] !== undefined && x.best[i] !== undefined);
       case 'esp_arm': return i === x.spec || i === x.hostE || x.votes[i] !== undefined;
@@ -449,7 +450,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     }
     return false;
   }
-  const WAITS = ['pal_prep', 'pal_vota', 'esp_arm', 'esp_check', 'per_resp', 'per_duelo', 'per_ouro_vota', 'mim_chute', 'mim_vota'];
+  const WAITS = ['pal_prep', 'pal_vota', 'esp_arm', 'esp_check', 'per_resp', 'per_duelo', 'per_ouro_vota', 'mim_chute', 'mim_vota', 'det_final'];
   const done = (r) => {
     if (r.phase === 'mim_chute' && r.r.modo !== 'radio') return; // só espera todos no modo Rádio Caos
     if (WAITS.includes(r.phase) && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r);
@@ -548,6 +549,14 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
         x.alibiVotes.push(p.id);
         const need = Math.max(1, Math.ceil((x.ids.length - 1) / 2));
         if (x.alibiVotes.length === need) x.alibiPts[x.refuter] = (x.alibiPts[x.refuter] || 0) + 1;
+      },
+      detSecreta(r, p, m) {
+        const x = r.r, trio = [m.s, m.c, m.a];
+        if (!mine(r, p, 'det_mostra', 'det_final') || !x.ids.includes(p.id) || !trio.every((v, k) => [x.cards.s, x.cards.c, x.cards.a][k].includes(v))) return;
+        if (r.phase === 'det_final') { if (!x.final[p.id]) { x.final[p.id] = trio; done(r); } return; }
+        if (x.used[p.id]) return 'Você já usou a acusação secreta.';
+        x.used[p.id] = true;
+        if (trio.every((v, k) => v === x.crime[k])) endDet(r, p.id);
       },
       detNext(r, p) { const x = r.r; if (mine(r, p, 'det_mostra') && (x.ask.by === p.id || boss(r) === p.id)) nextDet(r); },
       detAccuse(r, p, m) {
@@ -707,7 +716,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
         Object.assign(v, {
           cur: x.order[x.turn % x.order.length], order: x.order, evento: x.evento,
           cards: x.cards, hand: x.hands[me.id] || [], seen: x.seen[me.id] || {},
-          skip: x.skip, laudo: x.laudo || null, ask: x.ask, refuter: x.refuter, log: x.log.slice(0, 24),
+          skip: x.skip, used: !!x.used[me.id], enviou: !!x.final[me.id], winners: x.winners || [], ask: x.ask, refuter: x.refuter, log: x.log.slice(0, 24),
           alibiPrompt: x.alibiPrompt, alibiVotes: (x.alibiVotes || []).length, myAlibi: (x.alibiVotes || []).includes(me.id), alibiPts: x.alibiPts || {},
         });
         if (ph === 'det_mostra' && x.shown && (x.ask.by === me.id || x.shown.by === me.id)) v.shown = x.shown;

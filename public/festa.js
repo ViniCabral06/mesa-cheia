@@ -9,7 +9,7 @@ const artF = (g) => artZ('-6 -6 212 212', g);
 Object.assign(NEW_GAMES, {
   detetive: {
     name: 'Quem Matou o Mostarda?', line: 'Quem foi, com o quê e em que lugar?', art: artF(lupaG),
-    how: ['O jogo esconde três cartas: quem matou, onde e com que arma. As outras são divididas entre vocês. Carta que está na sua mão não é a resposta.', 'Na sua vez, dê um palpite com os três. A primeira pessoa da roda que tiver uma dessas cartas mostra uma só para você, e inventa um álibi em voz alta.', 'O caderno risca sozinho o que você viu. A cada volta, a perícia descarta uma carta para todo mundo.', 'Já sabe a resposta? Acuse na sua vez. Se errar, perde só uma vez.'],
+    how: ['O jogo esconde três cartas: quem matou, onde e com que arma. Duas inocentes ficam abertas e as outras são divididas entre vocês. Depois de 10 turnos, todos acusam em segredo. Carta que está na sua mão não é a resposta.', 'Na sua vez, dê um palpite com os três. A primeira pessoa da roda que tiver uma dessas cartas mostra uma só para você, e inventa um álibi em voz alta.', 'O caderno risca sozinho o que você viu. A cada volta, a perícia descarta uma carta para todo mundo.', 'Já sabe a resposta? Acuse na sua vez. Se errar, perde só uma vez.'],
     pts: 'Quem resolve o caso ganha 4 pontos. Álibi aprovado por metade da mesa vale 1.',
   },
   palestra: {
@@ -85,15 +85,21 @@ function dLog() {
   const l = S.st.log || []; if (!l.length) return '';
   return `<h2 data-key="lh">O que já perguntaram</h2><ul class="lorotas dlog" data-key="ll">${l.map((o, i) => `<li data-key="g${l.length - i}"><p>${nomeF(o.by)}${o.fail ? ' acusou' : ''}: ${trioT(o.trio)}.</p><p><b>${o.fail ? 'Errou e perde uma vez.' : o.ref ? `${nomeF(o.ref)} mostrou uma carta.` : 'Ninguém tinha nenhuma!'}</b>${!o.fail && o.ref && o.skipped?.length ? ` Não ${o.skipped.length > 1 ? 'tinham' : 'tinha'}: ${o.skipped.map(nomeF).join(', ')}.` : ''}</p></li>`).join('')}</ul>`;
 }
-const evento = () => { const [t, ...r] = (S.st.evento || '').split(': '); return r.length ? `<div class="fatoz" data-key="ev${esc(t)}"><b>${esc(t[0] + t.slice(1).toLowerCase())}</b><p>${esc(r.join(': ').replace(/^./, (x) => x.toUpperCase()))}</p></div>` : ''; };
-const laudo = () => S.st.laudo ? `<div class="laudo" data-key="la${esc(S.st.laudo)}"><small>A perícia descartou para todos</small><b>${esc(S.st.laudo)}</b></div>` : '';
 function detVez() {
   const s = S.st, key = rkey('dv'), D = dLocal(), n = s.log.length;
+  if (D.modo === 2) { D.modo = 0; D.pega = {}; }
   if (s.fora) return outside(key);
-  if (s.cur !== s.me) return main('sky', key, `${cron()}<h1 class="big q">${nomeF(s.cur)} investiga</h1>${laudo()}${evento()}${caderno()}${dLog()}`, force('Passar a vez'));
+  if (s.cur !== s.me) return main('sky', key, `${cron()}<h1 class="big q">${nomeF(s.cur)} investiga</h1>${caderno()}${dLog()}`, force('Passar a vez'));
   const cheio = dKeys.every((k) => D.pega[k]), arm = S.arm === 'dacusa';
-  return main(D.modo ? 'red' : 'yellow', key + 'm' + n + D.modo, `${cron()}<h1 class="big q">${D.modo ? 'Acusação final' : 'Dê o seu palpite'}</h1>${D.modo ? '<p class="lead">Se errar, você perde a próxima vez.</p>' : laudo() + evento()}${fichas(true)}<button class="link" data-key="dmodo" data-a="dmodo">${D.modo ? 'Voltar ao palpite' : 'Já sei quem foi! Quero acusar'}</button>${dLog()}`,
+  return main(D.modo ? 'red' : 'yellow', key + 'm' + n + D.modo, `${cron()}<h1 class="big q">${D.modo ? 'Acusação final' : 'Dê o seu palpite'}</h1>${D.modo ? '<p class="lead">Se errar, você perde a próxima vez.</p>' : ''}${fichas(true)}<button class="link" data-key="dmodo" data-a="dmodo">${D.modo ? 'Voltar ao palpite' : 'Já sei quem foi! Quero acusar'}</button>${dLog()}`,
     btn(D.modo ? 'dacusa' : 'detAsk', !cheio ? `Falta escolher: ${dKeys.filter((k) => !D.pega[k]).map((k) => DT[k].toLowerCase()).join(', ')}` : D.modo ? arm ? 'Toque de novo para acusar' : 'Acusar' : 'Perguntar à mesa', cheio ? '' : 'disabled'));
+}
+function detFinal() {
+  const s = S.st, key = rkey('dz'), D = dLocal(), cheio = dKeys.every((k) => D.pega[k]);
+  if (D.modo === 2) D.modo = 0;
+  if (s.fora) return outside(key);
+  if (s.enviou) return main('night', key + 'ok', `${cron()}<h1 class="big q">Acusação lacrada</h1><p class="lead">Esperando o resto da mesa.</p>`, force('Abrir o envelope'));
+  return main('red', key, `${cron()}<h1 class="big q">Todos acusam agora</h1><p class="lead">Em segredo. Quem acertar tudo pontua.</p>${fichas(true)}`, btn('dsecreta', cheio ? 'Acusar' : 'Escolha suspeito, onde e arma', cheio ? '' : 'disabled') + force('Abrir o envelope'));
 }
 function detRefuta() {
   const s = S.st, key = rkey('dr') + s.log.length, eu = s.ask.by === s.me;
@@ -102,17 +108,19 @@ function detRefuta() {
   return main('sky', key, `${cron()}<h1 class="big q">${nomeF(s.refuter)} tem uma dessas</h1>${trioC(s.ask.trio)}${eu ? '<p class="lead">A carta vai aparecer só para você.</p>' : caderno()}`, force('Mostrar uma sem esperar'));
 }
 function detMostra() {
-  const s = S.st, key = rkey('dm') + s.log.length, eu = s.ask.by === s.me, livre = !s.refuter && !s.ask.trio.some((c) => s.seen[c]), fora = s.ask.trio.some((c) => s.seen[c] === 'saiu');
+  const s = S.st, key = rkey('dm') + s.log.length, eu = s.ask.by === s.me, livre = !s.refuter && !s.ask.trio.some((c) => s.seen[c]), fora = s.ask.trio.some((c) => s.seen[c] === 'saiu'), D = dLocal();
   if (s.fora) return outside(key);
+  if (D.modo === 2 && !s.used) return main('red', key + 'sec', `${cron()}<h1 class="big q">Acusação secreta</h1><p class="lead">Só uma por partida. Ninguém fica sabendo se errar.</p>${fichas(true)}<button class="link" data-key="dsv" data-a="dsecmodo">Voltar</button>`, btn('dsecreta', dKeys.every((k) => D.pega[k]) ? 'Acusar em segredo' : 'Escolha suspeito, onde e arma', dKeys.every((k) => D.pega[k]) ? '' : 'disabled'));
+  const secreta = s.used ? '<p class="note mid" data-key="su">Sua acusação secreta já foi usada.</p>' : '<button class="link" data-key="dsm" data-a="dsecmodo">Já sei! Acusar em segredo</button>';
   if (!s.refuter) {
     const arm = S.arm === 'dacusaja';
-    return main('green', key, `${cron()}${palco(lupaG, 'Ninguém tem essas cartas!', fora ? 'Só que uma delas já tinha sido descartada.' : eu && !livre ? 'Mas você já tinha riscado uma delas.' : 'Pista quente. Alguém está perto da resposta.', 'treme2 menor')}${trioC(s.ask.trio)}`,
+    return main('green', key, `${cron()}${palco(lupaG, 'Ninguém tem essas cartas!', fora ? 'Só que uma delas já tinha sido descartada.' : eu && !livre ? 'Mas você já tinha riscado uma delas.' : 'Pista quente. Alguém está perto da resposta.', 'treme2 menor')}${trioC(s.ask.trio)}${secreta}`,
       eu ? (livre ? btn('dacusaja', arm ? 'Toque de novo para acusar' : 'Acusar esses três') + '<button class="btn alt" data-a="detNext">Passar a vez</button>' : btn('detNext', 'Passar a vez')) : force('Passar a vez'));
   }
   const alibi = `<div class="pena alibi" data-key="al"><small>${s.refuter === s.me ? 'Seu álibi' : `Álibi de ${nomeF(s.refuter)}`}</small><b>${esc(s.alibiPrompt || '')}</b></div>`;
   const voto = s.refuter === s.me ? `<p class="lead mid">${s.alibiVotes ? `${s.alibiVotes} ${s.alibiVotes === 1 ? 'pessoa acreditou' : 'pessoas acreditaram'}.` : 'Convença a mesa!'}</p>` : `<button class="acredito" data-key="acr" data-a="detAlibi" ${s.myAlibi ? 'disabled' : ''}><b>${s.myAlibi ? 'Você acreditou' : 'Acreditei no álibi'}</b><small>Metade da mesa vale 1 ponto.</small></button>`;
   return main(s.shown ? 'yellow' : 'pink', key, `${cron()}<h1 class="big q">${s.shown ? eu ? `${nomeF(s.shown.by)} mostrou para você` : 'Você mostrou em segredo' : `${nomeF(s.refuter)} mostrou uma carta`}</h1>
-    ${s.shown ? `<div class="cartona" data-key="ct"><small>${eu ? 'Já riscada no caderno' : `Só ${nomeF(s.ask.by)} viu`}</small><div class="cicon">${dIcon(s.shown.card)}</div><b>${esc(s.shown.card)}</b></div>` : `<div class="cartona verso" data-key="cv"><b>?</b></div>`}${alibi}${voto}`, eu ? btn('detNext', 'Passar a vez') : force('Passar a vez'));
+    ${s.shown ? `<div class="cartona" data-key="ct"><small>${eu ? 'Já riscada no caderno' : `Só ${nomeF(s.ask.by)} viu`}</small><div class="cicon">${dIcon(s.shown.card)}</div><b>${esc(s.shown.card)}</b></div>` : `<div class="cartona verso" data-key="cv"><b>?</b></div>`}${alibi}${voto}${secreta}`, eu ? btn('detNext', 'Passar a vez') : force('Passar a vez'));
 }
 function detFim() {
   const s = S.st, key = rkey('df');
@@ -316,7 +324,7 @@ function mimFim() {
 
 /* ---------- registro de telas, toques e formulários ---------- */
 Object.assign(NEW_SCREENS, {
-  det_vez: detVez, det_refuta: detRefuta, det_mostra: detMostra, det_fim: detFim,
+  det_vez: detVez, det_refuta: detRefuta, det_mostra: detMostra, det_final: detFinal, det_fim: detFim,
   pal_prep: palPrep, pal_show: palShow, pal_vota: palVota, pal_fim: palFim,
   esp_arm: espArm, esp_live: espLive, esp_check: espCheck, esp_pesca: espPesca, esp_fim: espFim,
   per_resp: perResp, per_duelo: perDuelo, per_ouro_vota: perOuroVota, per_res: perRes, per_fim: perFim,
@@ -347,6 +355,8 @@ Object.assign(NEW_ACTS, {
   dmodo() { buzz(12); S.arm = null; const D = dLocal(); D.modo = D.modo ? 0 : 1; },
   detAsk() { const D = dLocal(), p = D.pega; buzz(16); tell({ t: 'detAsk', s: p.s, c: p.c, a: p.a }); D.pega = {}; D.tab = 's'; },
   dacusa() { if (!armed('dacusa')) return; const D = dLocal(), p = D.pega; buzz(24); tell({ t: 'detAccuse', s: p.s, c: p.c, a: p.a }); D.modo = 0; D.pega = {}; },
+  dsecmodo() { buzz(12); const D = dLocal(); D.modo = D.modo === 2 ? 0 : 2; D.pega = {}; D.tab = 's'; },
+  dsecreta() { const D = dLocal(), p = D.pega; buzz(24); tell({ t: 'detSecreta', s: p.s, c: p.c, a: p.a }); D.modo = 0; D.pega = {}; },
   dacusaja() { if (!armed('dacusaja')) return; const [s, c, a] = S.st.ask?.trio || []; buzz(24); tell({ t: 'detAccuse', s, c, a }); },
   detShow(d) { buzz(16); tell({ t: 'detShow', card: d.v }); },
   detAlibi() { buzz(12); tell({ t: 'detAlibi' }); },

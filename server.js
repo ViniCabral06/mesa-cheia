@@ -11,6 +11,7 @@ const QRCode = require('qrcode');
 const { slice, join, split, PACKS, NAMES, valid, mix } = require('./temas');
 const retrospectiva = require('./retrospectiva');
 const { PARES } = require('./frases');
+const memo = require('./memoria');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA = process.env.DATA_FILE || path.join(__dirname, 'data', 'salas.json');
@@ -39,7 +40,7 @@ function load() {
     for (const r of JSON.parse(fs.readFileSync(DATA, 'utf8'))) {
       if (Date.now() - r.touched > ROOM_TTL) continue;
       for (const p of r.players) if (!p.away) p.away = Date.now();
-      rooms.set(r.code, r);
+      rooms.set(r.code, memo.modern(r));
     }
   } catch { /* primeira vez */ }
 }
@@ -81,8 +82,34 @@ const maxImpostors = (n) => Math.max(1, Math.floor((n - 1) / 2));
 function hostId(r) {
   const o = get(r, r.owner);
   if (o && (online(o) || Date.now() - o.away < HOST_GRACE)) return o.id;
-  const next = r.players.find(online);
+  const co = get(r, r.co), next = co && online(co) ? co : r.players.find(online);
   return next ? next.id : r.owner;
+}
+const runs = (r, p) => hostId(r) === p.id || r.co === p.id; // quem comanda e o co-anfitrião
+// "essa já saiu": fases em que dá para trocar a rodada sem mexer em pontos já contados
+const SKIP = {
+  impostor: ['reveal', 'talk', 'more'], provavel: ['likely'], nunca: ['choose'], isso: ['choose'], quemsou: ['play'], disse: ['quote', 'confess'], ordem: ['hint'],
+  agentes: ['dica'], chave: ['aposta'], vaca: ['lance'], duvido: ['lance'], mentira: ['inventa'], bomba: ['pavio'], tribunal: ['denuncia'], querendo: ['completa'],
+};
+function skippable(r) {
+  const x = r.r;
+  return !!x && !!SKIP[r.kind]?.includes(r.phase) && !(r.kind === 'quemsou' && x.found.length) && !(r.kind === 'agentes' && x.o.some(Boolean)) && !(r.kind === 'bomba' && x.n > 1);
+}
+function skip(r, p) {
+  const x = r.r;
+  if (!skippable(r) || !x.ids.includes(p.id)) return;
+  if (r.kind === 'impostor' && !x.other && x.imps.includes(p.id)) { // não viu a palavra: não tem como saber se ela já saiu. O aviso só aparece no celular dele
+    const by = [get(r, hostId(r)), get(r, r.co)].find((q) => q && q !== p);
+    return by ? `Você não viu a palavra. Quem pode pular agora é ${by.name}.` : 'Você não viu a palavra. Escolha um co-anfitrião no Menu para cobrir essa hora.';
+  }
+  if (r.kind === 'quemsou') r.pool = r.pool.filter((w) => !Object.values(x.names).includes(w.w));
+  const back = (i, k) => { const q = get(r, i); if (q?.[k]) q[k]--; }; // a vez de quem ia fazer o papel não se perde
+  if (x.target) back(x.target, 'hot');
+  if (r.kind === 'tribunal') { back(x.reu, 'reu'); back(x.prom, 'prom'); if (x.adv !== x.reu) back(x.adv, 'adv'); }
+  if (r.kind === 'agentes') for (const t in x.chief) back(x.chief[t], 'chief');
+  const e = startRound(r, true);
+  if (e) return e;
+  r.notice = { id: id(4), text: `${p.name} pulou: essa já saiu. Vem outra!` };
 }
 
 const LOOKS = 48;
@@ -104,28 +131,25 @@ const rotate = (a, k) => [...a.slice(k), ...a.slice(0, k)];
 // r.players está na ordem da mesa, em sentido horário
 const tableOrder = (r, ids) => r.cfg.dir === -1 ? [...ids].reverse() : ids;
 // Sorteia um tema dos pacotes da sala, com a mesma chance para cada pacote. "used" só repete quando tudo acabou; "never" não sai.
-// o que já saiu nesta noite não volta, nem em outra partida, enquanto houver opção nova
-const past = (r, kind = r.kind) => (r.past ||= {})[kind] ||= [];
-function played(r, w) { const l = past(r); l.push(w); if (l.length > 400) l.shift(); }
 const LIB_KINDS = ['isso', 'provavel'];
 function shelf(r, p) { // a fatia da biblioteca desta pessoa, fixa durante a partida
-  const key = r.game + r.kind, d = r.deal?.key === key ? r.deal : r.deal = { key, ids: r.players.map((q) => q.id), slots: r.players.length + 2 };
+  const key = r.game + r.kind, all0 = memo.list(r), d = r.deal?.key === key ? r.deal : r.deal = { key, ids: r.players.map((q) => q.id), slots: r.players.length + 2, n: all0.length };
   if (!d.ids.includes(p.id)) d.ids.push(p.id); // chegou depois: usa um lugar de sobra
-  const out = past(r);
+  const out = d.n ? all0.slice(-d.n) : []; // quem chega no meio da escrita traz a própria memória, mas a biblioteca não muda na mão de ninguém
   return NAMES.map(([k, name]) => {
-    const all = PACKS[k][r.kind], fresh = all.filter((w) => !out.some((o) => same(o, w)));
-    return { k, name, list: slice(fresh.length >= d.slots * 2 ? fresh : all, r.code + key + k, d.ids.indexOf(p.id), d.slots) };
+    return { k, name, list: slice(memo.unheard(r, PACKS[k][r.kind], (w) => w, d.slots * 2, out), r.code + key + k, d.ids.indexOf(p.id), d.slots) };
   });
 }
 function fromPacks(r, used, never = []) {
   const free = (no) => valid(r.cfg.packs).map((k) => PACKS[k][r.kind].filter((w) => !no.some((u) => same(u, w)))).filter((l) => l.length);
-  return pick(pick([[...used, ...never, ...past(r)], [...used, ...never], never, []].map(free).find((l) => l.length)));
+  const lists = [[...used, ...never], never, []].map(free).find((l) => l.length), novo = lists.map((l) => l.filter((w) => !memo.heard(r, w))).filter((l) => l.length);
+  return pick(novo.length ? pick(novo) : memo.unheard(r, [...new Set(lists.flat())])); // acabou tudo o que é novo: volta o que saiu há mais tempo
 }
 const OPEN_MIN = 4; // Impostor: a partir daqui a mesa vota se quer mais uma volta e pode postar o que falou; com 3 vale r.cfg.laps
 const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, ids) => tableOrder(r, ids), pay: (r) => pay(r), later });
-const antes = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio
-const times = require('./times')({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, later, boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p), toFinal: (r) => toFinal(r) }); // jogos de times e o Mata-mata
-const zoeira = require('./zoeira')({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Vaca, Mentira, Duvido!, Bomba e Tribunal
+const antes = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), heard: memo.heard, unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio
+const times = require('./times')({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, later, boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p), toFinal: (r) => toFinal(r) }); // jogos de times e o Mata-mata
+const zoeira = require('./zoeira')({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Vaca, Mentira, Duvido!, Bomba e Tribunal
 // os três módulos têm a mesma forma: daqui para baixo são um só
 const modOf = (k) => times.has(k) ? times : zoeira.has(k) ? zoeira : antes;
 const novos = {
@@ -170,7 +194,7 @@ const totalRounds = (r) => ['desenho', 'proibida', 'tempos'].includes(r.kind) ? 
 
 function begin(r) {
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
-  for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = 0; p.words = null; p.gave = 0; p.hot = 0; }
+  for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; }
   r.titles = {};
   if (writes(r)) { r.phase = 'writing'; return; }
   return startRound(r);
@@ -261,10 +285,10 @@ function startGame(r) { // junta o que todos escreveram; quem escreveu igual vir
 
 // Tira um tema do sorteio. Quem está em "avoid" nunca recebe algo que escreveu: se só sobrar tema dessas pessoas, entra um dos pacotes.
 function draw(r, avoid = []) {
-  const i = r.pool.findIndex((x) => !x.by.some((b) => avoid.includes(b)));
+  const i = r.pool.findIndex((x) => !x.by.some((b) => avoid.includes(b)) && !memo.heard(r, x.w));
   const theirs = avoid.flatMap((b) => get(r, b)?.words || []);
   const got = i >= 0 ? r.pool.splice(i, 1)[0] : { w: fromPacks(r, r.used, theirs), by: [] };
-  r.used.push(got.w); r.src = got.by; played(r, got.w);
+  r.used.push(got.w); r.src = got.by; memo.played(r, got.w);
   return got;
 }
 
@@ -289,8 +313,8 @@ const START = {
     if (imps.includes(order[0])) order = rotate(tableOrder(r, ids), rnd(ids.length)); // começar sem ter ouvido nada é a pior posição: sai menos vezes
     let word, other = null;
     if (twin(r)) {
-      const old = past(r), free = PARES.filter(([a, b]) => !old.includes(a) && !old.includes(b)), two = shuffle(pick(free.length ? free : PARES));
-      word = { w: two[0], by: [] }; other = two[1]; r.src = []; played(r, two[0]);
+      const key = (p) => 'par ' + p.join(' '), par = pick(memo.unheard(r, PARES, key)), two = shuffle(par);
+      word = { w: two[0], by: [] }; other = two[1]; r.src = []; memo.played(r, key(par));
     } else word = draw(r, imps);
     r.r = {
       other,
@@ -320,7 +344,7 @@ const START = {
       if (Object.keys(names).length === ids.length) break;
     }
     for (const p of list) if (!names[p.id]) names[p.id] = fromPacks(r, Object.values(names), p.words || []);
-    for (const w of Object.values(names)) played(r, w);
+    for (const w of Object.values(names)) memo.played(r, w);
     r.r = { ids, names, found: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0 };
     r.phase = 'play';
   },
@@ -343,7 +367,7 @@ const START = {
   ...novos.start,
 };
 
-function newCat(r) { const c = fromPacks(r, r.used, [r.r.cat]); if (r.used.includes(c)) r.used = []; r.used.push(c); r.r.cat = c; }
+function newCat(r) { const c = fromPacks(r, r.used, [r.r.cat]); if (r.used.includes(c)) r.used = []; r.used.push(c); memo.played(r, c); r.r.cat = c; }
 function toTalk(r) { r.phase = 'talk'; r.r.turn = 0; }
 // fechou uma volta: a mesa decide se fala mais uma vez ou se já vota
 function lapEnd(r) { if (r.r.open) toMore(r); else if (r.r.turn >= r.r.order.length * r.cfg.laps) toVote(r); }
@@ -453,7 +477,8 @@ function removePlayer(r, pid) {
   // se a pessoa voltar, terá outro id: os temas dela não podem mais ser sorteados
   if (r.kind === 'impostor' || r.kind === 'quemsou') r.pool = r.pool.filter((w) => !w.by.includes(pid) || !r.used.push(w.w));
   if (!r.players.length) { rooms.delete(r.code); return; }
-  if (r.owner === pid) r.owner = (r.players.find(online) || r.players[0]).id;
+  if (r.owner === pid) r.owner = (r.players.find((q) => q.id === r.co && online(q)) || r.players.find(online) || r.players[0]).id;
+  if (r.co === pid || r.co === r.owner) r.co = null;
   const x = r.r;
   if (!x) return auto(r);
   if (!x.ids.includes(pid) || RESULTS.includes(r.phase) || r.phase === 'final') return;
@@ -604,7 +629,7 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
 };
 
 /* ---------- tutorial ---------- */
-const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3, vaca: 4, mentira: 3, duvido: 4, bomba: 3, tribunal: 4 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
+const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3, vaca: 4, mentira: 3, duvido: 4, bomba: 3, tribunal: 4, querendo: 3 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
 const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
 function tutStep(r, i) {
   r.phase = 'tutorial';
@@ -624,7 +649,7 @@ function view(r, me) {
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, rounds: totalRounds(r), cfg: { ...city.DEF, ...NEW_CFG, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
-    me: me.id, host: hostId(r),
+    me: me.id, host: hostId(r), co: get(r, r.co) ? r.co : null, pula: runs(r, me) && skippable(r) && x.ids.includes(me.id),
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
@@ -637,7 +662,7 @@ function view(r, me) {
   if (ph === 'writing') {
     v.words = me.words;
     const mine = LIB_KINDS.includes(r.kind) ? shelf(r, me).filter((x) => valid(r.cfg.packs).includes(x.k)).flatMap((x) => x.list) : [];
-    v.ideas = [...new Set([...mine, ...mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 16)])].slice(0, 16); // ideias diferentes para cada pessoa
+    v.ideas = [...new Set([...mine, ...mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 80).filter((w) => !memo.heard(r, w))])].slice(0, 16); // ideias diferentes para cada pessoa
   }
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
   if (ph === 'final' && r.kind === 'provavel') v.titles = r.titles || {};
@@ -675,7 +700,7 @@ function view(r, me) {
     if (r.kind === 'nunca') v.myBet = x.bets?.[me.id] ?? null;
     if (ph === 'chosen') Object.assign(v, { bets: x.bets || {}, votes: x.votes, delta: x.delta });
     v.myVote = x.votes[me.id] || null;
-    if (ph === 'tally') Object.assign(v, { votes: x.votes, top: x.top, delta: x.delta });
+    if (ph === 'tally') Object.assign(v, { votes: x.votes, top: x.top, fala: x.fala || {}, delta: x.delta });
   }
   return v;
 }
@@ -692,21 +717,35 @@ function push(r) {
 
 /* Cópia cifrada da sala em cada celular. Se o servidor reiniciar e perder o disco (Render grátis),
    o primeiro celular que voltar devolve a sala inteira. Só o servidor consegue ler ou alterar a cópia. */
-function backup(r) {
-  const iv = crypto.randomBytes(12);
-  const c = crypto.createCipheriv('aes-256-gcm', KEY, iv);
-  const body = Buffer.concat([c.update(zlib.deflateRawSync(JSON.stringify(r, (k, v) => k === 'pics' || k === 'sketch' ? undefined : v))), c.final()]);
-  const blob = Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
-  for (const p of r.players) if (online(p)) send(socks.get(p.id), { t: 'save', rev: r.rev, blob });
+function seal(text) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', KEY, iv);
+  const body = Buffer.concat([c.update(zlib.deflateRawSync(text)), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
 }
-function openBackup(blob) {
+function unseal(blob) {
   try {
     const b = Buffer.from(String(blob), 'base64');
     const d = crypto.createDecipheriv('aes-256-gcm', KEY, b.subarray(0, 12), { authTagLength: 16 });
     d.setAuthTag(b.subarray(12, 28));
-    const r = JSON.parse(zlib.inflateRawSync(Buffer.concat([d.update(b.subarray(28)), d.final()])));
-    return Date.now() - r.touched < ROOM_TTL ? r : null;
+    return JSON.parse(zlib.inflateRawSync(Buffer.concat([d.update(b.subarray(28)), d.final()])));
   } catch { return null; }
+}
+function backup(r) {
+  const blob = seal(JSON.stringify(r, (k, v) => ['pics', 'sketch', 'past'].includes(k) ? undefined : v));
+  let mem;
+  for (const p of r.players) if (online(p)) {
+    const ws = socks.get(p.id);
+    send(ws, { t: 'save', rev: r.rev, blob });
+    if (r.pv && ws.pv !== r.pv) { ws.pv = r.pv; send(ws, { t: 'heard', blob: mem ||= seal(JSON.stringify({ ouviu: memo.pack(r.past) })) }); } // a memória da mesa vai com cada um para a próxima noite
+  }
+}
+function openBackup(blob) {
+  const r = unseal(blob);
+  return r && r.players && Date.now() - r.touched < ROOM_TTL ? memo.modern(r) : null;
+}
+function remember(r, blob) { // o que esta pessoa já ouviu em outras mesas
+  const m = typeof blob === 'string' && blob ? unseal(blob) : null;
+  if (m?.ouviu) memo.merge(r, memo.unpack(m.ouviu));
 }
 function restore(r) {
   if (r.kind === 'desenho' && r.r && !['lobby', 'final'].includes(r.phase)) { toLobby(r); r.notice = { id: id(4), text: 'O servidor reiniciou e os desenhos se perderam. Comecem de novo.' }; } // os desenhos são grandes demais para a cópia
@@ -776,7 +815,7 @@ const entry = {
       cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, write: true, own: false, packs: ['geral'], dir: 1 },
     };
     const p = newPlayer(r, name, m.g, m.skin, m.lk);
-    r.owner = p.id;
+    r.owner = p.id; remember(r, m.heard);
     rooms.set(r.code, r);
     attach(ws, r, p);
   },
@@ -799,6 +838,7 @@ const entry = {
     }
     if (twin) return void attach(ws, r, twin); // mesmo nome e desconectado: é a pessoa voltando por outro navegador
     if (r.players.length >= MAX_PLAYERS) return 'A sala está cheia (20 pessoas).';
+    remember(r, m.heard);
     attach(ws, r, newPlayer(r, name, m.g, m.skin, m.lk));
   },
   resume(ws, m) {
@@ -809,6 +849,7 @@ const entry = {
       if (!m.blob) { ws.wait = true; return void send(ws, { t: 'need' }); }
       const b = openBackup(m.blob);
       if (b && b.code === code && mine(b) && (!r || b.rev > r.rev)) { restore(b); r = b; }
+      if (mine(r)) remember(r, m.heard);
     }
     const p = mine(r);
     if (!p) return void send(ws, { t: 'gone' });
@@ -823,6 +864,7 @@ const acts = {
     for (const raw of Array.isArray(m.words) ? m.words.slice(0, r.cfg.words) : []) {
       const w = tidy(r.kind, raw);
       if (w && WRITE[r.kind].pair && same(...split(w).opts)) return 'As duas opções estão iguais.';
+      if (w && ['impostor', 'quemsou'].includes(r.kind) && memo.heard(r, w)) return `“${w}” já saiu nesta mesa. Escreva outra coisa.`;
       if (w && !out.some((o) => same(o, w))) out.push(w);
     }
     if (out.length < r.cfg.words) return r.cfg.words === 1 ? 'Falta escrever.' : `Faltam itens: são ${r.cfg.words} diferentes.`;
@@ -879,6 +921,11 @@ const acts = {
     if (q) q.score += Math.max(1, 4 - x.found.length);
     if (unfound(x).length <= 1) toFinal(r); else passTurn(x);
   },
+  fala(r, p, m) { // o mais votado se explica: confessa ou nega
+    const x = r.r;
+    if (r.kind !== 'provavel' || r.phase !== 'tally' || !x.top?.includes(p.id) || x.fala?.[p.id] || !['c', 'n'].includes(m.v)) return;
+    (x.fala ||= {})[p.id] = m.v;
+  },
   likely(r, p, m) {
     const x = r.r;
     if (r.phase !== 'likely' || !x.ids.includes(p.id) || !x.ids.includes(m.target) || x.votes[p.id]) return;
@@ -934,11 +981,13 @@ const acts = {
     if (x && !x.swapped) Object.assign(x, dare(r, x.id, x.raw), { swapped: true });
   },
   prendaDone(r, p, m) { const x = myPrenda(r, p, m); if (x && !x.done) { x.done = true; count(r, x.id, 'prendas'); } },
+  pular(r, p) { return runs(r, p) ? skip(r, p) : 'Só quem comanda a sala ou o co-anfitrião pode pular.'; },
   leave(r, p) { const ws = socks.get(p.id); removePlayer(r, p.id); send(ws, { t: 'gone', left: true }); },
 };
 
 const hostActs = {
   ...times.hostActs,
+  co(r, p, m) { const q = m.id !== p.id && get(r, m.id); r.co = q && r.co !== q.id ? q.id : null; }, // de novo na mesma pessoa: tira
   prendas(r, p, m) { return editPrendas(r, m); },
   rewind(r, p, m) {
     if (m.go === 'open') {
@@ -1071,6 +1120,7 @@ const FILES = {
   '/mortes.js': [pub('mortes.js'), 'text/javascript; charset=utf-8'],
   '/throws.js': [pub('throws.js'), 'text/javascript; charset=utf-8'],
   '/emotes.js': [pub('emotes.js'), 'text/javascript; charset=utf-8'],
+  '/ceu.js': [pub('ceu.js'), 'text/javascript; charset=utf-8'],
   '/novos.js': [pub('novos.js'), 'text/javascript; charset=utf-8'],
   '/times.js': [pub('times.js'), 'text/javascript; charset=utf-8'],
   '/zoeira.js': [pub('zoeira.js'), 'text/javascript; charset=utf-8'],
@@ -1099,7 +1149,7 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(400); res.end(); }
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 131072 });
+const wss = new WebSocketServer({ server, maxPayload: 262144 });
 wss.on('connection', (ws) => {
   ws.alive = true;
   ws.on('pong', () => { ws.alive = true; });

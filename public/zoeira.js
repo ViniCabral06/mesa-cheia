@@ -1,8 +1,8 @@
 'use strict';
 /* Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio e Tribunal da Mesa: as telas.
    Carrega depois de times.js e antes do app.js, e entra nas mesmas listas de lá. As regras ficam em zoeira.js, no servidor. */
-const Z_KINDS = ['vaca', 'mentira', 'duvido', 'bomba', 'tribunal'];
-T_MIN.tribunal = 4; T_NOPACK.push('vaca'); NEW_RESULTS.push('tossiu', 'verdade', 'provou', 'bum', 'sentenca');
+const Z_KINDS = ['vaca', 'mentira', 'duvido', 'bomba', 'tribunal', 'querendo'];
+T_MIN.tribunal = 4; T_NOPACK.push('vaca'); NEW_RESULTS.push('tossiu', 'verdade', 'provou', 'bum', 'sentenca', 'perola');
 
 /* ---------- desenhos ---------- */
 const vacaG = (tosse) => `<g stroke="#0c2e25" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M62 34C42 34 34 20 38 6c8 10 18 12 32 14zM138 34c20 0 28-14 24-28-8 10-18 12-32 14z" fill="#e6dcc3"/><path d="M50 52C28 40 12 46 8 58c10 14 28 16 44 10zM150 52c22-12 38-6 42 6-10 14-28 16-44 10z" fill="#ff9dba"/><path d="M50 60c0-30 22-44 50-44s50 14 50 44v34c0 26-22 44-50 44s-50-18-50-44z" fill="#fff"/><path d="M102 17c30 0 47 16 47 43v22c-22 4-40-6-44-24-3-14-9-24-3-41z" fill="#0c2e25"/><ellipse cx="100" cy="116" rx="${tosse ? 54 : 50}" ry="${tosse ? 38 : 30}" fill="#ff9dba"/>${tosse
@@ -14,6 +14,7 @@ const BOMBA = (cls = '') => `<svg class="bombona ${cls}" viewBox="0 0 200 190" a
 const ESTOURO = '<svg class="estouro" viewBox="-100 -100 200 200" aria-hidden="true"><g stroke="#0c2e25" stroke-width="5" stroke-linejoin="round"><path d="M0-96l20 40 40-26-6 46 44-4-32 34 32 30-46 2 6 44-38-24L0 94l-20-40-40 24 6-44-46-2 32-30-32-34 44 4-6-46 40 26z" fill="#ff8a3d"/><path d="M0-56l12 26 26-14-6 28 26 6-24 14 14 24-28-4-4 26-16-20-20 16 2-26-28 0 20-20-20-18 28-2-4-26 18 14z" fill="#ffc83d"/></g></svg>';
 const marteloG = '<g stroke="#0c2e25" stroke-width="5" stroke-linejoin="round"><path d="M86 74l74 62-14 17-74-62z" fill="#a8672f"/><path d="M34 66l48-54 48 42-48 54z" fill="#c98544"/><path d="M26 58l14-14 50 44-14 16zM74 4l14-2 50 44-14 14z" fill="#ffc83d"/></g>';
 const MARTELO = (cls = '') => `<svg class="martelo ${cls}" viewBox="0 0 180 170" aria-hidden="true"><rect x="14" y="146" width="104" height="18" rx="7" fill="#a8672f" stroke="#0c2e25" stroke-width="5"/><g class="bate">${marteloG}</g></svg>`;
+const cartasG = '<g stroke="#0c2e25" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><rect x="20" y="34" width="84" height="120" rx="12" fill="#ff9dba" transform="rotate(-16 62 94)"/><rect x="98" y="30" width="84" height="120" rx="12" fill="#ffc83d" transform="rotate(14 140 90)"/><rect x="58" y="20" width="88" height="126" rx="12" fill="#fff"/><path d="M74 46h56M74 64h34" fill="none"/><path d="M74 92h56" fill="none" stroke="#d3222a" stroke-width="9"/><path d="M82 116q20 18 40 0" fill="none"/></g>';
 const artZ = (vb, g) => `<svg viewBox="${vb}" aria-hidden="true">${g}</svg>`;
 
 Object.assign(NEW_GAMES, {
@@ -26,14 +27,16 @@ Object.assign(NEW_GAMES, {
   bomba: { name: 'Bomba-Relógio', line: 'Fale uma palavra e passe a bomba. Rápido!', art: artZ('-8 -6 212 200', bombaG),
     how: ['Um celular começa com a bomba. Quem está com ela acende o pavio, e o tema aparece para todos.', 'Diga uma coisa do tema em voz alta e toque para passar a bomba à próxima pessoa. Não vale repetir.', 'Ninguém sabe quando ela explode. Se a mesa não aceitar a sua palavra, diga outra antes de passar.'], pts: 'Quem estiver com a bomba na hora não pontua. Todos os outros ganham 1 ponto.' },
   tribunal: { name: 'Tribunal da Mesa', line: 'Um crime absurdo, um réu e um júri.', art: artZ('-6 -8 192 186', `<rect x="14" y="146" width="104" height="18" rx="7" fill="#a8672f" stroke="#0c2e25" stroke-width="5"/>${marteloG}`),
-    how: ['O jogo sorteia um réu e um crime ridículo, como esconder uva-passa no arroz.', 'O promotor tem 45 segundos para acusar. Vale inventar prova, testemunha e motivo.', 'Depois, a defesa tem 45 segundos. Com menos de 6 pessoas, o réu se defende sozinho.', 'O resto da mesa é o júri e vota em segredo. Empate absolve.'], pts: 'Promotor ou defesa, quem vence ganha 3 pontos. No júri, votar com a maioria vale 1. Réu absolvido que teve advogado também ganha 1.' },
+    how: ['O jogo sorteia um réu e um crime ridículo, como esconder uva-passa no arroz.', 'O promotor tem 45 segundos para acusar. Vale inventar prova, testemunha e motivo.', 'Depois, a defesa tem 1 minuto. A cada 15 segundos cai uma prova absurda daquele crime, e ela precisa entrar na história. Com menos de 6 pessoas, o réu se defende sozinho.', 'O resto da mesa é o júri e vota em segredo. Empate absolve.'], pts: 'Promotor ou defesa, quem vence ganha 3 pontos. No júri, votar com a maioria vale 1. Réu absolvido que teve advogado também ganha 1.' },
+  querendo: { name: 'Sem Querer Querendo', line: 'Complete a frase com a pior carta da sua mão.', art: artZ('0 0 200 180', cartasG),
+    how: ['Aparece uma frase com um buraco no meio. Cada pessoa tem 6 cartas na mão.', 'Escolha a carta que deixa a frase mais absurda, ou escreva a sua na hora. Uma vez por rodada dá para trocar a mão inteira.', 'As respostas aparecem misturadas e sem dono. Leiam em voz alta e votem na melhor. Não vale votar na sua.'], pts: 'Cada voto vale 1 ponto, e a mais votada ganha mais 1. Com até 5 pessoas entra também uma carta da sorte, que não é de ninguém.' },
 });
-Object.assign(NEW_PAYS, { vaca: 'quem levou o mico.', mentira: 'quem fez menos pontos na rodada.', duvido: 'quem perdeu a disputa.', bomba: 'quem estava com a bomba.', tribunal: 'o réu, se for culpado. Se for inocente, o promotor.' });
+Object.assign(NEW_PAYS, { querendo: 'quem fez menos pontos na rodada.', vaca: 'quem levou o mico.', mentira: 'quem fez menos pontos na rodada.', duvido: 'quem perdeu a disputa.', bomba: 'quem estava com a bomba.', tribunal: 'o réu, se for culpado. Se for inocente, o promotor.' });
 
 function zoaOptions(R) {
   const k = S.st.kind, kids = S.st.cfg.packs.includes('criancas');
   const adult = kids ? ' Com o grupo Crianças marcado, o conteúdo adulto fica de fora.' : ' Tem coisa adulta no meio. Se houver criança, marque Crianças.';
-  return `<ul class="cfg">${R}</ul><p class="note">${{ vaca: 'Quem leva o mico começa a rodada seguinte.', mentira: `Fica melhor com 4 pessoas ou mais.${adult}`, duvido: `Quem perde começa a rodada seguinte.${adult}`, bomba: `Cada rodada é uma bomba. O tempo dela muda sempre.${adult}`, tribunal: `Precisa de 4 pessoas. A partir de 6, o réu ganha um advogado. Os papéis passam por todo mundo.${adult}` }[k]}</p>`;
+  return `<ul class="cfg">${R}</ul><p class="note">${{ vaca: 'Quem leva o mico começa a rodada seguinte.', mentira: `Fica melhor com 4 pessoas ou mais.${adult}`, duvido: `Quem perde começa a rodada seguinte.${adult}`, querendo: `Tem cartas para cada grupo marcado. Quem não gostar da mão escreve a própria.${adult}`, bomba: `Cada rodada é uma bomba. O tempo dela muda sempre.${adult}`, tribunal: `Precisa de 4 pessoas. A partir de 6, o réu ganha um advogado. Os papéis passam por todo mundo.${adult}` }[k]}</p>`;
 }
 
 /* ---------- lances ---------- */
@@ -132,10 +135,12 @@ function charge() {
   const s = S.st, key = rkey('c'), me = s.prom === s.me, who = esc(P(s.prom).name);
   if (s.fora) return outside(key);
   const role = me ? 'Você acusa' : s.adv === s.me ? (s.reu === s.me ? 'Você é o réu. Defenda-se!' : 'Você defende') : s.reu === s.me ? 'Você está no banco dos réus' : 'Você é do júri';
-  return main('yellow', key, `<h1 class="big q">${role.replace('o réu', P(s.reu).g === 'f' ? 'a ré' : 'o réu')}</h1>${crime()}${papeisT()}<p class="note">${me || s.adv === s.me ? 'Vocês têm 45 segundos cada um. Vale inventar prova, testemunha e motivo.' : 'Escutem os dois lados antes de votar.'}</p>`, me ? btn('sessao', 'Começar a acusação') : `<p class="waiting">Esperando ${who} começar</p>${force(`Começar por ${who}`)}`);
+  return main('yellow', key, `<h1 class="big q">${role.replace('o réu', P(s.reu).g === 'f' ? 'a ré' : 'o réu')}</h1>${crime()}${papeisT()}<p class="note">${me || s.adv === s.me ? 'A acusação tem 45 segundos. A defesa tem 1 minuto e recebe provas malucas para explicar na hora.' : 'Escutem os dois lados antes de votar.'}</p>`, me ? btn('sessao', 'Começar a acusação') : `<p class="waiting">Esperando ${who} começar</p>${force(`Começar por ${who}`)}`);
 }
+const provaT = (t, n) => `<div class="provat" data-key="pv${n}"><small>Prova ${n} de 5</small><b style="font-size:${roomy(t, 290, 130, 32)}px">${esc(t)}</b></div>`;
 function pleading() {
   const s = S.st, def = s.phase === 'advogado', on = def ? s.adv : s.prom, me = on === s.me, key = rkey(def ? 'D' : 'C');
+  if (def && s.provas.length) return main('sky', key, `${cron()}<h1 class="big q">${me ? 'Explique esta prova!' : `${esc(P(on).name)} precisa explicar`}</h1>${provaT(s.provas.at(-1), s.provas.length)}<p class="lead">${me ? 'Encaixe na sua história, em voz alta. ' : ''}O crime: ${esc(s.crime)}.</p>`, me ? btn('sessao', 'Terminei a defesa') : force('Encerrar a defesa'), 'gogo');
   return main(def ? 'sky' : 'red', key, `${cron()}<div class="stage tight"><div class="vivo">${orn(P(on))}</div><h1 class="big">${me ? (def ? 'Defenda!' : 'Acuse!') : def ? 'A defesa fala' : 'A acusação fala'}</h1></div>${crime()}${me ? `<p class="note mid">Se travar: “${ALEGA[def ? 1 : 0][s.round % 3]}”</p>` : ''}`,
     me ? btn('sessao', 'Terminei') : force(def ? 'Encerrar a defesa' : 'Encerrar a acusação'), 'gogo');
 }
@@ -143,7 +148,7 @@ function verdictVote() {
   const s = S.st, key = rkey('J');
   if (s.fora) return outside(key);
   if (!s.jurado || s.my) return main('pink', key + 'ok', `<h1 class="big q">${s.my ? `Você votou: ${s.my === 'c' ? reuG().toLowerCase() : 'inocente'}` : 'O júri está decidindo'}</h1>${crime()}<p class="lead">${missing('Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(inPlay().filter((p) => s.jury.includes(p.id)))}`, force('Encerrar a votação'));
-  return main('pink', key, `<h1 class="big">Qual é o veredito?</h1>${crime()}<div class="sides duel par"><button data-a="juri" data-v="c">${reuG()}</button><button data-a="juri" data-v="i">Inocente</button></div><p class="note mid">Voto secreto até a sentença.</p>`, force('Encerrar a votação'));
+  return main('pink', key, `<h1 class="big">Qual é o veredito?</h1>${crime()}<div class="sides duel par"><button data-a="juri" data-v="c">${reuG()}</button><button data-a="juri" data-v="i">Inocente</button></div>${s.provas.length ? `<h2>As provas</h2><ul class="provas">${s.provas.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}<p class="note mid">Voto secreto até a sentença.</p>`, force('Encerrar a votação'));
 }
 function sentence() {
   const s = S.st, key = rkey('S'), her = P(s.reu).g === 'f', title = s.culpa ? (her ? 'Culpada!' : 'Culpado!') : 'Inocente!', [c, i] = s.placar;
@@ -152,7 +157,40 @@ function sentence() {
     ${s.pena ? `<div class="pena"><small>A sentença</small><b>${esc(s.pena)}</b></div>` : ''}<p class="note mid">O crime: ${esc(s.crime)}.</p>
     ${prendaCard()}${Object.keys(s.votes).length ? `<h2>O júri</h2><ul class="votes">${Object.keys(s.votes).map((p) => `<li><span>${esc(P(p).name)}</span><b class="${(s.votes[p] === 'c') === s.culpa ? 'hit' : ''}">${s.votes[p] === 'c' ? reuG() : 'Inocente'}</b></li>`).join('')}</ul>` : ''}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
-Object.assign(NEW_SCREENS, { lance: bidding, tossiu: coughed, palco: stageUp, prova: proving, provou: proved, inventa: lying, escolhe: truthPick, verdade: truthOut, acende: lightUp, pavio: burning, bum: boomed, denuncia: charge, promotor: pleading, advogado: pleading, juri: verdictVote, sentenca: sentence });
+/* ---------- Sem Querer Querendo ---------- */
+const JUNTA = { de: { o: 'do', a: 'da', os: 'dos', as: 'das' }, em: { o: 'no', a: 'na', os: 'nos', as: 'nas' }, por: { o: 'pelo', a: 'pela', os: 'pelos', as: 'pelas' }, a: { o: 'ao', a: 'à', os: 'aos', as: 'às' } };
+function encaixa(q, w) { // "por causa de" + "o vizinho" vira "por causa do vizinho"
+  let [a, b] = q.split('___');
+  const p = /(^|\s)(de|em|por|a) $/i.exec(a), art = /^(o|a|os|as) /.exec(w);
+  if (p && art) { a = a.slice(0, a.length - p[2].length - 1); w = JUNTA[p[2].toLowerCase()][art[1]] + w.slice(art[1].length); }
+  if (/[.!?] $/.test(a)) w = w[0].toUpperCase() + w.slice(1);
+  if (/[.!?]$/.test(w) && b[0] === '.') b = b.slice(1);
+  return `${esc(a)}<mark>${esc(w)}</mark>${esc(b)}`;
+}
+const frase = (s, w, h = 150) => `<blockquote class="fala fato" style="font-size:${roomy(s.q.replace('___', w || 'uma resposta'), 300, innerHeight < 700 ? h * 0.75 : h, 30)}px"><p>${w ? encaixa(s.q, w) : lacuna(s.q)}</p></blockquote>`;
+function filling() {
+  const s = S.st, key = rkey('q');
+  if (s.fora) return outside(key);
+  if (s.said) return main('sky', key + 'ok', `<h1 class="big q">Carta na mesa</h1>${frase(s, s.said)}<p class="lead">${missing()} Não entregue que é sua.</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
+  const mine = s.mao.includes(S.carta) ? S.carta : '';
+  return main('sky', key, `<h1 class="big q">Complete a frase</h1>${frase(s, mine, 130)}<div class="opcoes mao" data-key="mao">${s.mao.map((c) => `<button data-a="carta" data-v="${esc(c)}" aria-pressed="${c === mine}">${esc(c)}</button>`).join('')}</div>${s.trocou ? '' : '<button class="link" data-key="tm" data-a="trocamao">Trocar as 6 cartas</button>'}<form data-f="carta" data-key="qf" class="form" id="qf"><label for="qt">Ou escreva a sua</label><input id="qt" maxlength="45" autocomplete="off" autocapitalize="none" enterkeyhint="send"><button class="btn alt">Usar a minha</button></form>`, btn('jogacarta', mine ? 'Jogar esta carta' : 'Escolha uma carta', mine ? '' : 'disabled') + force('Seguir sem esperar'));
+}
+function best() {
+  const s = S.st, key = rkey('b');
+  if (s.fora) return outside(key);
+  if (s.my !== null) return main('pink', key + 'ok', `<h1 class="big q">Seu voto</h1>${frase(s, s.opts[s.my].t)}<p class="lead">${missing('Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
+  return main('pink', key, `<h1 class="big q">Qual ficou melhor?</h1>${frase(s, '', 120)}<p class="note">Leiam todas em voz alta antes de votar.</p><div class="opcoes">${s.opts.map((o, i) => `<button data-a="prefere" data-v="${i}" ${o.own ? 'disabled' : ''}>${esc(o.t)}${o.own ? '<small>A sua</small>' : ''}</button>`).join('')}</div>`, force('Revelar sem esperar'));
+}
+function pearl() {
+  const s = S.st, key = rkey('Q');
+  if (S.suspense) return main('pink', key + 's', suspense(inPlay().map((p) => p.id), 'E a melhor foi…'));
+  const n = (i) => Object.values(s.votes).filter((v) => v === i).length, who = (o) => o.by.length ? o.by.map(you).join(' e ') : 'Carta da sorte';
+  const rows = s.opts.map((o, i) => ({ ...o, n: n(i) })).sort((a, b) => b.n - a.n), one = s.top.length === 1 ? s.opts[s.top[0]] : null;
+  const title = !s.top.length ? 'Ninguém votou' : one ? (one.by.length ? one.by.map(you).join(' e ') : 'Deu a sorte!') : 'Deu empate!';
+  return main('yellow', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 90, 56)}px">${esc(title)}</h1>${s.top.slice(0, 3).map((i) => frase(s, s.opts[i].t, s.top.length > 1 ? 90 : 170)).join('')}${one && !one.by.length ? '<p class="lead">A carta que ninguém escolheu ganhou de todos vocês.</p>' : ''}
+    ${prendaCard()}<h2>As cartas</h2><ul class="lorotas">${rows.map((o, i) => `<li style="--i:${i}"><b>${esc(o.t)}</b><p>${who(o)}${o.nova ? ', escrita na hora' : ''}. ${o.n ? (o.n > 1 ? `${o.n} votos.` : '1 voto.') : 'Nenhum voto.'}</p></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
+}
+Object.assign(NEW_SCREENS, { completa: filling, prefere: best, perola: pearl, lance: bidding, tossiu: coughed, palco: stageUp, prova: proving, provou: proved, inventa: lying, escolhe: truthPick, verdade: truthOut, acende: lightUp, pavio: burning, bum: boomed, denuncia: charge, promotor: pleading, advogado: pleading, juri: verdictVote, sentenca: sentence });
 
 /* ---------- toques ---------- */
 Object.assign(NEW_ACTS, {
@@ -162,6 +200,10 @@ Object.assign(NEW_ACTS, {
   subiu() { buzz(30); tell({ t: 'subiu' }); },
   conta(d) { buzz(d.v === '1' ? 30 : 12); tell({ t: 'conta', v: Number(d.v) }); },
   escolhe(d) { buzz(12); tell({ t: 'escolhe', v: Number(d.v) }); },
+  carta(d) { buzz(12); S.carta = S.carta === d.v ? '' : d.v; render(); if (S.carta) $('.fato')?.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); },
+  jogacarta() { if (S.carta) { buzz(20); tell({ t: 'completa', v: S.carta }); } },
+  trocamao() { buzz(20); S.carta = ''; tell({ t: 'trocamao' }); },
+  prefere(d) { buzz(12); tell({ t: 'prefere', v: Number(d.v) }); },
   acende() { buzz(40); tell({ t: 'acende' }); },
   passa() { buzz(40); tell({ t: 'passa', at: S.st.n }); },
   sessao() { buzz(20); tell({ t: 'sessao', at: S.st.phase }); },
@@ -173,6 +215,7 @@ NEW_FORMS.lance = (f) => {
   if (n <= low) return need(el, `Tem que ser mais que ${num(low)}.`);
   el.blur(); tell({ t: 'lance', n, at: S.st.bids.length });
 };
+NEW_FORMS.carta = (f) => { const el = $('#qt', f), text = el.value.trim(); if (!text) return need(el, 'Escreva a sua carta.'); el.blur(); tell({ t: 'completa', text }); };
 NEW_FORMS.mente = (f) => { const el = $('#nt', f), text = el.value.trim(); if (!text) return need(el, 'Escreva a sua mentira.'); el.blur(); tell({ t: 'inventa', text }); };
 
 /* ---------- tutorial ---------- */
@@ -200,10 +243,14 @@ Object.assign(NEW_TUT, {
     ['sky', 'Ninguém sabe quando ela explode.', `${tG('thop', 300, tG('thop', 1100, tArt(bombaG, 62, 4, 1.02)))}${tRow(c)}`],
     ['red', 'Bum! Quem estava com ela não pontua.', `${tPop(300, `<g transform="translate(160 96) scale(.96)">${ESTOURO.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`)}${tDoll(c[1], 114, 50, 92)}${[0, 2, 3].map((k, i) => tDoll(c[k], 22 + i * 102, 222, 70) + tPop(1100 + i * 180, tPts(94 + i * 102, 222, '+1'))).join('')}`],
   ],
-  tribunal: (c) => [
-    ['yellow', 'Sai um réu e um crime absurdo.', `${tDoll(c[0], 90, 0, 140)}${tPop(500, `${tBox(10, 168, 300, 92, '#fff', 14)}${tText('Comeu a última', 160, 206)}${tText('coxinha', 160, 240)}`)}`],
+  querendo: (c) => [
+    ['sky', 'A frase tem um buraco. Complete!', `${tBox(4, 6, 312, 96, '#fff', 18)}${tText('Fui demitido por', 160, 44)}${tBox(60, 56, 200, 36, '#ffc83d', 10)}${['Um pombo', 'O chulé', 'Um ninja'].map((w, i) => tPop(400 + i * 350, tCard(58 + i * 102, 128 + (i % 2) * 14, 98, w).replace(/font-size="28"/, 'font-size="19"'))).join('')}${tRow(c)}`],
+    ['pink', 'Leiam em voz alta e votem na melhor.', `${['Um pombo', 'O chulé', 'Um ninja'].map((w, i) => tG(i === 1 ? 'tpress' : '', 900, tBox(24, 4 + i * 58, 230, 50, i === 1 ? '#ffc83d' : '#fff', 14) + tText(w, 139, 38 + i * 58))).join('')}${tRow(c)}${tPop(1300, tVote(286, 76))}`],
+    ['green', 'Cada voto vale 1. A melhor ganha mais 1.', `${tG('thop', 400, tDoll(c[1], 100, 100, 130))}${tPop(900, tCard(160, 30, 180, 'O chulé!', '#ffc83d'))}${tPop(1400, tPts(272, 130, '+3'))}`],
+  ],
+  tribunal: (c) => [    ['yellow', 'Sai um réu e um crime absurdo.', `${tDoll(c[0], 90, 0, 140)}${tPop(500, `${tBox(10, 168, 300, 92, '#fff', 14)}${tText('Comeu a última', 160, 206)}${tText('coxinha', 160, 240)}`)}`],
     ['red', 'O promotor acusa. Vale inventar prova.', `${tDoll(c[1], 8, 150, 130)}${tDoll(c[0], 210, 190, 96)}${tPop(500, tSay(150, 66, 280, 'Tinha farelo na meia!', 74).replace('font-size="28"', 'font-size="25"'))}`],
-    ['sky', 'A defesa responde.', `${tDoll(c[0], 180, 150, 130)}${tDoll(c[1], 14, 190, 96)}${tPop(500, tSay(170, 66, 260, 'Foi o cachorro!', 246))}`],
+    ['sky', 'Caem provas absurdas. Explique na hora!', `${tDoll(c[0], 180, 150, 130)}${tPop(400, `${tBox(8, 6, 304, 56, '#ffc83d', 12)}${tText('Havia um pato', 160, 44)}`)}${tPop(1700, tSay(150, 84, 280, 'É meu advogado!', 236))}`],
     ['green', 'O júri vota em segredo.', `${tG('thop', 400, tArt(marteloG, 84, 0, 0.86))}${[2, 3].map((k, i) => tDoll(c[k], 50 + i * 130, 200, 92) + tPop(900 + i * 300, tVote(96 + i * 130, 160))).join('')}`],
   ],
 });

@@ -1020,3 +1020,19 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .pena { background: #fff; color: var(--ink); border: 4px solid var(--ink); border-radius: 22px; padding: 14px 18px; margin-top: 14px; text-align: center; } .pena small { font-size: 16px; font-weight: 700; } .pena b { display: block; font: 400 26px/1.1 Festa, sans-serif; margin-top: 4px; text-wrap: balance; }
 @media (max-height: 700px) { .lance { margin-top: 12px; grid-template-columns: 76px minmax(0, 1fr); } .digo button { min-height: 64px; } .conta b { font-size: 120px; } .conta { margin-top: 12px; } .stage .vaca { width: 150px; } .ficha { margin-top: 10px; grid-template-columns: 72px minmax(0, 1fr); } .porta { width: 160px; } .porta .orn { width: 140px; } .porta .bombona { width: 78px; } .gogo .ficha + .note { margin-top: 8px; } }
 @media (prefers-reduced-motion: reduce) { .vaca, .bombona, .faisca, .lance, .porta, .estouro, .bum3 .bate, .grade, .conta b, .lorotas li { animation: none !important; } }
+/* provas do Tribunal, pular e explorar os jogos */
+.provat { background: var(--gold, #ffc83d); color: var(--ink); border: 4px solid var(--ink); border-radius: 22px; padding: 12px 16px 16px; margin-top: 14px; text-align: center; animation: provat 420ms var(--out) both; } .provat small { font-size: 16px; font-weight: 700; } .provat b { display: block; margin-top: 4px; font: 400 32px/1.1 Festa, sans-serif; overflow-wrap: anywhere; }
+@keyframes provat { from { opacity: 0; transform: translateY(-46px) rotate(-5deg) scale(.94); } }
+.provas { display: grid; gap: 8px; margin-top: 8px; } .provas li { background: #fff; color: var(--ink); border-radius: 14px; padding: 10px 14px; font-weight: 700; line-height: 1.25; }
+.tourb { margin: 14px 0 6px; } .chips.cos { margin: 12px 0 20px; }
+.link.pula { display: block; margin: 18px auto 0; }
+.tourg > svg { width: 96px; display: block; } .tourg > h2 { margin-top: 8px; } .tourg .tsee { margin: 14px 0 18px; }
+@media (prefers-reduced-motion: reduce) { .provat { animation: none; } }
+.fato:has(mark) { line-height: 1.28; } .fato mark { position: relative; z-index: -1; } .fato { isolation: isolate; }
+.mao { gap: 8px; } .mao button { min-height: 48px; padding: 6px 16px; border-radius: 16px; font-size: 19px; } .mao button[aria-pressed=true] { background: #ffc83d; }
+.pena small { display: block; }
+/* céu das festas: por trás de tudo o que se lê */
+.s > .ceu { position: absolute; inset: 0; z-index: -1; max-width: none; pointer-events: none; animation: none; }
+.ceu canvas { position: sticky; top: 0; display: block; width: 100%; height: 100vh; height: 100dvh; }
+[data-tone=night] .step button, [data-tone=night] .dir { color: var(--ink); }
+.s:has(> .ceu)[data-tone=night] .tabs [aria-selected=true], .s:has(> .ceu)[data-tone=night] .body [aria-pressed=true]:not([data-a=cor]) { background: #ffc83d; color: var(--ink); }

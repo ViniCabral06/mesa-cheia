@@ -1,6 +1,6 @@
 # Mesa Cheia
 
-Jogos para jogar em volta da mesa, cada um no seu celular, em salas de 3 a 20 pessoas: Cidade Dorme (a partir de 4), Impostor, Nota Secreta, Quem Sou Eu?, Mais Provável, Eu Nunca, Isso ou Aquilo, Quem Disse Isso?, Ordem Secreta, Desenho sem Fio, Mata-mata, Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio, Tribunal da Mesa (a partir de 4) e os jogos de times: Agentes na Mesa, Palavra Proibida e Três Tempos (a partir de 4) e Infiltrado (a partir de 6).
+Jogos para jogar em volta da mesa, cada um no seu celular, em salas de 3 a 20 pessoas: Cidade Dorme (a partir de 4), Impostor, Nota Secreta, Quem Sou Eu?, Mais Provável, Eu Nunca, Isso ou Aquilo, Quem Disse Isso?, Ordem Secreta, Desenho sem Fio, Mata-mata, Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio, Tribunal da Mesa, Sem Querer Querendo (a partir de 4) e os jogos de times: Agentes na Mesa, Palavra Proibida e Três Tempos (a partir de 4) e Infiltrado (a partir de 6).
 
 Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma entrada em `GAMES` e as telas em `public/app.js`.
 
@@ -13,10 +13,20 @@ Cidade Dorme tem arquivo próprio: regras em `cidade.js` e telas em `public/cida
 
 Os jogos de times e o Mata-mata têm regras em `times.js`, telas em `public/times.js` e conteúdo em `cultura.js` (palavras, cartas proibidas, perguntas, filmes, séries). Cada time escolhe a própria cor na sala; as cores ficam em `COLORS` (servidor) e `TINTAS` (telas).
 
-Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio e Tribunal da Mesa têm regras em `zoeira.js`, telas em `public/zoeira.js` e conteúdo em `papos.js` (perguntas com número, fatos, temas, crimes e sentenças; uma linha que começa com `+` é só para mesa sem crianças). Os fatos precisam ser verdadeiros: confira antes de incluir um.
+Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio, Tribunal da Mesa e Sem Querer Querendo têm regras em `zoeira.js`, telas em `public/zoeira.js` e conteúdo em `papos.js` (perguntas com número, fatos, temas, crimes e sentenças; uma linha que começa com `+` é só para mesa sem crianças). Os fatos precisam ser verdadeiros: confira antes de incluir um.
 
 Os bonecos (pessoas e fantasias) ficam em `public/skins.js`: cada um é uma linha com nome, seção e peças do desenho.
 
 O modo Prendas (desligado por padrão) fica no bloco "prendas" de cada arquivo: `PAYS` diz quem paga em cada jogo e `DARES`, as prendas prontas.
 
 Os temas prontos ficam em `temas.js`, em pacotes por tipo de grupo (Natal, Família, Crianças...). Quem comanda marca os pacotes no lobby, e eles valem para os jogos que usam temas prontos.
+
+As frases novas entram em `acervo/`: `papos.js`, `frases.js`, `cultura.js` e `temas.js` somam ao conteúdo dos arquivos da raiz sem repetir. `acervo/autos.txt` tem os crimes do Tribunal, cada um com as próprias provas, e `acervo/querendo.js` tem as frases e cartas do Sem Querer Querendo. Uma linha que começa com "+ " é só para adultos e some quando o grupo Crianças está marcado.
+
+`memoria.js` guarda o que cada mesa já ouviu (um número por frase, junto da cópia cifrada nos celulares). O que já saiu só volta quando a lista daquele jogo acaba, começando pelo mais antigo.
+
+Quem comanda a sala pode escolher um co-anfitrião no Menu. Os dois podem pular uma rodada que já saiu; as fases em que isso vale estão em `SKIP`, em `server.js`.
+
+Quem não comanda pode abrir "Jogos" na barra de cima e ver a explicação e o tutorial animado de qualquer jogo, só no próprio celular.
+
+`public/ceu.js` cuida do visual de festa pela data do celular: neve fina de 10 a 28 de dezembro; de 29 de dezembro a 6 de janeiro, noite com fogos e chapéu de festa. O desenho fica atrás dos textos e só aparece na abertura, na sala e no pódio.

@@ -1,10 +1,10 @@
 // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio: as regras. O servidor passa as ferramentas; as telas ficam em public/novos.js.
 const { QUEM, FALAS, FICCAO, PESADOS, PERGUNTAS, ESCALAS, CENAS } = require('./frases');
 
-module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder, rotate, past, played, pay, clock, boss }) => {
+module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder, rotate, unheard, heard, played, pay, clock, boss }) => {
   const KINDS = ['disse', 'ordem', 'desenho'];
   const RESULTS = ['quoted', 'owned', 'sorted', 'arted'];
-  const fresh = (r, list, key) => { const old = past(r), l = list.filter((x) => !old.includes(key(x))); const got = pick(l.length ? l : list); played(r, key(got)); return got; };
+  const fresh = (r, list, key) => { const got = pick(unheard(r, list, key)); played(r, key(got)); return got; };
 
   /* ---------- Quem Disse Isso? ---------- */
   function disse(r, list, ids) {
@@ -14,8 +14,9 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
     }
     const kids = valid(r.cfg.packs).includes('criancas'); // com crianças na mesa, as frases adultas ficam de fora
     // duelo maluco: personagem de ficção contra gente de verdade; os outros ficam no mesmo mundo
-    const maluco = rnd(2) === 0, ator = rnd(2) === 0, mixed = (a, b) => FICCAO.includes(a) !== FICCAO.includes(b);
-    const pool = FALAS.filter((f) => !(kids && f[4])).map(([who, q, l, where]) => [who, q, l.filter((k) => !(kids && PESADOS.includes(k)) && mixed(who, k) === maluco), where]).filter((f) => f[2].length && (!maluco || FICCAO.includes(f[0]) === ator)); // no maluco, o personagem é o autor em metade das vezes
+    const mixed = (a, b) => FICCAO.includes(a) !== FICCAO.includes(b);
+    const some = (maluco, ator) => FALAS.filter((f) => !(kids && f[4])).map(([who, q, l, where]) => [who, q, l.filter((k) => !(kids && PESADOS.includes(k)) && mixed(who, k) === maluco), where]).filter((f) => f[2].length && (!maluco || FICCAO.includes(f[0]) === ator)); // no maluco, o personagem é o autor em metade das vezes
+    const sorts = [some(rnd(2) === 0, rnd(2) === 0), ...shuffle([some(false), some(true, true), some(true, false)])], pool = sorts.find((l) => l.some((f) => !heard(r, f[1]))) || sorts[0]; // acabou um tipo de duelo: usa outro antes de repetir
     const [who, q, rivals, where] = fresh(r, pool, (f) => f[1]);
     r.r = { ids, q, who, where, duo: shuffle([who, pick(rivals)]), votes: {}, delta: {}, hits: [] };
     r.phase = 'quote';
@@ -70,7 +71,8 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
   const last = (x, slot) => x.books[book(x, slot)].steps.at(-1);
   const stage = (x) => x.step === 0 ? 'phrase' : x.step % 2 ? 'draw' : 'tell';
   function desenho(r, list, ids) {
-    const n = ids.length, ring = rotate(tableOrder(r, ids), rnd(n)), ideas = shuffle(CENAS);
+    const n = ids.length, ring = rotate(tableOrder(r, ids), rnd(n)), ideas = shuffle(unheard(r, CENAS, undefined, Math.min(CENAS.length, n * 4)));
+    for (const c of ideas.slice(0, n * 4)) played(r, c);
     r.r = { ids, ring, T: Math.min(n % 2 ? n : n - 1, n > 10 ? 5 : 7), step: 0, books: ring.map((o) => ({ o, steps: [] })), work: {}, pics: {}, sketch: {}, ideas: Object.fromEntries(ids.map((i, k) => [i, [0, 1, 2, 3].map((j) => ideas[(k + j * n) % ideas.length])])), page: 0, votes: {}, delta: {} };
     r.phase = 'phrase';
   }

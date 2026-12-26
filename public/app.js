@@ -50,7 +50,7 @@ function connect() {
 function resume(full) { // com a cópia cifrada, a sala volta mesmo se o servidor tiver reiniciado
   const b = store.get('copy');
   const mine = b && b.code === S.sess.code ? b : null;
-  tell({ t: 'resume', code: S.sess.code, token: S.sess.token, rev: mine?.rev, blob: full ? mine?.blob || '-' : undefined });
+  tell({ t: 'resume', code: S.sess.code, token: S.sess.token, rev: mine?.rev, blob: full ? mine?.blob || '-' : undefined, heard: full ? store.get('heard') || undefined : undefined });
 }
 function drop() {
   if (parked) return;
@@ -98,6 +98,7 @@ function hear(m) {
     render();
     mourn(prev, m); // cenas de morte do Cidade Dorme
   } else if (m.t === 'save') store.set('copy', { code: S.sess?.code, rev: m.rev, blob: m.blob });
+  else if (m.t === 'heard') store.set('heard', m.blob); // o que esta mesa já ouviu, cifrado: vai junto para a próxima sala
   else if (m.t === 'need') { if (S.sess) resume(true); } else if (m.t === 'hello') {
     if (S.ver && m.ver && S.ver !== m.ver) { store.set('sess', { code: m.code, token: m.token }); return location.reload(); }
     S.ver = m.ver;
@@ -125,20 +126,21 @@ function hear(m) {
 function changed(prev, m) {
   const key = (x) => `${x.game}:${x.phase}:${x.round}:${x.notice?.id || ''}`;
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
+  if (m.phase === 'advogado' && m.adv === m.me && m.provas?.length > (prev?.provas?.length || 0)) buzz(60); // caiu mais uma prova
   if (prev && key(prev) === key(m)) return;
   clearPops(); // o boneco saiu dali
   S.hold = false; S.pick = null; S.picks = []; S.val = 5; S.arm = null; S.fill = null; clearTimeout(fillT); S.suspense = false; S.drag = S.order = S.sel = null; S.closet = S.shelf = false; stopRoll();
   S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
   if (kept && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
-  S.lib = null; S.brief = false; document.querySelectorAll('.splat').forEach((x) => x.remove());
+  S.lib = null; S.brief = S.tour = false; document.querySelectorAll('.splat').forEach((x) => x.remove());
   if (prev && prev.phase !== 'lobby' && m.phase === 'lobby') S.tab = 'jogo'; // voltou de um jogo: já abre a escolha do próximo
   if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game) || [];
   if (!prev || calm.matches) return;
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
   if (startShow(prev, m)) return;
   if (m.phase === 'sorted') setTimeout(() => { if (S.st?.phase === 'sorted' && S.st.all) { buzz(200); confetti(); } }, 500 + m.list.length * 160);
-  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca'].includes(m.phase)) {
+  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola'].includes(m.phase)) {
     if (prev.phase === 'guess') setTimeout(() => confetti(), 500);
     else {
       S.suspense = true;
@@ -258,8 +260,6 @@ const INK = '#0c2e25';
 const HUES = ['#ff5a4d', '#ffc83d', '#ffffff', '#8fd0f0', '#ff9dba', '#4fbf86'];
 const SKIN = ['#f8d3b4', '#e0a878', '#b0733f', '#7a4a2b', '#fde6d3', '#4f2e1c']; // sorteio usa as 4 primeiras; as outras são só para escolher
 const HAIR = ['#2b1a12', '#8a4b22', '#e9b23f', '#4a4f55', '#d9572b', '#e8e8e8', '#ff6fa5', '#3b7dd8'];
-const month = new Date();
-const festive = (month.getMonth() === 11 && month.getDate() >= 10) || (month.getMonth() === 0 && month.getDate() <= 6); // no fim do ano a mesa usa gorro e neva
 // visual em 4 algarismos: pele, cabelo, corte e roupa
 const lookOf = (p) => {
   if (/^\d{4}$/.test(p.lk || '')) { const [s, h, c, r] = [...p.lk].map(Number); return [s % SKIN.length, h % HAIR.length, c % 4, r % HUES.length]; }
@@ -280,7 +280,7 @@ function orn(p, cls = '', face = false) { // face: só a cabeça, para a roda
     const c = z.s || tone;
     return `${open}${z.k}${z.h ? `<g fill="${hair}">${back}</g>` : ''}${face ? '' : `<path d="${BODY}" fill="${z.b}"/>${neck(c)}<g clip-path="url(#torso)">${z.t}</g><path d="${BODY}" fill="none"/>`}${head(c)}${z.h ? `<g fill="${hair}">${front}</g>` : ''}${z.f}${z.m}${z.e}${z.x}${face ? '' : z.a}</g></svg>`;
   }
-  const hat = festive ? `<path d="M19 27C20 8 34-2 52 2c9 2 14 10 15 20l-8-6c2 4 2 7 2 11z" fill="#d3222a"/><rect x="16" y="22" width="48" height="10" rx="5" fill="#fff"/><circle cx="67" cy="23" r="6" fill="#fff"/>` : '';
+  const hat = REVEILLON ? CONE : NATAL ? `<path d="M19 27C20 8 34-2 52 2c9 2 14 10 15 20l-8-6c2 4 2 7 2 11z" fill="#d3222a"/><rect x="16" y="22" width="48" height="10" rx="5" fill="#fff"/><circle cx="67" cy="23" r="6" fill="#fff"/>` : '';
   return `${open}<g fill="${hair}">${back}</g>${face ? '' : `<path d="${BODY}" fill="${HUES[rp]}"/>${neck(tone)}`}${head(tone)}<g fill="${hair}">${front}</g>${hat}<path d="M35 ${cut === 3 && g === 'm' ? 52 : 49}q5 5 10 0" fill="none"/></g><circle class="ol" cx="33" cy="41" r="2.6" fill="${INK}"/><circle class="ol" cx="47" cy="41" r="2.6" fill="${INK}"/></svg>`;
 }
 const BOW = `<g fill="#ffc83d" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M160 44C130 4 88 2 90 24s40 24 70 20z"/><path d="M160 44c30-40 72-42 70-20s-40 24-70 20z"/><rect x="146" y="28" width="28" height="24" rx="8"/></g>`;
@@ -346,9 +346,10 @@ function bar() {
   const s = S.st;
   const t = s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : ['proibida', 'tempos'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
   const mine = s.sides && s.phase !== 'lobby' && meuT(); // nos jogos de times, a bolinha lembra a sua cor
-  return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : ''}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
+  return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : isHost() ? '' : '<button data-a="tour">Jogos</button>'}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
 }
-const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${tone}" data-key="${key}">${S.st ? bar() : ''}<div class="body">${body}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
+const skipBtn = () => `<button class="link pula" data-key="pula" data-a="pular">${S.arm === 'pular' ? 'Toque de novo para sortear outra' : 'Essa já saiu? Pular'}</button>`; // só host e co-anfitrião recebem
+const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${FESTA && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? tomFesta(tone) : tone}" data-key="${key}">${!S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? CEU : ''}${S.st ? bar() : ''}<div class="body">${body}${S.st?.pula && !S.show ? skipBtn() : ''}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
 
 // a mesa pode escrever “impostor” como palavra: aí ela vai entre aspas e o papel diz que a pessoa não é
 const isImp = (w) => /impost[oô]r/i.test(w || '');
@@ -375,7 +376,7 @@ const rules = (k) => `<button class="btn alt tsee" data-a="solo" data-k="${k}">V
 function home() {
   return main('red', 'home', `
     <h1 class="big">Mesa Cheia</h1>
-    <p class="lead">Jogos para a mesa toda, cada um no seu celular.</p>
+    <p class="lead">${REVEILLON ? `Feliz ${ANO}! ` : ''}Jogos para a mesa toda, cada um no seu celular.</p>
     ${HERO}
     <form data-f="${S.invited ? 'join' : 'create'}" class="form" data-key="enter">
       <label for="name">Seu nome</label>
@@ -460,10 +461,11 @@ function lobby() {
       <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
       <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
       ${table()}
+      ${boss && n > 1 ? `<button class="link left" data-key="cobtn" data-a="menu">${s.co ? `Co-anfitrião: ${esc(P(s.co).name)}. Trocar` : 'Escolher um co-anfitrião'}</button>` : s.co ? `<p class="note">Co-anfitrião: ${esc(you(s.co))}</p>` : ''}
       ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}
       <div class="racks"><button class="rack" data-a="closet"><span class="trio">${['blackpower', 'aranha'].map((k) => orn({ skin: k, name: '' })).join('')}</span><b>Fantasias</b></button><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
     jogo: () => boss ? `<h2>Escolha o jogo</h2><ul class="games grid">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b></button></li>`).join('')}</ul><p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
-      : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul>${how}${setup}`,
+      : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul><button class="btn alt tourb" data-a="tour">Conhecer os outros jogos</button>${how}${setup}`,
     ajustes: () => `<p class="picked"><b>${G.name}</b></p>${setup}`,
   }[tab]();
   const lack = on < min, play = btn('start', lack ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, lack ? 'disabled' : '');
@@ -682,6 +684,10 @@ function likely() {
   if (s.myVote) { const left = list.filter((p) => !p.done).length; return main('red', key + 'ok', `${q}<p class="lead">Seu voto: ${you(s.myVote).toLowerCase() === 'você' ? 'você' : you(s.myVote)}. ${wait(left, 'Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(list)}`, force('Revelar sem esperar')); }
   return main('red', key, `${q}${ballot(list)}`, btn('likely', S.pick ? `Votar em ${S.pick === s.me ? 'mim' : esc(P(S.pick).name)}` : 'Escolha alguém', S.pick ? '' : 'disabled') + force('Revelar sem esperar'));
 }
+function confess() { // o mais votado responde na frente de todo mundo
+  const s = S.st, f = s.fala || {}, said = Object.keys(f);
+  return `${s.top.includes(s.me) && !f[s.me] ? '<div class="sides duel par"><button data-a="fala" data-v="c">Confesso</button><button data-a="fala" data-v="n">É calúnia!</button></div>' : ''}${said.map((i) => `<div class="pena"><small>${esc(P(i).name)} diz</small><b>${f[i] === 'c' ? 'Confesso. Fui eu.' : 'É calúnia! Exijo provas.'}</b></div>`).join('')}`;
+}
 function tally() {
   const s = S.st, key = `z${s.game}.${s.round}`;
   if (S.suspense) return main('red', key + 's', suspense(s.players.map((p) => p.id), 'A mesa decidiu…'));
@@ -690,7 +696,7 @@ function tally() {
   const list = Object.keys(count).sort((a, b) => count[b] - count[a]), max = count[list[0]] || 1, many = s.top.length > 1;
   const title = !list.length ? 'Ninguém votou' : many ? 'Deu empate!' : s.top[0] === s.me ? 'É você!' : P(s.top[0]).name;
   return main('green', key, `<div class="stage tight">${RAYS}<div class="unmask">${s.top.slice(0, 3).map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div><h1 class="big pop" style="font-size:${fit(title, 330, 68)}px">${esc(title)}</h1><p class="lead">${many ? s.top.map(you).join(' e ') + ': mais provável' : 'Mais provável'} de ${esc(s.q)}.</p></div>
-    ${prendaCard()}
+    ${confess()}${prendaCard()}
     <ul class="bars">${list.map((i, k) => `<li data-key="b${i}" style="--i:${k};--f:${count[i] / max}"><span>${you(i)}</span><i></i><b>${count[i]}</b></li>`).join('')}</ul>
     <h2>Quem votou em quem</h2><ul class="votes">${Object.keys(s.votes).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${s.top.includes(s.votes[i]) ? 'hit' : ''}">${s.votes[i] === i ? 'em si' : esc(P(s.votes[i]).name)}</b></li>`).join('')}</ul>
     <h2>Placar</h2>${scores()}`, onward(), 'result');
@@ -751,7 +757,8 @@ function over() {
     h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala"><div class="back" data-key="back"><button data-a="menu">Voltar</button></div>${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
       ${rewBtn()}${prendaRack()}
-      <ul class="people">${s.players.map((p) => `<li data-key="m${p.id}">${orn(p)}<span>${esc(p.name)}<small>${p.id === s.me ? 'você' : p.on ? (p.id === s.host ? 'comanda a sala' : 'na sala') : 'tela apagada ou saiu'}</small></span>${isHost() && p.id !== s.me ? `<button data-a="kick" data-id="${p.id}">${S.arm === 'kick' + p.id ? 'Confirmar' : 'Tirar'}</button>` : ''}</li>`).join('')}</ul>
+      <ul class="people">${s.players.map((p) => `<li data-key="m${p.id}">${orn(p)}<span>${esc(p.name)}<small>${p.id === s.me ? 'você' : p.on ? (p.id === s.host ? 'comanda a sala' : p.id === s.co ? 'co-anfitrião' : 'na sala') : 'tela apagada ou saiu'}</small></span>${isHost() && p.id !== s.me ? `<button data-a="kick" data-id="${p.id}">${S.arm === 'kick' + p.id ? 'Confirmar' : 'Tirar'}</button>` : ''}</li>`).join('')}</ul>
+      ${isHost() && s.players.length > 1 ? `<h2>Co-anfitrião</h2><p>Também pode pular a rodada quando a palavra ou a pergunta já saiu, e assume a sala se você cair.</p><div class="modes chips cos" role="group" aria-label="Co-anfitrião">${s.players.filter((p) => p.id !== s.me).map((p) => `<button data-key="co${p.id}" data-a="co" data-id="${p.id}" aria-pressed="${s.co === p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
       <div class="line emoset"><span>Emotes da mesa<small>Aparecem só enquanto você espera</small></span><button class="sw" role="switch" aria-checked="${!muted()}" aria-label="Emotes da mesa" data-a="emotes"><i></i></button></div>
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
       <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button>`}</section></div>`;
@@ -768,6 +775,7 @@ function over() {
       <ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="x${k}"><button data-a="swap" data-k="${k}" aria-pressed="${S.arm === 'swap' + k}">${g.art}<span><b>${S.arm === 'swap' + k ? 'Toque de novo' : g.name}</b>${S.arm === 'swap' + k ? `para trocar para ${g.name}` : g.line}</span></button></li>`).join('')}</ul><button class="link" data-a="shelf">Voltar ao jogo</button></section></div>`;
   }
   if (s) h += `<div class="sheet ${S.lib ? 'open' : ''}" data-key="lib" ${S.lib ? '' : 'inert'}><button class="shade" data-a="libClose" aria-label="Fechar biblioteca"></button><section role="dialog" aria-label="Biblioteca"><div class="back" data-key="back"><button data-a="libClose">Voltar</button></div>${S.lib ? library() : ''}</section></div>`;
+  if (s) h += tourSheet();
   if (s?.kind === 'cidade') h += briefSheet();
   if (s) h += prendaSheet() + tutLayers();
   if (parked) h += '<div class="lost" data-key="park" role="alert"><p>O jogo está aberto em outra aba.</p><button class="btn" data-a="here">Usar esta</button></div>';
@@ -775,6 +783,13 @@ function over() {
   const box = document.createElement('div');
   box.innerHTML = h;
   kids($('#over'), box);
+}
+
+// explorar os jogos enquanto espera: só neste celular. Fecha sozinho quando a partida anda (changed)
+function tourSheet() {
+  const s = S.st, k = GAMES[S.tour] ? S.tour : null, G = GAMES[k];
+  return `<div class="sheet ${S.tour ? 'open' : ''}" data-key="tour" ${S.tour ? '' : 'inert'}><button class="shade" data-a="tour" aria-label="Fechar jogos"></button><section role="dialog" aria-label="Conhecer os jogos"><div class="back" data-key="back"><button ${k ? 'data-a="tourGo" data-k="lista"' : 'data-a="tour"'}>Voltar</button></div>${!S.tour ? '' : k ? `<div class="tourg" data-key="tg${k}">${G.art}<h2>${G.name}</h2><p>${G.line}</p>${rules(k).replace('Ver o tutorial', 'Ver como funciona').replace('btn alt tsee', 'btn tsee')}</div>`
+    : `<h2>Conheça os jogos</h2><p>Toque em um para ver como é. Só aparece no seu celular.</p><ul class="games">${Object.entries(GAMES).map(([g, o]) => `<li data-key="e${g}"><button data-a="tourGo" data-k="${g}">${o.art}<span><b>${o.name}</b>${o.line}</span></button></li>`).join('')}</ul>`}</section></div>`;
 }
 
 /* ---------- atualização da tela sem recriar o que não mudou ---------- */
@@ -798,6 +813,7 @@ function patch(o, n) {
   if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
   for (const a of [...o.attributes]) if (!n.hasAttribute(a.name)) o.removeAttribute(a.name);
   for (const a of n.attributes) if (o.getAttribute(a.name) !== a.value && !(o.nodeName === 'INPUT' && a.name === 'value')) o.setAttribute(a.name, a.value);
+  if (o.dataset.key === 'ceu') return; // o desenho continua de onde estava
   if (o.nodeName.toLowerCase() === 'svg' && o.outerHTML === n.outerHTML) return;
   kids(o, n);
 }
@@ -840,8 +856,7 @@ function render() {
     tint(neu);
   }
   if (S.st) store.set('here', { key: S.st.code + `${S.st.game}:${S.st.phase}:${S.st.round}:${S.st.notice?.id || ''}`, pick: S.pick, val: S.val, peeked: S.peeked });
-  snowing = festive && !S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase));
-  if (snowing) paint();
+  ceu();
   over();
   cues();
   sheetBack();
@@ -850,7 +865,7 @@ function render() {
 
 /* ---------- não se perder: voltar e "tem mais embaixo" ---------- */
 // o Voltar do celular fecha a folha branca em vez de sair do jogo
-const SHEETS = ['menu', 'closet', 'shelf', 'lib', 'prendas', 'brief'];
+const SHEETS = ['tour', 'menu', 'closet', 'shelf', 'lib', 'prendas', 'brief'];
 const homeUrl = () => S.sess ? '/?s=' + S.sess.code : S.invited && S.code ? '/?s=' + S.code : '/';
 let pushed = false, skipPop = false;
 function sheetBack() {
@@ -908,6 +923,7 @@ const A = {
   },
   cat() { tell({ t: 'cat' }); },
   rate() { tell({ t: 'rate', v: S.val }); },
+  fala(d) { buzz(30); tell({ t: 'fala', v: d.v }); },
   likely() { if (S.pick) tell({ t: 'likely', target: S.pick }); },
   bet(d) { buzz(12); tell({ t: 'bet', v: Number(d.v) }); },
   choose(d) { buzz(12); moved = performance.now(); tell({ t: 'choose', v: d.v }); },
@@ -916,6 +932,10 @@ const A = {
   skip() { stopRoll(); render(); },
   tab(d) { S.tab = d.k; S.how = false; scrollTo(0, 0); },
   shelf() { S.shelf = !S.shelf; S.arm = null; },
+  tour() { S.tour = S.tour ? false : 'lista'; S.menu = false; },
+  tourGo(d) { S.tour = d.k; const el = $('.sheet.open section'); if (el) el.scrollTop = 0; },
+  pular() { if (armed('pular')) { buzz(30); tell({ t: 'pular' }); } },
+  co(d) { S.st.co = S.st.co === d.id ? null : d.id; tell({ t: 'co', id: d.id }); },
   swap(d) { if (armed('swap' + d.k)) { S.shelf = false; tell({ t: 'lobby', kind: d.k }); } },
   closet() { S.closet = !S.closet; S.menu = false; if (S.closet && SKINS[P(S.st.me).skin]) S.set = SKINS[P(S.st.me).skin].set; },
   set(d) { S.set = d.k; const el = $('.sheet.open section'); if (el) el.scrollTop = 0; },
@@ -952,6 +972,8 @@ const A = {
   pack(d) {
     const on = S.st.cfg.packs, l = on.includes(d.k) ? on.filter((k) => k !== d.k) : [...on, d.k];
     if (!l.length && d.k === 'geral') return toast('Marque outro grupo antes de tirar este.');
+    const contra = { criancas: 'adultos', adultos: 'criancas' }[d.k]; // um não combina com o outro: vale o último que marcou
+    if (l.includes(d.k) && l.includes(contra)) l.splice(l.indexOf(contra), 1);
     S.st.cfg = { ...S.st.cfg, packs: l.length ? l : ['geral'] }; tell({ t: 'cfg', cfg: S.st.cfg });
   },
   ...TUT_ACTS, // start e o tutorial
@@ -1015,13 +1037,13 @@ const F = {
   create() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    enter({ t: 'create', g: S.g, skin: S.skin, lk: S.lk, name: S.name }); 
+    enter({ t: 'create', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, name: S.name }); 
   },
   join() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (S.code.length !== 4) return need('#code', 'O código tem 4 letras.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    enter({ t: 'join', g: S.g, skin: S.skin, lk: S.lk, name: S.name, code: S.code }); 
+    enter({ t: 'join', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, name: S.name, code: S.code }); 
   },
   words() {
     if (S.st.kind === 'isso') {
@@ -1178,12 +1200,12 @@ function letGo() {
 }
 addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
 
-/* ---------- avisos, neve e confete ---------- */
+/* ---------- avisos e confete ---------- */
 let toastT;
 function toast(text) { const t = $('#toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
 
 const cv = $('#fx'), g = cv.getContext('2d');
-let bits = [], flakes = [], snowing = false, raf = 0, last = 0;
+let bits = [], raf = 0, last = 0;
 function size() { const d = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * d; cv.height = innerHeight * d; g.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener('resize', size); size();
 function paint() { if (!raf && !calm.matches && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } }
@@ -1193,10 +1215,6 @@ function frame(now) {
   const W = innerWidth, H = innerHeight;
   const d = cv.width / W; g.setTransform(d, 0, 0, d, 0, 0); // o navegador pode ter descartado o desenho e voltado sem a escala
   g.clearRect(0, 0, W, H);
-  if (snowing && flakes.length < 26) flakes.push({ x: Math.random() * W, y: flakes.length < 13 && now < 3000 ? Math.random() * H : -8, r: 1.5 + Math.random() * 3, v: 22 + Math.random() * 34, p: Math.random() * 6 });
-  g.fillStyle = '#fff'; g.globalAlpha = 0.85;
-  flakes = flakes.filter((f) => { f.y += f.v * dt; f.p += dt; g.beginPath(); g.arc(f.x + Math.sin(f.p) * 14, f.y, f.r, 0, 7); g.fill(); if (f.y < H + 8) return true; if (!snowing) return false; f.y = -8; f.x = Math.random() * W; return true; });
-  g.globalAlpha = 1;
   bits = bits.filter((b) => {
     b.vy += (b.star ? 90 : 620) * dt; b.vx *= 1 - 1.1 * dt; b.vy *= 1 - 0.9 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt;
     if (b.star) { // brilho de quatro pontas que pisca e some
@@ -1209,7 +1227,7 @@ function frame(now) {
     g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(1, Math.cos(b.a * 2.3)); g.fillStyle = b.c; g.fillRect(-b.s / 2, -b.s / 3, b.s, b.s / 1.5); g.restore();
     return b.y < H + 30;
   });
-  if (bits.length || flakes.length || snowing) { if (!document.hidden) raf = requestAnimationFrame(frame); }
+  if (bits.length) { if (!document.hidden) raf = requestAnimationFrame(frame); }
 }
 function sparks(x, y, n = 44) {
   if (calm.matches) return;

@@ -1,8 +1,10 @@
 // Conteúdo de Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio e Tribunal da Mesa. "+ " no começo = só sem crianças na mesa.
+const MAIS = require('./acervo/papos'), { juntar } = require('./acervo/juntar');
 const lines = (s) => s.trim().split('\n').map((l) => l.trim()).map((l) => ({ adult: l.startsWith('+ '), t: l.replace(/^\+ /, '') }));
+const junto = (nome, s) => juntar(lines(s), lines(MAIS[nome]), (x) => x.t.split(' = ')[0]); // a lista daqui mais a de acervo/papos.js, sem repetir
 
 /* perguntas com número: pergunta = resposta | unidade (só fatos que não mudam de um ano para o outro) */
-const NUMEROS = lines(`
+const NUMEROS = junto('NUMEROS', `
 Quantos ossos tem o pescoço de uma girafa? = 7 | ossos
 Quantas teclas tem um piano comum? = 88 | teclas
 Quantos degraus tem a Escadaria Selarón, no Rio? = 215 | degraus
@@ -64,7 +66,7 @@ Quantos filmes oficiais do James Bond saíram até 2021? = 25 | filmes
 `).map(({ t }) => { const [q, r] = t.split(' = '), [n, u] = r.split(' | '); return { q, n: Number(n), u }; });
 
 /* fatos verdadeiros com um buraco: frase = verdade | duas mentiras prontas */
-const FATOS_LOUCOS = lines(`
+const FATOS_LOUCOS = junto('FATOS_LOUCOS', `
 Na Suíça, a lei não deixa ter apenas um ___, porque ele fica triste. = porquinho-da-índia | relógio cuco | gato
 O cocô do vombate, um bicho australiano, tem formato de ___. = cubo | estrela | rosquinha
 O animal nacional da Escócia é o ___. = unicórnio | texugo | monstro do lago
@@ -111,7 +113,7 @@ O Havaí tem uma lei que proíbe ___ na beira da estrada. = outdoors | bananeira
 `).map(({ t, adult }) => { const [q, r] = t.split(' = '), [v, ...m] = r.split(' | '); return { q, v, m, adult }; });
 
 /* Duvido!: "Eu digo N ..." em 30 segundos */
-const DESAFIOS = lines(`
+const DESAFIOS = junto('DESAFIOS', `
 marcas de cerveja
 times de futebol do Brasil
 capitais do Brasil
@@ -167,7 +169,7 @@ coisas que quebram
 `);
 
 /* Bomba-Relógio: fale uma coisa do tema e passe */
-const TEMAS_BOMBA = lines(`
+const TEMAS_BOMBA = junto('TEMAS_BOMBA', `
 Coisas que tem na cozinha
 Comidas da ceia de Natal
 Nomes com a letra A
@@ -222,55 +224,8 @@ Palavras que começam com CH
 + Coisas que não se conta para a sogra
 `);
 
-/* Tribunal: "é acusado de..." */
-const CRIMES = lines(`
-comer a última coxinha e culpar o cachorro
-soltar um pum no elevador e olhar para o vizinho
-mandar áudio de sete minutos no grupo da família
-esconder o controle remoto para não verem o jogo
-fingir que dormia para não lavar a louça
-devolver a garrafa de água vazia para a geladeira
-furar a fila do pastel na feira
-cantar parabéns no tom errado de propósito
-dar o mesmo presente que ganhou no ano passado
-contar o final do filme antes de todo mundo ver
-usar a toalha dos outros e não avisar
-deixar o carrinho no meio do corredor do mercado
-colocar uva-passa escondida no arroz
-roubar a senha do Wi-Fi do vizinho por três anos
-rir em um velório por causa de um meme
-falar "já estou chegando" ainda no banho
-pegar a sobremesa antes do almoço
-votar para eliminar o amigo só de birra
-responder só "ok" para um textão
-dormir no meio do filme que escolheu
-cortar o próprio cabelo e culpar o cabeleireiro
-sair da festa sem se despedir de ninguém
-fingir que conhecia a música e mexer só a boca
-levar o pote da tia e nunca mais devolver
-colocar o leite antes do cereal
-abrir os presentes dos outros na véspera de Natal
-usar chinelo com meia em um casamento
-fazer fofoca e pedir segredo para dez pessoas
-dar comida para o cachorro e dizer que comeu tudo
-estacionar ocupando duas vagas
-errar o nome da sogra na frente dela
-prometer começar a dieta por doze segundas-feiras seguidas
-deixar a mesa toda esperando para tirar foto do prato
-sumir com a tampa de todos os potes da casa
-apertar todos os botões do elevador e descer
-mentir a idade no próprio aniversário
-usar o banheiro da visita e não avisar do estrago
-trapacear neste jogo desde a primeira rodada
-+ mandar mensagem para o ex às três da manhã
-+ beber a cerveja dos outros e pôr água no lugar
-+ curtir sem querer a foto de biquíni de 2016
-+ dizer o nome errado na hora H
-+ fingir orgasmo para ver o último capítulo da novela
-+ acordar sem calça na festa da firma
-`);
-
-const PENAS = lines(`
+const { CRIMES } = require('./acervo/autos'); // Tribunal: "é acusado de...", cada crime com as próprias provas
+const PENAS = junto('PENAS', `
 Lavar a louça da próxima refeição
 Buscar a próxima rodada de bebida para a mesa
 Chamar a vítima de excelência até o fim da noite
@@ -283,6 +238,6 @@ Servir a sobremesa de todo mundo
 Tirar uma foto com cara de preso
 Dormir com a consciência pesada por três noites
 Dar um abraço demorado em quem votou culpado
-`).map((x) => x.t);
+`);
 
 module.exports = { PENAS, NUMEROS, FATOS_LOUCOS, DESAFIOS, TEMAS_BOMBA, CRIMES };

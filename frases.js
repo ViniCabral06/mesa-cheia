@@ -328,4 +328,5 @@ const MAIS = {
   retro: { quemsou: ['Sérgio Mallandro', 'Mamonas Assassinas', 'Fofão', 'Jaspion', 'Rocky Balboa', 'Marty McFly', 'Spice Girls', 'He-Man'], nunca: ['gravei música da rádio', 'tive um bichinho virtual', 'fui a uma locadora', 'usei pochete', 'mandei carta de amor', 'revelei um filme com foto tremida'] },
   brasil: { quemsou: ['Lampião', 'Zé do Caixão', 'Saci', 'Iara', 'Gilberto Gil', 'Garrincha', 'Dercy Gonçalves', 'Oscar Niemeyer'], nunca: ['comi açaí na tigela', 'fui a um jogo no estádio', 'tomei banho de rio', 'soltei pipa', 'comi jaca', 'dancei forró a noite toda'] },
 };
-module.exports = { QUEM, FALAS, FICCAO, PESADOS, PERGUNTAS, ESCALAS, CENAS, PARES, MAIS };
+const EXTRA = require('./acervo/frases'), { juntar, chave } = require('./acervo/juntar');
+module.exports = { QUEM, FALAS, FICCAO, PESADOS, MAIS, PERGUNTAS: juntar(PERGUNTAS, EXTRA.PERGUNTAS), ESCALAS: juntar(ESCALAS, EXTRA.ESCALAS, (e) => e[0]), CENAS: juntar(CENAS, EXTRA.CENAS), PARES: juntar(PARES, EXTRA.PARES, (p) => p.map(chave).sort().join()) };

@@ -2,7 +2,7 @@
 // Tamanhos: impostor e quemsou até 28 letras, provavel e nunca até 70, isso até 50 em cada opção.
 // isso são dilemas: as duas opções precisam doer (ou tentar) parecido. Se as duas são ruins, 'pior' no fim troca a pergunta para “O que é pior?”.
 // provavel completa "Quem é mais provável de…", nunca completa "Eu nunca…" e nota completa "Que tal perguntar por…".
-const { MAIS } = require('./frases');
+const { MAIS } = require('./frases'), ACERVO = require('./acervo/temas'), { juntar } = require('./acervo/juntar');
 const PACKS = {
   geral: {
     name: 'De tudo um pouco',
@@ -206,7 +206,6 @@ const PACKS = {
       ['Ser esquecido na foto do grupo', 'Sair horrível em todas as fotos', 'pior'],
       ['Dizer quem é seu preferido na mesa', 'Dizer quem você tiraria da mesa', 'pior'],
       ['Um ano sem festa', 'Um ano sem dormir antes das quatro', 'pior'],
-      ['Salvar só um amigo do naufrágio', 'Afundar com todos', 'pior'],
     ],
   },
 
@@ -447,11 +446,14 @@ function split(t) { // sala aberta antes da troca ainda pode ter "A ou B"
 const flat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 for (const k in MAIS) for (const g in MAIS[k]) { const bank = PACKS[k][g]; for (const w of MAIS[k][g]) if (!bank.some((o) => flat(o) === flat(w))) bank.push(w); }
 for (const p of Object.values(PACKS)) p.isso = p.isso.map((o) => join(...o));
+PACKS.adultos = { ...ACERVO.ADULTOS };
+for (const k in ACERVO.MAIS) for (const g in ACERVO.MAIS[k]) PACKS[k][g] = juntar(PACKS[k][g], ACERVO.MAIS[k][g]);
 
 const NAMES = Object.entries(PACKS).map(([k, p]) => [k, p.name]);
 // só ids que existem, sem repetir; nada válido vira o pacote geral
 function valid(list) {
   const l = Array.isArray(list) ? NAMES.map(([k]) => k).filter((k) => list.includes(k)) : [];
+  if (l.includes('criancas') && l.includes('adultos')) l.splice(l.indexOf('adultos'), 1); // com criança na mesa, nada de +18
   return l.length ? l : ['geral'];
 }
 // lista curta com a mesma quantidade de cada pacote; o mesmo "seed" dá sempre a mesma lista

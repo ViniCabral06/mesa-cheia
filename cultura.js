@@ -1,5 +1,9 @@
 // Conteúdo dos jogos de times e do Mata-mata do Cinema. Só entra o que a mesa brasileira conhece; um item por | ou por linha.
+const MAIS = require('./acervo/cultura'), { juntar } = require('./acervo/juntar');
 const lines = (s) => s.trim().split('\n').map((l) => l.trim());
+
+// lista daqui mais a de acervo/cultura.js, já sem repetidas
+const junto = (nome, s) => juntar(lines(s), lines(MAIS[nome]), (x) => x.replace(/^\+ /, '').split(':')[0]);
 
 /* Mata-mata: nome ~ uma dica curta ~ boneco (opcional, de public/skins.js) */
 const item = (s) => { const [n, sub, skin] = s.trim().split('~'); return { n, sub: sub || '', skin: skin || '' }; };
@@ -12,14 +16,14 @@ const CHAVES = {
   musica: ['Cantores', `Marília Mendonça~Sertanejo sofrência|Roberto Carlos~O Rei|Ivete Sangalo~Axé|Anitta~Funk e pop|Zeca Pagodinho~Samba|Alcione~A Marrom|Tim Maia~Soul|Raul Seixas~Rock|Legião Urbana~Rock|Mamonas Assassinas~Rock de zoeira|Racionais MC's~Rap|Charlie Brown Jr.~Rock|Zezé Di Camargo e Luciano~Sertanejo|Chitãozinho e Xororó~Sertanejo|Leandro e Leonardo~Sertanejo|Jorge e Mateus~Sertanejo|Henrique e Juliano~Sertanejo|Gusttavo Lima~Sertanejo|Ana Castela~A boiadeira|Raça Negra~Pagode|Exaltasamba~Pagode|Péricles~Pagode|Ludmilla~Funk e pagode|Pabllo Vittar~Pop|Joelma~Calypso|Wesley Safadão~Forró|Luiz Gonzaga~O Rei do Baião|Caetano Veloso~MPB|Gilberto Gil~MPB|Elis Regina~MPB|Rita Lee~Rock|Cazuza~Rock|Michael Jackson~O Rei do Pop|Beyoncé~Pop|Taylor Swift~Pop|Lady Gaga~Pop|Queen~Rock|ABBA~Disco|Shakira~Pop|The Beatles~Rock`],
   comidas: ['Comidas', `Pizza|Hambúrguer|Churrasco|Feijoada|Coxinha|Pão de queijo|Brigadeiro|Pastel de feira|Lasanha|Sushi|Strogonoff|Açaí|Moqueca|Acarajé|Cachorro-quente|Pudim|Sorvete|Bolo de cenoura|Batata frita|Tapioca|Macarronada|Parmegiana|Escondidinho|Picanha|Misto-quente|Esfiha|Rabanada|Paçoca|Milho na praia|Queijo coalho|Bolo de chocolate|Arroz com ovo`],
 };
-for (const k in CHAVES) CHAVES[k] = { nome: CHAVES[k][0], itens: CHAVES[k][1].split('|').map(item) };
+for (const k in CHAVES) CHAVES[k] = { nome: CHAVES[k][0], itens: juntar(CHAVES[k][1].split('|').map(item), (MAIS.CHAVES[k] || '').split('|').filter(Boolean).map(item), (x) => x.n) };
 const CHAVE_NOMES = Object.entries(CHAVES).map(([k, c]) => [k, c.nome]);
 
 /* Agentes na Mesa: palavras soltas, de até 9 letras, para caber no quadro */
-const AGENTES = `Praia|Natal|Banana|Futebol|Escola|Chuva|Avião|Rainha|Dragão|Pizza|Violão|Hospital|Cinema|Cachorro|Gato|Lua|Sol|Estrela|Mar|Rio|Ponte|Castelo|Fantasma|Bruxa|Espelho|Relógio|Chave|Porta|Janela|Cama|Mesa|Cadeira|Fogo|Gelo|Neve|Vento|Pirata|Tesouro|Mapa|Navio|Trem|Moto|Bicicleta|Carro|Ônibus|Foguete|Robô|Telefone|Internet|Senha|Banco|Dinheiro|Ouro|Prata|Anel|Coroa|Sapato|Chapéu|Óculos|Camisa|Vestido|Bolsa|Mala|Hotel|Piscina|Ilha|Montanha|Deserto|Floresta|Árvore|Flor|Rosa|Grama|Fazenda|Vaca|Cavalo|Galinha|Porco|Leão|Tigre|Cobra|Aranha|Barata|Abelha|Mel|Café|Leite|Queijo|Pão|Bolo|Ovo|Arroz|Feijão|Carne|Peixe|Limão|Laranja|Melancia|Uva|Vinho|Cerveja|Garrafa|Copo|Prato|Faca|Garfo|Panela|Fogão|Sofá|Novela|Jornal|Livro|Caneta|Papel|Tesoura|Martelo|Prego|Escada|Muro|Telhado|Rua|Praça|Igreja|Padre|Noiva|Festa|Dança|Samba|Carnaval|Palhaço|Circo|Mágico|Música|Bateria|Piano|Microfone|Palco|Teatro|Pintor|Quadro|Foto|Médico|Dentista|Sangue|Osso|Coração|Cérebro|Olho|Orelha|Nariz|Boca|Dente|Língua|Mão|Dedo|Pé|Cabelo|Barba|Bebê|Vovó|Sogra|Vizinho|Polícia|Ladrão|Prisão|Juiz|Bandeira|Guerra|Soldado|Bomba|Espada|Escudo|Rei|Princesa|Sapo|Beijo|Amor|Carta|Presente|Vela|Sorte|Azar|Dado|Baralho|Xadrez|Bola|Gol|Troféu|Medalha|Corrida|Academia|Dieta|Sono|Sonho|Noite|Verão|Inverno|Calor|Sorvete|Chocolate|Bala|Pipoca|Churrasco|Carvão|Sal|Açúcar|Pimenta|Sopa|Remédio|Veneno|Vampiro|Múmia|Zumbi|Monstro|Planeta|Terra|Satélite|Oceano|Baleia|Tubarão|Pinguim|Urso|Macaco|Elefante|Girafa|Coelho|Tartaruga|Pássaro|Pena|Ninho|Asa|Pipa|Balão|Boneca|Lego|Parque|Balanço|Praga|Lixo|Banheiro|Sabão|Toalha|Escova|Perfume|Elevador|Botão|Luz|Pilha|Tomada|Rádio|Câmera|Rede|Corda|Nó|Areia|Pedra|Vulcão|Trovão|Arco|Nuvem|Sombra|Segredo|Mentira|Espião|Máscara|Detetive`.split('|');
+const AGENTES = `Praia|Natal|Banana|Futebol|Escola|Chuva|Avião|Rainha|Dragão|Pizza|Violão|Hospital|Cinema|Cachorro|Gato|Lua|Sol|Estrela|Mar|Rio|Ponte|Castelo|Fantasma|Bruxa|Espelho|Relógio|Chave|Porta|Janela|Cama|Mesa|Cadeira|Fogo|Gelo|Neve|Vento|Pirata|Tesouro|Mapa|Navio|Trem|Moto|Bicicleta|Carro|Ônibus|Foguete|Robô|Telefone|Internet|Senha|Banco|Dinheiro|Ouro|Prata|Anel|Coroa|Sapato|Chapéu|Óculos|Camisa|Vestido|Bolsa|Mala|Hotel|Piscina|Ilha|Montanha|Deserto|Floresta|Árvore|Flor|Rosa|Grama|Fazenda|Vaca|Cavalo|Galinha|Porco|Leão|Tigre|Cobra|Aranha|Barata|Abelha|Mel|Café|Leite|Queijo|Pão|Bolo|Ovo|Arroz|Feijão|Carne|Peixe|Limão|Laranja|Melancia|Uva|Vinho|Cerveja|Garrafa|Copo|Prato|Faca|Garfo|Panela|Fogão|Sofá|Novela|Jornal|Livro|Caneta|Papel|Tesoura|Martelo|Prego|Escada|Muro|Telhado|Rua|Praça|Igreja|Padre|Noiva|Festa|Dança|Samba|Carnaval|Palhaço|Circo|Mágico|Música|Bateria|Piano|Microfone|Palco|Teatro|Pintor|Quadro|Foto|Médico|Dentista|Sangue|Osso|Coração|Cérebro|Olho|Orelha|Nariz|Boca|Dente|Língua|Mão|Dedo|Pé|Cabelo|Barba|Bebê|Vovó|Sogra|Vizinho|Polícia|Ladrão|Prisão|Juiz|Bandeira|Guerra|Soldado|Bomba|Espada|Escudo|Rei|Princesa|Sapo|Beijo|Amor|Carta|Presente|Vela|Sorte|Azar|Dado|Baralho|Xadrez|Bola|Gol|Troféu|Medalha|Corrida|Academia|Dieta|Sono|Sonho|Noite|Verão|Inverno|Calor|Sorvete|Chocolate|Bala|Pipoca|Churrasco|Carvão|Sal|Açúcar|Pimenta|Sopa|Remédio|Veneno|Vampiro|Múmia|Zumbi|Monstro|Planeta|Terra|Satélite|Oceano|Baleia|Tubarão|Pinguim|Urso|Macaco|Elefante|Girafa|Coelho|Tartaruga|Pássaro|Pena|Ninho|Asa|Pipa|Balão|Boneca|Lego|Parque|Balanço|Praga|Lixo|Banheiro|Sabão|Toalha|Escova|Perfume|Elevador|Botão|Luz|Pilha|Tomada|Rádio|Câmera|Rede|Corda|Nó|Areia|Pedra|Vulcão|Trovão|Arco|Nuvem|Sombra|Segredo|Mentira|Espião|Máscara|Detetive`.split('|').concat(MAIS.AGENTES).filter((w, i, l) => l.indexOf(w) === i);
 
 /* Palavra Proibida: palavra: quatro que não podem ser ditas. + no começo = só sem crianças na mesa */
-const PROIBIDAS = lines(`
+const PROIBIDAS = junto('PROIBIDAS', `
 Praia: areia, mar, sol, verão
 Papai Noel: Natal, presente, barba, vermelho
 Churrasco: carne, brasa, domingo, linguiça
@@ -179,7 +183,7 @@ Ventilador: vento, calor, girar, teto
 `).map((l) => { const adult = l.startsWith('+'), [w, no] = l.replace(/^\+ /, '').split(': '); return { w, no: no.split(', '), adult }; });
 
 /* Infiltrado: temas de sintonia, com quatro opções parecidas em força */
-const SINTONIAS = lines(`
+const SINTONIAS = junto('SINTONIAS', `
 Salgado de festa: Coxinha, Empada, Kibe, Bolinha de queijo
 Doce de festa: Brigadeiro, Beijinho, Cajuzinho, Olho de sogra
 Sabor de pizza: Calabresa, Portuguesa, Quatro queijos, Marguerita
@@ -223,7 +227,7 @@ Objeto numa briga de desenho: Bigorna, Frigideira, Torta, Marreta
 `).map((l) => { const i = l.indexOf(': '); return { q: l.slice(0, i), op: l.slice(i + 2).split(', ') }; });
 
 /* Infiltrado: perguntas com resposta; a primeira opção é a certa */
-const FATOS = lines(`
+const FATOS = junto('FATOS', `
 Quantos corações tem um polvo?: 3 / 1 / 8
 Qual é o maior país da América do Sul depois do Brasil?: Argentina / Peru / Colômbia
 Qual planeta é o mais quente?: Vênus / Mercúrio / Marte

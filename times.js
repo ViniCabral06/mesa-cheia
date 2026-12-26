@@ -3,7 +3,7 @@
 const { CHAVES, CHAVE_NOMES, AGENTES, PROIBIDAS, SINTONIAS, FATOS } = require('./cultura');
 const { PACKS } = require('./temas');
 
-module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, past, played, pay, clock, boss, later, toFinal }) => {
+module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, unheard, played, pay, clock, boss, later, toFinal }) => {
   const KINDS = ['agentes', 'proibida', 'tempos', 'infiltrado', 'chave'];
   const TEAMS = ['agentes', 'proibida', 'tempos', 'infiltrado'], WHOLE = ['agentes', 'proibida', 'tempos']; // WHOLE: quem vence a partida é o time inteiro
   const RESULTS = ['espiado', 'exposto', 'campeao'];
@@ -14,10 +14,9 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   const cfg = (r, k) => r.cfg[k] ?? DEF[k];
   const other = (t) => t === 'a' ? 'b' : 'a';
   const kids = (r) => valid(r.cfg.packs).includes('criancas');
-  // sorteia n itens que ainda não saíram nesta noite
+  // sorteia n itens que esta mesa ainda não viu
   function many(r, list, n, key) {
-    const old = new Set(past(r)), l = shuffle(list.filter((x) => !old.has(key(x)))), got = l.slice(0, n);
-    if (got.length < n) got.push(...shuffle(list.filter((x) => !got.includes(x))).slice(0, n - got.length));
+    const got = shuffle(unheard(r, list, key, Math.min(n, list.length))).slice(0, n);
     for (const x of got) played(r, key(x));
     return got;
   }

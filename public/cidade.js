@@ -12,13 +12,13 @@ const ROLES = {
   aldeao: { set: 'A cidade', cidade: ['Cidadão', 'Cidadã'], lobo: ['Aldeão', 'Aldeã'], tip: 'Sem poder: observe, converse e vote bem.' },
   bobo: { set: 'Sozinho contra todos', cidade: ['Bobo da corte', 'Boba da corte'], lobo: ['Bobo da corte', 'Boba da corte'], tip: 'Vence sozinho se a mesa votar para ele sair.', from: 5 },
 };
-const LEVELS = { Simples: ['vidente', 'medico', 'bobo'], Clássico: ['vidente', 'medico', 'bobo', 'cacador', 'bruxa'], Completo: Object.keys(ROLES).filter((k) => k !== 'lobo' && k !== 'aldeao') };
+const LEVELS = { Ideal: null, Clássico: ['vidente', 'medico', 'bobo', 'cacador', 'bruxa'], Completo: Object.keys(ROLES).filter((k) => k !== 'lobo' && k !== 'aldeao') };
 const roleName = (k, id) => ROLES[k][S.st.cfg.scene][id && P(id).g === 'f' ? 1 : 0];
 const PACK = () => S.st.cfg.scene === 'lobo' ? ['lobisomem', 'lobisomens'] : ['assassino', 'assassinos'];
 const names = (l) => l.map((i) => i === S.st.me ? 'você' : P(i).name).join(', ').replace(/, ([^,]*)$/, ' e $1');
 const Cap = (t) => t[0].toUpperCase() + t.slice(1);
 const upNow = (i = S.st.me) => S.st.alive?.includes(i);
-const cityPhase = (p) => ['night', 'shot', 'day', 'trial', 'verdict'].includes(p);
+const cityPhase = (p) => ['night', 'shot', 'day', 'trial', 'defense', 'judge', 'verdict'].includes(p);
 
 /* papel secreto */
 function citySecret() {
@@ -71,11 +71,11 @@ function mission() {
     <h2>${roleName(k, s.me)}: o que você faz</h2><p>${todo}</p>
     <ul><li><small>Quando</small><b>${when}</b></li><li><small>Quantas vezes</small><b>${times}</b></li></ul></div>`;
 }
-const canBrief = () => !!ROLES[S.st?.role] && upNow() && ['night', 'day', 'trial', 'verdict'].includes(S.st.phase);
+const canBrief = () => !!ROLES[S.st?.role] && upNow() && ['night', 'day', 'trial', 'defense', 'judge', 'verdict'].includes(S.st.phase);
 const briefBtn = () => '<button class="link" data-key="brief" data-a="brief">O que eu faço?</button>';
 const briefSheet = () => `<div class="sheet ${S.brief ? 'open' : ''}" data-key="briefs" ${S.brief ? '' : 'inert'}><button class="shade" data-a="brief" aria-label="Fechar"></button><section role="dialog" aria-label="O que eu faço">${S.brief && canBrief() ? `${mission()}<button class="btn" data-a="brief">Entendi</button>` : ''}</section></div>`;
 // onde estamos no ciclo, igual em todas as telas
-const cycle = () => { const at = { night: 0, day: 1, trial: 2, verdict: 2, shot: 2 }[S.st.phase]; return `<ol class="cycle" data-key="cycle" aria-label="Etapas">${['Noite', 'Conversa', 'Votação'].map((t, i) => `<li class="${i === at ? 'on' : ''}">${t}</li>`).join('')}</ol>`; };
+const cycle = () => { const at = { night: 0, day: 1, trial: 2, shot: 2, defense: 3, judge: 3, verdict: S.st.judged ? 3 : 2 }[S.st.phase], all = ['Noite', 'Conversa', 'Votação', ...(S.st.cfg.court ? ['Defesa'] : [])]; return `<ol class="cycle" data-key="cycle" aria-label="Etapas" style="--n:${all.length}">${all.map((t, i) => `<li class="${i === at ? 'on' : ''}">${t}</li>`).join('')}</ol>`; };
 
 /* sala */
 function cityOptions() {
@@ -86,12 +86,13 @@ function cityOptions() {
   return `<h2>Qual história?</h2><div class="source" role="group" aria-label="Qual história?">${scene('cidade', 'Cidade Dorme', 'Assassinos, detetive e anjo')}${scene('lobo', 'Lobisomem', 'Lobisomens, vidente e curandeiro')}</div>
     <h2>Café com leite</h2><p>${boss ? 'Toque em quem vai só assistir. A pessoa vê os papéis de todos e aprende como é a partida.' : s.players.some((p) => p.cafe) ? `Só assistem: ${esc(names(s.players.filter((p) => p.cafe).map((p) => p.id)))}.` : 'Quem comanda pode deixar alguém só assistindo.'}</p>
     ${boss ? `<div class="modes chips cafe" role="group" aria-label="Café com leite">${s.players.map((p) => `<button data-key="cf${p.id}" data-a="cafe" data-id="${p.id}" aria-pressed="${p.cafe}">${you(p.id)}</button>`).join('')}</div>` : ''}
-    <h2>Papéis</h2>${boss ? `<div class="modes levels">${Object.entries(LEVELS).map(([t, l]) => `<button data-a="level" data-k="${t}" aria-pressed="${l.length === c.roles.length && l.every((k) => c.roles.includes(k))}">${t}</button>`).join('')}</div>` : ''}<p>${n < 4 ? 'Com 4 pessoas' : `Com ${n} pessoas`} entram: <b>${Object.entries(count).map(([k, q]) => `${q > 1 ? q + 'x ' : ''}${roleName(k).toLowerCase()}`).join(', ')}</b>.</p>
+    <h2>Papéis</h2>${boss ? `<div class="modes levels">${Object.entries(LEVELS).map(([t, l]) => `<button data-a="level" data-k="${t}" aria-pressed="${l ? !c.auto && l.length === c.roles.length && l.every((k) => c.roles.includes(k)) : !!c.auto}">${t}</button>`).join('')}</div>` : ''}<p>${n < 4 ? 'Com 4 pessoas' : `Com ${n} pessoas`} entram: <b>${Object.entries(count).map(([k, q]) => `${q > 1 ? q + 'x ' : ''}${roleName(k).toLowerCase()}`).join(', ')}</b>.</p>
+    <p class="note">${c.auto ? 'O Ideal escolhe os papéis pelo número de pessoas, para os dois lados terem chance parecida.' : cast.filter((k) => !fixed(k)).length > s.most ? `<b>Muitos papéis especiais para ${n} pessoas: até ${s.most} fica mais fácil de entender.</b> Toque em Ideal para o jogo escolher.` : 'Escolhido por você. Toque em Ideal para o jogo escolher.'}</p>
     ${sets.map((t) => `<div class="roleset" data-key="rs${t}"><h3>${t}</h3><ul>${Object.entries(ROLES).filter(([, r]) => r.set === t).map(([k, r]) => {
-    const on = fixed(k) || c.roles.includes(k), out = on && !fixed(k) && !count[k];
+    const on = fixed(k) || (s.use || c.roles).includes(k), out = on && !fixed(k) && !count[k];
     return `<li data-key="r${k}" class="${on ? '' : 'no'}"><span><b>${roleName(k)}</b>${r.tip}${out ? `<em>${n < (r.from || 0) ? `Entra com ${r.from} pessoas ou mais.` : 'Não coube. Desligue outro papel ou chame mais gente.'}</em>` : ''}</span>${fixed(k) ? '<small>sempre</small>' : boss ? `<button class="sw" role="switch" data-a="role" data-k="${k}" aria-checked="${on}" aria-label="${roleName(k)}"><i></i></button>` : `<small>${on ? 'sim' : 'não'}</small>`}</li>`;
   }).join('')}</ul></div>`).join('')}
-    <ul class="cfg">${stepper('mins', 'Minutos de conversa por dia', 1, 10)}<li><span>Mostrar o papel de quem morre</span>${boss ? `<button class="sw" role="switch" data-a="flip" data-k="show" aria-checked="${c.show}" aria-label="Mostrar o papel de quem morre"><i></i></button>` : `<b>${c.show ? 'Sim' : 'Não'}</b>`}</li></ul>
+    <ul class="cfg">${stepper('mins', 'Minutos de conversa por dia', 1, 10)}<li><span>Mostrar o papel de quem morre</span>${boss ? `<button class="sw" role="switch" data-a="flip" data-k="show" aria-checked="${c.show}" aria-label="Mostrar o papel de quem morre"><i></i></button>` : `<b>${c.show ? 'Sim' : 'Não'}</b>`}</li><li><span>Defesa e julgamento antes de alguém sair</span>${boss ? `<button class="sw" role="switch" data-a="flip" data-k="court" aria-checked="${c.court}" aria-label="Defesa e julgamento"><i></i></button>` : `<b>${c.court ? 'Sim' : 'Não'}</b>`}</li></ul>
     <p class="note">Bom a partir de 6 pessoas. Ninguém precisa narrar nem fechar os olhos: à noite, cada um olha só para o próprio celular.</p>`;
 }
 
@@ -113,13 +114,13 @@ const myKey = (t) => `${t}${S.st.game}.${S.st.round}.${S.st.day}`;
 function ghost(key, tone) { // morreu ou chegou depois: assiste
   const s = S.st;
   if (s.role === 'fora' && !s.cafe) return outside(key);
-  const what = { reveal: 'Cada um está vendo o próprio papel.', night: 'A cidade está dormindo.', shot: 'Alguém tem direito a um último tiro.', day: 'A mesa está conversando.', trial: 'A mesa está votando.', verdict: 'Saiu a decisão da mesa.' }[s.phase];
+  const what = { reveal: 'Cada um está vendo o próprio papel.', night: 'A cidade está dormindo.', shot: 'Alguém tem direito a um último tiro.', day: 'A mesa está conversando.', trial: 'A mesa está votando.', defense: `${esc(P(s.accused).name)} está se defendendo.`, judge: `A mesa está julgando ${esc(P(s.accused).name)}.`, verdict: 'Saiu a decisão da mesa.' }[s.phase];
   return main(tone, key + 'x', `<h1 class="big">${s.cafe ? 'Café com leite' : 'Você está fora do jogo'}</h1><p class="lead">${what} Não conte nada: agora você vê tudo.</p>
     ${s.phase === 'verdict' || s.phase === 'day' ? news(s.news) : ''}
     ${s.roles ? `<h2>Quem é quem</h2><ul class="votes">${s.order.map((i) => `<li data-key="w${i}"><span>${esc(P(i).name)}${upNow(i) ? '' : ' (fora)'}</span><b class="${s.roles[i] === 'lobo' ? 'hit' : ''}">${roleName(s.roles[i], i)}</b></li>`).join('')}</ul>` : ''}
-    <h2>Ainda no jogo</h2>${crowd(living(), s.phase === 'trial')}`, cityForce());
+    <h2>Ainda no jogo</h2>${crowd(living(), s.phase === 'trial' || s.phase === 'judge')}`, cityForce());
 }
-const cityForce = () => force({ reveal: 'Seguir sem esperar', night: 'Amanhecer sem esperar', shot: 'Seguir sem o tiro', day: 'Abrir a votação', trial: 'Encerrar a votação', verdict: 'Anoitecer' }[S.st.phase]);
+const cityForce = () => force({ reveal: 'Seguir sem esperar', night: 'Amanhecer sem esperar', shot: 'Seguir sem o tiro', day: 'Abrir a votação', trial: 'Encerrar a votação', defense: 'Ir para o julgamento', judge: 'Encerrar o julgamento', verdict: 'Anoitecer' }[S.st.phase]);
 const peekRole = () => peekBtn('Segure: ver papel');
 
 /* noite */
@@ -182,14 +183,35 @@ function trial() {
     return main('red', key + 'ok', `<h1 class="big">Voto guardado</h1><p class="lead">${s.myVote === 'none' ? 'Você votou para ninguém sair.' : `Você votou em ${esc(P(s.myVote).name)}.`} ${wait(left, 'Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(living())}`, peekRole() + cityForce());
   }
   const t = S.pick && P(S.pick);
-  return main('red', key, `${cycle()}<h1 class="big">Quem sai do jogo?</h1><p class="lead">O mais votado sai. Se empatar, ninguém sai. Os votos aparecem depois.</p>${ballot(living().filter((p) => p.id !== s.me))}`,
+  return main('red', key, `${cycle()}<h1 class="big">${s.cfg.court ? 'Quem vai se explicar?' : 'Quem sai do jogo?'}</h1><p class="lead">${s.cfg.court ? 'O mais votado vai se defender antes de a mesa decidir.' : 'O mais votado sai.'} Se empatar, ninguém sai. Os votos aparecem depois.</p>${ballot(living().filter((p) => p.id !== s.me))}`,
     btn('accuse', t ? `Votar em ${esc(t.name)}` : 'Escolha alguém', t ? '' : 'disabled') + '<button class="link" data-a="nobody">Votar para ninguém sair</button>' + peekRole() + cityForce());
 }
-const tallyList = () => { const t = S.st.tally, l = Object.keys(t); return l.length ? `<h2>Quem votou em quem</h2><ul class="votes">${l.map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${t[i] === S.st.out ? 'hit' : ''}">${t[i] === 'none' ? 'ninguém' : esc(P(t[i]).name)}</b></li>`).join('')}</ul>` : ''; };
+function defense() {
+  const s = S.st, key = myKey('q'), mine = s.accused === s.me, p = P(s.accused);
+  if (!upNow()) return ghost(key, 'yellow');
+  s.until ||= Date.now() + s.left;
+  return main('yellow', key, `${cycle()}<div class="stage tight dock2">${RAYS}<div class="unmask"><i>${orn(p)}</i></div><h1 class="big pop" style="font-size:${fit(mine ? 'Defenda-se!' : p.name, 330, 60)}px">${mine ? 'Defenda-se!' : esc(p.name)}</h1>
+    <p class="lead">${mine ? 'Convença a mesa em voz alta: por que você é inocente?' : 'Silêncio na mesa: agora só essa pessoa fala.'}</p></div>
+    <div class="tag clock"><p>Tempo de defesa</p><strong data-until="${s.until}">${clockText(s.until - Date.now())}</strong></div>${tallyNote()}`,
+  (mine ? btn('ready', 'Terminei minha defesa') : readyBtn('Julgar')) + `<div class="pair" data-key="pair">${peekRole()}${briefBtn()}</div>` + cityForce());
+}
+const tallyNote = () => '<p class="note mid">Depois, cada um vota: culpado, inocente ou sem opinião.</p>';
+const SENT = { sim: 'Culpado', nao: 'Inocente', abs: 'Sem opinião' };
+function judge() {
+  const s = S.st, key = myKey('u'), mine = s.accused === s.me, p = P(s.accused);
+  if (!upNow()) return ghost(key, 'red');
+  if (mine || s.myVote) {
+    const left = living().filter((q) => !q.done).length;
+    return main('red', key + 'ok', `${cycle()}<h1 class="big">${mine ? 'A mesa está decidindo' : 'Voto guardado'}</h1><p class="lead">${mine ? 'Agora é só esperar.' : `Você votou: ${SENT[s.myVote].toLowerCase()}.`} ${wait(left, 'Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(living())}`, peekRole() + cityForce());
+  }
+  return main('red', key, `${cycle()}<div class="stage tight dock2"><div class="unmask"><i>${orn(p)}</i></div><h1 class="big" style="font-size:${roomy(p.name + ' é do bando?', 320, 90, 42)}px">${esc(p.name)} é do bando?</h1><p class="lead">Sai do jogo se houver mais “culpado” do que “inocente”.</p></div>
+    <div class="sides duel court"><button data-a="sentence" data-v="sim">Culpado</button><button data-a="sentence" data-v="nao">Inocente</button></div><button class="link" data-a="sentence" data-v="abs">Sem opinião</button>`, peekRole() + cityForce());
+}
+const tallyList = () => { const t = S.st.tally, l = Object.keys(t); return l.length ? `<h2>${S.st.judged ? `O julgamento de ${esc(P(S.st.judged).name)}` : 'Quem votou em quem'}</h2><ul class="votes">${l.map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${t[i] === S.st.out || (t[i] === 'sim' && S.st.out) ? 'hit' : ''}">${SENT[t[i]] ? SENT[t[i]].toLowerCase() : t[i] === 'none' ? 'ninguém' : esc(P(t[i]).name)}</b></li>`).join('')}</ul>` : ''; };
 function verdict() {
   const s = S.st, key = myKey('j');
   if (!upNow()) return ghost(key, 'pink');
-  return main('pink', key, `<h1 class="big pop">${s.out ? 'A mesa decidiu' : 'Ninguém saiu'}</h1>${s.out ? news(s.news) : `<p class="lead">A votação empatou ou a mesa preferiu esperar.</p>${news(s.news)}`}${tallyList()}
+  return main('pink', key, `${cycle()}<h1 class="big pop">${s.out ? 'A mesa decidiu' : s.judged ? 'Absolvição!' : 'Ninguém saiu'}</h1>${s.out ? news(s.news) : `<p class="lead">${s.judged ? `${s.judged === s.me ? 'Você convenceu' : `${esc(P(s.judged).name)} convenceu`} a mesa e continua no jogo.` : 'A votação empatou ou a mesa preferiu esperar.'}</p>${news(s.news)}`}${tallyList()}
     <h2>Ainda no jogo</h2>${crowd(living(), false)}${graves()}`, readyBtn('Anoitecer') + peekRole() + cityForce());
 }
 function ended() {
@@ -204,19 +226,20 @@ function ended() {
     ${tallyList()}<h2>Placar</h2>${scores()}`,
   isHost() ? btn('next', 'Jogar mais uma') + '<button class="link" data-a="finish">' + (S.arm === 'finish' ? 'Toque de novo para confirmar' : 'Encerrar e ver o pódio') + '</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} seguir</p>`, 'result');
 }
-const CITY_SCREENS = { night, shot, day, trial, verdict, ended };
+const CITY_SCREENS = { night, shot, day, trial, defense, judge, verdict, ended };
 const CITY_ACTS = {
-  level(d) { S.st.cfg = { ...S.st.cfg, roles: LEVELS[d.k] }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  level(d) { S.st.cfg = { ...S.st.cfg, auto: !LEVELS[d.k], ...(LEVELS[d.k] ? { roles: LEVELS[d.k] } : {}) }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   brief() { S.brief = !S.brief; if (S.brief) mLoop++; },
   learnt() { S.brief = false; tell({ t: 'seen' }); },
   opened() { S.told = $('main:not(.bye)').dataset.key; mLoop++; },
   scene(d) { S.st.cfg = { ...S.st.cfg, scene: d.k }; tell({ t: 'cfg', cfg: S.st.cfg }); },
-  role(d) { const l = S.st.cfg.roles; S.st.cfg = { ...S.st.cfg, roles: l.includes(d.k) ? l.filter((k) => k !== d.k) : [...l, d.k] }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  role(d) { const l = S.st.cfg.auto ? S.st.use : S.st.cfg.roles; S.st.cfg = { ...S.st.cfg, auto: false, roles: l.includes(d.k) ? l.filter((k) => k !== d.k) : [...l, d.k] }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   cafe(d) { const p = P(d.id); p.cafe = !p.cafe; tell({ t: 'cafe', id: d.id }); },
   dream(d) { S.pick = d.id; buzz(10); tell({ t: 'night', target: d.id }); }, // já vale; dá para mudar até amanhecer
   keep() { S.pick = 'none'; buzz(10); tell({ t: 'night', target: 'none' }); },
   shoot() { if (S.pick) tell({ t: 'shoot', target: S.pick }); },
   ready() { tell({ t: 'ready' }); },
   accuse() { if (S.pick) tell({ t: 'accuse', target: S.pick }); },
+  sentence(d) { buzz(12); tell({ t: 'verdict', v: d.v }); },
   nobody() { tell({ t: 'accuse', target: 'none' }); },
 };

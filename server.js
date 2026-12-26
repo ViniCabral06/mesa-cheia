@@ -86,13 +86,14 @@ function hostId(r) {
 
 const LOOKS = 48;
 const skinId = (v) => /^[a-z]{1,16}$/.test(v) ? v : ''; // os desenhos ficam em public/skins.js
+const lookId = (v) => /^[0-9]{4}$/.test(v) ? v : ''; // visual escolhido: pele, cabelo, corte e roupa; vazio usa o sorteado (av)
 function freeLook(r, from) {
   const used = new Set(r.players.map((p) => p.av));
   for (let i = 0; i < LOOKS; i++) { const a = (from + i) % LOOKS; if (!used.has(a)) return a; }
   return from % LOOKS;
 }
-function newPlayer(r, name, g, skin) {
-  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), skin: skinId(skin), score: 0, wins: 0, words: null, away: 0 };
+function newPlayer(r, name, g, skin, lk) {
+  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), skin: skinId(skin), lk: lookId(lk), score: 0, wins: 0, words: null, away: 0 };
   r.players.push(p);
   return p;
 }
@@ -165,8 +166,10 @@ function clocked(r, pid, list) { for (const ms of list || []) { count(r, pid, 'r
 function noteRound(r) {
   const x = r.r, k = r.kind, votes = Object.entries(x.votes || {});
   total(r, 'rodadas'); total(r, 'votos', votes.length + Object.keys(x.rates || {}).length);
-  for (const i of x.ids) { count(r, i, 'rodadas'); clocked(r, i, x.ms?.[i]); }
-  for (const i in x.delta) count(r, i, 'pontos', x.delta[i]);
+  total(r, 'jogo:' + k); if (r.round === 1 || k === 'cidade') (r.night.ordem ||= []).at(-1) !== k && r.night.ordem.push(k);
+  for (const i of x.ids) { count(r, i, 'jogo:' + k); count(r, i, 'rodadas'); clocked(r, i, x.ms?.[i]); }
+  for (const i in x.delta) { count(r, i, 'pontos', x.delta[i]); count(r, i, 'pts:' + k, x.delta[i]); }
+  for (const i in x.feats || {}) for (const f in x.feats[i]) count(r, i, f, x.feats[i][f]);
   if (k === 'cidade') { r.src = null; return; }
   const tried = (i, ok) => { count(r, i, 'chutes'); if (ok) count(r, i, 'acertos'); };
   const sides = (i, most) => count(r, i, most ? 'maioria' : 'minoria');
@@ -176,7 +179,7 @@ function noteRound(r) {
   } else if (k === 'nota') {
     for (const i in x.rates) { tried(i, x.rates[i] === x.note); if (x.rates[i] === x.note) count(r, i, 'mosca'); }
   } else if (k === 'quemsou') {
-    x.found.forEach((i, n) => { tried(i, true); count(r, i, 'pontos', Math.max(1, 3 - n)); });
+    x.found.forEach((i, n) => { tried(i, true); count(r, i, 'pontos', Math.max(1, 3 - n)); count(r, i, 'pts:quemsou', Math.max(1, 3 - n)); });
     if (x.found.length) count(r, x.found[0], 'primeiro');
     const left = unfound(x);
     if (left.length === 1) count(r, left[0], 'ultimo');
@@ -552,10 +555,10 @@ function view(r, me) {
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: { ...city.DEF, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
     me: me.id, host: hostId(r),
-    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
+    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   Object.assign(v, viewPrendas(r, me));
-  if (ph === 'lobby') { if (r.kind === 'cidade') v.cast = city.cast(Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), city.cfg(r).roles); v.packs = NAMES; v.known = r.known || []; }
+  if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), use = city.rolesOf(city.cfg(r), n); Object.assign(v, { cast: city.cast(n, use), use, most: city.most(n) }); } v.packs = NAMES; v.known = r.known || []; }
   if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
   if (r.rew) v.rew = rewView(r, me);
@@ -684,7 +687,7 @@ const entry = {
       code: newCode(), kind: 'impostor', phase: 'lobby', round: 0, game: 1, rev: 0, players: [], pool: [], used: [], r: null, touched: Date.now(),
       cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, write: true, own: false, packs: ['geral'], dir: 1 },
     };
-    const p = newPlayer(r, name, m.g, m.skin);
+    const p = newPlayer(r, name, m.g, m.skin, m.lk);
     r.owner = p.id;
     rooms.set(r.code, r);
     attach(ws, r, p);
@@ -708,7 +711,7 @@ const entry = {
     }
     if (twin) return void attach(ws, r, twin); // mesmo nome e desconectado: é a pessoa voltando por outro navegador
     if (r.players.length >= MAX_PLAYERS) return 'A sala está cheia (20 pessoas).';
-    attach(ws, r, newPlayer(r, name, m.g, m.skin));
+    attach(ws, r, newPlayer(r, name, m.g, m.skin, m.lk));
   },
   resume(ws, m) {
     const code = String(m.code || '').toUpperCase();
@@ -808,6 +811,7 @@ const acts = {
   night(r, p, m) { if (r.kind === 'cidade') return city.act(r, p, m); },
   shoot(r, p, m) { if (r.kind === 'cidade') return city.shoot(r, p, m); },
   ready(r, p) { if (r.kind === 'cidade' && r.r) return city.ready(r, p); },
+  verdict(r, p, m) { if (r.kind === 'cidade') return city.judge(r, p, m); },
   accuse(r, p, m) { if (r.kind === 'cidade') return city.accuse(r, p, m); },
   guess(r, p, m) {
     const x = r.r;
@@ -824,7 +828,7 @@ const acts = {
     g.ok = !!m.ok; guessDone(r);
   },
   look(r, p, m) {
-    if (typeof m.skin === 'string') p.skin = skinId(m.skin); else if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
+    if (typeof m.lk === 'string') p.lk = lookId(m.lk); else if (typeof m.skin === 'string') p.skin = skinId(m.skin); else if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
   },
   dry(r, p, m) { // "não vou beber": vale na hora, até para a prenda que já saiu
     p.dry = m.v === true;
@@ -844,7 +848,11 @@ const hostActs = {
   rewind(r, p, m) {
     if (m.go === 'open') {
       if (!r.night?.partidas) return 'Terminem uma partida primeiro.';
-      if (!r.rew) r.rew = { cards: retrospectiva(r.players.map((q) => ({ id: q.id, s: r.stats?.[nameKey(q)] || {} })), { ...r.night, min: Math.round((Date.now() - r.born) / 60000) }), i: 0, auto: true, at: Date.now() };
+      if (!r.rew) {
+        const people = r.players.map((q) => ({ id: q.id, key: nameKey(q), s: r.stats?.[nameKey(q)] || {} }));
+        const out = retrospectiva(people, { ...r.night, min: Math.round((Date.now() - r.born) / 60000) }, r.duels || {}, r.rewMem);
+        r.rew = { cards: out.cards, i: 0, auto: true, at: Date.now() }; r.rewMem = out.mem;
+      }
     } else if (!r.rew) return;
     else if (m.go === 'close') r.rew = null;
     else if (m.go === 'pause') { r.rew.auto = !r.rew.auto; r.rew.at = Date.now(); }
@@ -924,8 +932,11 @@ function handle(ws, m) {
     const now = Date.now();
     if (now - (ws.toss || 0) < 350 || m.target === p.id || !get(r, m.target)) return;
     ws.toss = now;
-    count(r, p.id, 'jogou'); count(r, m.target, 'recebeu'); save();
-    const hit = { t: 'toss', from: p.name, to: m.target, k: skinId(m.k) };
+    const what = skinId(m.k) || 'neve', a = nameKey(p), b = nameKey(get(r, m.target)), duel = (r.duels ||= {});
+    count(r, p.id, 'jogou'); count(r, m.target, 'recebeu'); count(r, p.id, 'obj:' + what); total(r, 'obj:' + what); total(r, 'arremessos');
+    if (duel[a + '>' + b] || Object.keys(duel).length < 400) duel[a + '>' + b] = (duel[a + '>' + b] || 0) + 1;
+    save();
+    const hit = { t: 'toss', from: p.name, to: m.target, k: what };
     for (const q of r.players) if (q !== p) send(socks.get(q.id), hit); // a mesa toda vê a pancada
     return;
   }

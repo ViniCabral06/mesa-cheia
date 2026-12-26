@@ -24,7 +24,7 @@ const S = {
   name: store.get('name') || '',
   code: (url.searchParams.get('s') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4),
   invited: false, busy: false, draft: [], hold: false, peeked: '', pick: null, menu: false, arm: null,
-  roll: null, suspense: false, how: false, g: store.get('g'), skin: store.get('skin') || '', closet: false, set: 'Pessoas', shelf: false, val: 5, order: null, drag: null,
+  roll: null, suspense: false, how: false, g: store.get('g'), skin: store.get('skin') || '', lk: store.get('lk') || '', closet: false, set: 'Pessoas', shelf: false, val: 5, order: null, drag: null,
 };
 S.invited = S.code.length === 4;
 // convite para outra sala vale mais que a sala guardada
@@ -170,7 +170,8 @@ function plan(prev, m) {
   const fresh = !prev || prev.phase !== m.phase || prev.round !== m.round || prev.game !== m.game;
   const count = (o) => Object.values(m.votes || {}).filter((v) => v === o).length;
   switch (m.phase) {
-    case 'verdict': return m.out && upNow() && wheel('A mesa decidiu…', m.out, 'sai do jogo', [...m.alive, m.out]);
+    case 'verdict': return m.out && !m.judged && upNow() && wheel('A mesa decidiu…', m.out, 'sai do jogo', [...m.alive, m.out]);
+    case 'defense': return upNow() && wheel('Quem vai se explicar?', m.accused, 'vai se defender', m.alive);
     case 'reveal': return fresh && reel(m.kind === 'cidade' ? 'Sorteando os papéis' : 'Sorteando a palavra e o impostor', DOODLES, 'É segredo!', '?');
     case 'talk': return fresh && m.turn === 0 && wheel('Quem começa?', m.order[0], 'começa a rodada');
     case 'ask': return wheel('Quem recebe a nota?', m.giver, m.giver === m.me ? 'a nota é sua' : 'recebe a nota', [...m.order, m.giver].sort());
@@ -248,13 +249,24 @@ function show() {
 /* ---------- desenhos ---------- */
 const INK = '#0c2e25';
 const HUES = ['#ff5a4d', '#ffc83d', '#ffffff', '#8fd0f0', '#ff9dba', '#4fbf86'];
-const SKIN = ['#f8d3b4', '#e0a878', '#b0733f', '#7a4a2b'];
-const HAIR = ['#2b1a12', '#8a4b22', '#e9b23f', '#4a4f55'];
+const SKIN = ['#f8d3b4', '#e0a878', '#b0733f', '#7a4a2b', '#fde6d3', '#4f2e1c']; // sorteio usa as 4 primeiras; as outras são só para escolher
+const HAIR = ['#2b1a12', '#8a4b22', '#e9b23f', '#4a4f55', '#d9572b', '#e8e8e8', '#ff6fa5', '#3b7dd8'];
 const month = new Date();
 const festive = (month.getMonth() === 11 && month.getDate() >= 10) || (month.getMonth() === 0 && month.getDate() <= 6); // no fim do ano a mesa usa gorro e neva
+// visual em 4 algarismos: pele, cabelo, corte e roupa
+const lookOf = (p) => {
+  if (/^\d{4}$/.test(p.lk || '')) { const [s, h, c, r] = [...p.lk].map(Number); return [s % SKIN.length, h % HAIR.length, c % 4, r % HUES.length]; }
+  const v = p.av || 0, cut = v % 4, q = Math.floor(v / 4);
+  return [q % 4, (q + cut) % 4, cut, (v + q) % 6];
+};
+const LOOK = [['Cor da pele', () => SKIN], ['Cor do cabelo', () => HAIR], ['Corte', () => [0, 1, 2, 3]], ['Roupa', () => HUES]];
+function dots(p, rows = [0, 1, 2, 3]) { // bolinhas para montar o boneco
+  const on = lookOf(p);
+  return `<div class="dots">${rows.map((k) => `<div role="radiogroup" aria-label="${LOOK[k][0]}"><span>${LOOK[k][0]}</span><p>${LOOK[k][1]().map((c, i) => `<button type="button" role="radio" data-a="dot" data-k="${k}" data-v="${i}" aria-checked="${on[k] === i}" aria-label="${LOOK[k][0]} ${i + 1}" ${k === 2 ? 'class="cut"' : `style="--c:${c}"`}>${k === 2 ? orn({ ...p, skin: '', lk: `${on[0]}${on[1]}${i}${on[3]}` }, '', true) : ''}</button>`).join('')}</p></div>`).join('')}</div>`;
+}
 function orn(p, cls = '', face = false) { // face: só a cabeça, para a roda
-  const v = p.av || 0, g = p.g === 'f' ? 'f' : 'm', cut = v % 4, q = Math.floor(v / 4);
-  const hair = HAIR[(q + cut) % 4], [back, front] = CUTS[g][cut], tone = SKIN[q % 4], z = SKINS[p.skin];
+  const g = p.g === 'f' ? 'f' : 'm', [sk, hr, cut, rp] = lookOf(p);
+  const hair = HAIR[hr], [back, front] = CUTS[g][cut], tone = SKIN[sk], z = SKINS[p.skin];
   const open = `<svg class="orn ${cls}" viewBox="0 0 80 88" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">`;
   const neck = (c) => `<path d="M32 54h16v10c-3 5-13 5-16 0z" fill="${c}"/>`, head = (c) => `<ellipse cx="40" cy="39" rx="19" ry="21" fill="${c}"/>`;
   if (z) {
@@ -262,7 +274,7 @@ function orn(p, cls = '', face = false) { // face: só a cabeça, para a roda
     return `${open}${z.k}${z.h ? `<g fill="${hair}">${back}</g>` : ''}${face ? '' : `<path d="${BODY}" fill="${z.b}"/>${neck(c)}<g clip-path="url(#torso)">${z.t}</g><path d="${BODY}" fill="none"/>`}${head(c)}${z.h ? `<g fill="${hair}">${front}</g>` : ''}${z.f}${z.m}${z.e}${z.x}</g></svg>`;
   }
   const hat = festive ? `<path d="M19 27C20 8 34-2 52 2c9 2 14 10 15 20l-8-6c2 4 2 7 2 11z" fill="#d3222a"/><rect x="16" y="22" width="48" height="10" rx="5" fill="#fff"/><circle cx="67" cy="23" r="6" fill="#fff"/>` : '';
-  return `${open}<g fill="${hair}">${back}</g>${face ? '' : `<path d="${BODY}" fill="${HUES[(v + q) % 6]}"/>${neck(tone)}`}${head(tone)}<g fill="${hair}">${front}</g>${hat}<path d="M35 ${cut === 3 && g === 'm' ? 52 : 49}q5 5 10 0" fill="none"/></g><circle cx="33" cy="41" r="2.6" fill="${INK}"/><circle cx="47" cy="41" r="2.6" fill="${INK}"/></svg>`;
+  return `${open}<g fill="${hair}">${back}</g>${face ? '' : `<path d="${BODY}" fill="${HUES[rp]}"/>${neck(tone)}`}${head(tone)}<g fill="${hair}">${front}</g>${hat}<path d="M35 ${cut === 3 && g === 'm' ? 52 : 49}q5 5 10 0" fill="none"/></g><circle cx="33" cy="41" r="2.6" fill="${INK}"/><circle cx="47" cy="41" r="2.6" fill="${INK}"/></svg>`;
 }
 const BOW = `<g fill="#ffc83d" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M160 44C130 4 88 2 90 24s40 24 70 20z"/><path d="M160 44c30-40 72-42 70-20s-40 24-70 20z"/><rect x="146" y="28" width="28" height="24" rx="8"/></g>`;
 const LID = `<svg viewBox="0 0 320 104" aria-hidden="true">${BOW}<rect x="4" y="50" width="312" height="50" rx="8" fill="#ff5a4d" stroke="${INK}" stroke-width="4"/><path d="M140 50h40v50h-40z" fill="#ffc83d" stroke="${INK}" stroke-width="4"/></svg>`;
@@ -280,7 +292,7 @@ const dial = (v, cls = '', attrs = '') => `<div class="dial ${cls}" data-key="di
 /* ---------- jogos ---------- */
 const GAMES = {
   cidade: { name: 'Cidade Dorme', line: 'O clássico Lobisomem: papéis secretos, noites e votações.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="4" y="4" width="56" height="56" rx="12" fill="#1b2550"/><path d="M42 10a13 13 0 1 0 10 21 12 12 0 0 1-10-21z" fill="#ffc83d"/><path d="M8 58V42l10-9 10 9v16zM28 58V46h26v12z" fill="#ff5a4d"/></g><path d="M15 45h6v6h-6zM34 50h5v4h-5zM44 50h5v4h-5z" fill="#ffc83d"/></svg>`,
-    how: ['Cada um recebe um papel secreto. O bando se conhece e quer dominar a cidade.', 'De noite, todos tocam em alguém no celular, sem precisar fechar os olhos. O bando ataca: cada um vê na hora quem o outro quer. Quem tem poder investiga, protege ou envenena.', 'De dia, o jogo conta quem morreu. Conversem até a maioria querer votar.', 'O mais votado sai. Depois anoitece de novo, até um lado vencer.', 'A cidade vence se tirar todo o bando. O bando vence quando for metade dos vivos.'], pts: 'Cada pessoa do lado que venceu ganha 2 pontos, e mais 1 se chegou viva ao fim. Quem é o bobo ganha 4 se for votado para sair.' },
+    how: ['Cada um recebe um papel secreto. O bando se conhece e quer dominar a cidade.', 'De noite, todos tocam em alguém no celular, sem precisar fechar os olhos. O bando ataca: cada um vê na hora quem o outro quer. Quem tem poder investiga, protege ou envenena.', 'De dia, o jogo conta quem morreu. Conversem até a maioria querer votar.', 'O mais votado se defende em voz alta, e a mesa julga: culpado ou inocente. Depois anoitece de novo, até um lado vencer.', 'A cidade vence se tirar todo o bando. O bando vence quando for metade dos vivos.'], pts: 'Cada pessoa do lado que venceu ganha 2 pontos, e mais 1 se chegou viva ao fim. Quem é o bobo ganha 4 se for votado para sair.' },
   impostor: { name: 'Impostor', line: 'Todos sabem a palavra. Menos um.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="9" y="28" width="46" height="30" rx="4" fill="#ff9dba"/><path d="M27 28h10v30H27z" fill="#ffc83d"/><path d="M4 12l54-6 1 12-54 6z" fill="#ff5a4d"/></g><circle cx="21" cy="40" r="4" fill="${INK}"/><circle cx="43" cy="40" r="4" fill="${INK}"/></svg>`,
     how: ['A cada rodada o jogo sorteia uma palavra, escrita em segredo pela mesa ou tirada dos temas marcados.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'Com 4 pessoas ou mais, dá para escrever o que você falou e rever depois. Quem comanda também pode anotar pelos outros. A cada volta completa, a mesa escolhe: mais uma rodada de palavras ou seguir para a votação.', 'No fim, todos votam em quem parece estar fingindo.'], pts: 'Acertar o voto vale 1 ponto (com 2 impostores ou mais, cada um acusa essa quantidade de pessoas e ganha 1 por acerto), e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
   nota: { name: 'Nota Secreta', line: 'Um carro nota 3? Descubra a nota pelas respostas.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M32 48L4 48A28 28 0 0 1 18 24z" fill="#ff5a4d"/><path d="M32 48L18 24a28 28 0 0 1 28 0z" fill="#ffc83d"/><path d="M32 48L46 24a28 28 0 0 1 14 24z" fill="#4fbf86"/><path d="M29 48l14-20-7 23z" fill="${INK}"/><circle cx="32" cy="48" r="6" fill="#fff"/></g></svg>`,
@@ -356,7 +368,8 @@ function home() {
     <form data-f="${S.invited ? 'join' : 'create'}" class="form" data-key="enter">
       <label for="name">Seu nome</label>
       <input id="name" name="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Como te chamam" value="${esc(S.name)}">
-      <div class="looks" role="radiogroup" aria-label="Seu boneco">${[['f', 'Mulher', 26], ['m', 'Homem', 5]].map(([g, l, av]) => `<button type="button" role="radio" data-a="gender" data-g="${g}" aria-checked="${S.g === g}">${orn({ g, av })}<span>${l}</span></button>`).join('')}</div>
+      <div class="looks" role="radiogroup" aria-label="Seu boneco">${[['f', 'Mulher', 26], ['m', 'Homem', 5]].map(([g, l, av]) => `<button type="button" role="radio" data-a="gender" data-g="${g}" aria-checked="${S.g === g}">${orn({ g, av, lk: S.lk })}<span>${l}</span></button>`).join('')}</div>
+      ${S.g ? dots({ g: S.g, av: S.g === 'f' ? 26 : 5, lk: S.lk }, [0, 1]) : ''}
       <button class="btn" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Entrando…' : S.invited ? `Entrar na sala ${S.code}` : 'Criar uma sala'}</button>
     </form>
     ${S.invited ? '<button class="link" data-a="nocode">Usar outra sala</button>' : `<form data-f="join" class="form row" data-key="joinrow">
@@ -715,7 +728,8 @@ function over() {
   if (s) {
     const mine = P(s.me), sets = [...new Set(Object.values(SKINS).map((k) => k.set))];
     h += `<div class="sheet ${S.closet ? 'open' : ''}" data-key="closet" ${S.closet ? '' : 'inert'}><button class="shade" data-a="closet" aria-label="Fechar fantasias"></button><section role="dialog" aria-label="Fantasias">${!S.closet ? '' : `
-      <div class="mirror ${S.lucky ? 'fast' : ''}"><div data-key="m${mine.skin}${mine.g}${mine.av}">${orn(mine)}</div><div><h2>${SKINS[mine.skin]?.name || 'Seu boneco'}</h2><button class="link left" data-a="lucky">Sortear</button>${mine.skin ? '<button class="link left" data-a="skin" data-k="">Usar meu boneco</button>' : '<button class="link left" data-a="look">Mudar cabelo e cor</button>'}</div></div>
+      <div class="mirror ${S.lucky ? 'fast' : ''}"><div data-key="m${mine.skin}${mine.g}${mine.av}">${orn(mine)}</div><div><h2>${SKINS[mine.skin]?.name || 'Seu boneco'}</h2><button class="link left" data-a="lucky">Sortear</button>${mine.skin ? '<button class="link left" data-a="skin" data-k="">Usar meu boneco</button>' : ''}</div></div>
+      ${dots(mine)}
       <div class="sets" role="tablist">${sets.map((k) => `<button role="tab" data-a="set" data-k="${k}" aria-selected="${S.set === k}">${k}</button>`).join('')}</div>
       <ul class="wardrobe" data-key="w${S.set}">${Object.entries(SKINS).filter(([, k]) => k.set === S.set).map(([id, k]) => `<li><button data-a="skin" data-k="${id}" aria-pressed="${mine.skin === id}">${orn({ ...mine, skin: id })}<span>${k.name}</span></button></li>`).join('')}</ul>
       <div class="dock"><button class="btn" data-a="closet">Pronto</button></div>`}</section></div>`;
@@ -813,7 +827,11 @@ const A = {
   gender(d) { S.g = d.g; store.set('g', S.g); },
   kind(d) { S.st.kind = d.k; tell({ t: 'kind', kind: d.k }); },
   dir() { S.st.cfg = { ...S.st.cfg, dir: -S.st.cfg.dir }; tell({ t: 'cfg', cfg: S.st.cfg }); },
-  look() { tell({ t: 'look' }); },
+  dot(d) {
+    const p = S.st ? P(S.st.me) : { g: S.g, av: S.g === 'f' ? 26 : 5, lk: S.lk }, l = lookOf(p);
+    l[d.k] = Number(d.v); S.lk = p.lk = l.join(''); store.set('lk', S.lk); buzz(10);
+    if (S.st) tell({ t: 'look', lk: S.lk });
+  },
   cat() { tell({ t: 'cat' }); },
   rate() { tell({ t: 'rate', v: S.val }); },
   likely() { if (S.pick) tell({ t: 'likely', target: S.pick }); },
@@ -900,7 +918,7 @@ document.addEventListener('click', (e) => {
   if (dragged) { dragged = false; return; }
   const b = e.target.closest('[data-a]');
   if (!b || b.disabled) return;
-  if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found|more|ready|accuse|shoot)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
+  if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found|more|ready|accuse|shoot|sentence)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
   if (S.st && lost) return toast('Reconectando, só um instante.');
   A[b.dataset.a](b.dataset, b);
   render();
@@ -912,13 +930,13 @@ const F = {
   create() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    enter({ t: 'create', g: S.g, skin: S.skin, name: S.name }); 
+    enter({ t: 'create', g: S.g, skin: S.skin, lk: S.lk, name: S.name }); 
   },
   join() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (S.code.length !== 4) return need('#code', 'O código tem 4 letras.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    enter({ t: 'join', g: S.g, skin: S.skin, name: S.name, code: S.code }); 
+    enter({ t: 'join', g: S.g, skin: S.skin, lk: S.lk, name: S.name, code: S.code }); 
   },
   words() {
     if (S.st.kind === 'isso') {
@@ -1292,7 +1310,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) endVe
 
 let pipT;
 function react(phase) { // seu boneco pula na borda da tela quando você termina
-  const text = { writing: 'Guardado!', reveal: 'Pronto!', more: 'Escolhi!', trial: 'Votei!', vote: 'Votei!', likely: 'Votei!', rate: 'Cravei!', choose: 'Escolhi!' }[phase];
+  const text = { writing: 'Guardado!', reveal: 'Pronto!', more: 'Escolhi!', trial: 'Votei!', judge: 'Julguei!', vote: 'Votei!', likely: 'Votei!', rate: 'Cravei!', choose: 'Escolhi!' }[phase];
   if (!text) return;
   clearTimeout(pipT); $('#pip')?.remove();
   const d = document.createElement('div');

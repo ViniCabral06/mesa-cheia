@@ -111,7 +111,7 @@ function talkOut() {
 let lastTic = 0;
 setInterval(() => { // o relógio anda sem redesenhar a tela
   const s = typeof S === 'undefined' ? null : S.st;
-  if (!s || s.phase !== 'fala' || document.hidden) return;
+  if (!s || s.ms === undefined || document.hidden) return; // fala, prova e as falas do Tribunal
   const el = document.querySelector('main:not(.bye) .cron'); if (!el) return;
   const ms = restaMs(), sec = Math.ceil(ms / 1000);
   el.querySelector('b').textContent = sec; el.querySelector('i').style.transform = `scaleX(${(ms / (s.tempo * 1000)).toFixed(3)})`; el.classList.toggle('fim', ms < 10000);

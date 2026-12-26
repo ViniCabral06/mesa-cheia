@@ -1,0 +1,217 @@
+// Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio e Tribunal da Mesa: as regras.
+// Mesma forma de novos.js e times.js; as telas ficam em public/zoeira.js e o conteúdo em papos.js.
+const { NUMEROS, FATOS_LOUCOS, DESAFIOS, TEMAS_BOMBA, CRIMES, PENAS } = require('./papos');
+
+module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, tableOrder, past, played, pay, clock, boss, later }) => {
+  const KINDS = ['vaca', 'mentira', 'duvido', 'bomba', 'tribunal'];
+  const RESULTS = ['tossiu', 'verdade', 'provou', 'bum', 'sentenca'];
+  const MIN = { tribunal: 4 }, NO = { tribunal: 'Tribunal da Mesa' };
+  const TIMED = ['prova', 'pavio', 'promotor', 'advogado'];
+  const PROVA = 30, FALA = 45, TOP = { vaca: 9999999, duvido: 60 };
+  const kids = (r) => valid(r.cfg.packs).includes('criancas');
+  function fresh(r, list, key) { // o que já saiu nesta noite só volta quando a lista acabar
+    const old = past(r), l = list.filter((x) => !(x.adult && kids(r))), f = l.filter((x) => !old.includes(key(x))), got = pick(f.length ? f : l);
+    played(r, key(got)); return got;
+  }
+  // a próxima pessoa da mesa, em ordem; pula quem está com a tela apagada, se houver outra
+  function after(r, i, not = []) {
+    const o = r.r.order, k = o.indexOf(i), l = [...o.slice(k + 1), ...o.slice(0, k + 1)].filter((j) => j !== i && !not.includes(j));
+    return l.find((j) => online(get(r, j))) || l[0] || i;
+  }
+  const someone = (r, ids) => { const here = ids.filter((i) => online(get(r, i))); return pick(here.length ? here : ids); };
+  function due(r, sec) { // relógio que sobrevive a um reinício do servidor
+    const x = r.r; x.end = Date.now() + sec * 1000; x.k = (x.k || 0) + 1; arm(r);
+  }
+  function arm(r) {
+    const x = r.r, k = x.k;
+    if (x.end - Date.now() < 2000) x.end = Date.now() + 2000;
+    later(r, x.end - Date.now(), () => { if (r.r === x && x.k === k && TIMED.includes(r.phase)) ring[r.phase](r); });
+  }
+  const ring = { prova: (r) => closeProof(r, false), pavio: boom, promotor: toDefense, advogado: toJury };
+
+  /* ---------- lances: Nem que a Vaca Tussa e Duvido! ---------- */
+  function lances(r, ids, extra) {
+    const order = tableOrder(r, ids), last = r.first && ids.includes(r.first) ? r.first : null; // quem perdeu a última começa
+    r.r = { ids, order, cur: last || someone(r, ids), bids: [], delta: {}, ...extra };
+    r.phase = 'lance';
+  }
+  const vaca = (r, list, ids) => lances(r, ids, { q: fresh(r, NUMEROS, (x) => x.q) });
+  const duvido = (r, list, ids) => lances(r, ids, { tema: fresh(r, DESAFIOS, (x) => x.t).t });
+  function doubt(r, by) {
+    const x = r.r, bid = x.bids.at(-1); x.by = by; x.who = bid.by; x.n = bid.n;
+    if (r.kind === 'duvido') { // sobe ao palco; um terceiro conta e o resto palpita
+      const rest = x.ids.filter((i) => i !== x.who && i !== by); x.juiz = rest.length ? someone(r, rest) : by;
+      x.bets = {}; x.conta = 0; r.phase = 'palco'; return;
+    }
+    x.ok = x.n <= x.q.n; x.mosca = x.n === x.q.n; x.perdeu = x.ok ? by : x.who;
+    for (const i of x.ids) x.delta[i] = i === x.perdeu ? 0 : i === (x.ok ? x.who : by) ? (x.mosca ? 3 : 2) : 1;
+    r.first = x.perdeu; pay(r); r.phase = 'tossiu';
+  }
+  function closeProof(r, ok) {
+    const x = r.r; x.ok = ok; x.perdeu = ok ? x.by : x.who;
+    for (const i of x.ids) x.delta[i] = i === x.who ? (ok ? 3 : 0) : i === x.by ? (ok ? 0 : 3) : i === x.juiz ? 1 : x.bets[i] === (ok ? 'sim' : 'nao') ? 1 : 0;
+    r.first = x.perdeu; pay(r); r.phase = 'provou';
+  }
+
+  /* ---------- Mentira Deslavada ---------- */
+  const caps = (t, model) => { const f = [...t]; f[0] = model === model.toLowerCase() || model[0] === model[0].toLowerCase() ? f[0].toLowerCase() : f[0].toUpperCase(); return f.join(''); }; // a maiúscula não pode entregar qual é a verdadeira
+  function mentira(r, list, ids) {
+    r.r = { ids, f: fresh(r, FATOS_LOUCOS, (x) => x.q), says: {}, opts: [], votes: {}, delta: {} };
+    r.phase = 'inventa';
+  }
+  function toPick(r) { // junta mentiras iguais, limita a lista e completa com mentiras prontas
+    const x = r.r, l = [];
+    for (const i of shuffle(Object.keys(x.says))) { const twin = l.find((o) => same(o.t, x.says[i])); if (twin) twin.by.push(i); else l.push({ t: x.says[i], by: [i] }); }
+    const lies = l.slice(0, 8);
+    for (const t of shuffle(x.f.m)) if (lies.length < 3 && !lies.some((o) => same(o.t, t))) lies.push({ t, by: [] });
+    x.opts = shuffle([{ t: x.f.v, by: [], v: true }, ...lies]); x.votes = {}; r.phase = 'escolhe';
+  }
+  function closePick(r) {
+    const x = r.r;
+    for (const i of x.ids) x.delta[i] = 0;
+    for (const i in x.votes) { const o = x.opts[x.votes[i]]; if (o.v) x.delta[i] += 2; else for (const j of o.by) if (x.ids.includes(j)) x.delta[j]++; }
+    pay(r); r.phase = 'verdade';
+  }
+
+  /* ---------- Bomba-Relógio ---------- */
+  function bomba(r, list, ids) {
+    const order = tableOrder(r, ids);
+    r.r = { ids, order, tema: fresh(r, TEMAS_BOMBA, (x) => x.t).t, cur: r.first && ids.includes(r.first) ? r.first : someone(r, ids), n: 0, t0: 0, delta: {} };
+    r.phase = 'acende';
+  }
+  function light(r) { r.r.t0 = Date.now(); r.phase = 'pavio'; due(r, 14 + rnd(Math.min(46, 18 + r.r.ids.length * 4))); }
+  function boom(r) {
+    const x = r.r; x.perdeu = x.cur; r.first = x.cur;
+    for (const i of x.ids) x.delta[i] = i === x.cur ? 0 : 1;
+    pay(r); r.phase = 'bum';
+  }
+
+  /* ---------- Tribunal da Mesa ---------- */
+  function tribunal(r, list, ids) {
+    const least = (l, k) => { const m = Math.min(...l.map((i) => get(r, i)[k] || 0)); const i = someone(r, l.filter((j) => (get(r, j)[k] || 0) === m)); get(r, i)[k] = m + 1; return i; }; // os papéis passam por todo mundo
+    const reu = least(ids, 'reu'), prom = least(ids.filter((i) => i !== reu), 'prom'), alone = ids.length < 6;
+    const adv = alone ? reu : least(ids.filter((i) => i !== reu && i !== prom), 'adv');
+    r.r = { ids, crime: fresh(r, CRIMES, (x) => x.t).t, reu, prom, adv, votes: {}, delta: {} };
+    r.phase = 'denuncia';
+  }
+  const jury = (x) => x.ids.filter((i) => i !== x.reu && i !== x.prom && i !== x.adv);
+  function toAccuse(r) { r.phase = 'promotor'; due(r, FALA); }
+  function toDefense(r) { r.phase = 'advogado'; due(r, FALA); }
+  function toJury(r) { r.r.votes = {}; r.phase = 'juri'; }
+  function closeTrial(r) {
+    const x = r.r, v = Object.values(x.votes), c = v.filter((k) => k === 'c').length, i0 = v.length - c;
+    x.culpa = c > i0; x.placar = [c, i0]; if (x.culpa) x.pena = pick(PENAS); // empate: na dúvida, inocente
+    for (const i of x.ids) x.delta[i] = i === x.prom ? (x.culpa ? 3 : 0) : i === x.adv ? (x.culpa ? 0 : 3) : i === x.reu ? (x.culpa ? 0 : 1) : x.votes[i] && c !== i0 && (x.votes[i] === 'c') === x.culpa ? 1 : 0;
+    pay(r); r.phase = 'sentenca';
+  }
+
+  /* ---------- o que o servidor chama ---------- */
+  const close = {
+    lance: (r) => { const x = r.r, b = x.bids.at(-1); x.cur = after(r, x.cur, b ? [b.by] : []); }, // pular a vez de quem sumiu
+    palco: (r) => { r.phase = 'prova'; due(r, PROVA); }, prova: (r) => closeProof(r, false),
+    inventa: toPick, escolhe: closePick, acende: light, pavio: (r) => { pass(r); }, denuncia: toAccuse, promotor: toDefense, advogado: toJury, juri: closeTrial,
+  };
+  function pass(r) { const x = r.r; x.prev = x.cur; x.cur = after(r, x.cur); x.n++; }
+  function isDone(r, i) {
+    const x = r.r;
+    switch (r.phase) {
+      case 'lance': case 'acende': case 'pavio': return i !== x.cur;
+      case 'palco': return i === x.by || i === x.juiz || (i !== x.who && !!x.bets[i]);
+      case 'prova': return i !== x.who;
+      case 'inventa': return !!x.says[i];
+      case 'escolhe': return x.votes[i] !== undefined;
+      case 'denuncia': case 'promotor': return i !== x.prom;
+      case 'advogado': return i !== x.adv;
+      case 'juri': return !jury(x).includes(i) || !!x.votes[i];
+    }
+    return false;
+  }
+  const done = (r) => { if (['inventa', 'escolhe', 'juri'].includes(r.phase) && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r); };
+  const mine = (r, p, ...ph) => KINDS.includes(r.kind) && ph.includes(r.phase) && r.r?.ids.includes(p.id);
+  return {
+    KINDS, RESULTS, MIN, TIMED, has: (k) => KINDS.includes(k), start: { vaca, mentira, duvido, bomba, tribunal }, settle() {}, done: isDone, next: () => false, arm, auto: done,
+    few: (r, n) => MIN[r.kind] && n < MIN[r.kind] ? `${NO[r.kind]} precisa de pelo menos ${MIN[r.kind]} pessoas.` : '',
+    force: (r) => close[r.phase]?.(r),
+    leave(r, pid) { // devolve false quando a rodada precisa recomeçar
+      const x = r.r;
+      if (r.kind === 'tribunal' && ([x.reu, x.prom, x.adv].includes(pid) || x.ids.length <= MIN.tribunal)) return false;
+      if ((r.kind === 'vaca' || r.kind === 'duvido') && (x.bids.at(-1)?.by === pid || [x.who, x.by, x.juiz].includes(pid))) return false;
+      if (x.cur === pid) x.cur = after(r, pid, x.bids?.length ? [x.bids.at(-1).by] : []);
+      x.ids = x.ids.filter((i) => i !== pid); if (x.order) x.order = x.order.filter((i) => i !== pid);
+      for (const o of [x.votes, x.says, x.bets, x.delta]) if (o) delete o[pid];
+      return true;
+    },
+    note(r, tried, count) {
+      const x = r.r;
+      if (r.kind === 'vaca') { tried(x.who, x.ok); tried(x.by, !x.ok); }
+      if (r.kind === 'duvido') { tried(x.who, x.ok); tried(x.by, !x.ok); for (const i in x.bets) tried(i, x.bets[i] === (x.ok ? 'sim' : 'nao')); }
+      if (r.kind === 'mentira') for (const i in x.votes) { const o = x.opts[x.votes[i]]; tried(i, !!o.v); for (const j of o.by) count(r, j, 'enganou'); }
+    },
+    PAYS: {
+      vaca: (x) => [x.perdeu], duvido: (x) => [x.perdeu], bomba: (x) => [x.perdeu], tribunal: (x) => [x.culpa ? x.reu : x.prom],
+      mentira: (x) => { const low = Math.min(...x.ids.map((i) => x.delta[i])), l = x.ids.filter((i) => x.delta[i] === low); return l.length < x.ids.length ? l : []; },
+    },
+    acts: {
+      lance(r, p, m) { // sobe o número; "at" evita lance atrasado
+        const x = r.r;
+        if (!mine(r, p, 'lance') || x.cur !== p.id || m.at !== x.bids.length) return;
+        const n = Number(m.n), low = x.bids.at(-1)?.n || 0, top = TOP[r.kind];
+        if (!Number.isInteger(n) || n < 1) return 'Diga um número inteiro.';
+        if (n <= low) return `Tem que ser mais que ${low}.`;
+        if (n > top) return 'Calma! Esse número não vale.';
+        x.bids.push({ by: p.id, n }); x.cur = after(r, p.id, [p.id]); clock(r, p);
+      },
+      naovai(r, p, m) { const x = r.r; if (mine(r, p, 'lance') && x.cur === p.id && x.bids.length && m.at === x.bids.length) doubt(r, p.id); },
+      palpita(r, p, m) { const x = r.r; if (!mine(r, p, 'palco') || [x.who, x.by, x.juiz].includes(p.id) || !['sim', 'nao'].includes(m.v)) return; x.bets[p.id] = m.v; },
+      subiu(r, p) { if (mine(r, p, 'palco') && r.r.who === p.id) close.palco(r); },
+      conta(r, p, m) { // quem conta marca cada resposta; se sumir, quem comanda assume
+        const x = r.r;
+        if (!mine(r, p, 'prova') || !(p.id === x.juiz || (boss(r) === p.id && p.id !== x.who && !online(get(r, x.juiz))))) return;
+        x.conta = Math.max(0, x.conta + (m.v === -1 ? -1 : 1)); if (x.conta >= x.n) closeProof(r, true);
+      },
+      inventa(r, p, m) {
+        const x = r.r;
+        if (!mine(r, p, 'inventa') || x.says[p.id]) return;
+        const t = clean(m.text, 40).replace(/[\s.!?]+$/, ''); if (!t) return 'Escreva a sua mentira.';
+        if (same(t, x.f.v)) return 'Essa é a verdade! Agora invente uma mentira.';
+        x.says[p.id] = caps(t, x.f.v); clock(r, p); done(r);
+      },
+      escolhe(r, p, m) {
+        const x = r.r, v = clamp(m.v, 0, x?.opts?.length - 1, null);
+        if (!mine(r, p, 'escolhe') || v === null || x.votes[p.id] !== undefined || x.opts[v].by.includes(p.id)) return;
+        x.votes[p.id] = v; clock(r, p); done(r);
+      },
+      acende(r, p) { if (mine(r, p, 'acende') && r.r.cur === p.id) light(r); },
+      passa(r, p, m) { const x = r.r; if (mine(r, p, 'pavio') && x.cur === p.id && m.at === x.n) pass(r); },
+      sessao(r, p, m) { // quem fala abre e encerra a própria vez
+        const x = r.r;
+        if (!mine(r, p, 'denuncia', 'promotor', 'advogado') || m.at !== r.phase || p.id !== (r.phase === 'advogado' ? x.adv : x.prom)) return;
+        close[r.phase](r);
+      },
+      juri(r, p, m) { const x = r.r; if (!mine(r, p, 'juri') || !jury(x).includes(p.id) || x.votes[p.id] || !['c', 'i'].includes(m.v)) return; x.votes[p.id] = m.v; clock(r, p); done(r); },
+    },
+    view(r, me) {
+      const x = r.r, ph = r.phase, v = { delta: RESULTS.includes(ph) ? x.delta : undefined }, end = RESULTS.includes(ph);
+      if (['prova', 'promotor', 'advogado'].includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()), tempo: ph === 'prova' ? PROVA : FALA });
+      if (r.kind === 'vaca' || r.kind === 'duvido') {
+        Object.assign(v, { cur: x.cur, bids: x.bids, who: x.who || null, by: x.by || null });
+        if (r.kind === 'vaca') { v.q = x.q.q; v.u = x.q.u; if (end) Object.assign(v, { certa: x.q.n, ok: x.ok, mosca: x.mosca, perdeu: x.perdeu }); } // a resposta só viaja no fim
+        else {
+          v.tema = x.tema;
+          if (ph !== 'lance') Object.assign(v, { alvo: x.n, juiz: x.juiz, conta: x.conta, myBet: x.bets[me.id] || null });
+          if (end) Object.assign(v, { ok: x.ok, perdeu: x.perdeu, bets: x.bets });
+        }
+      } else if (r.kind === 'mentira') {
+        v.q = x.f.q; v.said = x.says[me.id] || null;
+        if (ph === 'escolhe') { v.opts = x.opts.map((o) => ({ t: o.t, own: o.by.includes(me.id) })); v.my = x.votes[me.id] ?? null; }
+        if (end) Object.assign(v, { opts: x.opts, votes: x.votes, v: x.f.v });
+      } else if (r.kind === 'bomba') {
+        Object.assign(v, { cur: x.cur, n: x.n, prev: x.prev || null, tema: ph === 'acende' ? null : x.tema, ha: x.t0 ? Date.now() - x.t0 : 0, perdeu: x.perdeu || null }); // a hora da explosão nunca vai para o celular
+      } else {
+        Object.assign(v, { crime: x.crime, reu: x.reu, prom: x.prom, adv: x.adv, jurado: jury(x).includes(me.id), jury: jury(x), my: x.votes[me.id] || null });
+        if (end) Object.assign(v, { culpa: x.culpa, placar: x.placar, pena: x.pena || null, votes: x.votes });
+      }
+      return v;
+    },
+  };
+};

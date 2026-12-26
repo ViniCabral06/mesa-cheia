@@ -125,11 +125,12 @@ const OPEN_MIN = 4; // Impostor: a partir daqui a mesa vota se quer mais uma vol
 const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, ids) => tableOrder(r, ids), pay: (r) => pay(r), later });
 const antes = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio
 const times = require('./times')({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, later, boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p), toFinal: (r) => toFinal(r) }); // jogos de times e o Mata-mata
-// os dois módulos têm a mesma forma: daqui para baixo são um só
-const modOf = (k) => times.has(k) ? times : antes;
+const zoeira = require('./zoeira')({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Vaca, Mentira, Duvido!, Bomba e Tribunal
+// os três módulos têm a mesma forma: daqui para baixo são um só
+const modOf = (k) => times.has(k) ? times : zoeira.has(k) ? zoeira : antes;
 const novos = {
-  RESULTS: [...antes.RESULTS, ...times.RESULTS], start: { ...antes.start, ...times.start }, PAYS: { ...antes.PAYS, ...times.PAYS }, acts: { ...antes.acts, ...times.acts },
-  has: (k) => antes.has(k) || times.has(k), sketch: antes.sketch, pics: antes.pics,
+  RESULTS: [...antes.RESULTS, ...times.RESULTS, ...zoeira.RESULTS], start: { ...antes.start, ...times.start, ...zoeira.start }, PAYS: { ...antes.PAYS, ...times.PAYS, ...zoeira.PAYS }, acts: { ...antes.acts, ...times.acts, ...zoeira.acts },
+  has: (k) => antes.has(k) || times.has(k) || zoeira.has(k), sketch: antes.sketch, pics: antes.pics,
   ...Object.fromEntries(['settle', 'done', 'auto', 'force', 'next', 'leave', 'note', 'view'].map((f) => [f, (r, ...a) => modOf(r.kind)[f](r, ...a)])),
 };
 const teamed = (r) => times.TEAMS.includes(r.kind);
@@ -169,7 +170,7 @@ const totalRounds = (r) => ['desenho', 'proibida', 'tempos'].includes(r.kind) ? 
 
 function begin(r) {
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
-  for (const p of r.players) { p.score = 0; p.chief = 0; p.words = null; p.gave = 0; p.hot = 0; }
+  for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = 0; p.words = null; p.gave = 0; p.hot = 0; }
   r.titles = {};
   if (writes(r)) { r.phase = 'writing'; return; }
   return startRound(r);
@@ -272,7 +273,7 @@ function startRound(r, redo) {
   const list = r.players.filter((p) => (online(p) || now - p.away < AWAY_LIMIT) && !(r.kind === 'cidade' && p.cafe));
   if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas jogando, sem contar café com leite.';
   if (list.length < 3) return FEW;
-  if (times.few(r, list.length)) return times.few(r, list.length);
+  if (times.few(r, list.length) || zoeira.few(r, list.length)) return times.few(r, list.length) || zoeira.few(r, list.length);
   if (!redo) r.round++;
   else if (['proibida', 'tempos'].includes(r.kind)) r.tp = { a: 0, b: 0 }; // a rodada é a partida inteira
   START[r.kind](r, list, list.map((p) => p.id));
@@ -603,7 +604,7 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
 };
 
 /* ---------- tutorial ---------- */
-const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
+const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3, vaca: 4, mentira: 3, duvido: 4, bomba: 3, tribunal: 4 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
 const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
 function tutStep(r, i) {
   r.phase = 'tutorial';
@@ -729,6 +730,7 @@ function attach(ws, r, p) {
   p.away = 0; p.back = Date.now();
   if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
   if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
+  if (zoeira.has(r.kind) && zoeira.TIMED.includes(r.phase) && !nightT.has(r)) zoeira.arm(r);
   if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
   send(ws, { t: 'hello', code: r.code, token: p.token, ver: VER });
   push(r);
@@ -1071,6 +1073,7 @@ const FILES = {
   '/emotes.js': [pub('emotes.js'), 'text/javascript; charset=utf-8'],
   '/novos.js': [pub('novos.js'), 'text/javascript; charset=utf-8'],
   '/times.js': [pub('times.js'), 'text/javascript; charset=utf-8'],
+  '/zoeira.js': [pub('zoeira.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

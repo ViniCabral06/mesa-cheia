@@ -321,6 +321,24 @@ um espantalho mais bonito que eu
 um caranguejo segurando uma faca
 uma coruja que viu tudo
 um ganso no banco do carona
+um Pix de cinquenta centavos com recado passivo-agressivo
+um primo coach explicando como ficar rico
+o silêncio mortal quando alguém fala de política na ceia
+uma figurinha errada mandada no grupo da firma
+o áudio da tia que começa com "vou ser breve" e dura onze minutos
+um motorista de aplicativo contando o divórcio inteiro
+o amigo que some na hora de rachar a conta
+um cachorro caramelo julgando as minhas escolhas
+uma dieta que durou até às dez da manhã
+um ex curtindo foto de 2018 às três da manhã
+o churrasqueiro que queima a picanha e culpa o carvão
+um grupo paralelo sem a pessoa que acabou de sair
+um atestado médico suspeito numa sexta-feira
+a vergonha de empurrar a porta escrita "puxe"
+um vizinho de furadeira às sete da manhã de domingo
+a mania de dizer "tô chegando" ainda de toalha
+um parente cantando Evidências fora do tom
+uma promessa de academia feita comendo coxinha
 + uma ereção em hora errada
 + um nude mandado para o grupo da família
 + uma vovó gemendo no quarto ao lado

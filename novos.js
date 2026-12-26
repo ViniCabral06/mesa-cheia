@@ -7,23 +7,38 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
   const fresh = (r, list, key) => { const got = pick(unheard(r, list, key)); played(r, key(got)); return got; };
 
   /* ---------- Quem Disse Isso? ---------- */
+  // Brasil e Pop: 100% figuras que a mesa brasileira toda (16 a 65 anos) conhece sem gringo perdido.
+  const BR_FUT = ['romario', 'ronaldo', 'maradona', 'cr7', 'dada'];
+  const BR_TV = ['patrao', 'faustao', 'galvao', 'hebe', 'dercy', 'anamaria', 'xuxa', 'luana', 'clodovil', 'tim', 'zeca', 'rc'];
+  const BR_FIC = ['madruga', 'homer'];
+  const POP_BR = new Set([...BR_FUT, ...BR_TV, ...BR_FIC]);
   function disse(r, list, ids) {
     if (r.cfg.fonte === 'mesa') {
       r.r = { ids, mesa: true, q: fresh(r, PERGUNTAS, (q) => q), says: {}, list: [], at: 0, votes: {}, now: {}, delta: {}, hits: [] };
       r.phase = 'confess'; return;
     }
-    const kids = valid(r.cfg.packs).includes('criancas'); // com crianças na mesa, as frases adultas ficam de fora
-    // duelo maluco: personagem de ficção contra gente de verdade; os outros ficam no mesmo mundo
+    const kids = valid(r.cfg.packs).includes('criancas'), brOnly = r.cfg.mundo !== 'todos';
+    const base = brOnly ? FALAS.filter((f) => POP_BR.has(f[0])) : FALAS;
     const mixed = (a, b) => FICCAO.includes(a) !== FICCAO.includes(b);
-    const some = (maluco, ator) => FALAS.filter((f) => !(kids && f[4])).map(([who, q, l, where]) => [who, q, l.filter((k) => !(kids && PESADOS.includes(k)) && mixed(who, k) === maluco), where]).filter((f) => f[2].length && (!maluco || FICCAO.includes(f[0]) === ator)); // no maluco, o personagem é o autor em metade das vezes
-    const sorts = [some(rnd(2) === 0, rnd(2) === 0), ...shuffle([some(false), some(true, true), some(true, false)])], pool = sorts.find((l) => l.some((f) => !heard(r, f[1]))) || sorts[0]; // acabou um tipo de duelo: usa outro antes de repetir
+    const keepRival = (k) => !(kids && PESADOS.includes(k)) && (!brOnly || POP_BR.has(k));
+    const some = (maluco, ator) => base.filter((f) => !(kids && f[4])).map(([who, q, l, where]) => [who, q, l.filter((k) => keepRival(k) && mixed(who, k) === maluco), where]).filter((f) => f[2].length && (!maluco || FICCAO.includes(f[0]) === ator));
+    const sorts = [some(rnd(2) === 0, rnd(2) === 0), ...shuffle([some(false), some(true, true), some(true, false)])].filter((l) => l.length);
+    const pool = sorts.find((l) => l.some((f) => !heard(r, f[1]))) || sorts[0] || base.filter((f) => !(kids && f[4]));
     const [who, q, rivals, where] = fresh(r, pool, (f) => f[1]);
-    r.r = { ids, q, who, where, duo: shuffle([who, pick(rivals)]), votes: {}, delta: {}, hits: [] };
+    // 3 suspeitos sempre (completa com rivais do mesmo universo se o filtro BR deixou só 1 rival)
+    const sameWorld = BR_FUT.includes(who) ? BR_FUT : BR_TV.includes(who) ? BR_TV : [...BR_FIC, ...BR_TV];
+    const extras = shuffle((brOnly ? sameWorld : Object.keys(QUEM)).filter((k) => k !== who && !rivals.includes(k) && !(kids && PESADOS.includes(k))));
+    const picks = [...shuffle(rivals), ...extras].slice(0, 2);
+    r.r = { ids, q, who, where, duo: shuffle([who, ...picks]), votes: {}, conf: {}, delta: {}, hits: [] };
     r.phase = 'quote';
   }
   function closeQuote(r) {
     const x = r.r;
-    for (const i of x.ids) { const ok = x.votes[i] === x.who; x.delta[i] = ok ? 1 : 0; if (x.votes[i]) x.hits.push([i, ok]); }
+    for (const i of x.ids) {
+      const ok = x.votes[i] === x.who, bold = !!x.conf?.[i];
+      x.delta[i] = !x.votes[i] ? 0 : bold ? (ok ? 2 : -1) : (ok ? 1 : 0);
+      if (x.votes[i]) x.hits.push([i, ok]);
+    }
     pay(r); r.phase = 'quoted';
   }
   function closeConfess(r) {
@@ -147,7 +162,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
     sketch(r, p, m) { if (mine(r, p, 'draw') && m.step === r.r.step && typeof m.d === 'string' && m.d.length <= MAX_INK && INK.test(m.d)) r.r.sketch[p.id] = m.d; },
     pics(r, ids) { const have = r.r?.pics || {}; return Object.fromEntries((Array.isArray(ids) ? ids.slice(0, 80) : []).filter((k) => typeof k === 'string' && Object.hasOwn(have, k)).map((k) => [k, have[k]])); },
     acts: {
-      quote(r, p, m) { if (!mine(r, p, 'quote') || r.r.votes[p.id] || !r.r.duo.includes(m.v)) return; r.r.votes[p.id] = m.v; clock(r, p); done(r); },
+      quote(r, p, m) { if (!mine(r, p, 'quote') || r.r.votes[p.id] || !r.r.duo.includes(m.v)) return; r.r.votes[p.id] = m.v; if (m.conf) (r.r.conf ||= {})[p.id] = true; clock(r, p); done(r); },
       confess(r, p, m) {
         if (!mine(r, p, 'confess') || r.r.says[p.id]) return;
         const t = clean(m.text, 60); if (!t) return 'Escreva a sua resposta.';
@@ -185,7 +200,8 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
         v.q = x.q; v.mesa = !!x.mesa;
         if (!x.mesa) {
           v.duo = x.duo.map((k) => [k, ...QUEM[k]]);
-          if (ph === 'quoted') Object.assign(v, { who: x.who, where: x.where, votes: x.votes, delta: x.delta });
+          v.myConf = !!x.conf?.[me.id];
+          if (ph === 'quoted') Object.assign(v, { who: x.who, where: x.where, votes: x.votes, conf: x.conf || {}, delta: x.delta });
         } else {
           v.said = x.says[me.id] || null; v.at = x.at; v.many = x.list.length;
           if (ph !== 'confess') v.text = x.says[x.list[x.at]];

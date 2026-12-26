@@ -47,17 +47,19 @@ function bidding() {
   if (s.fora) return outside(key);
   const said = b ? `<div class="lance" data-key="b${s.bids.length}">${orn(P(b.by))}<p><small>${you(b.by)} disse</small><b style="font-size:${umaLinha(num(b.n), 210, 64)}px">${num(b.n)}</b></p></div>` : `<div class="lance nada" data-key="b0">${cow ? VACA(false) : ''}<p><small>${me ? 'Você começa.' : `${cur} começa.`} ${cow ? 'Um número baixo é mais seguro.' : 'Quantos dá para falar em 30 segundos?'}</small></p></div>`;
   const quick = (b ? [1, 2, 3, 5].map((k) => n0 + k) : [3, 5, 7, 10]).filter((k) => k <= 60);
+  const cowStep = n0 < 10 ? [1, 2, 5, 10] : n0 < 50 ? [2, 5, 10, 25] : n0 < 300 ? [5, 15, 50, 100] : n0 < 2000 ? [25, 100, 250, 500] : [100, 500, 2000, 5000];
+  const cowQuick = b ? cowStep.map((k) => n0 + k) : [5, 15, 50, 100];
   const turn = !me ? `<p class="lead mid" data-key="t${s.bids.length}${s.cur}">${b ? `Vez de ${cur}: mais que isso ou ${cow ? 'a vaca tosse' : 'duvida'}?` : ''}</p>`
-    : cow ? `<form data-f="lance" class="form" id="lf" data-key="lf${s.bids.length}"><label for="ln">${b ? `Diga mais que ${num(n0)}` : 'Seu número'}</label><input id="ln" type="text" inputmode="numeric" maxlength="9" autocomplete="off" enterkeyhint="done"></form>`
+    : cow ? `<div class="digo" role="group" aria-label="Subir rápido" data-key="cq${s.bids.length}">${cowQuick.map((k) => `<button data-a="digo" data-v="${k}">${num(k)}</button>`).join('')}</div><form data-f="lance" class="form" id="lf" data-key="lf${s.bids.length}"><label for="ln">${b ? `Ou digite outro número (mais que ${num(n0)})` : 'Ou digite seu número'}</label><input id="ln" type="text" inputmode="numeric" maxlength="9" autocomplete="off" enterkeyhint="done"></form>`
       : `<div class="digo" role="group" aria-label="Quantos você consegue?" data-key="dg${s.bids.length}">${quick.map((k) => `<button data-a="digo" data-v="${k}">${k}</button>`).join('')}</div>`;
   const old = s.bids.slice(0, -1).reverse();
-  return main(cow ? 'sky' : 'yellow', key, `<h1 class="big q">${cow ? esc(s.q) : `Quantos você consegue: ${esc(s.tema)}?`}</h1>${said}${turn}${old.length ? `<ul class="votes antigos">${old.slice(0, 5).map((o, i) => `<li data-key="h${s.bids.length - 2 - i}"><span>${you(o.by)}</span><b>${num(o.n)}</b></li>`).join('')}</ul>` : ''}`,
+  return main(cow ? 'sky' : 'yellow', key, `<h1 class="big q">${cow ? esc(s.q) : `Quantos você consegue: ${esc(s.tema)}?`}</h1>${cow && s.u ? `<p class="lead tag6">Resposta em: <b>${esc(s.u)}</b></p>` : ''}${said}${turn}${old.length ? `<ul class="votes antigos">${old.slice(0, 5).map((o, i) => `<li data-key="h${s.bids.length - 2 - i}"><span>${you(o.by)}</span><b>${num(o.n)}</b></li>`).join('')}</ul>` : ''}`,
   me ? (cow ? (b ? '<div class="duo3"><button class="btn" form="lf">Falar</button><button class="btn alt" data-a="naovai">Nem que a vaca tussa!</button></div>' : '<button class="btn" form="lf">Falar</button>') : b ? `<button class="btn" data-a="naovai">Duvido ${b.n}!</button>` : '') : `<p class="waiting">Esperando ${cur}</p>${force(`Pular a vez de ${cur}`)}`, 'lances');
 }
 function coughed() {
   const s = S.st, key = rkey('t'), u = s.certa === 1 ? s.u.replace(/s$/, '') : s.u;
   if (S.suspense) return main('sky', key + 's', `<div class="stage">${VACA(false, 'quase')}<h1 class="big">Será que a vaca tosse?</h1><p class="lead">${esc(s.q)}</p></div>`);
-  const bad = P(s.perdeu), txt = s.mosca ? `${you(s.who)} disse ${num(s.bids.at(-1).n)}. Na mosca!` : s.ok ? `${you(s.who)} disse ${num(s.bids.at(-1).n)} e não passou.` : `${you(s.who)} disse ${num(s.bids.at(-1).n)} e passou da conta.`;
+  const bad = P(s.perdeu), txt = s.mosca ? `${you(s.who)} disse ${num(s.bids.at(-1).n)}. Na mosca! (+3)` : s.quase ? `${you(s.who)} disse ${num(s.bids.at(-1).n)} — quase na mosca! (+3)` : s.ok ? `${you(s.who)} disse ${num(s.bids.at(-1).n)} e não passou.` : `${you(s.who)} disse ${num(s.bids.at(-1).n)} e passou da conta.`;
   return main(s.perdeu === s.me ? 'red' : 'green', key, `<div class="stage tight">${VACA(true, 'tosse')}<h1 class="big pop" style="font-size:${umaLinha(num(s.certa), 320, 96)}px">${num(s.certa)}</h1><p class="lead"><b>${esc(u)}</b></p><p class="lead">${txt}</p></div>
     <div class="mico">${orn(bad)}<p>${s.perdeu === s.me ? 'O mico é seu' : `O mico é de ${esc(bad.name)}`}</p></div><p class="note mid">${esc(s.q)}</p>
     ${prendaCard()}<h2>Os lances</h2><ul class="votes">${s.bids.map((o) => `<li><span>${you(o.by)}</span><b class="${o.n <= s.certa ? 'hit' : ''}">${num(o.n)}</b></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
@@ -176,10 +178,11 @@ function filling() {
   return main('sky', key, `<h1 class="big q">Complete a frase</h1>${frase(s, mine, 130)}<div class="opcoes mao" data-key="mao">${s.mao.map((c) => `<button data-a="carta" data-v="${esc(c)}" aria-pressed="${c === mine}">${esc(c)}</button>`).join('')}</div>${s.trocou ? '' : '<button class="link" data-key="tm" data-a="trocamao">Trocar as 6 cartas</button>'}<form data-f="carta" data-key="qf" class="form" id="qf"><label for="qt">Ou escreva a sua</label><input id="qt" maxlength="45" autocomplete="off" autocapitalize="none" enterkeyhint="send"><button class="btn alt">Usar a minha</button></form>`, btn('jogacarta', mine ? 'Jogar esta carta' : 'Escolha uma carta', mine ? '' : 'disabled') + force('Seguir sem esperar'));
 }
 function best() {
-  const s = S.st, key = rkey('b');
+  const s = S.st, key = rkey('b'), leitor = s.leitor ? P(s.leitor) : null;
   if (s.fora) return outside(key);
   if (s.my !== null) return main('pink', key + 'ok', `<h1 class="big q">Seu voto</h1>${frase(s, s.opts[s.my].t)}<p class="lead">${missing('Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
-  return main('pink', key, `<h1 class="big q">Qual ficou melhor?</h1>${frase(s, '', 120)}<p class="note">Leiam todas em voz alta antes de votar.</p><div class="opcoes">${s.opts.map((o, i) => `<button data-a="prefere" data-v="${i}" ${o.own ? 'disabled' : ''}>${esc(o.t)}${o.own ? '<small>A sua</small>' : ''}</button>`).join('')}</div>`, force('Revelar sem esperar'));
+  const readCard = leitor ? `<div class="pena" data-key="lt"><small>📢 Leitor da rodada</small><b>${leitor.id === s.me ? 'Você lê todas em voz alta!' : `${esc(leitor.name)} lê em voz alta antes da votação`}</b></div>` : '';
+  return main('pink', key, `<h1 class="big q">Qual ficou melhor?</h1>${readCard}<div class="opcoes frases">${s.opts.map((o, i) => `<button data-a="prefere" data-v="${i}" ${o.own ? 'disabled' : ''}><span>${encaixa(s.q, o.t)}</span>${o.own ? '<small>A sua carta</small>' : ''}</button>`).join('')}</div>`, force('Revelar sem esperar'));
 }
 function pearl() {
   const s = S.st, key = rkey('Q');
@@ -187,8 +190,8 @@ function pearl() {
   const n = (i) => Object.values(s.votes).filter((v) => v === i).length, who = (o) => o.by.length ? o.by.map(you).join(' e ') : 'Carta da sorte';
   const rows = s.opts.map((o, i) => ({ ...o, n: n(i) })).sort((a, b) => b.n - a.n), one = s.top.length === 1 ? s.opts[s.top[0]] : null;
   const title = !s.top.length ? 'Ninguém votou' : one ? (one.by.length ? one.by.map(you).join(' e ') : 'Deu a sorte!') : 'Deu empate!';
-  return main('yellow', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 90, 56)}px">${esc(title)}</h1>${s.top.slice(0, 3).map((i) => frase(s, s.opts[i].t, s.top.length > 1 ? 90 : 170)).join('')}${one && !one.by.length ? '<p class="lead">A carta que ninguém escolheu ganhou de todos vocês.</p>' : ''}
-    ${prendaCard()}<h2>As cartas</h2><ul class="lorotas">${rows.map((o, i) => `<li style="--i:${i}"><b>${esc(o.t)}</b><p>${who(o)}${o.nova ? ', escrita na hora' : ''}. ${o.n ? (o.n > 1 ? `${o.n} votos.` : '1 voto.') : 'Nenhum voto.'}</p></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
+  return main('yellow', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 90, 56)}px">${esc(title)}</h1>${s.top.slice(0, 3).map((i) => frase(s, s.opts[i].t, s.top.length > 1 ? 90 : 170)).join('')}${one && !one.by.length ? '<p class="lead">A carta que ninguém escolheu ganhou de todos vocês.</p>' : one?.nova ? '<p class="lead">✍️ Escrita na hora! (+1 bônus de originalidade)</p>' : ''}
+    ${prendaCard()}<h2>As cartas</h2><ul class="lorotas">${rows.map((o, i) => `<li style="--i:${i}"><b>${esc(o.t)}</b><p>${who(o)}${o.nova ? ' · ✍️ escrita na hora' : ''}. ${o.n ? (o.n > 1 ? `${o.n} votos.` : '1 voto.') : 'Nenhum voto.'}</p></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 Object.assign(NEW_SCREENS, { completa: filling, prefere: best, perola: pearl, lance: bidding, tossiu: coughed, palco: stageUp, prova: proving, provou: proved, inventa: lying, escolhe: truthPick, verdade: truthOut, acende: lightUp, pavio: burning, bum: boomed, denuncia: charge, promotor: pleading, advogado: pleading, juri: verdictVote, sentenca: sentence });
 

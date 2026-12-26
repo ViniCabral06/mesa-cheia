@@ -3,16 +3,15 @@
 // é assim que combina, sem falar, sem chat e sem ninguém precisar fechar os olhos.
 const SPECIAL = ['vidente', 'medico', 'bobo', 'cacador', 'bruxa', 'prefeito', 'traidor', 'irmao']; // na ordem em que entram quando falta lugar
 const FROM = { bruxa: 5, bobo: 5, prefeito: 5, traidor: 7, irmao: 7 }; // menos gente que isso desequilibra
-const DEF = { scene: 'cidade', roles: ['vidente', 'medico', 'bobo'], mins: 3, show: true, auto: true, bad: 0, court: true }; // bad: quantos do bando; 0 = pelo tamanho da mesa
+const DEF = { scene: 'cidade', roles: ['vidente', 'medico', 'bobo'], mins: 2, show: true, auto: true, bad: 0, court: false }; // bad: quantos do bando; 0 = pelo tamanho da mesa
 const MIN = 4;
 const PACE = Number(process.env.NIGHT_PACE) || 1; // só os testes aceleram
-const NIGHT = { one: 30000 * PACE, pack: 45000 * PACE, least: 15000 * PACE, still: 4000 * PACE };
+const NIGHT = { one: 25000 * PACE, pack: 35000 * PACE, least: 5000 * PACE, still: 2000 * PACE };
 const PHASES = ['night', 'shot', 'day', 'trial', 'defense', 'judge', 'verdict', 'ended'];
 const TALK = ['day', 'defense', 'verdict']; // fases que seguem quando mais da metade dos vivos quer
-// Tamanho do bando e papéis ideais: saíram de milhares de partidas simuladas, buscando cada lado perto de metade das vitórias.
-// A conta já inclui as pistas da noite, que ajudam a cidade. A maioria da mesa é sempre cidadão comum.
-const wolves = (n) => n < 8 ? 1 : n < 11 ? 2 : n < 14 ? 3 : n < 17 ? 4 : 5;
-const ideal = (n) => ['medico', ...(n > 8 ? ['bobo'] : []), ...(n > 9 ? ['vidente'] : []), ...(n > 13 ? ['cacador'] : []), ...(n > 16 ? ['prefeito'] : [])];
+// Tamanho do bando e papéis ideais: mesas de 4 a 8 pessoas já começam com investigação, proteção e caos.
+const wolves = (n) => n < 7 ? 1 : n < 11 ? 2 : n < 14 ? 3 : n < 17 ? 4 : 5;
+const ideal = (n) => ['vidente', 'medico', ...(n >= 5 ? ['bobo'] : []), ...(n >= 8 ? ['cacador'] : []), ...(n >= 10 ? ['bruxa'] : []), ...(n >= 12 ? ['prefeito'] : [])];
 const most = (n) => Math.max(2, Math.floor((n - wolves(n)) / 2)); // acima disso a mesa fica confusa: só um aviso
 const maxBad = (n) => Math.max(1, Math.floor((n - 1) / 2));
 // roles pode repetir (dois anjos, por exemplo). free: o host escolheu na mão, então só vale o limite de lugares
@@ -50,7 +49,7 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
     const all = deck(cfg(r), ids.length), hand = shuffle(all);
     r.r = {
       ids, order: tableOrder(r, ids), cast: all, role: Object.fromEntries(ids.map((i, k) => [i, hand[k]])), alive: [...ids], seen: [], day: 0,
-      act: {}, votes: {}, ready: [], deaths: [], news: [], notes: {}, guard: {}, used: [], shots: [], delta: {},
+      act: {}, votes: {}, ready: [], deaths: [], news: [], notes: {}, guard: {}, used: [], shots: [], ghostBet: {}, haunt: {}, arrepio: null, delta: {},
     };
     r.phase = 'reveal';
   }
@@ -69,7 +68,7 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
   }
   const tick = (x, i, k) => { const o = (x.feats ||= {})[i] ||= {}; o[k] = (o[k] || 0) + 1; }; // feitos da partida, para a retrospectiva
   const wolvesOf = (x) => x.alive.filter((i) => x.role[i] === 'lobo');
-  function night(r) { const x = r.r; x.day++; x.act = {}; x.ready = []; x.nightAt = x.moved = Date.now(); x.nightEnd = 0; r.phase = 'night'; arm(r); }
+  function night(r) { const x = r.r; x.day++; x.act = {}; x.haunt = {}; x.ready = []; x.nightAt = x.moved = Date.now(); x.nightEnd = 0; r.phase = 'night'; arm(r); }
   // Amanhece no fim do tempo, ou antes se todos escolheram, o bando concorda e ninguém mexe há um instante.
   function arm(r) {
     const x = r.r, now = Date.now();
@@ -118,6 +117,9 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
     if (v) for (const i in x.clue) if (x.clue[i].k === 'medico' && x.clue[i].id === v) x.clue[i].hit = true;
     if (v && safe.includes(v)) { x.saved = true; for (const i in x.act) if (x.act[i].k === 'medico' && x.act[i].t === v) tick(x, i, 'salvou'); } else if (v) kill(x, v, 'noite');
     for (const a of Object.values(x.act)) if (a.k === 'bruxa' && a.t) kill(x, a.t, 'veneno'); // contra veneno não há proteção
+    // arrepio da madrugada: se fantasmas assombraram alguém vivo à noite, aparece um calafrio anônimo de manhã
+    const hc = {}; for (const t of Object.values(x.haunt || {})) if (alive(x, t)) hc[t] = (hc[t] || 0) + 1;
+    const ht = top(hc); x.arrepio = ht.length ? pick(ht) : null; x.haunt = {};
     settle(r, 'day');
   }
   function winner(x) {
@@ -183,10 +185,20 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
     if (!out || !cfg(r).court) return sentence(r, out);
     x.accused = out; x.ready = []; x.until = Date.now() + 30000; r.phase = 'defense';
   }
+  function ghostAct(r, p, m) { // quem morreu continua jogando: aposta no lobo (+1 pt) e manda arrepio à noite
+    const x = r.r;
+    if (!x || alive(x, p.id) || !x.ids.includes(p.id) || r.phase === 'ended' || !alive(x, m.target)) return;
+    if (m.kind === 'bet') (x.ghostBet ||= {})[p.id] = m.target;
+    else if (m.kind === 'haunt' && r.phase === 'night') (x.haunt ||= {})[p.id] = m.target;
+  }
   function end(r, win) {
     const x = r.r;
-    x.win = win; x.votes = {}; x.shots = [];
-    for (const i of x.ids) x.delta[i] = win === 'bobo' ? (i === x.out ? 4 : 0) : side(x.role[i]) === win ? 2 + (alive(x, i) ? 1 : 0) : 0;
+    x.win = win; x.votes = {}; x.shots = []; x.ghostHits = [];
+    for (const i of x.ids) {
+      let pts = win === 'bobo' ? (i === x.out ? 4 : 0) : side(x.role[i]) === win ? 2 + (alive(x, i) ? 1 : 0) : 0;
+      if (!alive(x, i) && x.ghostBet?.[i] && x.role[x.ghostBet[i]] === 'lobo') { pts += 1; x.ghostHits.push(i); }
+      x.delta[i] = pts;
+    }
     for (const i of x.ids) { if (alive(x, i)) tick(x, i, 'vivo'); if (x.delta[i] && x.role[i] === 'lobo') tick(x, i, 'bando'); }
     if (win === 'bobo') tick(x, x.out, 'bobo');
     if (x.deaths[0]) tick(x, x.deaths[0].id, 'cedo');
@@ -256,16 +268,16 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
       if (v.power === 'lobo') v.pack = Object.fromEntries(v.mates.filter((q) => x.act[q]).map((q) => [q, x.act[q].t])); // o bando combina por aqui
     }
     if (ph === 'shot') v.shooter = x.shots[0];
-    if (ph === 'day') Object.assign(v, { left: Math.max(0, x.until - Date.now()), saved: x.saved });
+    if (ph === 'day') Object.assign(v, { left: Math.max(0, x.until - Date.now()), saved: x.saved, arrepio: x.arrepio || null });
     if (ph === 'defense' || ph === 'judge') v.accused = x.accused;
     if (ph === 'defense') v.left = Math.max(0, x.until - Date.now());
     if (TALK.includes(ph)) v.nReady = x.ready.length;
     if (ph === 'trial' || ph === 'judge') v.myVote = x.votes[i] || null;
     if (ph === 'verdict' || over) Object.assign(v, { judged: x.judged || null, out: x.out || null, tally: x.tally || {} });
-    if (over) Object.assign(v, { roles: x.role, win: x.win, delta: x.delta });
-    else if (!up && !x.shots.includes(i)) v.roles = x.role; // quem morreu assiste sabendo de tudo
+    if (over) Object.assign(v, { roles: x.role, win: x.win, delta: x.delta, ghostHits: x.ghostHits || [] });
+    else if (!up && !x.shots.includes(i)) Object.assign(v, { ghostBet: x.ghostBet?.[i] || null, haunt: x.haunt?.[i] || null }); // fantasma ativo: aposta sem spoiler!
     return v;
   }
   const losers = (x) => x.ids.filter((i) => !x.delta[i]);
-  return { judge, ideal, most, deck, maxBad, arm, DEF, MIN, PHASES, cast, cfg, setCfg, start, act, shoot, ready, accuse, auto, force, leave, done, view, losers, side };
+  return { judge, ideal, most, deck, maxBad, arm, DEF, MIN, PHASES, cast, cfg, setCfg, start, act, ghostAct, shoot, ready, accuse, auto, force, leave, done, view, losers, side };
 };

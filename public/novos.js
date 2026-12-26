@@ -2,8 +2,8 @@
 /* Quem Disse Isso?, Ordem Secreta e Desenho sem Fio: as telas. Carrega antes do app.js; o que é dele só é usado dentro das funções.
    As regras ficam em novos.js, no servidor. */
 const NEW_GAMES = {
-  disse: { name: 'Quem Disse Isso?', line: 'Uma frase absurda e dois suspeitos.', art: '<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3" stroke-linejoin="round"><path d="M6 6h38a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6H24L12 47V36H6a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#fff"/><circle cx="48" cy="46" r="14" fill="#ffc83d"/></g><path d="M13 25v-6q0-5 5-6M27 25v-6q0-5 5-6" fill="none" stroke="#d3222a" stroke-width="5" stroke-linecap="round"/><path d="M44 43q0-4 4-4t4 4q0 3-4 4v2M48 53v.500" fill="none" stroke="#0c2e25" stroke-width="3" stroke-linecap="round"/></svg>',
-    how: ['Dá para jogar de dois jeitos: com frases de gente famosa ou com respostas da própria mesa.', 'Famosos: aparece uma frase de verdade, traduzida, e dois suspeitos. Cada um escolhe em segredo quem falou.', 'Da mesa: todos respondem à mesma pergunta em segredo. O jogo mostra até três respostas, uma por vez, e a mesa vota em quem escreveu.', 'Se a resposta for sua, vote em outra pessoa para disfarçar.'], pts: 'Cada acerto vale 1 ponto. No jeito da mesa, quem engana mais da metade também ganha 1.' },
+  disse: { name: 'Quem Disse Isso?', line: 'Uma frase absurda e três suspeitos.', art: '<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3" stroke-linejoin="round"><path d="M6 6h38a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6H24L12 47V36H6a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#fff"/><circle cx="48" cy="46" r="14" fill="#ffc83d"/></g><path d="M13 25v-6q0-5 5-6M27 25v-6q0-5 5-6" fill="none" stroke="#d3222a" stroke-width="5" stroke-linecap="round"/><path d="M44 43q0-4 4-4t4 4q0 3-4 4v2M48 53v.500" fill="none" stroke="#0c2e25" stroke-width="3" stroke-linecap="round"/></svg>',
+    how: ['Dá para jogar de dois jeitos: com frases reais de famosos ou com respostas da própria mesa.', 'Famosos: aparece uma frase real e até três suspeitos. Dá para dar palpite normal (+1) ou ligar “Cravei!” (+2 se acertar, −1 se errar).', 'Da mesa: todos respondem à mesma pergunta em segredo. O jogo mostra até três respostas, uma por vez, e a mesa vota em quem escreveu.', 'Se a resposta for sua, vote em outra pessoa para disfarçar.'], pts: 'Acerto normal vale 1 ponto; com “Cravei!” vale 2 (mas errar tira 1). No jeito da mesa, enganar mais da metade também vale 1.' },
   ordem: { name: 'Ordem Secreta', line: 'Cada um tem um número. A mesa arruma a fila sem falar qual.', art: '<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3" stroke-linejoin="round"><rect x="6" y="42" width="52" height="16" rx="5" fill="#ff5a4d"/><rect x="6" y="24" width="38" height="16" rx="5" fill="#ffc83d"/><rect x="6" y="6" width="24" height="16" rx="5" fill="#8fd0f0"/></g></svg>',
     how: ['Cada pessoa recebe um número secreto de 1 a 100, e a mesa recebe um tema, como “coisas assustadoras”.', 'Escreva um exemplo que valha o seu número. Com 90, algo de sair correndo. Com 5, uma joaninha.', 'Conversem e arrumem a fila, do menor para o maior. Vale tudo, menos falar o número.', 'Quando todos concordarem, os números aparecem.'], pts: 'Quem ficou no lugar certo ganha 1 ponto. Se a fila inteira estiver certa, cada um ganha mais 2.' },
   desenho: { name: 'Desenho sem Fio', line: 'Desenhe a frase, adivinhe o desenho e veja no que deu.', art: '<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="8" width="42" height="48" rx="5" fill="#fff"/><path d="M13 42c5-16 9-16 11-5s6 8 9-2" fill="none" stroke="#d3222a" stroke-width="4"/><path d="M36 47l3-11L55 8l8 5-17 28z" fill="#ffc83d"/><path d="M13 18h16M13 25h10" fill="none"/></g></svg>',
@@ -22,7 +22,10 @@ function newOptions(R) {
   const s = S.st, c = s.cfg, n = s.players.length;
   if (s.kind === 'disse') {
     const pick = (v, t, sub) => `<button data-a="fonte" data-v="${v}" aria-pressed="${c.fonte === v}" ${isHost() ? '' : 'disabled'}><b>${t}</b>${sub}</button>`;
-    return `<h2>Quem disse?</h2><div class="source" role="group" aria-label="De quem são as frases?">${pick('famosos', 'Famosos', 'Frases reais de presidentes, artistas e personagens')}${pick('mesa', 'A mesa', 'Cada um responde em segredo, e a mesa adivinha')}</div><ul class="cfg">${R}</ul>
+    const pickM = (v, t, sub) => `<button data-a="mundo" data-v="${v}" aria-pressed="${(c.mundo || 'br') === v}" ${isHost() ? '' : 'disabled'}><b>${t}</b>${sub}</button>`;
+    return `<h2>Quem disse?</h2><div class="source" role="group" aria-label="De quem são as frases?">${pick('famosos', 'Famosos', 'Frases reais de TV, futebol, música e personagens')}${pick('mesa', 'A mesa', 'Cada um responde em segredo, e a mesa adivinha')}</div>
+      ${c.fonte === 'famosos' ? `<h2>Quais famosos?</h2><div class="source" role="group" aria-label="Catálogo de famosos">${pickM('br', 'Brasil e Pop', 'Só quem a mesa toda conhece')}${pickM('todos', 'Brasil + Mundo', 'Inclui políticos e celebridades gringas')}</div>` : ''}
+      <ul class="cfg">${R}</ul>
       <p class="note">${c.fonte === 'mesa' ? 'Todos respondem à mesma pergunta. Saem até três respostas por rodada.' : c.packs.includes('criancas') ? 'O grupo Crianças está marcado: as frases adultas ficam de fora.' : 'Tem frase adulta no meio. Se houver criança jogando, marque Crianças em “Quem está na mesa?”.'}</p>`;
   }
   if (s.kind === 'ordem') return `<ul class="cfg">${R}</ul><p class="note">Fica melhor com 5 pessoas ou mais. Ninguém pode falar o próprio número.</p>`;
@@ -34,18 +37,20 @@ const says = (t, cls = '') => `<blockquote class="fala ${cls}" style="font-size:
 function quote() {
   const s = S.st, key = rkey('q');
   if (s.fora) return outside(key);
-  if (s.myVote) return main('yellow', key + 'ok', `<h1 class="big q">Você disse que foi ${esc(s.duo.find(([k]) => k === s.myVote)[1])}</h1>${says(s.q, 'min')}<p class="lead">${missing()}</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
+  if (s.myVote) return main('yellow', key + 'ok', `<h1 class="big q">Você ${s.myConf ? 'cravou' : 'disse'}: ${esc(s.duo.find(([k]) => k === s.myVote)[1])}</h1>${says(s.q, 'min')}<p class="lead">${s.myConf ? '🔥 Apostou dobrado (+2 / −1). ' : ''}${missing()}</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
+  const crava = S.crava === key;
   return main('yellow', key, `<h1 class="big q">Quem disse isso?</h1>${says(s.q)}
-    <div class="duelo">${s.duo.map(([k, n, what], i) => `<button data-a="quote" data-v="${k}" style="--i:${i}">${face(k)}<b>${esc(n)}</b><small>${esc(what)}</small></button>`).join('<em>ou</em>')}</div>`, force('Revelar sem esperar'));
+    <button type="button" class="crava" data-a="crava" aria-pressed="${crava}">${crava ? '🔥 CRAVEI! (+2 se acertar, −1 se errar)' : '🔥 Tem certeza? Toque para Cravar (+2 / −1)'}</button>
+    <div class="duelo ${s.duo.length > 2 ? 'tres' : ''}">${s.duo.map(([k, n, what], i) => `<button data-a="quote" data-v="${k}" style="--i:${i}">${face(k)}<b>${esc(n)}</b><small>${esc(what)}</small></button>`).join(s.duo.length > 2 ? '' : '<em>ou</em>')}</div>`, force('Revelar sem esperar'));
 }
 function quoted2() {
   const s = S.st, key = rkey('Q'), [, name, what] = s.duo.find(([k]) => k === s.who);
-  if (S.suspense) return main('yellow', key + 's', `<div class="stage"><div class="parade dupla">${[0, 1, 0, 1].map((d, i) => `<i style="--i:${i}">${face(s.duo[d][0])}</i>`).join('')}</div><h1 class="big">Quem disse foi…</h1></div>`);
-  const ok = Object.keys(s.votes).filter((i) => s.votes[i] === s.who), mine = s.myVote && (s.myVote === s.who ? 'Você acertou.' : 'Você errou.');
+  if (S.suspense) return main('yellow', key + 's', `<div class="stage"><div class="parade dupla">${s.duo.map(([k], i) => `<i style="--i:${i}">${face(k)}</i>`).join('')}</div><h1 class="big">Quem disse foi…</h1></div>`);
+  const ok = Object.keys(s.votes).filter((i) => s.votes[i] === s.who), mine = s.myVote && (s.myVote === s.who ? (s.myConf ? 'Você cravou e acertou! (+2)' : 'Você acertou.') : (s.myConf ? 'Cravou e quebrou a cara! (−1)' : 'Você errou.'));
   return main(s.myVote && s.myVote !== s.who ? 'red' : 'green', key, `<div class="stage tight">${RAYS}<div class="unmask"><i style="--i:0">${face(s.who)}</i></div><h1 class="big pop" style="font-size:${fit(name, 330, 56)}px">${esc(name)}</h1><p class="lead">${mine ? mine + ' ' : ''}${ok.length ? `${ok.length} de ${Object.keys(s.votes).length} acertaram.`.replace(/^1 (de \d+) acertaram/, '1 $1 acertou') : 'Ninguém acertou.'}</p></div>
     ${says(s.q, 'min')}<p class="note mid">${esc(what[0].toUpperCase() + what.slice(1))}. ${esc(s.where)}.</p>
     ${prendaCard()}
-    <h2>Os palpites</h2><ul class="votes">${Object.keys(s.votes).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${s.votes[i] === s.who ? 'hit' : ''}">${esc(s.duo.find(([k]) => k === s.votes[i])[1])}</b></li>`).join('')}</ul>
+    <h2>Os palpites</h2><ul class="votes">${Object.keys(s.votes).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}${s.conf?.[i] ? '<small>🔥 Cravou!</small>' : ''}</span><b class="${s.votes[i] === s.who ? 'hit' : ''}">${esc(s.duo.find(([k]) => k === s.votes[i])[1])}</b></li>`).join('')}</ul>
     <h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 function confess() {
@@ -175,7 +180,9 @@ const NEW_SCREENS = { quote, quoted: quoted2, confess, whose, owned, hint, sort:
 const keepInk = () => { const { k, l, c, w } = S.ink, d = pack(l); store.set('ink', { k, c, w, d }); return d; };
 const NEW_ACTS = {
   fonte(d) { S.st.cfg = { ...S.st.cfg, fonte: d.v }; tell({ t: 'cfg', cfg: S.st.cfg }); },
-  quote(d) { buzz(12); tell({ t: 'quote', v: d.v }); },
+  mundo(d) { S.st.cfg = { ...S.st.cfg, mundo: d.v }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  crava() { const k = rkey('q'); buzz(14); S.crava = S.crava === k ? null : k; },
+  quote(d) { const k = rkey('q'); buzz(12); tell({ t: 'quote', v: d.v, conf: S.crava === k }); S.crava = null; },
   whose() { if (S.pick) tell({ t: 'whose', target: S.pick }); },
   sel(d) { // toca em um, depois no lugar onde ele deve ficar
     buzz(10);

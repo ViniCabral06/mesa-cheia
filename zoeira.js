@@ -45,8 +45,8 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
       const rest = x.ids.filter((i) => i !== x.who && i !== by); x.juiz = rest.length ? someone(r, rest) : by;
       x.bets = {}; x.conta = 0; r.phase = 'palco'; return;
     }
-    x.ok = x.n <= x.q.n; x.mosca = x.n === x.q.n; x.perdeu = x.ok ? by : x.who;
-    for (const i of x.ids) x.delta[i] = i === x.perdeu ? 0 : i === (x.ok ? x.who : by) ? (x.mosca ? 3 : 2) : 1;
+    x.ok = x.n <= x.q.n; x.mosca = x.n === x.q.n; x.quase = x.ok && !x.mosca && x.q.n >= 20 && x.n >= x.q.n * 0.95; x.perdeu = x.ok ? by : x.who;
+    for (const i of x.ids) x.delta[i] = i === x.perdeu ? 0 : i === (x.ok ? x.who : by) ? (x.mosca || x.quase ? 3 : 2) : 1;
     r.first = x.perdeu; pay(r); r.phase = 'tossiu';
   }
   function closeProof(r, ok) {
@@ -127,7 +127,9 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
   }
   function querendo(r, list, ids) {
     const packs = [FRASES_Q.geral, ...from(r, FRASES_Q)].map((l) => l.filter((x) => !(x.adult && kids(r)))), novo = packs.map((l) => ({ l, n: unheard(r, l, text) })).filter((x) => x.n.length);
-    r.r = { ids, q: fresh(r, pick(novo).l, text).t, says: {}, novas: {}, trocou: {}, opts: [], votes: {}, delta: {} };
+    const minL = Math.min(...ids.map((i) => get(r, i).leitor || 0)), leitor = someone(r, ids.filter((i) => (get(r, i).leitor || 0) === minL));
+    get(r, leitor).leitor = minL + 1;
+    r.r = { ids, leitor, q: fresh(r, pick(novo).l, text).t, says: {}, novas: {}, trocou: {}, opts: [], votes: {}, delta: {} };
     for (const p of list) deal(r, p);
     r.phase = 'completa';
   }
@@ -145,7 +147,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     for (const i in x.votes) { n[x.votes[i]]++; for (const j of x.opts[x.votes[i]].by) if (x.ids.includes(j)) x.delta[j]++; }
     const top = Math.max(...n);
     x.top = top ? n.flatMap((k, i) => k === top ? [i] : []) : [];
-    for (const k of x.top) for (const j of x.opts[k].by) if (x.ids.includes(j)) x.delta[j]++; // a mais votada vale um a mais
+    for (const k of x.top) for (const j of x.opts[k].by) if (x.ids.includes(j)) x.delta[j] += x.opts[k].nova ? 2 : 1; // mais votada (+1) e escrita na hora ganha bônus (+1)!
     pay(r); r.phase = 'perola';
   }
 
@@ -259,7 +261,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
       if (['prova', 'promotor', 'advogado'].includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()) + (ph === 'advogado' ? (x.provas.length - x.pi) * CADA * 1000 : 0), tempo: ph === 'prova' ? PROVA : ph === 'advogado' ? NPROVAS * CADA : FALA });
       if (r.kind === 'vaca' || r.kind === 'duvido') {
         Object.assign(v, { cur: x.cur, bids: x.bids, who: x.who || null, by: x.by || null });
-        if (r.kind === 'vaca') { v.q = x.q.q; v.u = x.q.u; if (end) Object.assign(v, { certa: x.q.n, ok: x.ok, mosca: x.mosca, perdeu: x.perdeu }); } // a resposta só viaja no fim
+        if (r.kind === 'vaca') { v.q = x.q.q; v.u = x.q.u; if (end) Object.assign(v, { certa: x.q.n, ok: x.ok, mosca: x.mosca, quase: !!x.quase, perdeu: x.perdeu }); } // a resposta só viaja no fim
         else {
           v.tema = x.tema;
           if (ph !== 'lance') Object.assign(v, { alvo: x.n, juiz: x.juiz, conta: x.conta, myBet: x.bets[me.id] || null });
@@ -270,7 +272,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
         if (ph === 'escolhe') { v.opts = x.opts.map((o) => ({ t: o.t, own: o.by.includes(me.id) })); v.my = x.votes[me.id] ?? null; }
         if (end) Object.assign(v, { opts: x.opts, votes: x.votes, v: x.f.v });
       } else if (r.kind === 'querendo') {
-        v.q = x.q; v.said = x.says[me.id] || null;
+        v.q = x.q; v.leitor = x.leitor || null; v.said = x.says[me.id] || null;
         if (ph === 'completa') { v.mao = x.ids.includes(me.id) ? me.mao : []; v.trocou = !!x.trocou[me.id]; }
         if (ph === 'prefere') { v.opts = x.opts.map((o) => ({ t: o.t, own: o.by.includes(me.id) })); v.my = x.votes[me.id] ?? null; }
         if (end) Object.assign(v, { opts: x.opts, votes: x.votes, top: x.top || [] });

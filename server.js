@@ -86,6 +86,7 @@ function hostId(r) {
   return next ? next.id : r.owner;
 }
 const runs = (r, p) => hostId(r) === p.id || r.co === p.id; // quem comanda e o co-anfitrião
+const canSkip = (r, p) => runs(r, p) || (r.kind === 'impostor' && r.r?.fiscal === p.id); // se host e co-anfitrião forem os dois impostores, um inocente vira fiscal
 // "essa já saiu": fases em que dá para trocar a rodada sem mexer em pontos já contados
 const SKIP = {
   impostor: ['reveal', 'talk', 'more'], provavel: ['likely'], nunca: ['choose'], isso: ['choose'], quemsou: ['play'], disse: ['quote', 'confess'], ordem: ['hint'],
@@ -99,8 +100,8 @@ function skip(r, p) {
   const x = r.r;
   if (!skippable(r) || !x.ids.includes(p.id)) return;
   if (r.kind === 'impostor' && !x.other && x.imps.includes(p.id)) { // não viu a palavra: não tem como saber se ela já saiu. O aviso só aparece no celular dele
-    const by = [get(r, hostId(r)), get(r, r.co)].find((q) => q && q !== p);
-    return by ? `Você não viu a palavra. Quem pode pular agora é ${by.name}.` : 'Você não viu a palavra. Escolha um co-anfitrião no Menu para cobrir essa hora.';
+    const by = [get(r, hostId(r)), get(r, r.co), get(r, x.fiscal)].find((q) => q && q !== p && !x.imps.includes(q.id));
+    return by ? `Você não viu a palavra. Quem pode pular agora é ${by.name}.` : 'Você não viu a palavra. Peça para alguém que viu pular.';
   }
   if (r.kind === 'quemsou') r.pool = r.pool.filter((w) => !Object.values(x.names).includes(w.w));
   const back = (i, k) => { const q = get(r, i); if (q?.[k]) q[k]--; }; // a vez de quem ia fazer o papel não se perde
@@ -157,7 +158,7 @@ const novos = {
   has: (k) => antes.has(k) || times.has(k) || zoeira.has(k), sketch: antes.sketch, pics: antes.pics,
   ...Object.fromEntries(['settle', 'done', 'auto', 'force', 'next', 'leave', 'note', 'view'].map((f) => [f, (r, ...a) => modOf(r.kind)[f](r, ...a)])),
 };
-const teamed = (r) => times.TEAMS.includes(r.kind);
+const teamed = (r) => times.isTeamed(r);
 const nightT = new WeakMap(); // sala -> hora de amanhecer; depois de um reinício, volta a contar quando alguém entra
 function later(r, ms, fn) {
   clearTimeout(nightT.get(r));
@@ -194,7 +195,7 @@ const totalRounds = (r) => ['desenho', 'proibida', 'tempos'].includes(r.kind) ? 
 
 function begin(r) {
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
-  for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; }
+  for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = p.leitor = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; }
   r.titles = {};
   if (writes(r)) { r.phase = 'writing'; return; }
   return startRound(r);
@@ -316,8 +317,12 @@ const START = {
       const key = (p) => 'par ' + p.join(' '), par = pick(memo.unheard(r, PARES, key)), two = shuffle(par);
       word = { w: two[0], by: [] }; other = two[1]; r.src = []; memo.played(r, key(par));
     } else word = draw(r, imps);
+    // em toda rodada normal de Impostor, sorteia também um fiscal entre quem viu a palavra: evita travar se host e co-anfitrião forem impostores, sem entregar quem é impostor!
+    const safe = here.filter((p) => !imps.includes(p.id));
+    const nonBoss = safe.filter((p) => p.id !== hostId(r) && p.id !== r.co);
+    const fiscal = !other ? (nonBoss.length ? pick(nonBoss).id : safe.length ? pick(safe).id : ids.find((i) => !imps.includes(i)) || null) : null;
     r.r = {
-      other,
+      other, fiscal,
       ids, imps, word: word.w, by: word.by.map((b) => get(r, b)?.name).filter(Boolean).join(' e ') || null,
       seen: [], order, turn: 0, open: ids.length >= OPEN_MIN, clues: {}, more: {}, poll: null, votes: {}, guesses: {}, caught: [], delta: {},
     };
@@ -345,7 +350,7 @@ const START = {
     }
     for (const p of list) if (!names[p.id]) names[p.id] = fromPacks(r, Object.values(names), p.words || []);
     for (const w of Object.values(names)) memo.played(r, w);
-    r.r = { ids, names, found: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0 };
+    r.r = { ids, names, found: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0, streak: 0, boost: {}, hot: null, turnEnd: Date.now() + 25000 };
     r.phase = 'play';
   },
   provavel(r, list, ids) {
@@ -353,11 +358,11 @@ const START = {
     r.phase = 'likely';
   },
   nunca(r, list, ids) {
-    r.r = { ids, q: draw(r).w, opts: ['Eu já', 'Eu nunca'], votes: {}, bets: {}, delta: {} };
+    r.r = { ids, q: draw(r).w, opts: ['Eu já', 'Eu nunca'], votes: {}, bets: {}, reac: {}, delta: {} };
     r.phase = 'choose';
   },
   isso(r, list, ids) {
-    r.r = { ids, q: '', ...split(draw(r).w), votes: {}, delta: {} };
+    r.r = { ids, q: '', ...split(draw(r).w), votes: {}, conf: {}, reac: {}, delta: {} };
     if (r.cfg.alvo !== false) { // a mesa adivinha a escolha de uma pessoa: vai quem foi menos vezes
       const here = list.filter(online), all = here.length ? here : list, least = Math.min(...all.map((p) => p.hot || 0));
       const p = pick(all.filter((q) => (q.hot || 0) === least)); p.hot = least + 1; r.r.target = p.id;
@@ -391,7 +396,7 @@ function postClue(r, by, pid, lap, raw) {
 }
 const picks = (v) => [].concat(v || []); // com 2 ou mais impostores, cada voto é uma lista de pessoas
 function toVote(r) { r.phase = 'vote'; r.r.votes = {}; }
-function pay(r) { for (const pid in r.r.delta) { const p = get(r, pid); if (p) p.score += r.r.delta[pid]; } noteRound(r); charge(r); }
+function pay(r) { for (const pid in r.r.delta) { const p = get(r, pid); if (p) p.score = Math.max(0, p.score + r.r.delta[pid]); } noteRound(r); charge(r); }
 function toFinal(r) {
   if (r.phase === 'play') { noteRound(r); charge(r); }
   total(r, 'partidas');
@@ -440,6 +445,7 @@ function closeRate(r) { // Nota Secreta: na mosca 3, a um ponto 2, a dois pontos
 
 const unfound = (x) => x.order.filter((i) => !x.found.includes(i));
 function passTurn(x) {
+  x.streak = 0; x.hot = null; x.turnEnd = Date.now() + 25000;
   for (let k = 0; k < x.order.length; k++) { x.turn++; if (!x.found.includes(x.order[x.turn % x.order.length])) return; }
 }
 
@@ -461,8 +467,11 @@ function closeChoose(r) {
   if (r.kind === 'nunca') for (const i of x.ids) { const off = Number.isInteger(x.bets?.[i]) ? Math.abs(x.bets[i] - a) : 9; x.delta[i] = Math.max(0, 2 - off); } // chute de quantos já fizeram: na mosca 2, por um 1
   else if (x.target) {
     const his = x.votes[x.target], rest = x.ids.filter((i) => i !== x.target), hits = rest.filter((i) => his && x.votes[i] === his);
-    for (const i of rest) x.delta[i] = hits.includes(i) ? 1 : 0;
-    x.delta[x.target] = his && hits.length * 2 < rest.filter((i) => x.votes[i]).length ? 1 : 0; // surpreendeu a mesa
+    for (const i of rest) {
+      const ok = hits.includes(i), bold = !!x.conf?.[i];
+      x.delta[i] = !x.votes[i] ? 0 : bold ? (ok ? 2 : -1) : (ok ? 1 : 0);
+    }
+    x.delta[x.target] = his && hits.length * 2 < rest.filter((i) => x.votes[i]).length ? 2 : 0; // surpreendeu a mesa: +2!
   } else for (const i of x.ids) x.delta[i] = a !== b && x.votes[i] === (a > b ? 'a' : 'b') ? 1 : 0;
   pay(r); r.phase = 'chosen';
 }
@@ -639,7 +648,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -649,7 +658,7 @@ function view(r, me) {
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, rounds: totalRounds(r), cfg: { ...city.DEF, ...NEW_CFG, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
-    me: me.id, host: hostId(r), co: get(r, r.co) ? r.co : null, pula: runs(r, me) && skippable(r) && x.ids.includes(me.id),
+    me: me.id, host: hostId(r), co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
@@ -690,15 +699,22 @@ function view(r, me) {
     v.myRate = x.rates[me.id] || null;
     if (ph === 'rated') Object.assign(v, { rates: x.rates, delta: x.delta });
   } else if (r.kind === 'quemsou') {
-    v.order = x.order; v.turn = x.turn; v.found = x.found;
-    const lap = Math.floor(x.turn / x.order.length); // ajuda para quem demora: na 4ª volta a primeira letra, na 6ª o tamanho das palavras
-    if (ph === 'play' && r.cfg.dica !== false && lap >= 3 && x.names[me.id] && !x.found.includes(me.id)) v.dica = { l: [...x.names[me.id]][0].toUpperCase(), n: lap >= 5 ? x.names[me.id].split(/\s+/).map((w) => [...w].length) : null };
+    v.order = x.order; v.turn = x.turn; v.found = x.found; v.streak = x.streak || 0; v.hot = x.hot || null;
+    if (ph === 'play') { v.ms = Math.max(0, (x.turnEnd || Date.now()) - Date.now()); v.tempo = 25; }
+    const lap = Math.floor(x.turn / x.order.length), reta = unfound(x).length <= 2 && x.found.length >= 2;
+    const lvl = lap + (x.boost?.[me.id] || 0) + (reta ? 1 : 0); // volta 2: 1ª letra; volta 3: tamanho; volta 4: última letra
+    if (ph === 'play' && r.cfg.dica !== false && x.names[me.id] && !x.found.includes(me.id)) {
+      const nm = x.names[me.id], chars = [...nm];
+      v.canBoost = lap >= 1 && lvl < 3;
+      if (lvl >= 1) v.dica = { l: chars[0].toUpperCase(), n: lvl >= 2 ? nm.split(/\s+/).map((w) => [...w].length) : null, end: lvl >= 3 ? chars.at(-1).toUpperCase() : null };
+    }
     // cada um vê o papel de todos, menos o próprio
     if (ph === 'play') v.names = Object.fromEntries(Object.entries(x.names).filter(([i]) => i !== me.id || x.found.includes(i)));
   } else {
     v.q = x.q; v.opts = x.opts; v.worse = !!x.worse; v.target = x.target || null;
     if (r.kind === 'nunca') v.myBet = x.bets?.[me.id] ?? null;
-    if (ph === 'chosen') Object.assign(v, { bets: x.bets || {}, votes: x.votes, delta: x.delta });
+    if (r.kind === 'isso') v.myConf = !!x.conf?.[me.id];
+    if (ph === 'chosen') Object.assign(v, { bets: x.bets || {}, conf: x.conf || {}, reac: x.reac || {}, votes: x.votes, delta: x.delta });
     v.myVote = x.votes[me.id] || null;
     if (ph === 'tally') Object.assign(v, { votes: x.votes, top: x.top, fala: x.fala || {}, delta: x.delta });
   }
@@ -796,10 +812,13 @@ function setCfg(r, c = {}) {
     own: typeof c.own === 'boolean' ? c.own : !!r.cfg.own,
     ...city.setCfg(r.cfg, c),
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
-    ...Object.fromEntries(['todos', 'twin', 'alvo', 'dica'].map((k) => [k, typeof c[k] === 'boolean' ? c[k] : r.cfg[k] ?? NEW_CFG[k]])),
+    ...Object.fromEntries(['todos', 'twin', 'alvo', 'dica', 'times2'].map((k) => [k, typeof c[k] === 'boolean' ? c[k] : r.cfg[k] ?? NEW_CFG[k]])),
     voltas: clamp(c.voltas, 1, 5, r.cfg.voltas ?? NEW_CFG.voltas), vez: clamp(c.vez, 1, 3, r.cfg.vez ?? NEW_CFG.vez), tempo: [30, 45, 60, 90].includes(c.tempo) ? c.tempo : r.cfg.tempo ?? NEW_CFG.tempo,
+    dicaTempo: [0, 45, 60, 90].includes(c.dicaTempo) ? c.dicaTempo : r.cfg.dicaTempo ?? NEW_CFG.dicaTempo,
+    tamanho: [4, 8].includes(c.tamanho) ? c.tamanho : r.cfg.tamanho ?? NEW_CFG.tamanho,
     chave: c.chave === 'surpresa' || times.CHAVE_NOMES.some(([k]) => k === c.chave) ? c.chave : r.cfg.chave ?? NEW_CFG.chave,
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
+    mundo: ['br', 'todos'].includes(c.mundo) ? c.mundo : r.cfg.mundo || 'br',
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
   };
@@ -881,17 +900,41 @@ const acts = {
     // "at" evita que dois toques ao mesmo tempo pulem duas pessoas
     if (!['talk', 'ask', 'play'].includes(r.phase) || m.at !== x.turn) return;
     const boss = hostId(r) === p.id;
-    if (r.phase === 'ask') { // quem tem a nota avisa que respondeu
+    if (r.phase === 'ask') { // quem tem a nota avisa que respondeu (ou libera o chute após 2 perguntas)
       if (p.id !== x.giver && !boss) return;
+      if (m.go === 'rate' && x.turn >= 2) { r.phase = 'rate'; return; }
       x.turn++;
       if (x.turn >= r.cfg.asks) r.phase = 'rate'; else x.cat = '';
       return;
     }
+    if (r.phase === 'play') {
+      if (x.order[x.turn % x.order.length] !== p.id && !boss && !x.ids.includes(p.id)) return;
+      return passTurn(x);
+    }
     if (x.order[x.turn % x.order.length] !== p.id && !boss) return;
-    if (r.phase === 'play') return passTurn(x);
     if (m.text) { const e = postClue(r, p.id, x.order[x.turn % x.order.length], Math.floor(x.turn / x.order.length), m.text); if (e) return e; }
     x.turn++;
     if (x.turn % x.order.length === 0) lapEnd(r);
+  },
+  sim(r, p, m) { // Quem Sou Eu: "Sim, continua!" (+15s, até 3 perguntas seguidas)
+    const x = r.r;
+    if (r.phase !== 'play' || r.kind !== 'quemsou' || m.at !== x.turn || !x.ids.includes(p.id)) return;
+    const cur = x.order[x.turn % x.order.length];
+    if (cur === p.id) return;
+    x.streak = (x.streak || 0) + 1;
+    if (x.streak >= 3) passTurn(x);
+    else { x.turnEnd = Date.now() + 15000; x.hot = { k: 'sim', by: p.id, n: (x.hot?.n || 0) + 1 }; }
+  },
+  pededica(r, p) { // Quem Sou Eu: adianta a próxima dica
+    const x = r.r;
+    if (r.phase !== 'play' || r.kind !== 'quemsou' || !x.ids.includes(p.id) || x.found.includes(p.id)) return;
+    if (Math.floor(x.turn / x.order.length) < 1) return;
+    (x.boost ||= {})[p.id] = Math.min(3, (x.boost[p.id] || 0) + 1);
+  },
+  temp(r, p, m) { // Quem já acertou envia "Esquenta!" / "Congela!" ao vivo
+    const x = r.r;
+    if (r.phase !== 'play' || r.kind !== 'quemsou' || !x.found.includes(p.id) || !['quente', 'frio'].includes(m.k)) return;
+    x.hot = { k: m.k, by: p.id, n: (x.hot?.n || 0) + 1 };
   },
   clue(r, p, m) { // quem não escreveu na hora ainda pode postar o que falou na última volta
     const who = m.id && hostId(r) === p.id ? m.id : p.id;
@@ -921,10 +964,11 @@ const acts = {
     if (q) q.score += Math.max(1, 4 - x.found.length);
     if (unfound(x).length <= 1) toFinal(r); else passTurn(x);
   },
-  fala(r, p, m) { // o mais votado se explica: confessa ou nega
+  fala(r, p, m) { // o mais votado se explica: confessa (+1 ponto de coragem!) ou nega
     const x = r.r;
     if (r.kind !== 'provavel' || r.phase !== 'tally' || !x.top?.includes(p.id) || x.fala?.[p.id] || !['c', 'n'].includes(m.v)) return;
     (x.fala ||= {})[p.id] = m.v;
+    if (m.v === 'c') { p.score += 1; x.delta[p.id] = (x.delta[p.id] || 0) + 1; }
   },
   likely(r, p, m) {
     const x = r.r;
@@ -940,7 +984,15 @@ const acts = {
   choose(r, p, m) {
     const x = r.r;
     if (r.phase !== 'choose' || !x.ids.includes(p.id) || x.votes[p.id] || !['a', 'b'].includes(m.v)) return;
-    x.votes[p.id] = m.v; clock(r, p); auto(r);
+    x.votes[p.id] = m.v;
+    if (r.kind === 'nunca' && m.bet !== undefined) { const v = clamp(m.bet, 0, x.ids.length, -1); if (v >= 0) (x.bets ||= {})[p.id] = v; }
+    if (r.kind === 'isso' && m.conf && x.target && x.target !== p.id) (x.conf ||= {})[p.id] = true;
+    clock(r, p); auto(r);
+  },
+  reage(r, p, m) { // reação rápida na tela de resultado do Eu Nunca e Isso ou Aquilo
+    const x = r.r;
+    if (r.phase !== 'chosen' || !x.ids.includes(p.id) || !['a', 'b'].includes(m.v)) return;
+    (x.reac ||= {})[p.id] = m.v;
   },
   vote(r, p, m) {
     const x = r.r;
@@ -950,6 +1002,7 @@ const acts = {
     x.votes[p.id] = need > 1 ? l : l[0]; clock(r, p); auto(r);
   },
   night(r, p, m) { if (r.kind === 'cidade') return city.act(r, p, m); },
+  ghost(r, p, m) { if (r.kind === 'cidade') return city.ghostAct(r, p, m); },
   shoot(r, p, m) { if (r.kind === 'cidade') return city.shoot(r, p, m); },
   ready(r, p) { if (r.kind === 'cidade' && r.r) return city.ready(r, p); },
   verdict(r, p, m) { if (r.kind === 'cidade') return city.judge(r, p, m); },
@@ -981,7 +1034,7 @@ const acts = {
     if (x && !x.swapped) Object.assign(x, dare(r, x.id, x.raw), { swapped: true });
   },
   prendaDone(r, p, m) { const x = myPrenda(r, p, m); if (x && !x.done) { x.done = true; count(r, x.id, 'prendas'); } },
-  pular(r, p) { return runs(r, p) ? skip(r, p) : 'Só quem comanda a sala ou o co-anfitrião pode pular.'; },
+  pular(r, p) { return canSkip(r, p) ? skip(r, p) : 'Só quem comanda a sala ou o co-anfitrião pode pular.'; },
   leave(r, p) { const ws = socks.get(p.id); removePlayer(r, p.id); send(ws, { t: 'gone', left: true }); },
 };
 

@@ -15,6 +15,8 @@ const CHAVES = {
   novelas: ['Novelas', `Avenida Brasil~Nina contra Carminha|Senhora do Destino~Nazaré Tedesco|O Clone~Jade e Lucas|Vale Tudo~Odete Roitman|Roque Santeiro~Viúva Porcina|Tieta~A volta para Santana do Agreste|O Rei do Gado~Mezenga e Berdinazzi|Pantanal~A mulher que vira onça|Mulheres de Areia~Ruth e Raquel|A Viagem~A vida depois da morte|Laços de Família~Camila raspa a cabeça|Mulheres Apaixonadas~Helena, Heloísa e a raquete|Celebridade~Maria Clara contra Laura|Da Cor do Pecado~A família Sardinha|Chocolate com Pimenta~Ana Francisca|O Cravo e a Rosa~Catarina e Petruchio|Alma Gêmea~Serena e a Cristina má|Cheias de Charme~As Empreguetes|Amor à Vida~O bebê na caçamba|Império~O Comendador|A Força do Querer~Bibi Perigosa|Caminho das Índias~Are baba!|Belíssima~Bia Falcão|Paraíso Tropical~Bebel e Olavo|Por Amor~A troca dos bebês|Vamp~Natasha e Vlad|Que Rei Sou Eu?~O reino de Avilan|Torre de Babel~A explosão do shopping|Carrossel~Professora Helena|Chiquititas~O orfanato Raio de Luz|Maria do Bairro~Soraya Montenegro|A Usurpadora~Paola Bracho|Rebelde~A banda RBD|Xica da Silva~A rainha do Tijuco`],
   musica: ['Cantores', `Marília Mendonça~Sertanejo sofrência|Roberto Carlos~O Rei|Ivete Sangalo~Axé|Anitta~Funk e pop|Zeca Pagodinho~Samba|Alcione~A Marrom|Tim Maia~Soul|Raul Seixas~Rock|Legião Urbana~Rock|Mamonas Assassinas~Rock de zoeira|Racionais MC's~Rap|Charlie Brown Jr.~Rock|Zezé Di Camargo e Luciano~Sertanejo|Chitãozinho e Xororó~Sertanejo|Leandro e Leonardo~Sertanejo|Jorge e Mateus~Sertanejo|Henrique e Juliano~Sertanejo|Gusttavo Lima~Sertanejo|Ana Castela~A boiadeira|Raça Negra~Pagode|Exaltasamba~Pagode|Péricles~Pagode|Ludmilla~Funk e pagode|Pabllo Vittar~Pop|Joelma~Calypso|Wesley Safadão~Forró|Luiz Gonzaga~O Rei do Baião|Caetano Veloso~MPB|Gilberto Gil~MPB|Elis Regina~MPB|Rita Lee~Rock|Cazuza~Rock|Michael Jackson~O Rei do Pop|Beyoncé~Pop|Taylor Swift~Pop|Lady Gaga~Pop|Queen~Rock|ABBA~Disco|Shakira~Pop|The Beatles~Rock`],
   comidas: ['Comidas', `Pizza|Hambúrguer|Churrasco|Feijoada|Coxinha|Pão de queijo|Brigadeiro|Pastel de feira|Lasanha|Sushi|Strogonoff|Açaí|Moqueca|Acarajé|Cachorro-quente|Pudim|Sorvete|Bolo de cenoura|Batata frita|Tapioca|Macarronada|Parmegiana|Escondidinho|Picanha|Misto-quente|Esfiha|Rabanada|Paçoca|Milho na praia|Queijo coalho|Bolo de chocolate|Arroz com ovo`],
+  sobremesas: ['Sobremesas', `Brigadeiro|Pudim de leite|Pavê|Torta de limão|Açaí com granola|Sorvete|Bolo de cenoura com chocolate|Churros de doce de leite|Petit gâteau|Mousse de maracujá|Rabanada|Paçoca|Brownie|Cocada|Quindim|Bolo de rolo|Romeu e Julieta|Sonho de padaria|Canjica|Curau|Beijinho|Banoffee|Cheesecake|Palha italiana|Torta holandesa|Milk-shake|Salada de frutas|Gelatina colorida|Manjar de coco|Pé de moleque|Pamonha doce|Crepe de Nutella`],
+  perrengues: ['Perrengues', `Celular em 1% sem carregador|Pisar em cocô de chinelo|Áudio de 8 minutos no WhatsApp|Chuveiro queimar no inverno|Bater o dedinho na quina|Acabar o papel no banheiro público|Ficar preso no trânsito apertado|Mandar print pra pessoa do print|Entrar no banheiro errado|Esquecer o nome na hora de apresentar|Passar o cartão e dar saldo insuficiente|Acenar pra quem acenava pra outro|Dormir no ônibus e passar do ponto|Barata voar na sua direção|Abrir o pote de sorvete e ser feijão|Trancar a chave dentro de casa|Chuva forte sem guarda-chuva|Cair na frente de todo mundo|Ficar sem internet no feriado|Tropeçar e fingir que estava correndo|Empurrar porta escrita PUXE|Acabar a luz no meio do filme|Levar mordida de pernilongo no pé|Gás acabar no meio do almoço|Derrubar comida na roupa branca|Chegar cedo demais na festa|Esquecer a senha do banco|Mosquito no ouvido às 3h da manhã|Pagar caro em comida ruim|Ficar preso no elevador|Queimar o céu da boca com pizza|Perder o ônibus correndo atrás dele`],
 };
 for (const k in CHAVES) CHAVES[k] = { nome: CHAVES[k][0], itens: juntar(CHAVES[k][1].split('|').map(item), (MAIS.CHAVES[k] || '').split('|').filter(Boolean).map(item), (x) => x.n) };
 const CHAVE_NOMES = Object.entries(CHAVES).map(([k, c]) => [k, c.nome]);
@@ -276,4 +278,77 @@ Qual destes bichos é um mamífero que bota ovo?: Ornitorrinco / Morcego / Pingu
 Quantos lados tem um heptágono?: 7 / 6 / 8
 `).map((l) => { const i = l.indexOf('?: '); return { q: l.slice(0, i + 1), op: l.slice(i + 3).split(' / ') }; });
 
-module.exports = { CHAVES, CHAVE_NOMES, AGENTES, PROIBIDAS, SINTONIAS, FATOS };
+/* Infiltrado: debates de mesa (o grupo conversa para fechar consenso em 1 opção; o infiltrado tenta rachar sem dar bandeira) */
+const DEBATES = `
+Qual é o pior crime culinário em festa brasileira?: Uva-passa no salpicão / Ketchup na pizza / Feijão por baixo do arroz
+Se a mesa inteira ganhasse na Mega-Sena hoje, o que fariam primeiro?: Comprar uma ilha juntos / Sumir sem avisar ninguém / Pagar todas as dívidas e churrasco
+O que mais destrói a paz de um almoço de domingo?: Briga de política / Perguntar dos namoradinhos / Alguém sumir na hora da louça
+Qual desculpa ninguém acredita mais?: "Já estou saindo" / "Não vi a mensagem" / "Meu celular descarregou"
+O que dá mais raiva numa viagem em grupo?: Quem demora duas horas no banho / Quem reclama de tudo / Quem nunca paga a vaquinha
+Qual é o maior teste de amizade de verdade?: Ajudar numa mudança / Emprestar dinheiro / Falar que o corte de cabelo ficou ruim
+Se um ET pousasse no Brasil hoje, onde devia ir primeiro?: Numa feira comer pastel / No Carnaval do Rio / Num churrasco de família
+Qual é o pior lugar para dar vontade de ir ao banheiro?: No meio do trânsito / Na casa do crush / No meio do filme no cinema
+O que define uma pessoa que já virou adulta de vez?: Ficar feliz comprando pano de prato / Reclamar do preço do azeite / Dormir às dez no sábado
+Qual desses poderes causaria mais caos nesta mesa?: Ler pensamentos por 10 minutos / Ver o histórico de busca de todos / Saber quem já mentiu hoje
+O que mais entrega que alguém está mentindo?: Falar detalhe demais / Rir nervoso / Mudar de assunto rápido
+Qual é o pior jeito de acordar no domingo?: Furadeira do vizinho / Som alto de carro na rua / Grupo da família tocando sem parar
+Se esta mesa fosse para um reality show, quem duraria menos?: Quem perde a paciência rápido / Quem fala demais / Quem não lava uma louça
+Qual comida justifica atravessar a cidade inteira?: Pastel de feira / Churrasco caprichado / Pão de queijo saindo do forno
+O que mais dá vergonha alheia em festa?: Pessoa cantando desafinado no karaokê / Tio fazendo discurso bêbado / Gente brigando por lembrancinha
+Qual é a maior mentira que todo brasileiro conta?: "Segunda eu começo a dieta" / "Vamos marcar um dia" / "Tô chegando em cinco minutos"
+O que você salvaria primeiro se a casa alagasse?: Celular e carregador / O bicho de estimação / Álbum de fotos e documentos
+Qual é o melhor assento numa viagem longa?: Janela pra dormir / Corredor pra ir ao banheiro / Banco da frente no carro
+O que mais estraga um primeiro encontro?: A pessoa só falar do ex / Mexer no celular o tempo todo / Tratar mal o garçom
+Qual é o pior presente de amigo secreto?: Meia sem graça / Caneca genérica / Sabonete de farmácia
+O que mais divide uma família na hora do Natal?: Onde vai ser a ceia / A hora de abrir os presentes / Quem levou o prato pronto do mercado
+Se tivesse que deletar um hábito do mundo, qual sumia?: Mandar áudio de 6 minutos / Furar fila / Deixar louça de molho três dias
+Qual é o maior perrengue chique?: Ir pra praia e chover tudo / Comprar roupa bonita que aperta / Ficar em hotel bonito sem Wi-Fi
+O que nunca pode faltar numa sexta-feira boa?: Comida gostosa / Gente animada / Nenhuma obrigação no sábado
+Qual situação dá mais desespero instantâneo?: Bater a porta com a chave dentro / Mandar mensagem no grupo errado / Ouvir "precisamos conversar"
+O que faz alguém virar o vilão do condomínio?: Fazer obra às 8h de sábado / Estacionar torto em duas vagas / Fofocar no grupo do prédio
+Qual é o jeito mais honesto de furar um rolê?: Dizer que quer ficar em casa / Inventar dor de barriga / Sumir e responder só amanhã
+O que merece medalha olímpica de paciência?: Explicar celular pros pais / Esperar em fila de banco / Montar móvel sem manual
+Qual clássico de infância todo mundo finge que não gostava, mas amava?: Desenho de sábado de manhã / Novela das sete / Música brega no rádio
+O que mais revela o caráter de uma pessoa?: Como trata o garçom / Se devolve o carrinho do mercado / Se divide a última batata frita
+Qual é a pior coisa de morar sozinho?: Ter que decidir o que comer todo dia / Pagar todos os boletos / Matar barata sozinho
+O que mais salva um domingo chuvoso?: Filme no sofá com cobertor / Café passado com bolo / Dormir a tarde inteira
+`.trim().split('\n').map((l) => { const i = l.indexOf('?: '); return { q: l.slice(0, i + 1), op: l.slice(i + 3).split(' / ') }; });
+
+/* Infiltrado: termômetro de 1 (odeio) a 5 (amo). O grupo tenta dar notas próximas sem falar; o infiltrado tenta puxar para longe */
+const TERMO = `
+Uva-passa no arroz
+Áudio de cinco minutos no WhatsApp
+Acordar cedo no domingo
+Churrasco de família
+Pão de queijo quentinho
+Praia lotada no feriado
+Ketchup na pizza
+Música alta do vizinho
+Frio de cobertor e chuva
+Segunda-feira de manhã
+Brigadeiro de panela
+Filme dublado no cinema
+Ir ao dentista
+Fazer amigo secreto
+Comida apimentada
+Receber visita sem avisar
+Dormir depois do almoço
+Cuscuz paulista
+Ir à academia às seis da manhã
+Karaokê com a família
+Pagar a conta dividida por igual
+Viajar de ônibus por dez horas
+Pastel de feira com caldo de cana
+Coentro na comida
+Festa surpresa pra você
+Sair de casa no domingo à noite
+Café sem açúcar
+Lavar a louça do almoço
+Assistir novela antiga
+Passar o Ano-Novo na praia
+Bolo de cenoura com chocolate
+Conversar com estranho na fila
+Ficar sem internet um fim de semana
+`.trim().split('\n').map((l) => l.trim());
+
+module.exports = { CHAVES, CHAVE_NOMES, AGENTES, PROIBIDAS, SINTONIAS, FATOS, DEBATES, TERMO };

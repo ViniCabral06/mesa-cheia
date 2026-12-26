@@ -119,14 +119,23 @@ function graves() {
 }
 const living = () => S.st.alive.map(P);
 const myKey = (t) => `${t}${S.st.game}.${S.st.round}.${S.st.day}`;
-function ghost(key, tone) { // morreu ou chegou depois: assiste
+function ghost(key, tone) { // morreu ou chegou depois: fantasma ativo (aposta no lobo e manda arrepio à noite!) ou café com leite
   const s = S.st;
   if (s.role === 'fora' && !s.cafe) return outside(key);
   const what = { reveal: 'Cada um está vendo o próprio papel.', night: 'A cidade está dormindo.', shot: 'Alguém tem direito a um último tiro.', day: 'A mesa está conversando.', trial: 'A mesa está votando.', defense: `${esc(P(s.accused).name)} está se defendendo.`, judge: `A mesa está julgando ${esc(P(s.accused).name)}.`, verdict: 'Saiu a decisão da mesa.' }[s.phase];
-  return main(tone, key + 'x', `<h1 class="big">${s.cafe ? 'Café com leite' : 'Você está fora do jogo'}</h1><p class="lead">${what} Não conte nada: agora você vê tudo.</p>
+  if (s.cafe) {
+    return main(tone, key + 'x', `<h1 class="big">Café com leite</h1><p class="lead">${what} Não conte nada: agora você vê tudo.</p>
+      ${s.phase === 'verdict' || s.phase === 'day' ? news(s.news) : ''}
+      ${s.roles ? `<h2>Quem é quem</h2><ul class="votes">${s.order.map((i) => `<li data-key="w${i}"><span>${esc(P(i).name)}${upNow(i) ? '' : ' (fora)'}</span><b class="${s.roles[i] === 'lobo' ? 'hit' : ''}">${roleName(s.roles[i], i)}</b></li>`).join('')}</ul>` : ''}
+      <h2>Ainda no jogo</h2>${crowd(living(), s.phase === 'trial' || s.phase === 'judge')}`, cityForce());
+  }
+  const nightNow = s.phase === 'night', picked = nightNow ? s.haunt : s.ghostBet;
+  return main(tone, key + 'x', `<h1 class="big">Modo Fantasma 👻</h1><p class="lead">${what}</p>
     ${s.phase === 'verdict' || s.phase === 'day' ? news(s.news) : ''}
-    ${s.roles ? `<h2>Quem é quem</h2><ul class="votes">${s.order.map((i) => `<li data-key="w${i}"><span>${esc(P(i).name)}${upNow(i) ? '' : ' (fora)'}</span><b class="${s.roles[i] === 'lobo' ? 'hit' : ''}">${roleName(s.roles[i], i)}</b></li>`).join('')}</ul>` : ''}
-    <h2>Ainda no jogo</h2>${crowd(living(), s.phase === 'trial' || s.phase === 'judge')}`, cityForce());
+    <div class="tag" data-key="gf${nightNow ? 1 : 0}"><p>${nightNow ? 'Arrepio da madrugada' : 'Aposta fantasma (+1 ponto)'}</p>
+    <strong>${nightNow ? 'Toque em quem você quer assombrar hoje' : 'Quem você acha que é do bando?'}</strong>
+    <p>${nightNow ? 'De manhã, a mesa sente um arrepio anônimo em direção ao mais assombrado!' : 'Acerte até o fim da partida e ganhe +1 ponto extra.'}</p></div>
+    <ul class="crowd vote sleep ${picked ? 'has' : ''}" data-key="gpick">${living().map((p, i) => `<li data-key="gp${p.id}" style="--i:${i}"><button data-a="gact" data-k="${nightNow ? 'haunt' : 'bet'}" data-id="${p.id}" aria-pressed="${picked === p.id}">${orn(p)}<span>${esc(p.name)}</span><small>${picked === p.id ? (nightNow ? 'assombrado' : 'sua aposta') : '&nbsp;'}</small></button></li>`).join('')}</ul>`, cityForce());
 }
 const cityForce = () => force({ reveal: 'Seguir sem esperar', night: 'Amanhecer sem esperar', shot: 'Seguir sem o tiro', day: 'Abrir a votação', trial: 'Encerrar a votação', defense: 'Ir para o julgamento', judge: 'Encerrar o julgamento', verdict: 'Anoitecer' }[S.st.phase]);
 const peekRole = () => peekBtn('Segure: ver papel');
@@ -178,6 +187,7 @@ function day() {
     <div class="talkers" aria-hidden="true">${talkers.map((p, i) => `<i style="--i:${i}">${orn(p)}<b>${['Foi você!', 'Eu não!'][i]}</b></i>`).join('')}</div>
     <h2>O que houve à noite</h2>
     ${quiet ? `<p class="lead">${s.saved ? 'O bando atacou, mas alguém foi protegido a tempo.' : 'Ninguém morreu esta noite.'}</p>` : news(s.news)}
+    ${s.arrepio ? `<div class="pena" data-key="arr"><small>👻 Arrepio da madrugada</small><b>Os fantasmas estão de olho em ${esc(P(s.arrepio).name)}…</b></div>` : ''}
     <button class="btn alt hold clue" data-key="clue" data-hold>Segure para ver sua pista</button>
     <ol class="steps"><li><b>Vejam a própria pista,</b> sem mostrar a tela.</li><li><b>Contem em voz alta o que viram.</b> Alguém vai mentir.</li><li><b>Prontos?</b> Toquem em “Quero votar”. Com mais da metade, a votação abre.</li></ol>
     <div class="tag ideas"><p>Para puxar assunto</p>${TALKS[Math.min(2, s.day - 1)].map((t) => `<b>${t}</b>`).join('')}<p>Saem de casa: ${['lobo', 'medico', 'vidente', 'bruxa'].filter((k) => s.cast.includes(k)).map((k) => k === 'lobo' ? 'o bando' : roleName(k).toLowerCase()).join(', ')}. Sair não prova culpa!</p></div>
@@ -231,7 +241,7 @@ function ended() {
   const show = s.win === 'bobo' ? [s.out] : s.order.filter((i) => s.delta[i] > 0 && (s.win === 'cidade' ? upNow(i) : s.roles[i] === 'lobo')).slice(0, 4);
   return main(tone, key, `<div class="stage tight">${RAYS}<div class="unmask">${show.map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div><h1 class="big pop" style="font-size:${roomy(title, 330, 130, 60)}px">${esc(title)}</h1><p class="lead">${esc(lead)}</p></div>
     ${prendaCard()}
-    <h2>Quem era quem</h2><ul class="votes">${s.order.map((i) => { const d = s.deaths.find((q) => q.id === i); return `<li data-key="w${i}"><span>${you(i)}<small>${d ? `${how(d)}, ${d.how === 'voto' ? 'dia' : 'noite'} ${d.day}` : 'chegou até o fim'}</small></span><b class="${s.roles[i] === 'lobo' ? 'hit' : ''}">${roleName(s.roles[i], i)}</b></li>`; }).join('')}</ul>
+    <h2>Quem era quem</h2><ul class="votes">${s.order.map((i) => { const d = s.deaths.find((q) => q.id === i); return `<li data-key="w${i}"><span>${you(i)}<small>${d ? `${how(d)}, ${d.how === 'voto' ? 'dia' : 'noite'} ${d.day}` : 'chegou até o fim'}${s.ghostHits?.includes(i) ? ' · acertou como fantasma (+1)' : ''}</small></span><b class="${s.roles[i] === 'lobo' ? 'hit' : ''}">${roleName(s.roles[i], i)}</b></li>`; }).join('')}</ul>
     ${tallyList()}<h2>Placar</h2>${scores()}`,
   isHost() ? btn('next', 'Jogar mais uma') + '<button class="link" data-a="finish">' + (S.arm === 'finish' ? 'Toque de novo para confirmar' : 'Encerrar e ver o pódio') + '</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} seguir</p>`, 'result');
 }
@@ -250,6 +260,7 @@ roleN(d) { // mexeu em qualquer número: vira escolha sua, a partir do que estav
   },
   cafe(d) { const p = P(d.id); p.cafe = !p.cafe; tell({ t: 'cafe', id: d.id }); },
   dream(d) { S.pick = d.id; buzz(10); tell({ t: 'night', target: d.id }); }, // já vale; dá para mudar até amanhecer
+  gact(d) { buzz(12); tell({ t: 'ghost', kind: d.k, target: d.id }); },
   keep() { S.pick = 'none'; buzz(10); tell({ t: 'night', target: 'none' }); },
   shoot() { if (S.pick) tell({ t: 'shoot', target: S.pick }); },
   ready() { tell({ t: 'ready' }); },

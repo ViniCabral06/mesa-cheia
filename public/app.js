@@ -310,14 +310,14 @@ const GAMES = {
   nota: { name: 'Nota Secreta', line: 'Um carro nota 3? Descubra a nota pelas respostas.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M32 48L4 48A28 28 0 0 1 18 24z" fill="#ff5a4d"/><path d="M32 48L18 24a28 28 0 0 1 28 0z" fill="#ffc83d"/><path d="M32 48L46 24a28 28 0 0 1 14 24z" fill="#4fbf86"/><path d="M29 48l14-20-7 23z" fill="${INK}"/><circle cx="32" cy="48" r="6" fill="#fff"/></g></svg>`,
     how: ['Uma pessoa recebe uma nota de 1 a 10 e guarda segredo.', 'Cada um inventa a sua pergunta: um carro com essa nota, um filme, alguém da mesa. Sem ideia? Peça uma dica, que sai dos temas marcados.', 'Ela responde com algo que, na opinião dela, vale aquela nota.', 'Depois cada um aponta no mostrador a nota que acha que é.'], pts: 'Na mosca vale 3 pontos, errar por um vale 2 e por dois vale 1. Quem deu as pistas ganha 1 por pessoa que chegou perto, até 3.' },
   quemsou: { name: 'Quem Sou Eu?', line: 'A mesa toda sabe quem você é. Você, não.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="38" r="21" fill="#e0a878"/><rect x="13" y="5" width="38" height="24" rx="5" fill="#fff"/><path d="M27 49q5 4 10 0" fill="none"/></g><text x="32" y="25" text-anchor="middle" font-size="22" fill="${INK}">?</text><circle cx="24" cy="40" r="3" fill="${INK}"/><circle cx="40" cy="40" r="3" fill="${INK}"/></svg>`,
-    how: ['O jogo sorteia um personagem para cada pessoa, escrito pela mesa ou tirado dos temas marcados. Nunca um que ela mesma escreveu.', 'Você vê o personagem de todo mundo, menos o seu.', 'Na sua vez, faça uma pergunta de sim ou não. Pode arriscar quem é.', 'Quando alguém acertar, outra pessoa toca em “acertou”.', 'Quem demora ganha ajuda: na 4ª volta, a primeira letra; na 6ª, o tamanho do nome.'], pts: 'O primeiro a descobrir ganha 3 pontos, o segundo 2, e os outros 1.' },
+    how: ['O jogo sorteia um personagem para cada pessoa, escrito pela mesa ou tirado dos temas marcados. Nunca um que ela mesma escreveu.', 'Você vê o personagem de todo mundo, menos o seu.', 'Na sua vez (25s), faça uma pergunta de sim ou não. Se a resposta for SIM, você ganha +15s e continua (até 3 seguidas)!', 'Dicas aparecem cedo: 1ª letra na 2ª volta, tamanho na 3ª, última letra na 4ª — ou peça dica antes.', 'Quem já acertou vira Mestre da Mesa e manda “Esquenta!” ou “Congela!” ao vivo.'], pts: 'O primeiro a descobrir ganha 3 pontos, o segundo 2, e os outros 1.' },
   provavel: { name: 'Mais Provável', line: 'Quem daqui faria isso? A mesa decide.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="4" y="34" width="17" height="24" rx="3" fill="#8fd0f0"/><rect x="23" y="12" width="18" height="46" rx="3" fill="#ffc83d"/><rect x="43" y="24" width="17" height="34" rx="3" fill="#ff9dba"/></g><circle cx="28.500" cy="24" r="2.500" fill="${INK}"/><circle cx="36" cy="24" r="2.500" fill="${INK}"/></svg>`,
-    how: ['O jogo sorteia uma situação, como dormir no meio do filme. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Todos votam em segredo em quem da mesa mais combina. Vale votar em si.', 'O resultado aparece de uma vez, e a pessoa pode se defender.', 'Quem for eleito sem empate leva o título, que volta no fim da partida.'], pts: 'Quem votou com a maioria ganha 1 ponto.' },
+    how: ['O jogo sorteia uma situação, como dormir no meio do filme. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Todos votam em segredo em quem da mesa mais combina. Vale votar em si.', 'O resultado aparece de uma vez, e o mais votado pode confessar (+1 ponto de coragem!) ou gritar que é calúnia.', 'Quem for eleito sem empate leva o título, que volta no fim da partida.'], pts: 'Quem votou com a maioria ganha 1 ponto. O mais votado ganha +1 se confessar!' },
   nunca: { name: 'Eu Nunca', line: 'Já fez ou nunca fez? A mesa descobre.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M12 12h34l-4 46H16z" fill="#8fd0f0"/><path d="M14 30h30l-2.500 28H16z" fill="#ff5a4d"/><path d="M36 26L50 4" fill="none" stroke-width="5" stroke-linecap="round"/></g></svg>`,
-    how: ['O jogo sorteia uma confissão, como “eu nunca dormi no cinema”. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Cada um responde em segredo se já fez ou nunca fez.', 'Depois, chute quantas pessoas da mesa já fizeram, contando você.', 'O resultado aparece de uma vez. Quem já fez conta a história.'], pts: 'Acertar quantos já fizeram vale 2 pontos. Errar por uma pessoa vale 1.' },
+    how: ['O jogo sorteia uma confissão, como “eu nunca dormi no cinema”. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Na mesma tela, marque se já fez ou nunca fez e chute quantas pessoas da mesa já fizeram.', 'O resultado acende o holofote em quem surpreendeu para contar a história, enquanto a mesa reage ao vivo.'], pts: 'Acertar quantos já fizeram vale 2 pontos. Errar por uma pessoa vale 1.' },
   ...NEW_GAMES,
   isso: { name: 'Isso ou Aquilo', line: 'O que essa pessoa escolheria? A mesa adivinha.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M5 10h30L25 54H5z" fill="#ffc83d"/><path d="M41 10h18v44H31z" fill="#8fd0f0"/></g></svg>`,
-    how: ['O jogo sorteia duas opções, da biblioteca ou escritas pela mesa. A pergunta diz se é para marcar o que a pessoa prefere ou o que é pior.', 'A cada rodada, uma pessoa é o alvo e escolhe de verdade, em segredo. Os outros tentam adivinhar a escolha dela.', 'Quem comanda pode trocar pelo jeito antigo, em que cada um escolhe por si e vale a maioria.'], pts: 'Quem adivinha ganha 1 ponto. O alvo ganha 1 se surpreender mais da metade da mesa. No jeito antigo, quem fica com a maioria ganha 1.' },
+    how: ['O jogo sorteia duas opções, da biblioteca ou escritas pela mesa. A pergunta diz se é para marcar o que a pessoa prefere ou o que é pior.', 'A cada rodada, uma pessoa é o alvo e escolhe em segredo. Os outros podem fazer 1 pergunta antes de apostar (normal +1, ou “Certeza!” +2 / −1).', 'No resultado, o alvo se explica e a mesa reage ao vivo. Quem comanda pode trocar pelo modo Maioria.'], pts: 'Quem adivinha ganha 1 ponto (+2 se marcou Certeza, −1 se errar). O alvo ganha 2 se surpreender mais da metade da mesa.' },
 };
 
 /* ---------- peças de tela ---------- */
@@ -457,7 +457,7 @@ function options() {
     <p class="note">${!c.write ? 'Ninguém escreve nada: as palavras saem dos temas marcados acima.' : `${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo tira dos temas marcados acima.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.`}${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
 }
 function lobby() {
-  const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = T_MIN[s.kind] || 3, on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
+  const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'infiltrado' ? (s.cfg.times2 ? 6 : 4) : (T_MIN[s.kind] || 3), on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
   const tab = boss ? S.tab || 'mesa' : S.tab === 'mesa' || !S.tab ? 'mesa' : 'jogo', tabs = boss ? [['mesa', 'Mesa'], ['jogo', 'Jogo'], ['ajustes', 'Ajustes']] : [['mesa', 'Mesa'], ['jogo', 'Jogo']];
   const how = `<button class="link left" data-a="how" aria-expanded="${S.how}">${S.how ? 'Fechar' : `Como se joga ${G.name}`}</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}`;
   const setup = `<div class="opts" data-key="o${s.kind}">${s.sides && boss ? teamBox() : ''}${T_NOPACK.includes(s.kind) || s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
@@ -644,14 +644,14 @@ function ask() {
   const step = `Pergunta ${s.turn + 1} de ${s.cfg.asks}.`;
   if (s.giver === s.me) {
     const seen = S.peeked === key;
-    return main('green', key, `${gift(seen ? 'Responda!' : 'Sua nota', seen ? 'Diga algo que valha essa nota.' : 'Segure o presente, escondido.', seen)}<div class="quem" data-key="w${s.turn}"><div class="vivo" data-vez>${orn(P(who))}</div><p class="lead">${esc(P(who).name)} vai inventar uma pergunta. ${step}</p></div>`, btn('turn', seen ? 'Respondi' : 'Veja sua nota primeiro', seen ? '' : 'disabled') + force('Ir para os chutes'), 'reveal ask');
+    return main('green', key, `${gift(seen ? 'Responda!' : 'Sua nota', seen ? 'Diga algo que valha essa nota.' : 'Segure o presente, escondido.', seen)}<div class="quem" data-key="w${s.turn}"><div class="vivo" data-vez>${orn(P(who))}</div><p class="lead">${esc(P(who).name)} vai inventar uma pergunta. ${step}</p></div>`, btn('turn', seen ? 'Respondi' : 'Veja sua nota primeiro', seen ? '' : 'disabled') + (seen && s.turn >= 2 ? '<button class="link" data-a="goRate">Já dá pra chutar!</button>' : '') + force('Ir para os chutes'), 'reveal ask');
   }
   const mine = who === s.me, giver = P(s.giver);
   const title = mine ? 'Invente a pergunta' : `${P(who).name} pergunta`;
   return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage">${bust(P(who), `p${who}`, mine)}<h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(title, 330, innerHeight < 700 ? 40 : 56)}px">${esc(title)}</h1>
       <div class="quem" data-key="l">${orn(giver)}<p class="lead">${mine && s.cat ? `Pergunte para ${esc(giver.name)}.` : mine ? `Peça a ${esc(giver.name)} algo com a nota secreta: um carro, um filme, alguém da mesa.` : `${esc(giver.name)} sabe a nota, de 1 a 10. Escute a resposta.`} ${step}</p></div>
       ${mine && s.cat ? `<div class="tag" data-key="cat${s.cat}"><p>Que tal perguntar por</p><strong style="font-size:${fit(s.cat, 280, 40)}px">${esc(s.cat)}</strong><p>com essa nota?</p></div>` : ''}</div>`,
-    (mine ? `<button class="btn alt" data-a="cat">${s.cat ? 'Outra dica' : 'Quero uma dica'}</button>` : '') + (isHost() ? `<button class="link" data-a="turn">${esc(giver.name)} já respondeu</button>` : '') + force('Ir para os chutes'), 'talk');
+    (mine ? `<button class="btn alt" data-a="cat">${s.cat ? '💡 Outra sugestão' : '💡 Sugerir pergunta'}</button>` : '') + (isHost() ? `<button class="link" data-a="turn">${esc(giver.name)} já respondeu</button>` : '') + (isHost() && s.turn >= 2 ? '<button class="link" data-a="goRate">Já dá pra chutar!</button>' : '') + force('Ir para os chutes'), 'talk');
 }
 function rate() {
   const s = S.st, key = `n${s.game}.${s.round}`, list = s.players.filter((p) => s.order.includes(p.id)), left = list.filter((p) => !p.done).length;
@@ -671,14 +671,20 @@ function rated() {
 
 /* ---------- Quem Sou Eu? ---------- */
 function play() {
-  const s = S.st, cur = P(s.order[s.turn % s.order.length]), mine = cur.id === s.me, key = `y${s.game}`;
+  const s = S.st, cur = P(s.order[s.turn % s.order.length]), mine = cur.id === s.me, key = `y${s.game}`, mestre = s.found.includes(s.me);
   const card = (i) => i === s.me && !s.found.includes(i) ? '?' : s.names[i];
   const name = card(cur.id);
-  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage"><div class="brow vivo ${mine ? 'dono' : ''}" data-key="b${s.turn}" data-vez>${mine ? RAYS : ''}<strong style="font-size:${name === '?' ? 60 : fit(name, 190, 34)}px">${esc(name)}</strong>${orn(cur)}</div>
+  const hot = s.hot ? `<div class="hot-tag" data-key="ht${s.hot.n}">${s.hot.k === 'sim' ? `✅ Sim! +15s (${s.streak}/3 seguidas)` : s.hot.k === 'quente' ? `🔥 ${esc(P(s.hot.by).name)} diz: ESQUENTA!` : `❄️ ${esc(P(s.hot.by).name)} diz: CONGELA!`}</div>` : '';
+  const dica = mine && s.dica ? `<div class="dica" data-key="dica${s.dica.end ? 3 : s.dica.n ? 2 : 1}"><p>Uma ajuda</p>${s.dica.n ? `<div>${s.dica.n.map((q, w, all) => `<span>${Array.from({ length: q }, (_, z) => `<i>${!w && !z ? esc(s.dica.l) : w === all.length - 1 && z === q - 1 && s.dica.end ? esc(s.dica.end) : ''}</i>`).join('')}</span>`).join('')}</div>` : `<strong>Começa com ${esc(s.dica.l)}</strong>`}</div>` : '';
+  const foot = mine
+    ? btn('turn', 'Passar a vez') + (s.canBoost ? '<button class="link" data-a="pededica">💡 Pedir próxima dica agora</button>' : '')
+    : (s.fora ? '' : `<div class="duo3"><button class="btn" data-a="sim" ${s.streak >= 2 ? '' : ''}>Sim (+15s!)</button><button class="btn alt" data-a="turn">Não, passa</button></div><button class="btn alt" data-key="found" data-a="found">${S.arm === 'found' + s.turn ? 'Toque de novo: acertou mesmo' : `🎉 ${esc(cur.name)} acertou!`}</button>`) + force('Encerrar o jogo');
+  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `${s.ms !== undefined ? cron() : ''}<div class="stage" data-key="stage"><div class="brow vivo ${mine ? 'dono' : ''}" data-key="b${s.turn}" data-vez>${mine ? RAYS : ''}<strong style="font-size:${name === '?' ? 60 : fit(name, 190, 34)}px">${esc(name)}</strong>${orn(cur)}</div>
       <h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(mine ? 'Sua vez!' : cur.name, 340, 60)}px">${mine ? 'Sua vez!' : esc(cur.name)}</h1>
-      <p class="lead" data-key="l">${mine ? 'Faça uma pergunta de sim ou não, ou arrisque quem você é.' : 'Responda só sim ou não. Sem rir.'}</p>${mine && s.dica ? `<div class="dica" data-key="dica${s.dica.n ? 2 : 1}"><p>Uma ajuda</p>${s.dica.n ? `<div>${s.dica.n.map((q, w) => `<span>${Array.from({ length: q }, (_, z) => `<i>${!w && !z ? esc(s.dica.l) : ''}</i>`).join('')}</span>`).join('')}</div>` : `<strong>Começa com ${esc(s.dica.l)}</strong>`}</div>` : ''}</div>
+      <p class="lead" data-key="l">${mine ? (s.streak ? `Acertou SIM (${s.streak}/3)! Faça outra pergunta ou arrisque.` : 'Faça uma pergunta de sim ou não, ou arrisque quem você é.') : 'Responda só sim ou não. No SIM, continua!'}</p>${hot}${dica}</div>
+      ${mestre && !mine ? '<div class="pena" data-key="mst"><small>👑 Você já acertou — Mestre da Mesa</small><div class="reac"><button data-a="temp" data-k="quente">🔥 Esquenta!</button><button data-a="temp" data-k="frio">❄️ Congela!</button></div></div>' : ''}
       <ul class="roles">${s.order.map((i) => `<li data-key="w${i}" class="${s.found.includes(i) ? 'ok' : ''}">${orn(P(i))}<span>${you(i)}</span><b>${esc(card(i))}</b></li>`).join('')}</ul>`,
-  mine ? btn('turn', 'Passar a vez') : (s.fora ? '' : `<button class="btn alt" data-key="found" data-a="found">${S.arm === 'found' + s.turn ? 'Toque de novo: acertou mesmo' : `${esc(cur.name)} acertou!`}</button>`) + (isHost() ? '<button class="link" data-a="turn">Passar a vez</button>' : '') + force('Encerrar o jogo'), 'talk');
+  foot, 'talk');
 }
 
 /* ---------- Mais Provável ---------- */
@@ -691,7 +697,7 @@ function likely() {
 }
 function confess() { // o mais votado responde na frente de todo mundo
   const s = S.st, f = s.fala || {}, said = Object.keys(f);
-  return `${s.top.includes(s.me) && !f[s.me] ? '<div class="sides duel par"><button data-a="fala" data-v="c">Confesso</button><button data-a="fala" data-v="n">É calúnia!</button></div>' : ''}${said.map((i) => `<div class="pena"><small>${esc(P(i).name)} diz</small><b>${f[i] === 'c' ? 'Confesso. Fui eu.' : 'É calúnia! Exijo provas.'}</b></div>`).join('')}`;
+  return `${s.top.includes(s.me) && !f[s.me] ? '<div class="sides duel par"><button data-a="fala" data-v="c">Confesso (+1 pt)</button><button data-a="fala" data-v="n">É calúnia!</button></div>' : ''}${said.map((i) => `<div class="pena"><small>${esc(P(i).name)} diz</small><b>${f[i] === 'c' ? 'Confesso. Fui eu! (+1 coragem)' : 'É calúnia! (A mesa não engoliu essa)'}</b></div>`).join('')}`;
 }
 function tally() {
   const s = S.st, key = `z${s.game}.${s.round}`;
@@ -708,26 +714,41 @@ function tally() {
 }
 
 /* ---------- Eu Nunca e Isso ou Aquilo ---------- */
+function reacBar(aLbl, bLbl) {
+  const r = S.st.reac || {}, mine = r[S.st.me], ca = Object.values(r).filter((v) => v === 'a').length, cb = Object.values(r).filter((v) => v === 'b').length;
+  return `<div class="reac" data-key="reac"><button data-a="reage" data-v="a" aria-pressed="${mine === 'a'}">${aLbl}${ca ? ` <b>${ca}</b>` : ''}</button><button data-a="reage" data-v="b" aria-pressed="${mine === 'b'}">${bLbl}${cb ? ` <b>${cb}</b>` : ''}</button></div>`;
+}
 function choose() {
   const s = S.st, key = `h${s.game}.${s.round}`, list = s.players.filter((p) => p.playing), left = list.filter((p) => !p.done).length;
   if (s.fora) return outside(key);
   const T = s.target && P(s.target), hot = s.target === s.me;
-  const q = `<h1 class="big ${s.q || T ? 'q' : ''}">${s.q ? `Eu nunca ${esc(s.q)}` : T && !hot ? askOf(T.name, s.worse) : asks(s.worse)}</h1>${T ? `<div class="quem" data-key="tg">${orn(T)}<p class="lead">${hot ? 'O alvo é você. Escolha a verdade: a mesa vai tentar adivinhar.' : `Pense como ${esc(T.name)} e adivinhe a escolha.`}</p></div>` : ''}`;
+  const q = `<h1 class="big ${s.q || T ? 'q' : ''}">${s.q ? `Eu nunca ${esc(s.q)}` : T && !hot ? askOf(T.name, s.worse) : asks(s.worse)}</h1>${T ? `<div class="quem" data-key="tg">${orn(T)}<p class="lead">${hot ? 'O alvo é você. Escolha a verdade: a mesa vai tentar adivinhar.' : `🎤 Pergunte 1 coisa para ${esc(T.name)} antes de apostar!`}</p></div>` : ''}`;
   if (s.q && s.myVote && s.myBet === null) return main('sky', key + 'n', `${q}<p class="lead">Você respondeu: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])}. Agora chute: quantos da mesa já fizeram, contando você?</p><div class="quantos" role="group" aria-label="Quantos já fizeram">${Array.from({ length: list.length + 1 }, (_, i) => `<button data-a="bet" data-v="${i}">${i}</button>`).join('')}</div>`, force('Revelar sem esperar'));
-  if (s.myVote) return main('sky', key + 'ok', `${q}<p class="lead">${s.q ? `Seu chute: ${s.myBet} de ${list.length}` : `${T && !hot ? 'Seu palpite' : 'Você respondeu'}: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])}`}. ${wait(left, 'Falta 1 pessoa.', 'Faltam # pessoas.')}</p>${crowd(list)}`, force('Revelar sem esperar'));
-  return main('sky', key, `${q}<div class="sides">${s.opts.map((o, i) => `<button data-a="choose" data-v="${'ab'[i]}" style="font-size:${roomy(o, 270, 100, 46)}px">${esc(o)}</button>`).join('')}</div>`, force('Revelar sem esperar'));
+  if (s.myVote) return main('sky', key + 'ok', `${q}<p class="lead">${s.q ? `Você: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])} · Chute: ${s.myBet} de ${list.length}` : `${T && !hot ? (s.myConf ? '🔥 Certeza' : 'Seu palpite') : 'Você respondeu'}: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])}`}. ${wait(left, 'Falta 1 pessoa.', 'Faltam # pessoas.')}</p>${crowd(list)}`, force('Revelar sem esperar'));
+  if (s.q) { // Eu Nunca unificado em 1 tela: Eu já/Eu nunca + Quantos da mesa já fizeram
+    const pk = S.nPick?.k === key ? S.nPick.v : null, bt = S.nBet?.k === key ? S.nBet.v : null, ok = pk && bt !== null;
+    return main('sky', key, `${q}<div class="sides duel par">${s.opts.map((o, i) => `<button data-a="npick" data-v="${'ab'[i]}" aria-pressed="${pk === 'ab'[i]}">${esc(o)}</button>`).join('')}</div>
+      <p class="note mid">Quantos da mesa já fizeram (contando você)?</p>
+      <div class="quantos" role="group" aria-label="Quantos já fizeram">${Array.from({ length: list.length + 1 }, (_, i) => `<button data-a="nbet" data-v="${i}" aria-pressed="${bt === i}">${i}</button>`).join('')}</div>`,
+      btn('nconfirm', ok ? `Confirmar (${pk === 'a' ? 'Eu já' : 'Eu nunca'} · ${bt})` : 'Marque sua resposta e o chute', ok ? '' : 'disabled') + force('Revelar sem esperar'));
+  }
+  const crava = T && !hot && S.crava === key;
+  return main('sky', key, `${q}${T && !hot ? `<button type="button" class="crava" data-a="cravaI" aria-pressed="${crava}">${crava ? '🔥 CERTEZA! (+2 se acertar, −1 se errar)' : '🔥 Tem certeza? Toque para apostar dobrado (+2 / −1)'}</button>` : ''}<div class="sides">${s.opts.map((o, i) => `<button data-a="choose" data-v="${'ab'[i]}" style="font-size:${roomy(o, 270, 100, 46)}px">${esc(o)}</button>`).join('')}</div>`, force('Revelar sem esperar'));
 }
 function chosen() {
   const s = S.st, key = `j${s.game}.${s.round}`;
   if (S.suspense) return main('sky', key + 's', suspense(s.players.map((p) => p.id), s.q ? 'Quem já fez…' : s.worse ? 'Para a mesa, o pior é…' : 'A mesa prefere…'));
   if (s.target) {
     const T = s.target, his = s.votes[T], pickd = his && s.opts[his === 'a' ? 0 : 1], rest = Object.keys(s.votes).filter((i) => i !== T), hits = rest.filter((i) => s.votes[i] === his), head = pickd || 'Ficou em segredo';
-    return main('green', key, `<div class="stage tight">${RAYS}<div class="unmask"><i style="--i:0">${orn(P(T))}</i></div><h1 class="big pop" style="font-size:${roomy(head, 330, 130, 54)}px">${esc(head)}</h1><p class="lead">${his ? `${T === s.me ? 'Foi a sua escolha' : `Para ${esc(P(T).name)}, ${s.worse ? 'é o pior' : 'é o melhor'}`}. ${s.delta[T] ? 'Surpreendeu a mesa e ganhou 1 ponto.' : hits.length === rest.length && rest.length ? 'A mesa toda acertou!' : `${hits.length} de ${rest.length} ${hits.length === 1 ? 'acertou' : 'acertaram'}.`}` : 'O alvo não respondeu, e ninguém pontuou.'}</p></div>
-      ${prendaCard()}<h2>Os palpites</h2><ul class="votes">${rest.map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${s.votes[i] === his ? 'hit' : ''}">${esc(s.opts[s.votes[i] === 'a' ? 0 : 1])}</b></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
+    return main('green', key, `<div class="stage tight">${RAYS}<div class="unmask"><i style="--i:0">${orn(P(T))}</i></div><h1 class="big pop" style="font-size:${roomy(head, 330, 130, 54)}px">${esc(head)}</h1><p class="lead">${his ? `${T === s.me ? 'Foi a sua escolha' : `Para ${esc(P(T).name)}, ${s.worse ? 'é o pior' : 'é o melhor'}`}. ${s.delta[T] ? '🎭 Enganou a mesa e ganhou +2 pontos!' : hits.length === rest.length && rest.length ? 'A mesa toda acertou!' : `${hits.length} de ${rest.length} ${hits.length === 1 ? 'acertou' : 'acertaram'}.`}` : 'O alvo não respondeu, e ninguém pontuou.'}</p></div>
+      ${his ? `<div class="pena" data-key="exp"><small>🗣️ Hora da explicação</small><b>${T === s.me ? 'Se explique pra mesa!' : `${esc(P(T).name)}, se explique!`}</b>${reacBar('👍 Faz sentido', '😱 Sem noção')}</div>` : ''}
+      ${prendaCard()}<h2>Os palpites</h2><ul class="votes">${rest.map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}${s.conf?.[i] ? '<small>🔥 Certeza!</small>' : ''}</span><b class="${s.votes[i] === his ? 'hit' : ''}">${esc(s.opts[s.votes[i] === 'a' ? 0 : 1])}</b></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
   }
   const side = (v) => Object.keys(s.votes).filter((i) => s.votes[i] === v), a = side('a'), b = side('b');
   const title = s.q ? (!a.length ? 'Que mesa santa!' : a.length === 1 ? `Só ${a[0] === s.me ? 'você' : P(a[0]).name}!` : `${a.length} já fizeram`) : a.length === b.length ? 'Mesa dividida!' : s.opts[a.length > b.length ? 0 : 1];
+  const holofote = s.q ? (a.length > 0 && a.length <= 2 ? `🎤 Conta essa história, ${a.map(you).join(' e ')}!` : b.length > 0 && b.length <= 2 && a.length >= 3 ? `😇 Só ${b.map(you).join(' e ')} nunca fez? Explica isso!` : a.length > 2 ? '🔥 Quem da mesa tem a pior história sobre isso?' : '') : '';
   return main('green', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 140, 60)}px">${esc(title)}</h1>${s.q ? `<p class="lead">Eu nunca ${esc(s.q)}.</p>` : a.length === b.length ? `<p class="lead">${asks(s.worse)}</p>` : `<p class="lead">${s.worse ? 'É o pior, segundo a mesa.' : 'É o que a mesa prefere.'}</p>`}
+    ${holofote ? `<div class="pena" data-key="hol"><small>Holofote da mesa</small><b>${holofote}</b>${reacBar('😂 Chocante', '🤥 Conta direito!')}</div>` : ''}
     ${prendaCard()}
     <div class="split">${[a, b].map((l, i) => `<section><h2>${esc(s.opts[i])}${s.q ? ', ' : ': '}${l.length}</h2><ul class="crowd">${l.map((p, k) => `<li style="--i:${k}"><button data-a="toss" data-id="${p}">${orn(P(p))}<span>${you(p)}</span></button></li>`).join('')}</ul></section>`).join('')}</div>${s.q && Object.keys(s.bets).length ? `<h2>Os chutes</h2><ul class="votes">${Object.keys(s.bets).sort((x, y) => Math.abs(s.bets[x] - a.length) - Math.abs(s.bets[y] - a.length)).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${s.bets[i] === a.length ? 'hit' : ''}">${s.bets[i]}</b></li>`).join('')}</ul>` : ''}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
@@ -927,11 +948,20 @@ const A = {
     if (S.st) tell({ t: 'look', lk: S.lk });
   },
   cat() { tell({ t: 'cat' }); },
+  goRate() { buzz(20); tell({ t: 'turn', at: S.st.turn, go: 'rate' }); },
+  sim() { buzz(20); tell({ t: 'sim', at: S.st.turn }); },
+  pededica() { buzz(15); tell({ t: 'pededica' }); },
+  temp(d) { buzz(15); tell({ t: 'temp', k: d.k }); },
   rate() { tell({ t: 'rate', v: S.val }); },
   fala(d) { buzz(30); tell({ t: 'fala', v: d.v }); },
   likely() { if (S.pick) tell({ t: 'likely', target: S.pick }); },
   bet(d) { buzz(12); tell({ t: 'bet', v: Number(d.v) }); },
-  choose(d) { buzz(12); moved = performance.now(); tell({ t: 'choose', v: d.v }); },
+  npick(d) { buzz(10); S.nPick = { k: `h${S.st.game}.${S.st.round}`, v: d.v }; },
+  nbet(d) { buzz(10); S.nBet = { k: `h${S.st.game}.${S.st.round}`, v: Number(d.v) }; },
+  nconfirm() { const k = `h${S.st.game}.${S.st.round}`; if (S.nPick?.k === k && S.nBet?.k === k) { buzz(16); tell({ t: 'choose', v: S.nPick.v, bet: S.nBet.v }); S.nPick = S.nBet = null; } },
+  cravaI() { const k = `h${S.st.game}.${S.st.round}`; buzz(14); S.crava = S.crava === k ? null : k; },
+  choose(d) { const k = `h${S.st.game}.${S.st.round}`; buzz(12); moved = performance.now(); tell({ t: 'choose', v: d.v, conf: S.crava === k }); S.crava = null; },
+  reage(d) { buzz(10); tell({ t: 'reage', v: d.v }); },
   found() { const at = S.st.turn; if (armed('found' + at)) tell({ t: 'found', at }); },
   lobby() { tell({ t: 'lobby' }); },
   skip() { stopRoll(); render(); },

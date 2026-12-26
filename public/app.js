@@ -268,8 +268,12 @@ const lookOf = (p) => {
 };
 const LOOK = [['Cor da pele', () => SKIN], ['Cor do cabelo', () => HAIR], ['Corte', () => [0, 1, 2, 3]], ['Roupa', () => HUES]];
 function dots(p, rows = [0, 1, 2, 3]) { // bolinhas para montar o boneco
+  // fantasia pronta: só aparece o que ela deixa mudar (pele se não tem a própria, cabelo e corte se mostra o cabelo; a roupa é sempre a dela)
+  const z = p.skin && (SKINS[p.skin] || FACES[p.skin]);
+  if (z) rows = rows.filter((k) => (k === 0 ? !z.s : k === 1 || k === 2 ? z.h : false));
+  if (!rows.length) return '';
   const on = lookOf(p);
-  return `<div class="dots">${rows.map((k) => `<div role="radiogroup" aria-label="${LOOK[k][0]}"><span>${LOOK[k][0]}</span><p>${LOOK[k][1]().map((c, i) => `<button type="button" role="radio" data-a="dot" data-k="${k}" data-v="${i}" aria-checked="${on[k] === i}" aria-label="${LOOK[k][0]} ${i + 1}" ${k === 2 ? 'class="cut"' : `style="--c:${c}"`}>${k === 2 ? orn({ ...p, skin: '', lk: `${on[0]}${on[1]}${i}${on[3]}` }, '', true) : ''}</button>`).join('')}</p></div>`).join('')}</div>`;
+  return `<div class="dots">${rows.map((k) => `<div role="radiogroup" aria-label="${LOOK[k][0]}"><span>${LOOK[k][0]}</span><p>${LOOK[k][1]().map((c, i) => `<button type="button" role="radio" data-a="dot" data-k="${k}" data-v="${i}" aria-checked="${on[k] === i}" aria-label="${LOOK[k][0]} ${i + 1}" ${k === 2 ? 'class="cut"' : `style="--c:${c}"`}>${k === 2 ? orn({ ...p, skin: '', lk: `${on[0]}${on[1]}${i}${on[3]}`, nohat: true }, '', true) : ''}</button>`).join('')}</p></div>`).join('')}</div>`;
 }
 function orn(p, cls = '', face = false) { // face: só a cabeça, para a roda
   const g = p.g === 'f' ? 'f' : 'm', [sk, hr, cut, rp] = lookOf(p);
@@ -280,7 +284,8 @@ function orn(p, cls = '', face = false) { // face: só a cabeça, para a roda
     const c = z.s || tone;
     return `${open}${z.k}${z.h ? `<g fill="${hair}">${back}</g>` : ''}${face ? '' : `<path d="${BODY}" fill="${z.b}"/>${neck(c)}<g clip-path="url(#torso)">${z.t}</g><path d="${BODY}" fill="none"/>`}${head(c)}${z.h ? `<g fill="${hair}">${front}</g>` : ''}${z.f}${z.m}${z.e}${z.x}${face ? '' : z.a}</g></svg>`;
   }
-  const hat = REVEILLON ? CONE : NATAL ? `<path d="M19 27C20 8 34-2 52 2c9 2 14 10 15 20l-8-6c2 4 2 7 2 11z" fill="#d3222a"/><rect x="16" y="22" width="48" height="10" rx="5" fill="#fff"/><circle cx="67" cy="23" r="6" fill="#fff"/>` : '';
+  // nohat: na escolha do corte o chapéu esconderia o cabelo
+  const hat = p.nohat ? '' : REVEILLON ? CONE : NATAL ? `<path d="M19 27C20 8 34-2 52 2c9 2 14 10 15 20l-8-6c2 4 2 7 2 11z" fill="#d3222a"/><rect x="16" y="22" width="48" height="10" rx="5" fill="#fff"/><circle cx="67" cy="23" r="6" fill="#fff"/>` : '';
   return `${open}<g fill="${hair}">${back}</g>${face ? '' : `<path d="${BODY}" fill="${HUES[rp]}"/>${neck(tone)}`}${head(tone)}<g fill="${hair}">${front}</g>${hat}<path d="M35 ${cut === 3 && g === 'm' ? 52 : 49}q5 5 10 0" fill="none"/></g><circle class="ol" cx="33" cy="41" r="2.6" fill="${INK}"/><circle class="ol" cx="47" cy="41" r="2.6" fill="${INK}"/></svg>`;
 }
 const BOW = `<g fill="#ffc83d" stroke="${INK}" stroke-width="4" stroke-linejoin="round"><path d="M160 44C130 4 88 2 90 24s40 24 70 20z"/><path d="M160 44c30-40 72-42 70-20s-40 24-70 20z"/><rect x="146" y="28" width="28" height="24" rx="8"/></g>`;

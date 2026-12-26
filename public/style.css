@@ -1009,7 +1009,7 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 
 .bombona { display: block; width: min(240px, 34vh); margin: 0 auto; } .bombona.q0 { animation: treme 900ms ease-in-out infinite; } .bombona.q1 { animation: treme 420ms ease-in-out infinite; } .bombona.q2 { animation: treme 190ms linear infinite; }
 @keyframes treme { 0%, 100% { transform: rotate(-3deg) scale(1); } 50% { transform: rotate(3deg) scale(1.05); } }
-.apagada .faisca { opacity: 0; } .faisca { transform-box: fill-box; transform-origin: center; animation: pisca 300ms ease-in-out infinite alternate; } @keyframes pisca { from { transform: scale(.8) rotate(-12deg); } to { transform: scale(1.12) rotate(12deg); } }
+.apagada .faisca { opacity: 0; } .faisca { transform-box: fill-box; transform-origin: center; animation: faisca 300ms ease-in-out infinite alternate; } @keyframes faisca { from { transform: scale(.8) rotate(-12deg); } to { transform: scale(1.12) rotate(12deg); } }
 .tema { text-align: center; } .fogo .btn.passa { min-height: 96px; font-size: 28px; }
 .porta { position: relative; width: 210px; margin: 0 auto; animation: up 240ms var(--out) both; } .porta .orn { width: 190px; display: block; margin: 0 auto; } .porta .bombona { position: absolute; right: -14px; bottom: -8px; width: 96px; }
 .cabum { position: relative; width: min(280px, 40vh); aspect-ratio: 1; margin: 0 auto; display: grid; place-items: center; } .estouro { position: absolute; inset: 0; animation: estoura 520ms var(--back) both; } @keyframes estoura { from { opacity: 0; transform: scale(.5) rotate(-20deg); } to { opacity: 1; transform: none; } } .cabum .orn { position: relative; width: 52%; }

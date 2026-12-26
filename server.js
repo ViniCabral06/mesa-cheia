@@ -90,7 +90,7 @@ const canSkip = (r, p) => runs(r, p) || (r.kind === 'impostor' && r.r?.fiscal ==
 // "essa já saiu": fases em que dá para trocar a rodada sem mexer em pontos já contados
 const SKIP = {
   impostor: ['reveal', 'talk', 'more'], provavel: ['likely'], nunca: ['choose'], isso: ['choose'], quemsou: ['play'], disse: ['quote', 'confess'], ordem: ['hint'],
-  agentes: ['dica'], chave: ['aposta'], vaca: ['lance'], duvido: ['lance'], mentira: ['inventa'], bomba: ['pavio'], tribunal: ['denuncia'], querendo: ['completa'],
+  agentes: ['dica'], chave: ['veto', 'aposta'], vaca: ['lance'], duvido: ['lance'], mentira: ['inventa'], bomba: ['pavio'], tribunal: ['denuncia'], querendo: ['completa'],
 };
 function skippable(r) {
   const x = r.r;
@@ -148,7 +148,7 @@ function fromPacks(r, used, never = []) {
 }
 const OPEN_MIN = 4; // Impostor: a partir daqui a mesa vota se quer mais uma volta e pode postar o que falou; com 3 vale r.cfg.laps
 const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, ids) => tableOrder(r, ids), pay: (r) => pay(r), later });
-const antes = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), heard: memo.heard, unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio
+const antes = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), heard: memo.heard, unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p), later }); // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio
 const times = require('./times')({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, later, boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p), toFinal: (r) => toFinal(r) }); // jogos de times e o Mata-mata
 const zoeira = require('./zoeira')({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Vaca, Mentira, Duvido!, Bomba e Tribunal
 // os três módulos têm a mesma forma: daqui para baixo são um só
@@ -173,10 +173,11 @@ const WRITE = {
   provavel: { max: 70, trim: /^(quem )?(é |e )?(o |a )?(mais provável|mais provavel)( de| que)? /i, low: true },
   nunca: { max: 70, trim: /^(eu )?(nunca|já|ja) /i, low: true },
   isso: { max: 50, pair: true },
+  chave: { max: 36 },
 };
-// no Isso ou Aquilo o normal é sair dilema pronto; a escolha fica à parte (own) para não mudar os outros jogos
+// no Isso ou Aquilo e no Mata-mata o normal é sair pronto; a escolha fica à parte para não mudar os outros jogos
 const twin = (r) => r.kind === 'impostor' && !!r.cfg.twin; // palavra parecida: o impostor não sabe que é ele, e ninguém escreve nada
-const writes = (r) => WRITE[r.kind] && !twin(r) && (r.kind === 'isso' ? r.cfg.own : r.cfg.write);
+const writes = (r) => WRITE[r.kind] && !twin(r) && (r.kind === 'isso' ? r.cfg.own : r.kind === 'chave' ? r.cfg.chaveOwn : r.cfg.write);
 function tidy(kind, raw) {
   const W = WRITE[kind];
   if (W.pair) { // duas opções separadas; vazio se faltar alguma
@@ -648,7 +649,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, ...times.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -670,8 +671,12 @@ function view(r, me) {
   if (r.rew) v.rew = rewView(r, me);
   if (ph === 'writing') {
     v.words = me.words;
-    const mine = LIB_KINDS.includes(r.kind) ? shelf(r, me).filter((x) => valid(r.cfg.packs).includes(x.k)).flatMap((x) => x.list) : [];
-    v.ideas = [...new Set([...mine, ...mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 80).filter((w) => !memo.heard(r, w))])].slice(0, 16); // ideias diferentes para cada pessoa
+    if (r.kind === 'chave') {
+      v.ideas = times.ideas(r, me.av * 7 + r.game * 3);
+    } else {
+      const mine = LIB_KINDS.includes(r.kind) ? shelf(r, me).filter((x) => valid(r.cfg.packs).includes(x.k)).flatMap((x) => x.list) : [];
+      v.ideas = [...new Set([...mine, ...mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 80).filter((w) => !memo.heard(r, w))])].slice(0, 16); // ideias diferentes para cada pessoa
+    }
   }
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
   if (ph === 'final' && r.kind === 'provavel') v.titles = r.titles || {};
@@ -785,6 +790,7 @@ function attach(ws, r, p) {
   p.away = 0; p.back = Date.now();
   if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
   if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
+  if (r.kind === 'desenho' && ['phrase', 'draw', 'tell'].includes(r.phase) && !nightT.has(r)) antes.arm(r);
   if (zoeira.has(r.kind) && zoeira.TIMED.includes(r.phase) && !nightT.has(r)) zoeira.arm(r);
   if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
   send(ws, { t: 'hello', code: r.code, token: p.token, ver: VER });
@@ -812,9 +818,10 @@ function setCfg(r, c = {}) {
     own: typeof c.own === 'boolean' ? c.own : !!r.cfg.own,
     ...city.setCfg(r.cfg, c),
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
-    ...Object.fromEntries(['todos', 'twin', 'alvo', 'dica', 'times2'].map((k) => [k, typeof c[k] === 'boolean' ? c[k] : r.cfg[k] ?? NEW_CFG[k]])),
+    ...Object.fromEntries(['todos', 'twin', 'alvo', 'dica', 'times2', 'chaveOwn'].map((k) => [k, typeof c[k] === 'boolean' ? c[k] : r.cfg[k] ?? NEW_CFG[k]])),
     voltas: clamp(c.voltas, 1, 5, r.cfg.voltas ?? NEW_CFG.voltas), vez: clamp(c.vez, 1, 3, r.cfg.vez ?? NEW_CFG.vez), tempo: [30, 45, 60, 90].includes(c.tempo) ? c.tempo : r.cfg.tempo ?? NEW_CFG.tempo,
     dicaTempo: [0, 45, 60, 90].includes(c.dicaTempo) ? c.dicaTempo : r.cfg.dicaTempo ?? NEW_CFG.dicaTempo,
+    drawTempo: [0, 45, 60, 90, 120].includes(c.drawTempo) ? c.drawTempo : r.cfg.drawTempo ?? NEW_CFG.drawTempo,
     tamanho: [4, 8].includes(c.tamanho) ? c.tamanho : r.cfg.tamanho ?? NEW_CFG.tamanho,
     chave: c.chave === 'surpresa' || times.CHAVE_NOMES.some(([k]) => k === c.chave) ? c.chave : r.cfg.chave ?? NEW_CFG.chave,
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',

@@ -29,7 +29,8 @@ function newOptions(R) {
       <p class="note">${c.fonte === 'mesa' ? 'Todos respondem à mesma pergunta. Saem até três respostas por rodada.' : c.packs.includes('criancas') ? 'O grupo Crianças está marcado: as frases adultas ficam de fora.' : 'Tem frase adulta no meio. Se houver criança jogando, marque Crianças em “Quem está na mesa?”.'}</p>`;
   }
   if (s.kind === 'ordem') return `<ul class="cfg">${R}</ul><p class="note">Fica melhor com 5 pessoas ou mais. Ninguém pode falar o próprio número.</p>`;
-  return `<p class="note">Uma partida é uma volta só. Com ${n < 3 ? 3 : n} pessoas, cada caderno passa por ${Math.min(n < 3 ? 3 : n % 2 ? n : n - 1, n > 10 ? 5 : 7)} mãos. Quanto mais gente, mais longe a frase vai.</p>`;
+  const dt = c.drawTempo ?? 60;
+  return `<h2>Tempo para desenhar</h2><div class="modes chips" role="group">${[[45, '45 s'], [60, '1 min'], [90, '1 min e meio'], [120, '2 min'], [0, 'Livre']].map(([v, t]) => `<button data-key="dt${v}" data-a="opta" data-k="drawTempo" data-v="${v}" aria-pressed="${dt === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div><p class="note">Estilo Gartic Phone: com relógio, o que você já desenhou segue automaticamente quando o tempo acabar. Com ${n < 3 ? 3 : n} pessoas, cada caderno passa por ${Math.min(n < 3 ? 3 : n % 2 ? n : n - 1, n > 10 ? 5 : 7)} mãos.</p>`;
 }
 
 /* ---------- Quem Disse Isso? ---------- */
@@ -97,21 +98,57 @@ function sorted2() {
     ${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 
-/* ---------- Desenho sem Fio ---------- */
-// Um desenho é um texto curto: por traço, a cor e a grossura (um dígito cada) e os pontos em hexadecimal, num quadro de 256 x 256.
-const PENS = [['#0c2e25', 'Preto'], ['#d3222a', 'Vermelho'], ['#2d62c4', 'Azul'], ['#2f9e5b', 'Verde'], ['#ffc83d', 'Amarelo'], ['#a8672f', 'Marrom'], ['#ffffff', 'Borracha']], NIBS = [4, 10, 24], INK_MAX = 15500;
+/* ---------- Desenho sem Fio (estilo Gartic Phone) ---------- */
+// 16 cores prontas + seletor de cor livre (#rrggbb) + ferramentas: pincel (p), reta (l), círculo (c/C), retângulo (r/R), triângulo (t/T) e balde de fundo (b).
+const PENS = [
+  ['#0c2e25', 'Preto'], ['#7b848b', 'Cinza'], ['#ffffff', 'Borracha'], ['#d3222a', 'Vermelho'],
+  ['#ff7a2f', 'Laranja'], ['#ffc83d', 'Amarelo'], ['#8bd450', 'Verde-limão'], ['#1f8a4c', 'Verde'],
+  ['#2ec4d6', 'Ciano'], ['#2d62c4', 'Azul'], ['#7b4fa3', 'Roxo'], ['#ff6fa5', 'Rosa'],
+  ['#f8d3b4', 'Pele claro'], ['#c68642', 'Pele médio'], ['#7a4a2b', 'Marrom'], ['#6b1d2e', 'Vinho'],
+], NIBS = [3, 8, 16, 28], INK_MAX = 23500;
+const TOOLS = [
+  ['p', 'Pincel', '<path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/>'],
+  ['l', 'Reta', '<path d="M4 20L20 4"/>'],
+  ['c', 'Círculo', '<circle cx="12" cy="12" r="8"/>'],
+  ['r', 'Retângulo', '<rect x="4" y="5" width="16" height="14" rx="1"/>'],
+  ['t', 'Triângulo', '<polygon points="12,4 21,20 3,20"/>'],
+  ['b', 'Fundo', '<path d="M4 13l7-7 8 8-7 7-8-8z"/><path d="M19 15c1.5 2 2 3.2 2 4a2 2 0 1 1-4 0c0-.8.5-2 2-4z" fill="currentColor"/>'],
+];
 const PICS = {}, asked = new Set();
 let askT = 0;
 const hex2 = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
-const pack = (l) => l.map((t) => `${t.c}${t.w}${t.p.map(hex2).join('')}.`).join('');
-const unpack = (d) => String(d).split('.').filter(Boolean).map((t) => ({ c: +t[0], w: +t[1], p: (t.slice(2).match(/../g) || []).map((h) => parseInt(h, 16)) }));
+const colHex = (c) => typeof c === 'string' && c.startsWith('#') ? c : (PENS[Number(c)] || PENS[0])[0];
+const colCode = (c) => typeof c === 'string' && c.startsWith('#') ? c.toLowerCase() : Number(c).toString(16);
+const pack = (l) => l.map((t) => `${colCode(t.c)}${t.k && t.k !== 'p' ? t.k : ''}${t.w}${t.p.map(hex2).join('')}.`).join('');
+function unpack(d) {
+  return String(d || '').split('.').filter(Boolean).map((s) => {
+    let i = 0, c, k = 'p';
+    if (s[0] === '#') { c = s.slice(0, 7); i = 7; } else { c = parseInt(s[0], 16); i = 1; }
+    if (/[plcrRtTcCb]/.test(s[i])) { k = s[i]; i++; }
+    const w = Number(s[i]) || 0, p = (s.slice(i + 1).match(/../g) || []).map((h) => parseInt(h, 16));
+    return { c, k, w, p };
+  });
+}
 function trace(p) { // curva pelos pontos médios: o traço sai redondo mesmo com poucos pontos
   if (p.length < 4) return `M${p[0]} ${p[1]}h.1`;
   let d = `M${p[0]} ${p[1]}`;
   for (let i = 2; i < p.length - 2; i += 2) d += `Q${p[i]} ${p[i + 1]} ${(p[i] + p[i + 2]) / 2} ${(p[i + 1] + p[i + 3]) / 2}`;
   return d + `L${p[p.length - 2]} ${p[p.length - 1]}`;
 }
-const sheetSvg = (l) => `<svg class="folha" viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">${l.map((t) => `<path d="${trace(t.p)}" stroke="${(PENS[t.c] || PENS[0])[0]}" stroke-width="${NIBS[t.w] || 4}"/>`).join('')}</g></svg>`;
+function shapeEl(t) {
+  const col = colHex(t.c), sw = NIBS[t.w] || 4, p = t.p, k = t.k || 'p';
+  if (k === 'b') return `<rect x="0" y="0" width="256" height="256" fill="${col}" stroke="none"/>`;
+  if (p.length < 2) return '';
+  if (k === 'p') return `<path d="${trace(p)}" stroke="${col}" stroke-width="${sw}" fill="none"/>`;
+  const [x1, y1, x2 = x1, y2 = y1] = p;
+  if (k === 'l') return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${sw}"/>`;
+  const filled = k === k.toUpperCase(), lx = Math.min(x1, x2), ly = Math.min(y1, y2), rw = Math.abs(x2 - x1), rh = Math.abs(y2 - y1);
+  if (k === 'r' || k === 'R') return `<rect x="${lx}" y="${ly}" width="${rw}" height="${rh}" stroke="${col}" stroke-width="${filled ? 0 : sw}" fill="${filled ? col : 'none'}"/>`;
+  if (k === 'c' || k === 'C') return `<ellipse cx="${(x1 + x2) / 2}" cy="${(y1 + y2) / 2}" rx="${rw / 2}" ry="${rh / 2}" stroke="${col}" stroke-width="${filled ? 0 : sw}" fill="${filled ? col : 'none'}"/>`;
+  if (k === 't' || k === 'T') return `<polygon points="${(x1 + x2) / 2},${ly} ${lx + rw},${ly + rh} ${lx},${ly + rh}" stroke="${col}" stroke-width="${filled ? 0 : sw}" fill="${filled ? col : 'none'}"/>`;
+  return '';
+}
+const sheetSvg = (l) => `<svg class="folha" viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-linejoin="round">${l.map(shapeEl).join('')}</g></svg>`;
 function pic(k) {
   if (!k) return '<div class="folha vazia"><p>Não deu tempo de desenhar</p></div>';
   if (PICS[k]) return sheetSvg(unpack(PICS[k]));
@@ -123,33 +160,35 @@ function pic(k) {
 }
 function inkNow() { // o desenho desta etapa; sobrevive se a página recarregar
   const k = `${S.st.code}.${S.st.game}.${S.st.step}`;
-  if (S.ink?.k !== k) { const kept = store.get('ink'); S.ink = kept?.k === k ? { ...kept, l: unpack(kept.d) } : { k, l: [], c: 0, w: 0 }; }
+  if (S.ink?.k !== k) { const kept = store.get('ink'); S.ink = kept?.k === k ? { tool: 'p', fill: false, r: [], ...kept, l: unpack(kept.d) } : { k, l: [], r: [], c: 0, w: 1, tool: 'p', fill: false }; }
+  S.ink.r ||= []; S.ink.tool ||= 'p';
   return S.ink;
 }
 const stepNo = () => `Etapa ${S.st.step + 1} de ${S.st.T}`;
-function handed(key, text) { return main('green', key + 'ok', `<h1 class="big">Entregue!</h1><p class="lead">${text} ${missing()}</p>${crowd(inPlay())}`, '<button class="link" data-a="redo">Mudar o que entreguei</button>' + force('Seguir sem esperar')); }
+function handed(key, text) { return main('green', key + 'ok', `${S.st.ms !== undefined ? cron() : ''}<h1 class="big">Entregue!</h1><p class="lead">${text} ${missing()}</p>${crowd(inPlay())}`, '<button class="link" data-a="redo">Mudar o que entreguei</button>' + force('Seguir sem esperar')); }
 function phrase() {
   const s = S.st, key = rkey('d') + s.step;
   if (s.fora) return outside(key);
   if (s.work) return handed(key, `“${esc(s.work)}” vai virar desenho.`);
-  return main('pink', key, `<h1 class="big">Escreva uma cena maluca</h1><p class="lead">A próxima pessoa vai ter que desenhar isso.</p>${oneField('Sua frase', 60, 'Um gato dirigindo um ônibus')}<button class="btn alt ideia" data-a="idea">Quero uma ideia</button>`, `<button class="btn" form="nf">Entregar</button>${force('Seguir sem esperar')}`);
+  return main('pink', key, `${s.ms !== undefined ? cron() : ''}<h1 class="big">Escreva uma cena maluca</h1><p class="lead">A próxima pessoa vai ter que desenhar isso.</p>${oneField('Sua frase', 60, 'Um gato dirigindo um ônibus')}<button class="btn alt ideia" data-a="idea">Quero uma ideia</button>`, `<button class="btn" form="nf">Entregar</button>${force('Seguir sem esperar')}`);
 }
 function drawing() {
   const s = S.st, key = rkey('d') + s.step;
   if (s.fora) return outside(key);
   if (s.work) return handed(key, 'Agora alguém vai tentar entender o que é.');
-  const ink = inkNow(), full = pack(ink.l).length > INK_MAX;
-  return main('yellow', key, `<h1 class="tarefa" style="font-size:${roomy(s.task, 330, 74, 32)}px">${esc(s.task)}</h1>
+  const ink = inkNow(), full = pack(ink.l).length > INK_MAX, custom = typeof ink.c === 'string' && ink.c.startsWith('#'), shapeMode = ['c', 'r', 't'].includes(ink.tool);
+  return main('yellow', key, `${s.ms !== undefined ? cron() : ''}<h1 class="tarefa" style="font-size:${roomy(s.task, 330, 68, 30)}px">${esc(s.task)}</h1>
     <div class="pad ${full ? 'cheio' : ''}" data-pad data-key="pad">${sheetSvg(ink.l)}</div>
-    <div class="cores" role="radiogroup" aria-label="Cor" data-key="cores">${PENS.map(([c, n], i) => `<button role="radio" data-a="pen" data-v="${i}" aria-checked="${ink.c === i}" aria-label="${n}" style="--c:${c}">${i === 6 ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 20l-6-6L14 3l7 7-10 10zM8 9l7 7" fill="none" stroke="#0c2e25" stroke-width="2.500" stroke-linejoin="round"/></svg>' : ''}</button>`).join('')}</div>
-    <div class="pontas" data-key="pontas"><div role="radiogroup" aria-label="Grossura">${NIBS.map((w, i) => `<button role="radio" data-a="nib" data-v="${i}" aria-checked="${ink.w === i}" aria-label="${['Fino', 'Médio', 'Grosso'][i]}"><i style="--w:${[6, 12, 22][i]}px"></i></button>`).join('')}</div><button data-a="undo" ${ink.l.length ? '' : 'disabled'}>Desfazer</button><button data-a="wipe" ${ink.l.length ? '' : 'disabled'}>${S.arm === 'wipe' ? 'Certeza?' : 'Limpar'}</button></div>`,
+    <div class="tools" role="radiogroup" aria-label="Ferramenta" data-key="tools">${TOOLS.map(([k, n, svg]) => `<button role="radio" data-a="tool" data-v="${k}" aria-checked="${ink.tool === k}" aria-label="${n}" title="${n}"><svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg></button>`).join('')}${shapeMode ? `<button type="button" class="fill-tog" data-a="fillTog" aria-pressed="${!!ink.fill}" title="Preencher forma">${ink.fill ? 'Cheio' : 'Borda'}</button>` : ''}</div>
+    <div class="cores gartic" role="radiogroup" aria-label="Cor" data-key="cores">${PENS.map(([c, n], i) => `<button role="radio" data-a="pen" data-v="${i}" aria-checked="${ink.c === i}" aria-label="${n}" style="--c:${c}">${i === 2 ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 20l-6-6L14 3l7 7-10 10zM8 9l7 7" fill="none" stroke="#0c2e25" stroke-width="2.500" stroke-linejoin="round"/></svg>' : ''}</button>`).join('')}<label class="cor-livre ${custom ? 'on' : ''}" title="Outra cor" style="--c:${custom ? ink.c : '#ff5a4d'}"><input type="color" data-c="custom" value="${colHex(ink.c)}" aria-label="Escolher outra cor"><span>+</span></label></div>
+    <div class="pontas" data-key="pontas"><div role="radiogroup" aria-label="Grossura">${NIBS.map((w, i) => `<button role="radio" data-a="nib" data-v="${i}" aria-checked="${ink.w === i}" aria-label="${['Fino', 'Médio', 'Grosso', 'Gigante'][i]}"><i style="--w:${[5, 10, 16, 22][i]}px"></i></button>`).join('')}</div><button data-a="undo" ${ink.l.length ? '' : 'disabled'}>↩</button><button data-a="redostroke" ${ink.r.length ? '' : 'disabled'}>↪</button><button data-a="wipe" ${ink.l.length ? '' : 'disabled'}>${S.arm === 'wipe' ? 'Limpar?' : '🗑'}</button></div>`,
   `<button class="btn" data-a="hand" ${ink.l.length ? '' : 'disabled'}>${full ? 'Acabou a tinta: entregar' : 'Entregar'}</button>${force('Seguir sem esperar')}`, 'desenha');
 }
 function telling() {
   const s = S.st, key = rkey('d') + s.step;
   if (s.fora) return outside(key);
   if (s.work) return handed(key, `Para você, era “${esc(s.work)}”.`);
-  return main('sky', key, `<h1 class="big q">O que é isto?</h1><div class="quadro" data-key="qd">${pic(s.pic)}</div>${oneField(`Desenho de ${esc(P(s.from).name)}. Descreva a cena`, 60, 'Um chute vale')}`, `<button class="btn" form="nf">Entregar</button>${force('Seguir sem esperar')}`);
+  return main('sky', key, `${s.ms !== undefined ? cron() : ''}<h1 class="big q">O que é isto?</h1><div class="quadro" data-key="qd">${pic(s.pic)}</div>${oneField(`Desenho de ${esc(P(s.from).name)}. Descreva a cena`, 60, 'Um chute vale')}`, `<button class="btn" form="nf">Entregar</button>${force('Seguir sem esperar')}`);
 }
 function album() {
   const s = S.st, l = s.steps, cur = l[l.length - 1], old = l[l.length - 2], end = l.length === s.T, last = s.page === s.pages - 1, mine = s.owner === s.me;
@@ -192,10 +231,13 @@ const NEW_ACTS = {
   nudge(d) { buzz(10); tell({ t: 'place', id: S.sel, to: S.st.list.indexOf(S.sel) + Number(d.v) }); },
   agree() { buzz(12); tell({ t: 'agree' }); },
   idea() { const l = S.st.ideas; if (!l.length) return; S.ideaAt = ((S.ideaAt ?? -1) + 1) % l.length; const el = $('main:not(.bye) #nt'); if (el) el.value = l[S.ideaAt]; buzz(10); },
-  pen(d) { S.ink.c = Number(d.v); if (S.ink.c === 6 && !S.ink.w) S.ink.w = 1; },
+  pen(d) { S.ink.c = Number(d.v); if (S.ink.c === 2 && !S.ink.w) S.ink.w = 2; if (S.ink.c === 2 && S.ink.tool === 'b') S.ink.tool = 'p'; },
+  tool(d) { buzz(8); S.ink.tool = d.v; },
+  fillTog() { buzz(8); S.ink.fill = !S.ink.fill; },
   nib(d) { S.ink.w = Number(d.v); },
-  undo() { S.ink.l.pop(); sendSketch(); },
-  wipe() { if (armed('wipe')) { S.ink.l = []; keepInk(); } },
+  undo() { const last = S.ink.l.pop(); if (last) S.ink.r.push(last); sendSketch(); },
+  redostroke() { const next = S.ink.r.pop(); if (next) S.ink.l.push(next); sendSketch(); },
+  wipe() { if (armed('wipe')) { S.ink.r = []; S.ink.l = []; keepInk(); } },
   hand() { const d = keepInk(); if (d) tell({ t: 'pass', step: S.st.step, d }); },
   redo() { tell({ t: 'redo' }); },
   page() { tell({ t: 'page', at: S.st.page }); },
@@ -212,27 +254,51 @@ const NEW_FORMS = {
   },
 };
 
-/* a mão no papel */
+/* a mão no papel (pincel, reta, círculo, retângulo, triângulo e balde de fundo) */
 let pen = null, sketchT = 0;
 function sendSketch() { clearTimeout(sketchT); const d = keepInk(), step = S.st.step; sketchT = setTimeout(() => { if (d && S.st?.phase === 'draw') tell({ t: 'sketch', step, d }); }, 700); } // se a mesa seguir sem esperar, vale o que já foi desenhado
 const penAt = (e, r) => [Math.max(0, Math.min(255, ((e.clientX - r.left) / r.width) * 256)), Math.max(0, Math.min(255, ((e.clientY - r.top) / r.height) * 256))].map(Math.round);
+document.addEventListener('input', (e) => {
+  if (e.target.dataset?.c === 'custom' && S.ink) { S.ink.c = e.target.value.toLowerCase(); render(); }
+});
 document.addEventListener('pointerdown', (e) => {
   const el = e.target.closest?.('main:not(.bye) [data-pad]');
   if (!el || !e.isPrimary || e.button || lost || pen) return;
   e.preventDefault();
   if (pack(S.ink.l).length > INK_MAX) return toast('Acabou a tinta. Desfaça algo ou entregue.');
+  const tool = S.ink.tool || 'p';
+  S.ink.r = [];
+  if (tool === 'b') { // balde de fundo: preenche o quadro inteiro com a cor atual
+    S.ink.l.push({ c: S.ink.c, k: 'b', w: 0, p: [0, 0] });
+    sendSketch(); render(); return;
+  }
   el.setPointerCapture(e.pointerId);
-  pen = { id: e.pointerId, el, r: el.firstElementChild.getBoundingClientRect(), t: { c: S.ink.c, w: S.ink.w, p: [] }, room: INK_MAX + 400 - pack(S.ink.l).length };
-  pen.t.p.push(...penAt(e, pen.r)); S.ink.l.push(pen.t); render();
+  const k = ['c', 'r', 't'].includes(tool) && S.ink.fill ? tool.toUpperCase() : tool;
+  const r = el.firstElementChild.getBoundingClientRect(), [x, y] = penAt(e, r);
+  const t = { c: S.ink.c, k, w: S.ink.w, p: k === 'p' ? [x, y] : [x, y, x, y] };
+  pen = { id: e.pointerId, el, r, t, room: INK_MAX + 400 - pack(S.ink.l).length };
+  S.ink.l.push(t); render();
 });
 document.addEventListener('pointermove', (e) => {
   if (!pen || e.pointerId !== pen.id) return;
-  const p = pen.t.p;
-  for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
-    const [x, y] = penAt(q, pen.r);
-    if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) >= 2.5 && p.length * 2 < pen.room) p.push(x, y);
+  const p = pen.t.p, k = pen.t.k;
+  if (k === 'p') {
+    for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+      const [x, y] = penAt(q, pen.r);
+      if (Math.hypot(x - p[p.length - 2], y - p[p.length - 1]) >= 2.5 && p.length * 2 < pen.room) p.push(x, y);
+    }
+    pen.el.querySelector('g')?.lastElementChild?.setAttribute('d', trace(p));
+    return;
   }
-  pen.el.querySelector('g')?.lastElementChild?.setAttribute('d', trace(p));
+  const [x, y] = penAt(e, pen.r);
+  p[2] = x; p[3] = y;
+  const el = pen.el.querySelector('g')?.lastElementChild;
+  if (!el) return;
+  const [x1, y1] = p, lx = Math.min(x1, x), ly = Math.min(y1, y), rw = Math.abs(x - x1), rh = Math.abs(y - y1);
+  if (k === 'l') { el.setAttribute('x2', x); el.setAttribute('y2', y); }
+  else if (k === 'r' || k === 'R') { el.setAttribute('x', lx); el.setAttribute('y', ly); el.setAttribute('width', rw); el.setAttribute('height', rh); }
+  else if (k === 'c' || k === 'C') { el.setAttribute('cx', (x1 + x) / 2); el.setAttribute('cy', (y1 + y) / 2); el.setAttribute('rx', rw / 2); el.setAttribute('ry', rh / 2); }
+  else if (k === 't' || k === 'T') { el.setAttribute('points', `${(x1 + x) / 2},${ly} ${lx + rw},${ly + rh} ${lx},${ly + rh}`); }
 });
 for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, (e) => { if (!pen || e.pointerId !== pen.id) return; pen = null; if (S.st?.phase === 'draw') { sendSketch(); render(); } });
 

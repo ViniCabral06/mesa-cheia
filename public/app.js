@@ -463,12 +463,13 @@ function lobby() {
   const setup = `<div class="opts" data-key="o${s.kind}">${s.sides && boss ? teamBox() : ''}${T_NOPACK.includes(s.kind) || s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
   const box = {
     mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
+      <button class="rack topo" data-key="fanttopo" data-a="closet"><span class="trio">${orn(P(s.me))}${orn({ skin: 'aranha', name: '' })}</span><span><b>Fantasias e visual</b><small>Escolha seu boneco antes de começar</small></span></button>
       <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
       <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
       ${table()}
       ${boss && n > 1 ? `<button class="link left" data-key="cobtn" data-a="menu">${s.co ? `Co-anfitrião: ${esc(P(s.co).name)}. Trocar` : 'Escolher um co-anfitrião'}</button>` : s.co ? `<p class="note">Co-anfitrião: ${esc(you(s.co))}</p>` : ''}
       ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}
-      <div class="racks"><button class="rack" data-a="closet"><span class="trio">${['blackpower', 'aranha'].map((k) => orn({ skin: k, name: '' })).join('')}</span><b>Fantasias</b></button><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
+      <div class="racks"><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
     jogo: () => boss ? `<h2>Escolha o jogo</h2><ul class="games grid">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b></button></li>`).join('')}</ul><p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
       : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul><button class="btn alt tourb" data-a="tour">Conhecer os outros jogos</button>${how}${setup}`,
     ajustes: () => `<p class="picked"><b>${G.name}</b></p>${setup}`,
@@ -485,6 +486,7 @@ const WRITING = {
   provavel: { one: 'Quem é mais provável de…', many: 'Quem é mais provável de…', lead: 'Complete a frase. Ninguém sabe quem escreveu.', max: 70 },
   nunca: { one: 'Eu nunca…', many: 'Eu nunca…', lead: 'Complete a frase. Ninguém sabe quem escreveu.', max: 70 },
   isso: { one: 'Isso ou aquilo?', many: 'Isso ou aquilo?', max: 50 },
+  chave: { one: 'Escreva um competidor', many: 'Escreva # competidores', lead: 'Filmes, séries, comidas, músicas ou o que a mesa quiser no Mata-mata!', max: 36 },
 };
 /* Isso ou Aquilo: duas opções separadas e a pergunta. Circula como "A ¦ B" ou "pior ¦ A ¦ B" */
 const asks = (worse) => worse ? 'O que é pior?' : 'O que você prefere?', askOf = (name, worse) => worse ? `O que é pior para ${esc(name)}?` : `O que ${esc(name)} prefere?`;

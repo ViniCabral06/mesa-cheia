@@ -1,7 +1,7 @@
 // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio: as regras. O servidor passa as ferramentas; as telas ficam em public/novos.js.
 const { QUEM, FALAS, FICCAO, PESADOS, PERGUNTAS, ESCALAS, CENAS } = require('./frases');
 
-module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder, rotate, unheard, heard, played, pay, clock, boss }) => {
+module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder, rotate, unheard, heard, played, pay, clock, boss, later }) => {
   const KINDS = ['disse', 'ordem', 'desenho'];
   const RESULTS = ['quoted', 'owned', 'sorted', 'arted'];
   const fresh = (r, list, key) => { const got = pick(unheard(r, list, key)); played(r, key(got)); return got; };
@@ -79,17 +79,30 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
     pay(r); r.phase = 'sorted';
   }
 
-  /* ---------- Desenho sem Fio ---------- */
+  /* ---------- Desenho sem Fio (estilo Gartic Phone: cores extras, formas geométricas e timer) ---------- */
   // cada caderno anda uma cadeira por etapa: frase, desenho, frase, desenho… e sempre termina numa frase
-  const INK = /^(?:[0-9a-f]{2}(?:[0-9a-f]{4})+\.)+$/, MAX_INK = 16000;
+  // Formato do traço: (cor 0-f ou #rrggbb) + (opcional ferramenta p/l/c/C/r/R/t/T/b) + espessura (0-3) + pontos hex + '.'
+  const INK = /^(?:(?:[0-9a-f]|#[0-9a-f]{6})(?:[plcrRtTcCb])?[0-3](?:[0-9a-f]{4})+\.)+$/, MAX_INK = 24000;
   const book = (x, slot) => (((slot - x.step) % x.ring.length) + x.ring.length) % x.ring.length;
   const last = (x, slot) => x.books[book(x, slot)].steps.at(-1);
   const stage = (x) => x.step === 0 ? 'phrase' : x.step % 2 ? 'draw' : 'tell';
+  const stepSec = (r, ph) => { const d = r.cfg.drawTempo ?? 60; return !d ? 0 : ph === 'draw' ? d : ph === 'phrase' ? Math.max(30, Math.round(d * 0.6)) : Math.max(35, Math.round(d * 0.65)); };
+  function arm(r) {
+    const x = r.r;
+    if (!x || r.kind !== 'desenho' || !['phrase', 'draw', 'tell'].includes(r.phase) || !x.end) return;
+    const step = x.step;
+    later(r, Math.max(1000, x.end - Date.now()), () => { if (r.kind === 'desenho' && r.r === x && x.step === step && ['phrase', 'draw', 'tell'].includes(r.phase)) advance(r); });
+  }
+  function timerStep(r) {
+    const sec = stepSec(r, r.phase);
+    r.r.tempo = sec; r.r.end = sec ? Date.now() + sec * 1000 : 0;
+    if (sec) arm(r);
+  }
   function desenho(r, list, ids) {
     const n = ids.length, ring = rotate(tableOrder(r, ids), rnd(n)), ideas = shuffle(unheard(r, CENAS, undefined, Math.min(CENAS.length, n * 4)));
     for (const c of ideas.slice(0, n * 4)) played(r, c);
     r.r = { ids, ring, T: Math.min(n % 2 ? n : n - 1, n > 10 ? 5 : 7), step: 0, books: ring.map((o) => ({ o, steps: [] })), work: {}, pics: {}, sketch: {}, ideas: Object.fromEntries(ids.map((i, k) => [i, [0, 1, 2, 3].map((j) => ideas[(k + j * n) % ideas.length])])), page: 0, votes: {}, delta: {} };
-    r.phase = 'phrase';
+    r.phase = 'phrase'; timerStep(r);
   }
   function keep(x, d) { if (typeof d !== 'string' || d.length > MAX_INK || !INK.test(d)) return ''; const k = id(5); x.pics[k] = d; return k; }
   function advance(r) { // fecha a etapa: o que faltou vira rascunho ou repete a frase anterior, para o caderno não parar
@@ -100,7 +113,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
       else b.steps.push({ by, k: 't', v: x.work[by] || (ph === 'phrase' ? pick(CENAS) : b.steps.filter((s) => s.k === 't').at(-1).v), auto: !x.work[by] });
     });
     x.work = {}; x.sketch = {}; x.step++;
-    if (x.step >= x.T) { x.page = 0; r.phase = 'album'; } else r.phase = stage(x);
+    if (x.step >= x.T) { x.page = 0; x.end = 0; r.phase = 'album'; } else { r.phase = stage(x); timerStep(r); }
   }
   const drawings = (x) => x.books.flatMap((b) => b.steps.map((s, i) => s.k === 'd' && s.v ? { id: s.v, by: s.by, q: b.steps[i - 1].v } : null).filter(Boolean));
   function toArt(r) { r.r.votes = {}; r.phase = 'art'; if (drawings(r.r).length < 2) closeArt(r); }
@@ -130,7 +143,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
   };
   const mine = (r, p, ...ph) => ph.includes(r.phase) && r.r?.ids.includes(p.id);
   return {
-    KINDS, RESULTS, has: (k) => KINDS.includes(k), start: { disse, ordem, desenho }, settle, done: isDone,
+    KINDS, RESULTS, has: (k) => KINDS.includes(k), start: { disse, ordem, desenho }, settle, done: isDone, arm,
     auto(r) { if (close[r.phase] && r.phase !== 'album' && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r); },
     force(r) { return close[r.phase]?.(r); },
     next(r) { // ainda há resposta da mesma pergunta para adivinhar
@@ -214,6 +227,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
         if (ph === 'sorted') Object.assign(v, { nums: x.num, ok: x.ok, all: x.all, delta: x.delta });
       } else {
         Object.assign(v, { step: x.step, T: x.T });
+        if (['phrase', 'draw', 'tell'].includes(ph) && x.end) { v.ms = Math.max(0, x.end - Date.now()); v.tempo = x.tempo || 60; }
         const slot = x.ring.indexOf(me.id);
         if (ph === 'phrase') v.ideas = x.ideas[me.id] || [];
         if (['phrase', 'draw', 'tell'].includes(ph) && slot >= 0) {

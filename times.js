@@ -10,7 +10,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   const MIN = { agentes: 4, proibida: 4, tempos: 4, infiltrado: 6 };
   const NO = { agentes: 'Agentes na Mesa', proibida: 'Palavra Proibida', tempos: 'Três Tempos', infiltrado: 'Infiltrado' };
   const COLORS = ['vermelho', 'azul', 'verde', 'amarelo', 'rosa', 'laranja'], SIDES = ['a', 'b'];
-  const DEF = { voltas: 2, vez: 1, tempo: 60, dicaTempo: 60, chave: 'filmes', times2: false, tamanho: 8 };
+  const DEF = { voltas: 2, vez: 1, tempo: 60, dicaTempo: 60, chave: 'filmes', chaveOwn: false, times2: false, tamanho: 8 };
   const isTeamed = (r) => WHOLE.includes(r.kind) || (r.kind === 'infiltrado' && !!r.cfg.times2);
   const cfg = (r, k) => r.cfg[k] ?? DEF[k];
   const other = (t) => t === 'a' ? 'b' : 'a';
@@ -193,10 +193,41 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   }
 
   /* ---------- Mata-mata ---------- */
+  function drawChaveItems(r, k, sz, exclude = []) {
+    const out = [], has = (n) => exclude.some((e) => same(e, n)) || out.some((o) => same(o.n, n));
+    if (r.cfg.chaveOwn && r.pool?.length) {
+      for (const w of shuffle(r.pool)) {
+        if (out.length >= sz) break;
+        if (!has(w.w)) out.push({ n: w.w, sub: w.by?.length ? `da mesa` : '', skin: '' });
+      }
+      r.pool = r.pool.filter((w) => !out.some((o) => same(o.n, w.w)));
+    }
+    if (out.length < sz) {
+      const bank = CHAVES[k].itens.filter((x) => !has(x.n));
+      const extras = many(r, bank.length ? bank : CHAVES[k].itens, sz - out.length, (x) => k + x.n);
+      out.push(...extras);
+    }
+    return out.slice(0, sz);
+  }
   function chave(r, list, ids) {
     const k = CHAVES[cfg(r, 'chave')] ? cfg(r, 'chave') : cfg(r, 'chave') === 'surpresa' ? pick(Object.keys(CHAVES)) : 'filmes';
-    const sz = cfg(r, 'tamanho') === 4 ? 4 : 8;
-    r.r = { ids, tema: k, sz, it: many(r, CHAVES[k].itens, sz, (x) => k + x.n), w: [], m: 0, bets: {}, repesca: {}, votes: {}, log: [], delta: {} };
+    const sz = cfg(r, 'tamanho') === 4 ? 4 : 8, own = !!r.cfg.chaveOwn;
+    const it = drawChaveItems(r, k, sz);
+    r.r = { ids, tema: own ? 'Da mesa' : CHAVES[k].nome, temaK: k, sz, it, seenNames: it.map((x) => x.n), vetos: {}, vetoDone: [], swapped: 0, w: [], m: 0, bets: {}, repesca: {}, votes: {}, log: [], delta: {} };
+    r.phase = 'veto';
+  }
+  function closeVeto(r) {
+    const x = r.r, bad = new Set();
+    for (const l of Object.values(x.vetos || {})) for (const i of l) bad.add(i);
+    let swapped = 0;
+    if (bad.size) {
+      const fresh = drawChaveItems(r, x.temaK || 'filmes', bad.size, x.seenNames || x.it.map((o) => o.n));
+      for (const i of bad) {
+        const rep = fresh.shift();
+        if (rep && x.it[i]) { x.it[i] = rep; (x.seenNames ||= []).push(rep.n); swapped++; }
+      }
+    }
+    x.swapped = swapped; x.vetos = {}; x.vetoDone = [];
     r.phase = 'aposta';
   }
   const duel = (x, m) => x.sz === 4 ? (m < 2 ? [m * 2, m * 2 + 1] : [x.w[0], x.w[1]]) : (m < 4 ? [m * 2, m * 2 + 1] : m < 6 ? [x.w[(m - 4) * 2], x.w[(m - 4) * 2 + 1]] : [x.w[4], x.w[5]]);
@@ -235,7 +266,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
 
   /* ---------- o que o servidor chama ---------- */
   const close = {
-    dica: turnOver, vai: go, fala: stop, reveal: (r) => { r.phase = 'missao'; }, missao: closeMission, acusa: closeAccuse, aposta: (r) => { r.r.votes = {}; r.phase = 'duelo'; }, duelo: closeDuel, desempate: closeDuel,
+    dica: turnOver, vai: go, fala: stop, reveal: (r) => { r.phase = 'missao'; }, missao: closeMission, acusa: closeAccuse, veto: closeVeto, aposta: (r) => { r.r.votes = {}; r.phase = 'duelo'; }, duelo: closeDuel, desempate: closeDuel,
     minerva: (r) => finishDuel(r, rnd(2), { minerva: r.r.minerva, tie: true }),
     repesca: (r) => { r.r.votes = {}; r.phase = 'duelo'; },
     aponta(r) { // sem consenso, vale o mais apontado; sem ninguém, passa a vez
@@ -245,7 +276,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
     },
     mfim: (r) => { next(r); }, dfim: (r) => { next(r); },
   };
-  const WAITS = ['reveal', 'missao', 'acusa', 'aposta', 'duelo', 'desempate', 'repesca'];
+  const WAITS = ['reveal', 'missao', 'acusa', 'veto', 'aposta', 'duelo', 'desempate', 'repesca'];
   const needsRepesca = (x, i) => x.sz === 8 && x.bets[i] !== undefined && !x.w.slice(0, 4).includes(x.bets[i]);
   function isDone(r, i) {
     const x = r.r;
@@ -253,6 +284,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
       case 'reveal': return x.seen.includes(i);
       case 'missao': return x.ans[i] !== undefined;
       case 'acusa': return !!x.votes[i];
+      case 'veto': return x.vetoDone?.includes(i);
       case 'aposta': return x.bets[i] !== undefined;
       case 'repesca': return !needsRepesca(x, i) || x.repesca?.[i] !== undefined;
       case 'duelo': case 'desempate': return x.votes[i] !== undefined;
@@ -276,8 +308,12 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
     }
     return false;
   }
+  function ideas(r, seed) {
+    const k = CHAVES[cfg(r, 'chave')] ? cfg(r, 'chave') : 'filmes', l = CHAVES[k].itens;
+    return Array.from({ length: Math.min(16, l.length) }, (_, i) => l[(i * 3 + seed) % l.length].n);
+  }
   return {
-    KINDS, RESULTS, MIN, TEAMS, WHOLE, DEF, CHAVE_NOMES, place, isTeamed, has: (k) => KINDS.includes(k), start: { agentes, proibida, tempos, infiltrado, chave }, settle() {}, done: isDone, next, arm,
+    KINDS, RESULTS, MIN, TEAMS, WHOLE, DEF, CHAVE_NOMES, place, isTeamed, ideas, has: (k) => KINDS.includes(k), start: { agentes, proibida, tempos, infiltrado, chave }, settle() {}, done: isDone, next, arm,
     few: (r, n) => { const m = r.kind === 'infiltrado' ? (r.cfg.times2 ? 6 : 4) : MIN[r.kind]; return m && n < m ? `${NO[r.kind]} precisa de pelo menos ${m} pessoas.` : ''; },
     auto: done,
     force: (r) => close[r.phase]?.(r),
@@ -289,7 +325,8 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
       }
       if (WHOLE.includes(r.kind) && SIDES.some((t) => team(r, t, x.ids).length < 2)) return false;
       x.ids = x.ids.filter((i) => i !== pid);
-      for (const o of [x.votes, x.ans, x.bets, x.repesca, x.pt, x.delta]) if (o) delete o[pid];
+      for (const o of [x.votes, x.ans, x.bets, x.repesca, x.vetos, x.pt, x.delta]) if (o) delete o[pid];
+      if (x.vetoDone) x.vetoDone = x.vetoDone.filter((i) => i !== pid);
       if (r.phase === 'acusa') for (const i in x.votes) if (x.votes[i] === pid) delete x.votes[i];
       if (x.seen) x.seen = x.seen.filter((i) => i !== pid);
       if (r.kind === 'agentes') { for (const t of SIDES) if (x.chief[t] === pid) x.chief[t] = pick(team(r, t, x.ids)); if (r.phase === 'aponta') pointed(r); }
@@ -370,6 +407,12 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         if (!mine(r, p, 'acusa') || x.votes[p.id] || m.target === p.id || !x.ids.includes(m.target) || (!x.solo && tmOf(r, m.target) !== p.tm)) return;
         x.votes[p.id] = m.target; clock(r, p); done(r);
       },
+      veto(r, p, m) { // marca os itens que não conhece (ou lista vazia = conheço todos) e confirma
+        const x = r.r;
+        if (!mine(r, p, 'veto') || x.vetoDone.includes(p.id)) return;
+        const list = Array.isArray(m.v) ? [...new Set(m.v.map((n) => clamp(n, 0, x.sz - 1, null)).filter((n) => n !== null))] : [];
+        x.vetos[p.id] = list; x.vetoDone.push(p.id); clock(r, p); done(r);
+      },
       aposta(r, p, m) { const x = r.r, v = clamp(m.v, 0, x.sz - 1, null); if (!mine(r, p, 'aposta') || v === null || x.bets[p.id] !== undefined) return; x.bets[p.id] = v; clock(r, p); done(r); },
       repesca(r, p, m) { const x = r.r, v = clamp(m.v, 0, x.sz - 1, null); if (!mine(r, p, 'repesca') || !needsRepesca(x, p.id) || v === null || !x.w.slice(0, 4).includes(v) || x.repesca[p.id] !== undefined) return; x.repesca[p.id] = v; clock(r, p); done(r); },
       duelo(r, p, m) { const x = r.r; if (!mine(r, p, 'duelo', 'desempate') || m.m !== x.m || ![0, 1].includes(m.v) || x.votes[p.id] !== undefined) return; x.votes[p.id] = m.v; clock(r, p); done(r); },
@@ -406,7 +449,8 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         if (ph === 'acusa') v.myVote = x.votes[me.id] || null;
         if (ph === 'exposto') Object.assign(v, { spy: x.spy, spies: x.spies || [], caught: x.caught, votes: x.votes, win: x.win, mpts: x.mpts, delta: x.delta });
       } else {
-        Object.assign(v, { tema: CHAVES[x.tema].nome, sz: x.sz, it: x.it, m: x.m, ws: x.w, myBet: x.bets[me.id] ?? null, myRepesca: x.repesca?.[me.id] ?? null });
+        Object.assign(v, { tema: x.tema, sz: x.sz, it: x.it, m: x.m, ws: x.w, swapped: x.swapped || 0, myBet: x.bets[me.id] ?? null, myRepesca: x.repesca?.[me.id] ?? null });
+        if (ph === 'veto') v.myVeto = x.vetoDone?.includes(me.id) ? (x.vetos[me.id] || []) : null;
         if (ph === 'repesca') v.canRepesca = needsRepesca(x, me.id);
         if (ph === 'duelo' || ph === 'desempate' || ph === 'minerva') {
           v.d = duel(x, x.m); v.my = x.votes[me.id] ?? null;

@@ -14,7 +14,7 @@ Object.assign(NEW_GAMES, {
   infiltrado: { name: 'Infiltrado', line: 'Alguém na mesa está sabotando. Descubram quem é.', art: artT('<circle cx="21" cy="24" r="12" fill="#8fd0f0"/><path d="M3 58c0-13 8-19 18-19s18 6 18 19z" fill="#8fd0f0"/><circle cx="45" cy="28" r="11" fill="#ff5a4d"/><path d="M28 59c0-12 7-17 17-17s16 5 16 17z" fill="#ff5a4d"/><path d="M34 26h22v5q-5 4-10-1h-2q-5 5-10 1z" fill="#0c2e25"/>'),
     how: ['Um jogador da mesa é escolhido em segredo como o Infiltrado (ou dois, com 8+ pessoas). Também dá para jogar em Dois Times nos ajustes.', 'São quatro missões sociais: Sintonia (marquem igual sem falar), Debate (combinem em voz alta uma resposta), Cofre (juntem a soma certa de moedas) e Termômetro (notas próximas de 1 a 5 sem falar).', 'O infiltrado tenta sabotar as missões sem levantar suspeita.', 'O resultado aparece sem dizer quem marcou o quê. Depois das 4 missões, todos votam em quem é o infiltrado.'], pts: 'Se a mesa pegar o infiltrado, os leais vencem (2 pts + 1 se bateram a meta + 1 para quem votou certo). Se ele escapar, o infiltrado leva 3 pts (+2 se sabotou a meta).' },
   chave: { name: 'Mata-mata', line: 'Uma chave eliminatória com o gosto da mesa.', art: artT('<rect x="3" y="4" width="58" height="56" rx="8" fill="#fff"/><path d="M10 14h9v14h-9M10 38h9v14h-9M19 21h10v24H19M29 33h9" fill="none" stroke-width="4"/><path d="M40 22h15v8a7 7 0 0 1-15 0zM47 38v7M42 46h11" fill="#ffc83d"/>'),
-    how: ['O jogo monta uma chave de 8 (ou 4, no modo expresso) filmes, séries, comidas, sobremesas, perrengues e mais.', 'Antes de começar, cada um aposta em segredo no campeão. Se sua aposta cair nas quartas, você ganha uma Repescagem na semifinal!', 'A cada duelo, todos votam no preferido. Empatou? Desempate no grito (15s de defesa + revotação) ou Voto de Minerva!', 'Defendam os seus: vale convencer a mesa.'], pts: 'Aposta inicial campeã: 4 pts (final: 2, semi: 1). Repescagem campeã: 2 pts (final: 1).' },
+    how: ['Escolha uma categoria pronta (Filmes Clássicos, Comédia, Terror, Séries, Comidas, Perrengues…) ou deixe a mesa escrever os próprios competidores!', 'No início, todos podem marcar o que NÃO conhecem para o jogo trocar antes das apostas.', 'Antes dos duelos, cada um aposta em segredo no campeão. Se sua aposta cair nas quartas, ganha Repescagem na semifinal!', 'A cada duelo, todos votam no preferido. Empatou? Desempate no grito (15s) ou Voto de Minerva!'], pts: 'Aposta inicial campeã: 4 pts (final: 2, semi: 1). Repescagem campeã: 2 pts (final: 1).' },
 });
 Object.assign(NEW_PAYS, { agentes: 'alguém do time que perdeu.', proibida: 'alguém do time que perdeu.', tempos: 'alguém do time que perdeu.', infiltrado: 'alguém que fez menos pontos na rodada.', chave: 'alguém que apostou pior.' });
 NEW_RESULTS.push('espiado', 'exposto', 'campeao');
@@ -42,7 +42,10 @@ function teamOptions() {
   if (s.kind === 'proibida') { const big = Math.max(doTime('a').length, doTime('b').length, 2) * 2 * c.vez; return `${clock}<ul class="cfg">${stepper('vez', 'Vezes que cada um explica', 1, 3)}</ul><p class="note">São ${big} vezes ao todo, uns ${Math.max(1, Math.round(big * (c.tempo + 20) / 60))} minutos. ${c.packs.includes('criancas') ? 'Com o grupo Crianças, as cartas adultas ficam de fora.' : 'Tem carta adulta no meio. Se houver criança, marque Crianças.'}</p>`; }
   if (s.kind === 'tempos') return `${clock}<p class="note">São ${Math.max(15, Math.min(30, n * 3))} personagens, tirados dos temas marcados. As mesmas cartas voltam nos três tempos.</p>`;
   if (s.kind === 'infiltrado') return `<ul class="cfg"><li><span>Jogar em dois times (6+ pessoas)</span>${boss ? `<button class="sw" role="switch" data-a="flip" data-k="times2" aria-checked="${!!c.times2}" aria-label="Jogar em dois times"><i></i></button>` : `<b>${c.times2 ? 'Sim' : 'Não'}</b>`}</li>${stepper('voltas', 'Rodadas', 1, 5)}</ul><p class="note">${c.times2 ? 'Dois times de 3+ pessoas, cada um com um infiltrado.' : 'Mesa toda junta (4+ pessoas) contra 1 infiltrado (ou 2, com 8+ pessoas). Quatro missões sociais e votação final.'}</p>`;
-  return `<h2>Mata-mata de quê?</h2>${chips('chave', [...(s.chaves || []), ['surpresa', 'Surpresa']])}<h2>Tamanho da copa</h2>${chips('tamanho', [[8, 'Completa (8)'], [4, 'Expressa (4)']])}<ul class="cfg">${stepper('voltas', 'Chaves na partida', 1, 5)}</ul><p class="note">${c.tamanho === 4 ? 'Copa Expressa: 4 nomes e 3 duelos rápidos.' : 'Copa Completa: 8 nomes, 7 duelos e repescagem na semifinal.'}</p>`;
+  const pickOwn = (v, t, sub) => `<button data-a="chaveOwn" data-v="${v ? 1 : ''}" aria-pressed="${!!c.chaveOwn === v}" ${boss ? '' : 'disabled'}><b>${t}</b>${sub}</button>`;
+  return `<h2>De onde vêm os competidores?</h2><div class="source" role="group" aria-label="Origem dos competidores">${pickOwn(false, 'Prontos', 'Sorteados da categoria escolhida')}${pickOwn(true, 'A mesa escreve', 'Filmes, comidas, pessoas ou o que quiserem')}</div>
+    ${c.chaveOwn ? `<ul class="cfg">${stepper('words', 'Itens que cada um escreve', 1, 6)}</ul>` : `<h2>Mata-mata de quê?</h2>${chips('chave', [...(s.chaves || []), ['surpresa', 'Surpresa']])}`}
+    <h2>Tamanho da copa</h2>${chips('tamanho', [[8, 'Completa (8)'], [4, 'Expressa (4)']])}<ul class="cfg">${stepper('voltas', 'Chaves na partida', 1, 5)}</ul><p class="note">${c.chaveOwn ? 'Cada pessoa escreve seus competidores em segredo. Se faltar para fechar a chave, o jogo completa.' : c.tamanho === 4 ? 'Copa Expressa: 4 nomes e 3 duelos rápidos.' : 'Copa Completa: 8 nomes, 7 duelos e repescagem na semifinal.'} Antes de apostar, todos podem trocar itens que não conhecem.</p>`;
 }
 function finalT() { // o pódio dos jogos em que o time inteiro vence
   const s = S.st, { a, b } = s.sides, win = a.n === b.n ? null : a.n > b.n ? 'a' : 'b', title = win ? `${nomeT(win)} venceu!` : 'Empate!', unit = (n) => s.kind === 'agentes' ? (n === 1 ? 'quadro' : 'quadros') : n === 1 ? 'ponto' : 'pontos';
@@ -215,12 +218,24 @@ function tree() { // a chave: quem passou fica, quem caiu risca
   if (s.sz === 4) return `<h2>A chave</h2><div class="galhos"><div><h3>Semifinais</h3><ul>${s.it.map((x, i) => `<li class="${w.length > (i >> 1) ? (w[i >> 1] === i ? 'ok' : 'fora') : ''}">${esc(x.n)}</li>`).join('')}</ul></div><div><h3>Final</h3><ul>${row([w[0], w[1]])}</ul></div></div>`;
   return `<h2>A chave</h2><div class="galhos"><div><h3>Quartas</h3><ul>${s.it.map((x, i) => `<li class="${w.length > (i >> 1) ? (w[i >> 1] === i ? 'ok' : 'fora') : ''}">${esc(x.n)}</li>`).join('')}</ul></div><div><h3>Semifinais</h3><ul>${row([w[0], w[1], w[2], w[3]])}</ul></div><div><h3>Final</h3><ul>${row([w[4], w[5]])}</ul></div></div>`;
 }
+function veto8() {
+  const s = S.st, key = rkey('vt');
+  if (s.fora) return outside(key);
+  if (s.myVeto !== null) {
+    const n = s.myVeto.length;
+    return main('sky', key + 'ok', `<h1 class="big q">${n ? `Você pediu para trocar ${n}` : 'Você conhece todos!'}</h1><p class="lead">${missing()} Quem ninguém conhecer sai antes das apostas.</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
+  }
+  const picks = S.vetos?.k === key ? S.vetos.l : [];
+  return main('sky', key, `<h1 class="big q">Todo mundo conhece?</h1><p class="lead">${esc(s.tema)}. Toque nos que você <b>NÃO conhece</b> para trocar antes de começar, ou siga direto.</p>
+    <div class="chave8 veto">${s.it.map((x, i) => `<button data-a="vetoToggle" data-i="${i}" aria-pressed="${picks.includes(i)}">${cartaz(i)}<span><b>${esc(x.n)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><em class="vt">${picks.includes(i) ? '✕ Trocar' : 'Conheço'}</em></button>`).join('')}</div>`,
+    btn('vetoGo', picks.length ? `Trocar ${picks.length} e seguir` : 'Conheço todos, seguir!') + force('Seguir sem esperar'));
+}
 function bet8() {
   const s = S.st, key = rkey('b');
   if (s.fora) return outside(key);
   if (s.myBet !== null) return main('pink', key + 'ok', `<h1 class="big q">Sua aposta: ${esc(s.it[s.myBet].n)}</h1><p class="lead">${missing()} Guarde segredo e faça campanha.</p>${crowd(inPlay())}`, force('Começar sem esperar'));
   const sel = S.aposta?.k === key ? S.aposta.i : null;
-  return main('pink', key, `<h1 class="big q">Quem a mesa vai coroar?</h1><p class="lead">${esc(s.tema)}. Aposte em quem vence no voto da mesa, não só no seu favorito.</p>
+  return main('pink', key, `<h1 class="big q">Quem a mesa vai coroar?</h1><p class="lead">${esc(s.tema)}. Aposte em quem vence no voto da mesa, não só no seu favorito.</p>${s.swapped ? `<p class="note mid" data-key="sw">🔄 ${s.swapped === 1 ? '1 item foi trocado' : `${s.swapped} itens foram trocados`} porque alguém não conhecia.</p>` : ''}
     <div class="chave8">${s.it.map((x, i) => `<button data-a="escolhe8" data-i="${i}" aria-pressed="${sel === i}">${cartaz(i)}<span><b>${esc(x.n)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></button>${i % 2 ? '' : '<em>contra</em>'}`).join('')}</div>`, btn('aposta', sel === null ? 'Escolha um' : `Aposto em ${esc(s.it[sel].n)}`, sel === null ? 'disabled' : '') + force('Começar sem esperar'));
 }
 function repesca8() {
@@ -262,14 +277,17 @@ function champion() {
   return main('yellow', key, `<div class="stage tight">${RAYS}<div class="unmask">${cartaz(c)}</div><h1 class="big pop" style="font-size:${roomy(win.n, 330, 130, 56)}px">${esc(win.n)}</h1><p class="lead">${l.minerva ? `Decidido no Voto de Minerva de ${esc(P(l.minerva).name)}!` : l.tie ? 'Empate na final, decidido no sorteio.' : `Venceu ${esc(s.it[l.d[1 - l.w]].n)} por ${Math.max(...l.n)} a ${Math.min(...l.n)}.`} ${hit.length ? `${hit.map(you).join(', ')} ${hit.length > 1 ? 'apostaram' : 'apostou'} certo.` : 'Ninguém apostou nele de cara.'}</p></div>
     ${prendaCard()}<h2>As apostas</h2><ul class="votes">${Object.keys(s.bets).sort((a, b) => s.delta[b] - s.delta[a]).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}${s.repesca?.[i] !== undefined ? `<small>repescagem: ${esc(s.it[s.repesca[i]].n)}</small>` : ''}</span><b class="${s.bets[i] === c ? 'hit' : ''}">${esc(s.it[s.bets[i]].n)}</b></li>`).join('')}</ul>${tree()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
-Object.assign(NEW_SCREENS, { dica: spyHint, aponta: spyPoint, espiado: spyEnd, vai: getReady, fala: talkOut, missao: mission6, mfim: missionEnd, acusa: accuse6, exposto: exposed, aposta: bet8, repesca: repesca8, duelo: duel8, desempate: duel8, minerva: minerva8, dfim: duelEnd, campeao: champion });
+Object.assign(NEW_SCREENS, { dica: spyHint, aponta: spyPoint, espiado: spyEnd, vai: getReady, fala: talkOut, missao: mission6, mfim: missionEnd, acusa: accuse6, exposto: exposed, veto: veto8, aposta: bet8, repesca: repesca8, duelo: duel8, desempate: duel8, minerva: minerva8, dfim: duelEnd, campeao: champion });
 
 /* ---------- toques ---------- */
 Object.assign(NEW_ACTS, {
   lado(d) { buzz(10); tell({ t: 'lado', id: d.id }); },
   cor(d) { buzz(10); tell({ t: 'cor', tm: d.tm, c: d.c }); },
   sortear() { buzz(20); tell({ t: 'sortear' }); },
-  opta(d) { S.st.cfg = { ...S.st.cfg, [d.k]: ['tempo', 'dicaTempo', 'tamanho'].includes(d.k) ? Number(d.v) : d.v }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  opta(d) { S.st.cfg = { ...S.st.cfg, [d.k]: ['tempo', 'dicaTempo', 'tamanho', 'drawTempo'].includes(d.k) ? Number(d.v) : d.v }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  chaveOwn(d) { S.st.cfg = { ...S.st.cfg, chaveOwn: !!d.v }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  vetoToggle(d) { buzz(10); const k = rkey('vt'), i = Number(d.i); if (S.vetos?.k !== k) S.vetos = { k, l: [] }; const l = S.vetos.l, at = l.indexOf(i); if (at >= 0) l.splice(at, 1); else l.push(i); },
+  vetoGo() { const k = rkey('vt'), l = S.vetos?.k === k ? S.vetos.l : []; buzz(16); tell({ t: 'veto', v: l }); S.vetos = null; },
   casa(d) { buzz(10); const i = Number(d.i); S.casa = { k: casaKey(), i: casaDe() === i ? null : i }; },
   rasc(d) { buzz(8); const k = rkey('r'), i = Number(d.i), m = S.rasc ||= {}, l = m[k] ||= []; const at = l.indexOf(i); if (at >= 0) l.splice(at, 1); else l.push(i); },
   buzina() { buzz([40, 30, 40]); tell({ t: 'buzina' }); },

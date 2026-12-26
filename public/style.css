@@ -1059,3 +1059,24 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .hot-tag { display: inline-block; margin-top: 10px; padding: 8px 16px; border-radius: 16px; border: 3px solid var(--ink); background: #ffc83d; color: var(--ink); font: 800 17px/1.2 Texto, sans-serif; animation: pop 280ms var(--back) both; }
 .buz { font-weight: 800; animation: pop 280ms var(--back) both; }
 .sides.duel.par [aria-pressed=true], .quantos [aria-pressed=true] { background: var(--ink); color: #fff; outline: 3px solid #ffc83d; }
+
+/* Fantasias acima da mesa na espera, veto no Mata-mata e ferramentas estilo Gartic Phone no Desenho sem Fio */
+.rack.topo { width: 100%; margin: 14px 0 4px; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 16px; background: #ffc83d; color: var(--ink); border: 4px solid var(--ink); border-radius: 22px; }
+.rack.topo small { display: block; font: 700 13px/1.2 Texto, sans-serif; opacity: .85; margin-top: 2px; }
+.chave8.veto { gap: 8px; }
+.chave8.veto button { grid-template-columns: 46px minmax(0, 1fr) auto; margin-bottom: 0; }
+.chave8.veto .vt { font: 800 13px/1 Texto, sans-serif; padding: 6px 10px; border-radius: 12px; background: var(--low); color: var(--ink); }
+.chave8.veto [aria-pressed=true] { background: #ff5a4d; color: #fff; }
+.chave8.veto [aria-pressed=true] .vt { background: #fff; color: #d3222a; }
+.tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+.tools button { min-width: 42px; height: 42px; padding: 0 8px; border-radius: 14px; border: 3px solid var(--ink); background: #fff; color: var(--ink); display: grid; place-items: center; }
+.tools button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.tools button[aria-checked=true], .tools .fill-tog[aria-pressed=true] { background: var(--ink); color: #ffc83d; }
+.tools .fill-tog { font: 800 13px/1 Texto, sans-serif; padding: 0 12px; }
+.cores.gartic { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.cores.gartic button, .cor-livre { width: 100%; aspect-ratio: 1; min-height: 32px; border-radius: 50%; border: 3px solid var(--ink); background: var(--c); padding: 0; display: grid; place-items: center; position: relative; }
+.cores.gartic [aria-checked=true], .cor-livre.on { transform: scale(1.14); outline: 3px solid var(--ink); outline-offset: 2px; }
+.cor-livre { cursor: pointer; overflow: hidden; background: conic-gradient(#ff5a4d, #ffc83d, #4fbf86, #2d62c4, #ff6fa5, #ff5a4d); }
+.cor-livre.on { background: var(--c); }
+.cor-livre input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.cor-livre span { font: 900 18px/1 Texto, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; pointer-events: none; }

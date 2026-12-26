@@ -420,7 +420,7 @@ function options() {
     <p class="note">${!c.write ? 'Ninguém escreve nada: as palavras saem dos temas marcados acima.' : `${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo tira dos temas marcados acima.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.`}${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
 }
 function lobby() {
-  const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'cidade' ? 4 : 3;
+  const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'cidade' ? 4 : 3, on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
   return main('pink', `lobby${s.game}`, `
     <h1 class="code" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>
     <div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="116" height="116" alt="Código QR para entrar na sala"><div>${btn('share', 'Enviar convite')}<p>Ou entre com as 4 letras. Saiu? O mesmo link traz você de volta.</p></div></div>
@@ -433,7 +433,7 @@ function lobby() {
     <h2>${boss ? 'Escolha o jogo' : G.name}</h2>
     ${boss ? `<ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<span><b>${g.name}</b>${g.line}</span></button></li>`).join('')}</ul>` : `<p>${G.line}</p>`}
     <div class="opts" data-key="o${s.kind}">${s.kind === 'cidade' ? '' : packs()}${options()}<button class="link left" data-a="how" aria-expanded="${S.how}">Como se joga</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}</div>`,
-  boss ? btn('start', n < min ? wait(min - n, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, n < min ? 'disabled' : '') : `<p class="waiting">Esperando ${esc(P(s.host).name)} começar</p>`, 'lobby');
+  boss ? btn('start', on < min ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, on < min ? 'disabled' : '') : `<p class="waiting">Esperando ${esc(P(s.host).name)} começar</p>`, 'lobby');
 }
 
 /* ---------- Impostor ---------- */
@@ -492,6 +492,7 @@ function writing() {
 
 function reveal() {
   const s = S.st, key = `r${s.game}.${s.round}.${s.notice?.id || ''}`;
+  if (s.cafe) return ghost(key, 'green');
   if (s.role === 'fora') return outside(key);
   const mine = P(s.me).done, left = s.players.filter((p) => p.playing && !p.done);
   return main('green', key, `${gift(mine ? 'Guarde segredo' : 'Segure o presente', mine ? wait(left.length, 'Falta 1 pessoa abrir.', 'Faltam # pessoas abrir.') : 'Esconda a tela dos outros antes.', mine)}

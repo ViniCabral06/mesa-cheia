@@ -228,9 +228,9 @@ function draw(r, avoid = []) {
 
 function startRound(r, redo) {
   const now = Date.now();
-  const list = r.players.filter((p) => online(p) || now - p.away < AWAY_LIMIT);
+  const list = r.players.filter((p) => (online(p) || now - p.away < AWAY_LIMIT) && !(r.kind === 'cidade' && p.cafe));
+  if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas jogando, sem contar café com leite.';
   if (list.length < 3) return FEW;
-  if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas conectadas.';
   if (!redo) r.round++;
   START[r.kind](r, list, list.map((p) => p.id));
 }
@@ -558,10 +558,10 @@ function view(r, me) {
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: { ...city.DEF, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
     me: me.id, host: hostId(r),
-    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
+    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   Object.assign(v, viewPrendas(r, me));
-  if (ph === 'lobby') { if (r.kind === 'cidade') v.cast = city.cast(Math.max(city.MIN, r.players.length), city.cfg(r).roles); v.packs = NAMES; v.known = r.known || []; }
+  if (ph === 'lobby') { if (r.kind === 'cidade') v.cast = city.cast(Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), city.cfg(r).roles); v.packs = NAMES; v.known = r.known || []; }
   if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
   if (r.rew) v.rew = rewView(r, me);
@@ -856,6 +856,7 @@ const hostActs = {
     else if (m.go === 'pause') { r.rew.auto = !r.rew.auto; r.rew.at = Date.now(); }
     else rewGo(r, m.go);
   },
+  cafe(r, p, m) { const q = get(r, m.id); if (q && r.phase === 'lobby') q.cafe = !q.cafe; }, // só assiste ao Cidade Dorme
   cfg(r, p, m) { if (r.phase === 'lobby') setCfg(r, m.cfg); },
   kind(r, p, m) { if (r.phase === 'lobby' && Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind; },
   seats(r, p, m) { // nova ordem da mesa, em sentido horário

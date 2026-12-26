@@ -10,7 +10,7 @@ const ROLES = {
   prefeito: { set: 'A cidade', cidade: ['Prefeito', 'Prefeita'], lobo: ['Prefeito', 'Prefeita'], tip: 'Seu voto vale por dois, em segredo.', from: 5 },
   irmao: { set: 'A cidade', cidade: ['Irmão', 'Irmã'], lobo: ['Irmão', 'Irmã'], tip: 'São dois, e um sabe quem é o outro.', from: 7 },
   aldeao: { set: 'A cidade', cidade: ['Cidadão', 'Cidadã'], lobo: ['Aldeão', 'Aldeã'], tip: 'Sem poder: observe, converse e vote bem.' },
-  bobo: { set: 'Sozinho contra todos', cidade: ['Bobo', 'Boba'], lobo: ['Bobo', 'Boba'], tip: 'Vence sozinho se a mesa votar para ele sair.', from: 5 },
+  bobo: { set: 'Sozinho contra todos', cidade: ['Bobo da corte', 'Boba da corte'], lobo: ['Bobo da corte', 'Boba da corte'], tip: 'Vence sozinho se a mesa votar para ele sair.', from: 5 },
 };
 const roleName = (k, id) => ROLES[k][S.st.cfg.scene][id && P(id).g === 'f' ? 1 : 0];
 const PACK = () => S.st.cfg.scene === 'lobo' ? ['lobisomem', 'lobisomens'] : ['assassino', 'assassinos'];
@@ -30,11 +30,13 @@ function citySecret() {
 
 /* sala */
 function cityOptions() {
-  const s = S.st, c = s.cfg, n = s.players.length, boss = isHost(), cast = s.cast || [], sets = [...new Set(Object.values(ROLES).map((r) => r.set))];
+  const s = S.st, c = s.cfg, n = s.players.filter((p) => !p.cafe).length, boss = isHost(), cast = s.cast || [], sets = [...new Set(Object.values(ROLES).map((r) => r.set))];
   const count = cast.reduce((o, k) => ({ ...o, [k]: (o[k] || 0) + 1 }), {});
   const scene = (k, t, sub) => `<button data-a="scene" data-k="${k}" aria-pressed="${c.scene === k}" ${boss ? '' : 'disabled'}><b>${t}</b>${sub}</button>`;
   const fixed = (k) => k === 'lobo' || k === 'aldeao';
   return `<h2>Qual história?</h2><div class="source" role="group" aria-label="Qual história?">${scene('cidade', 'Cidade Dorme', 'Assassinos, detetive e anjo')}${scene('lobo', 'Lobisomem', 'Lobisomens, vidente e curandeiro')}</div>
+    <h2>Café com leite</h2><p>${boss ? 'Toque em quem vai só assistir. A pessoa vê os papéis de todos e aprende como é a partida.' : s.players.some((p) => p.cafe) ? `Só assistem: ${esc(names(s.players.filter((p) => p.cafe).map((p) => p.id)))}.` : 'Quem comanda pode deixar alguém só assistindo.'}</p>
+    ${boss ? `<div class="modes chips cafe" role="group" aria-label="Café com leite">${s.players.map((p) => `<button data-key="cf${p.id}" data-a="cafe" data-id="${p.id}" aria-pressed="${p.cafe}">${you(p.id)}</button>`).join('')}</div>` : ''}
     <h2>Papéis</h2><p>${n < 4 ? 'Com 4 pessoas' : `Com ${n} pessoas`} entram: <b>${Object.entries(count).map(([k, q]) => `${q > 1 ? q + 'x ' : ''}${roleName(k).toLowerCase()}`).join(', ')}</b>.</p>
     ${sets.map((t) => `<div class="roleset" data-key="rs${t}"><h3>${t}</h3><ul>${Object.entries(ROLES).filter(([, r]) => r.set === t).map(([k, r]) => {
     const on = fixed(k) || c.roles.includes(k), out = on && !fixed(k) && !count[k];
@@ -61,14 +63,14 @@ const living = () => S.st.alive.map(P);
 const myKey = (t) => `${t}${S.st.game}.${S.st.round}.${S.st.day}`;
 function ghost(key, tone) { // morreu ou chegou depois: assiste
   const s = S.st;
-  if (s.role === 'fora') return outside(key);
-  const what = { night: 'A cidade está dormindo.', shot: 'Alguém tem direito a um último tiro.', day: 'A mesa está conversando.', trial: 'A mesa está votando.', verdict: 'Saiu a decisão da mesa.' }[s.phase];
-  return main(tone, key + 'x', `<h1 class="big">Você está fora do jogo</h1><p class="lead">${what} Não conte nada: agora você vê tudo.</p>
+  if (s.role === 'fora' && !s.cafe) return outside(key);
+  const what = { reveal: 'Cada um está vendo o próprio papel.', night: 'A cidade está dormindo.', shot: 'Alguém tem direito a um último tiro.', day: 'A mesa está conversando.', trial: 'A mesa está votando.', verdict: 'Saiu a decisão da mesa.' }[s.phase];
+  return main(tone, key + 'x', `<h1 class="big">${s.cafe ? 'Café com leite' : 'Você está fora do jogo'}</h1><p class="lead">${what} Não conte nada: agora você vê tudo.</p>
     ${s.phase === 'verdict' || s.phase === 'day' ? news(s.news) : ''}
     ${s.roles ? `<h2>Quem é quem</h2><ul class="votes">${s.order.map((i) => `<li data-key="w${i}"><span>${esc(P(i).name)}${upNow(i) ? '' : ' (fora)'}</span><b class="${s.roles[i] === 'lobo' ? 'hit' : ''}">${roleName(s.roles[i], i)}</b></li>`).join('')}</ul>` : ''}
     <h2>Ainda no jogo</h2>${crowd(living(), s.phase === 'night' || s.phase === 'trial')}`, cityForce());
 }
-const cityForce = () => force({ night: 'Amanhecer sem esperar', shot: 'Seguir sem o tiro', day: 'Abrir a votação', trial: 'Encerrar a votação', verdict: 'Anoitecer' }[S.st.phase]);
+const cityForce = () => force({ reveal: 'Seguir sem esperar', night: 'Amanhecer sem esperar', shot: 'Seguir sem o tiro', day: 'Abrir a votação', trial: 'Encerrar a votação', verdict: 'Anoitecer' }[S.st.phase]);
 const peekRole = () => peekBtn('Segure para rever seu papel');
 
 /* noite */
@@ -94,6 +96,7 @@ function night() {
 }
 function shot() {
   const s = S.st, key = myKey('h') + s.shooter, mine = s.shooter === s.me, t = S.pick && P(S.pick);
+  if (s.cafe) return ghost(key, 'red');
   if (!mine) return main('red', key, `<div class="stage tight">${RAYS}<div class="unmask"><i>${orn(P(s.shooter))}</i></div><h1 class="big">Último tiro!</h1><p class="lead">${esc(P(s.shooter).name)} era ${roleName('cacador', s.shooter).toLowerCase()} e vai levar alguém junto.</p></div>${crowd(living(), false)}`, cityForce());
   return main('red', key + 'me', `<h1 class="big">Leve alguém com você</h1><p class="lead">Você saiu do jogo, mas tem direito a um último tiro.</p>${ballot(living())}`, btn('shoot', t ? `Atirar em ${esc(t.name)}` : 'Escolha alguém', t ? '' : 'disabled') + cityForce());
 }
@@ -149,6 +152,7 @@ const CITY_SCREENS = { night, shot, day, trial, verdict, ended };
 const CITY_ACTS = {
   scene(d) { S.st.cfg = { ...S.st.cfg, scene: d.k }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   role(d) { const l = S.st.cfg.roles; S.st.cfg = { ...S.st.cfg, roles: l.includes(d.k) ? l.filter((k) => k !== d.k) : [...l, d.k] }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  cafe(d) { const p = P(d.id); p.cafe = !p.cafe; tell({ t: 'cafe', id: d.id }); },
   night() { if (S.pick) tell({ t: 'night', target: S.pick }); },
   keep() { tell({ t: 'night', target: 'none' }); },
   shoot() { if (S.pick) tell({ t: 'shoot', target: S.pick }); },

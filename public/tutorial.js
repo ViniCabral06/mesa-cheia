@@ -111,7 +111,7 @@ function lesson(list, i, k) {
 const tutCtl = (a, i, n) => `<div class="tctl" data-key="ctl"><button data-a="${a}" data-v="-1" ${i ? '' : 'disabled'}>Voltar</button><button data-a="${a}" data-v="0">Repetir</button><button data-a="${a}" data-v="1" ${i < n - 1 ? '' : 'disabled'}>Avançar</button></div>`;
 function tutorial() {
   flakes.length = 0; // a neve da sala não cai por cima da lição
-  const s = S.st, list = tutScenes(s.kind), i = Math.min(s.tut.i, list.length - 1), end = i === list.length - 1, lack = (s.kind === 'cidade' ? 4 : 3) - s.players.length;
+  const s = S.st, list = tutScenes(s.kind), i = Math.min(s.tut.i, list.length - 1), end = i === list.length - 1, lack = s.kind === 'cidade' ? 4 - s.players.filter((p) => !p.cafe).length : 3 - s.players.length;
   return main(list[i][0], `tut${s.game}`, lesson(list, i, s.tut.k), isHost()
     ? tutCtl('tut', i, list.length) + `<button class="btn ${end ? '' : 'alt'}" data-key="go" data-a="start" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? wait(lack, 'Falta 1 pessoa', 'Faltam # pessoas') : end ? 'Começar' : 'Começar o jogo'}</button>`
     : `<p class="waiting ${end ? '' : 'hush'}" data-key="wait">Esperando ${esc(P(s.host).name)} começar</p>`, 'tut');

@@ -1,6 +1,6 @@
 // Cidade Dorme (Lobisomem). Ciclo: papéis -> noite -> dia -> julgamento -> veredito -> noite... até um lado vencer.
 // Quem tem poder e quem não tem toca na tela do mesmo jeito à noite: pelo gesto ninguém descobre nada.
-const SPECIAL = ['vidente', 'medico', 'cacador', 'bruxa', 'bobo', 'prefeito', 'traidor', 'irmao']; // na ordem em que entram quando falta lugar
+const SPECIAL = ['vidente', 'medico', 'bobo', 'cacador', 'bruxa', 'prefeito', 'traidor', 'irmao']; // na ordem em que entram quando falta lugar
 const FROM = { bruxa: 5, bobo: 5, prefeito: 5, traidor: 7, irmao: 7 }; // menos gente que isso desequilibra
 const DEF = { scene: 'cidade', roles: ['vidente', 'medico', 'cacador', 'bruxa', 'bobo'], mins: 3, show: true };
 const MIN = 4;
@@ -178,7 +178,14 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay }) => {
     const x = r.r, ph = r.phase, i = me.id, k = x.role[i], up = alive(x, i), over = ph === 'ended', show = cfg(r).show;
     const hide = (d) => over || show ? d : { ...d, role: null };
     const v = { role: x.ids.includes(i) && k ? k : 'fora', order: x.order, alive: x.alive, day: x.day, cast: x.cast, deaths: x.deaths.map(hide), news: x.news.map(hide) };
-    if (v.role === 'fora') { if (over) Object.assign(v, { roles: x.role, win: x.win, out: x.out, delta: x.delta }); return v; }
+    if (v.role === 'fora') { // café com leite vê tudo; quem só chegou atrasado espera o fim
+      v.cafe = !!me.cafe;
+      if (over || me.cafe) v.roles = x.role;
+      if (ph === 'shot') v.shooter = x.shots[0];
+      if (ph === 'verdict' || over) Object.assign(v, { out: x.out || null, tally: x.tally || {} });
+      if (over) Object.assign(v, { win: x.win, delta: x.delta });
+      return v;
+    }
     if (k === 'lobo' || k === 'irmao') v.mates = x.ids.filter((q) => q !== i && x.role[q] === k);
     if (x.notes[i]) v.notes = x.notes[i];
     if (ph === 'night' && up) {

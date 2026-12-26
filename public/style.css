@@ -300,7 +300,10 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .cycle li { text-align: center; font-weight: 700; font-size: 15px; padding: 7px 4px; border-radius: 14px; background: var(--low); opacity: .7; }
 .cycle .on { background: #ffc83d; color: var(--ink); opacity: 1; }
 [data-tone=yellow] .cycle .on { background: var(--ink); color: #fff; }
-.dock2 { padding-bottom: 4px; } .dock2 .unmask i { width: min(26vw, 14vh, 110px); }
+.stage.dock2 { padding-bottom: 4px; } .stage.dock2 .unmask i { width: min(26vw, 14vh, 110px); }
+.clue { margin-top: 16px; flex: none; }
+.ideas { text-align: left; } .ideas b { display: block; margin: 6px 0; line-height: 1.25; } .ideas p:last-child { margin-top: 10px; font-size: 15px; }
+.diary { margin-top: 6px; background: #fff; color: var(--ink); border-radius: 12px; padding: 7px 12px; line-height: 1.25; font-weight: 600; } .diary small { display: block; font-size: 14px; font-weight: 700; }
 .pair { display: flex; justify-content: center; flex-wrap: wrap; }
 .talkers { display: flex; justify-content: space-around; margin-top: 14px; }
 .talkers i { display: flex; flex-direction: column-reverse; align-items: center; gap: 8px; font-style: normal; }

@@ -20,10 +20,17 @@ const Cap = (t) => t[0].toUpperCase() + t.slice(1);
 const upNow = (i = S.st.me) => S.st.alive?.includes(i);
 const cityPhase = (p) => ['night', 'shot', 'day', 'trial', 'defense', 'judge', 'verdict'].includes(p);
 
+/* pistas da noite: todo mundo acorda com algo para contar (ou para inventar) */
+const clueText = (c) => { const n = c.id === S.st.me ? 'você' : P(c.id).name; return { vigia: `Pista: ${n} ${c.out ? 'SAIU de casa à noite.' : 'não saiu de casa.'}`, medico: `Você protegeu ${n}.${c.hit ? ' E salvou essa vida!' : ''}`, vidente: `${n} ${c.lobo ? 'É do bando!' : 'não é do bando.'}`, falsa: `Para disfarçar, diga que vigiou ${n} e que não saiu de casa.` }[c.k]; };
+const diaryText = (c) => { const n = c.id === S.st.me ? 'você' : P(c.id).name; return { vigia: `“Vigiei ${n}: ${c.out ? 'saiu de casa!' : 'não saiu de casa.'}”`, medico: `“Protegi ${n} esta noite.”`, vidente: `“Investiguei ${n}: ${c.lobo ? 'é do bando!' : 'não é do bando.'}”` }[c.k] || ''; };
+const TALKS = [['Quem viu alguém sair de casa?', 'Se viram você sair, explique o motivo.', 'Duas pessoas vigiaram a mesma casa?'], ['A história de ontem ainda faz sentido?', 'Quem votou para salvar quem saiu?', 'Quem ainda não contou nada?'], ['Quem está vivo e fala pouco?', 'Que pista se contradiz?', 'Quem o bando está poupando?']];
+
 /* papel secreto */
 function citySecret() {
   const s = S.st, k = s.role;
   if (!ROLES[k]) return null;
+  const c = s.clue ? clueText(s.clue) : s.phase === 'day' && k !== 'vidente' && upNow() ? 'Sem pista: você não escolheu ninguém à noite.' : '';
+  if (c && s.clue?.k !== 'vidente') return ['Você é', roleName(k, s.me), c];
   const seen = (s.notes || []).slice(-3).reverse().map((n) => `${P(n.id).name}: ${n.lobo ? 'É do bando!' : 'não é do bando'}`).join(' · ');
   const mates = s.mates?.length ? (k === 'lobo' ? `Seu bando: ${names(s.mates)}.` : `Sua dupla: ${names(s.mates)}.`) : '';
   return ['Você é', roleName(k, s.me), seen || mates || ROLES[k].tip];
@@ -32,14 +39,14 @@ function citySecret() {
 /* missão: animação curta e as três respostas que importam (o que fazer, quando, quantas vezes) */
 const MISSION = {
   lobo: ['De noite, toque em quem o bando vai atacar. O nome do seu parceiro aparece embaixo de quem ele quer: toquem na mesma pessoa.', 'Toda noite', 'Uma vítima por noite'],
-  traidor: ['Finja que é da cidade e ajude o bando nas conversas e nos votos. De noite, toque em qualquer pessoa para disfarçar.', 'De dia', 'Sempre'],
+  traidor: ['Finja que é da cidade e ajude o bando nas conversas e nos votos. De noite, vigie alguém, como um cidadão.', 'De dia', 'Sempre'],
   vidente: ['De noite, toque em quem quer investigar. De manhã, segure “ver papel” para ver se é do bando.', 'Toda noite', 'Uma pessoa por noite'],
   medico: ['De noite, toque em quem quer proteger. Se o bando atacar essa pessoa, ela sobrevive.', 'Toda noite', 'Uma pessoa por noite, sem repetir a anterior'],
   bruxa: ['De noite, toque em alguém para envenenar, ou em “Guardar o veneno”.', 'Na noite que quiser', 'Uma única vez no jogo'],
-  cacador: ['Se você morrer, seu celular pede um alvo: toque em quem vai junto. De noite, só dê um palpite.', 'Quando morrer', 'Um tiro só'],
-  prefeito: ['Vote normalmente: seu voto conta por dois, e ninguém sabe. De noite, só dê um palpite.', 'Em toda votação', 'Sempre'],
-  irmao: ['Você sabe quem é a sua dupla, e ela é da cidade: confiem um no outro. De noite, só dê um palpite.', 'De dia', 'Sempre'],
-  aldeao: ['De noite, toque em quem parece ser do bando: é só um palpite. De dia, converse e vote.', 'Todo dia', 'Um voto por dia'],
+  cacador: ['Se você morrer, seu celular pede um alvo: toque em quem vai junto. De noite, vigie alguém, como todo cidadão.', 'Quando morrer', 'Um tiro só'],
+  prefeito: ['Vote normalmente: seu voto conta por dois, e ninguém sabe. De noite, vigie alguém.', 'Em toda votação', 'Sempre'],
+  irmao: ['Você sabe quem é a sua dupla, e ela é da cidade: confiem um no outro. De noite, vigie alguém.', 'De dia', 'Sempre'],
+  aldeao: ['De noite, toque em alguém para vigiar. De manhã você descobre se essa pessoa saiu de casa: conte para a mesa e vote.', 'Toda noite', 'Uma pessoa por noite'],
   bobo: ['Pareça culpado de dia. Se a mesa votar para você sair, você vence sozinho.', 'De dia', 'Basta uma votação'],
 };
 const M_FLASK = '<path d="M-7-22h14v14l12 24c3 6 0 12-7 12h-24c-7 0-10-6-7-12l12-24z" fill="#8bd450" stroke="#0c2e25" stroke-width="4" stroke-linejoin="round"/>';
@@ -59,7 +66,7 @@ function missionArt(k) {
     cacador: () => `<g transform="rotate(-80 70 150)">${doll(me, 70)}</g>${doll(a, 240)}${tFly(700, -150, -20, mAt(240, 130, M_AIM))}${tPop(1700, tSay(240, 20, 90, 'PÁ!', 240, '#ffc83d'))}`,
     prefeito: () => `${doll(me, 80)}${tFly(600, -80, 0, tBox(170, 60, 60, 76, '#fff') + tText('1', 200, 112, 44))}${tFly(1200, -80, 0, tBox(242, 60, 60, 76, '#ffc83d') + tText('2', 272, 112, 44))}${tPop(1800, tCard(236, 160, 140, 'Vale 2!', '#ffc83d'))}`,
     irmao: () => `${doll(me, 80)}${doll(mate || a, 240)}${tPop(700, mAt(160, 130, '<path d="M0 26C-40 0-26-30 0-10 26-30 40 0 0 26z" fill="#ff5a4d" stroke="#0c2e25" stroke-width="4"/>'))}${tPop(1400, tCard(160, 26, 200, 'Dá para confiar'))}`,
-    aldeao: () => `${doll(me, 70)}${doll(a, 180, 104, 78)}${doll(b, 268, 104, 78)}${tPop(500, tSay(78, 22, 120, 'Hum…', 70))}${tFly(1300, 0, -50, tArrow(268, 74, 180))}`,
+    aldeao: () => `${doll(me, 70)}${doll(a, 170, 104, 78)}${tFly(500, -120, 20, mAt(176, 134, M_LENS))}${tFly(1300, -60, 0, `<g>${doll(b, 268, 104, 78)}</g>`)}${tPop(1900, tCard(222, 26, 186, 'Saiu de casa!', '#ffc83d'))}`,
     bobo: () => `${doll(me, 160, 84, 100)}${tFly(500, -60, 0, tArrow(76, 150, 90))}${tFly(900, 60, 0, tArrow(244, 150, 270))}${tPop(1600, tCard(160, 22, 210, 'Votem em mim!', '#ffc83d'))}`,
   }[k]();
 }
@@ -100,7 +107,7 @@ function cityOptions() {
 const MOON = '<svg class="moon" viewBox="0 0 320 90" aria-hidden="true"><g fill="#fff"><circle cx="30" cy="30" r="2.500"/><circle cx="84" cy="58" r="2"/><circle cx="120" cy="18" r="3"/><circle cx="214" cy="26" r="2.500"/><circle cx="196" cy="66" r="2"/><circle cx="300" cy="64" r="2.500"/></g><path d="M262 8a34 34 0 1 0 24 58 30 30 0 0 1-24-58z" fill="#ffc83d" stroke="#0c2e25" stroke-width="4" stroke-linejoin="round"/></svg>';
 const HOW = { noite: 'não acordou', veneno: 'foi envenenado', tiro: 'levou um tiro', voto: 'saiu pelo voto', saiu: 'foi embora' };
 const how = (d) => d.how === 'veneno' && P(d.id).g === 'f' ? 'foi envenenada' : HOW[d.how];
-const news = (l) => l.length ? `<ul class="fallen">${l.map((d, i) => `<li data-key="f${d.id}" style="--i:${i}">${orn(P(d.id))}<div><h2>${d.id === S.st.me ? 'Você' : esc(P(d.id).name)} ${how(d)}</h2>${d.role ? `<p>Era ${roleName(d.role, d.id).toLowerCase()}.</p>` : ''}</div></li>`).join('')}</ul>` : '';
+const news = (l) => l.length ? `<ul class="fallen">${l.map((d, i) => `<li data-key="f${d.id}" style="--i:${i}">${orn(P(d.id))}<div><h2>${d.id === S.st.me ? 'Você' : esc(P(d.id).name)} ${how(d)}</h2>${d.role ? `<p>Era ${roleName(d.role, d.id).toLowerCase()}.</p>` : ''}${d.diary ? `<p class="diary"><small>No diário</small>${esc(diaryText(d.diary))}</p>` : ''}</div></li>`).join('')}</ul>` : '';
 function castLine() { // que papéis estão no jogo, para todos lembrarem
   const c = S.st.cast.reduce((o, k) => ({ ...o, [k]: (o[k] || 0) + 1 }), {});
   return `<p class="note">Nesta partida: ${Object.entries(c).map(([k, q]) => `${q > 1 ? q + 'x ' : ''}${roleName(k).toLowerCase()}`).join(', ')}.</p>`;
@@ -139,7 +146,7 @@ function night() {
     vidente: 'Quem você quer investigar? A resposta aparece no seu papel quando amanhecer.',
     medico: `Quem você protege hoje? Pode ser você.${s.last ? ` ${s.last === s.me ? 'Você' : esc(P(s.last).name)} não pode de novo.` : ''}`,
     bruxa: 'Quer usar seu único veneno? Toque em alguém ou guarde para depois.',
-    palpite: 'Quem você acha que é do bando? O nome mais citado aparece de manhã.',
+    vigia: 'Quem você quer vigiar? De manhã você descobre se essa pessoa saiu de casa.',
   }[s.power];
   // a mesma tela para todos: sem botão de confirmar e sem mostrar quem já escolheu
   return main('night', key, `${cycle()}${MOON}<h1 class="big">Noite ${s.day}</h1><p class="lead" data-key="ask">${ask}</p>
@@ -168,12 +175,13 @@ function day() {
   const quiet = !s.news.length, talkers = living().filter((p) => p.id !== s.me).slice(0, 2);
   return main('sky', key, `${cycle()}<h1 class="big pop">Conversem agora!</h1>
     <div class="talkers" aria-hidden="true">${talkers.map((p, i) => `<i style="--i:${i}">${orn(p)}<b>${['Foi você!', 'Eu não!'][i]}</b></i>`).join('')}</div>
-    <ol class="steps"><li><b>Falem em voz alta.</b> Quem parece ser do bando?</li><li><b>Pronto para votar?</b> Toque no botão lá embaixo.</li><li>Quando mais da metade tocar, a votação abre.</li></ol>
+    <button class="btn alt hold clue" data-key="clue" data-hold>Segure para ver sua pista</button>
+    <ol class="steps"><li><b>Vejam a própria pista,</b> sem mostrar a tela.</li><li><b>Contem em voz alta o que viram.</b> Alguém vai mentir.</li><li><b>Prontos?</b> Toquem em “Quero votar”. Com mais da metade, a votação abre.</li></ol>
+    <div class="tag ideas"><p>Para puxar assunto</p>${TALKS[Math.min(2, s.day - 1)].map((t) => `<b>${t}</b>`).join('')}<p>Saem de casa: ${['lobo', 'medico', 'vidente', 'bruxa'].filter((k) => s.cast.includes(k)).map((k) => k === 'lobo' ? 'o bando' : roleName(k).toLowerCase()).join(', ')}. Sair não prova culpa!</p></div>
     <div class="tag clock"><p>Tempo sugerido</p><strong data-until="${s.until}">${clockText(s.until - Date.now())}</strong></div>
     <h2>O que houve à noite</h2>
     ${quiet ? `<p class="lead">${s.saved ? 'O bando atacou, mas alguém foi protegido a tempo.' : 'Ninguém morreu esta noite.'}</p>` : news(s.news)}
-    ${s.dream ? `<p class="note">Nos palpites da cidade, o nome mais citado foi <b>${s.dream === s.me ? 'o seu' : esc(P(s.dream).name)}</b>.</p>` : ''}
-    <h2>Ainda no jogo</h2>${crowd(living(), false)}${graves()}${castLine()}<p class="note">Quem investigou alguém de noite vê a resposta no próprio papel.</p>`, readyBtn('Quero votar') + `<div class="pair" data-key="pair">${peekRole()}${briefBtn()}</div>` + cityForce());
+        <h2>Ainda no jogo</h2>${crowd(living(), false)}${graves()}${castLine()}`, readyBtn('Quero votar') + `<div class="pair" data-key="pair">${peekRole()}${briefBtn()}</div>` + cityForce());
 }
 function trial() {
   const s = S.st, key = myKey('v');

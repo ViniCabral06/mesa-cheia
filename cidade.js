@@ -10,9 +10,9 @@ const NIGHT = { one: 30000 * PACE, pack: 45000 * PACE, least: 15000 * PACE, stil
 const PHASES = ['night', 'shot', 'day', 'trial', 'defense', 'judge', 'verdict', 'ended'];
 const TALK = ['day', 'defense', 'verdict']; // fases que seguem quando mais da metade dos vivos quer
 // Tamanho do bando e papéis ideais: saíram de milhares de partidas simuladas, buscando cada lado perto de metade das vitórias.
-// Com 5 a 8 pessoas, 1 assassino e 1 anjo é o mais equilibrado; a maioria da mesa é sempre cidadão comum.
-const wolves = (n) => n < 9 ? 1 : n < 15 ? 2 : n < 19 ? 3 : 4;
-const ideal = (n) => n > 18 ? ['vidente', 'medico', 'bobo', 'cacador', 'prefeito'] : n > 14 ? ['vidente', 'medico', 'bobo', 'cacador'] : n > 10 ? ['vidente', 'medico', 'bobo'] : n > 8 || n < 5 ? ['vidente', 'medico'] : ['medico'];
+// A conta já inclui as pistas da noite, que ajudam a cidade. A maioria da mesa é sempre cidadão comum.
+const wolves = (n) => n < 8 ? 1 : n < 11 ? 2 : n < 14 ? 3 : n < 17 ? 4 : 5;
+const ideal = (n) => ['medico', ...(n > 8 ? ['bobo'] : []), ...(n > 9 ? ['vidente'] : []), ...(n > 13 ? ['cacador'] : []), ...(n > 16 ? ['prefeito'] : [])];
 const most = (n) => Math.max(2, Math.floor((n - wolves(n)) / 2)); // acima disso a mesa fica confusa: só um aviso
 function cast(n, roles) {
   const out = Array(wolves(n)).fill('lobo');
@@ -57,7 +57,7 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
     const k = x.role[i];
     if (k === 'lobo') return calm(x) ? 'calma' : 'lobo';
     if (k === 'vidente' || k === 'medico') return k;
-    return k === 'bruxa' && !x.used.includes(i) ? 'bruxa' : 'palpite';
+    return k === 'bruxa' && !x.used.includes(i) ? 'bruxa' : 'vigia';
   }
   function targets(x, i) { // quem a pessoa pode escolher à noite
     const p = power(x, i);
@@ -89,26 +89,33 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
   function kill(x, i, how) {
     if (!alive(x, i)) return;
     x.alive = x.alive.filter((q) => q !== i);
-    const d = { id: i, how, day: x.day, role: x.role[i] };
+    const d = { id: i, how, day: x.day, role: x.role[i], diary: how === 'saiu' ? null : x.clue?.[i] || null }; // o diário conta a última noite de quem morreu
     x.deaths.push(d); x.news.push(d);
     if (x.role[i] === 'cacador' && how !== 'saiu') x.shots.push(i);
   }
   function dawn(r) {
-    const x = r.r, prey = {}, dream = {}, safe = [];
-    x.news = []; x.saved = false; x.dream = null;
+    const x = r.r, prey = {}, safe = [];
+    x.news = []; x.saved = false; x.clue = {};
+    // quem saiu de casa: o bando sempre; quem tem poder, só se foi até outra pessoa
+    const out = new Set(wolvesOf(x));
+    for (const i in x.act) if (['medico', 'vidente', 'bruxa'].includes(x.act[i].k) && x.act[i].t && x.act[i].t !== i) out.add(i);
     for (const i in x.act) {
       const { k, t } = x.act[i];
       if (k === 'lobo') prey[t] = (prey[t] || 0) + 1;
-      if (k === 'palpite') dream[t] = (dream[t] || 0) + 1;
+      if (k === 'vigia') x.clue[i] = { k: 'vigia', id: t, out: out.has(t), day: x.day };
+      if (k === 'medico') x.clue[i] = { k: 'medico', id: t, day: x.day };
+      if (k === 'vidente') x.clue[i] = { k: 'vidente', id: t, lobo: x.role[t] === 'lobo', day: x.day };
       if (k === 'vidente') { (x.notes[i] ||= []).push({ id: t, lobo: x.role[t] === 'lobo' }); if (x.role[t] === 'lobo') tick(x, i, 'achou'); }
       if (k === 'medico') { safe.push(t); x.guard[i] = t; }
       if (k === 'bruxa' && t) x.used.push(i);
     }
     for (const i in x.role) if (x.role[i] === 'medico' && !x.act[i]) delete x.guard[i];
-    const l = top(prey), v = l.length ? pick(l) : null, d = top(dream);
+    const l = top(prey), v = l.length ? pick(l) : null;
+    // o bando não tem pista: recebe uma história pronta para contar
+    for (const i of wolvesOf(x)) { const o = x.alive.filter((q) => q !== i && x.role[q] !== 'lobo'); if (o.length) x.clue[i] = { k: 'falsa', id: pick(o), out: false, day: x.day }; }
+    if (v) for (const i in x.clue) if (x.clue[i].k === 'medico' && x.clue[i].id === v) x.clue[i].hit = true;
     if (v && safe.includes(v)) { x.saved = true; for (const i in x.act) if (x.act[i].k === 'medico' && x.act[i].t === v) tick(x, i, 'salvou'); } else if (v) kill(x, v, 'noite');
     for (const a of Object.values(x.act)) if (a.k === 'bruxa' && a.t) kill(x, a.t, 'veneno'); // contra veneno não há proteção
-    if (d.length === 1 && dream[d[0]] > 1 && alive(x, d[0])) x.dream = d[0];
     settle(r, 'day');
   }
   function winner(x) {
@@ -223,7 +230,11 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
   };
   function view(r, me) {
     const x = r.r, ph = r.phase, i = me.id, k = x.role[i], up = alive(x, i), over = ph === 'ended', show = cfg(r).show;
-    const hide = (d) => over || show ? d : { ...d, role: null };
+    const hide = (d) => {
+      const c = d.diary && { ...d.diary };
+      if (c?.k === 'falsa') { if (over || show) return { ...d, diary: null }; c.k = 'vigia'; } // papel oculto: a mentira continua valendo
+      return over || show ? d : { ...d, role: null, diary: c };
+    };
     const v = { role: x.ids.includes(i) && k ? k : 'fora', order: x.order, alive: x.alive, day: x.day, cast: x.cast, deaths: x.deaths.map(hide), news: x.news.map(hide) };
     if (v.role === 'fora') { // café com leite vê tudo; quem só chegou atrasado espera o fim
       v.cafe = !!me.cafe;
@@ -236,13 +247,14 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
     }
     if (k === 'lobo' || k === 'irmao') v.mates = x.ids.filter((q) => q !== i && x.role[q] === k);
     if (x.notes[i]) v.notes = x.notes[i];
+    if (up && ph !== 'night' && x.clue?.[i]) v.clue = x.clue[i];
     if (ph === 'night' && up) {
       v.power = power(x, i); v.can = targets(x, i); v.mine = x.act[i] ? x.act[i].t || 'none' : null; v.left = Math.max(0, x.nightEnd - Date.now());
       if (k === 'medico') v.last = x.guard[i] || null;
       if (v.power === 'lobo') v.pack = Object.fromEntries(v.mates.filter((q) => x.act[q]).map((q) => [q, x.act[q].t])); // o bando combina por aqui
     }
     if (ph === 'shot') v.shooter = x.shots[0];
-    if (ph === 'day') Object.assign(v, { left: Math.max(0, x.until - Date.now()), saved: x.saved, dream: x.dream });
+    if (ph === 'day') Object.assign(v, { left: Math.max(0, x.until - Date.now()), saved: x.saved });
     if (ph === 'defense' || ph === 'judge') v.accused = x.accused;
     if (ph === 'defense') v.left = Math.max(0, x.until - Date.now());
     if (TALK.includes(ph)) v.nReady = x.ready.length;

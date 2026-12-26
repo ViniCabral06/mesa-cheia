@@ -126,7 +126,7 @@ function changed(prev, m) {
   const key = (x) => `${x.game}:${x.phase}:${x.round}:${x.notice?.id || ''}`;
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
   if (prev && key(prev) === key(m)) return;
-  document.querySelectorAll('.pop').forEach((d) => d.remove()); // o boneco saiu dali
+  clearPops(); // o boneco saiu dali
   S.hold = false; S.pick = null; S.picks = []; S.val = 5; S.arm = null; S.fill = null; clearTimeout(fillT); S.suspense = false; S.drag = S.order = null; S.closet = S.shelf = false; stopRoll();
   S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
@@ -729,7 +729,7 @@ function over() {
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
       ${rewBtn()}${prendaRack()}
       <ul class="people">${s.players.map((p) => `<li data-key="m${p.id}">${orn(p)}<span>${esc(p.name)}<small>${p.id === s.me ? 'você' : p.on ? (p.id === s.host ? 'comanda a sala' : 'na sala') : 'tela apagada ou saiu'}</small></span>${isHost() && p.id !== s.me ? `<button data-a="kick" data-id="${p.id}">${S.arm === 'kick' + p.id ? 'Confirmar' : 'Tirar'}</button>` : ''}</li>`).join('')}</ul>
-      <div class="line emoset"><span>Emotes da mesa<small>Mostrar e mandar neste celular</small></span><button class="sw" role="switch" aria-checked="${!muted()}" aria-label="Emotes da mesa" data-a="emotes"><i></i></button></div>
+      <div class="line emoset"><span>Emotes da mesa<small>Aparecem só enquanto você espera</small></span><button class="sw" role="switch" aria-checked="${!muted()}" aria-label="Emotes da mesa" data-a="emotes"><i></i></button></div>
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
       <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button>`}</section></div>`;
   }
@@ -853,7 +853,7 @@ function hintMore() {
   const at = sheet ? el.closest('.sheet').dataset.key : $('main:not(.bye)')?.dataset.key + (S.tab || ''), y = sheet ? el.scrollTop : scrollY;
   if (y > 90) seenMore = at; // já rolou nesta tela: não precisa mais avisar
   moreEl.classList.toggle('on', left > (S.st?.phase === 'talk' ? 220 : 60) && !quiet && seenMore !== at);
-  placeEmo(quiet, foot);
+  placeEmo(foot);
   moreEl.style.bottom = (foot ? foot.offsetHeight : 14) + 10 + 'px';
 }
 moreEl.addEventListener('click', () => { const el = scroller(); (el === document.documentElement ? window : el).scrollBy({ top: innerHeight * 0.55, behavior: calm.matches ? 'auto' : 'smooth' }); });

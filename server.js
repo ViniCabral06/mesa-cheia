@@ -956,12 +956,12 @@ function handle(ws, m) {
     return;
   }
   if (m.t === 'emote') { // o que a pessoa está achando; nada fica guardado. O desenho de cada um fica em public/emotes.js
-    const now = Date.now(), k = skinId(m.k);
-    if (!k || now - (ws.emote || 0) < 800) return;
+    const now = Date.now(), k = skinId(m.k), to = m.to !== p.id && get(r, m.to)?.id; // to: de quem a fala é
+    if (!k || now - (ws.emote || 0) < 1700) return;
     ws.emote = now;
     const dorme = r.kind === 'cidade' && city.PHASES.includes(r.phase) && r.phase !== 'ended', out = (q) => !r.r.alive.includes(q.id);
-    if (dorme && r.phase === 'night') return; // de noite ninguém pode dar pista
-    for (const q of r.players) if (q !== p && !(dorme && out(p) && !out(q))) send(socks.get(q.id), { t: 'emote', from: p.id, k }); // quem morreu só fala com quem morreu
+    if (dorme && r.phase === 'night' && !out(p)) return; // de noite nenhum vivo pode dar pista
+    for (const q of r.players) if (q !== p && !(dorme && out(p) && !out(q))) send(socks.get(q.id), { t: 'emote', from: p.id, k, to }); // quem morreu só fala com quem morreu
     return;
   }
   if (m.t === 'lib') return r.phase === 'writing' && LIB_KINDS.includes(r.kind) ? send(ws, { t: 'lib', key: r.game + r.kind, packs: shelf(r, p) }) : undefined;

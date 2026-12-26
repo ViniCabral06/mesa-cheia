@@ -107,6 +107,7 @@ function fromPacks(r, used, never = []) {
   return pick(pick([[...used, ...never], never, []].map(free).find((l) => l.length)));
 }
 const OPEN_MIN = 4; // Impostor: a partir daqui a mesa vota se quer mais uma volta e pode postar o que falou; com 3 vale r.cfg.laps
+const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, ids) => tableOrder(r, ids), pay: (r) => pay(r) });
 const FEW = 'Precisa de pelo menos 3 pessoas conectadas.';
 
 // jogos em que a mesa escreve os temas antes; tam = tamanho máximo, tira = começo que a pessoa repete sem querer
@@ -161,10 +162,11 @@ function noteRound(r) {
   total(r, 'rodadas'); total(r, 'votos', votes.length + Object.keys(x.rates || {}).length);
   for (const i of x.ids) { count(r, i, 'rodadas'); clocked(r, i, x.ms?.[i]); }
   for (const i in x.delta) count(r, i, 'pontos', x.delta[i]);
+  if (k === 'cidade') { r.src = null; return; }
   const tried = (i, ok) => { count(r, i, 'chutes'); if (ok) count(r, i, 'acertos'); };
   const sides = (i, most) => count(r, i, most ? 'maioria' : 'minoria');
   if (k === 'impostor') {
-    for (const [i, t] of votes) { count(r, t, 'suspeito'); if (!x.imps.includes(i)) tried(i, x.imps.includes(t)); }
+    for (const [i, v] of votes) for (const t of picks(v)) { count(r, t, 'suspeito'); if (!x.imps.includes(i)) tried(i, x.imps.includes(t)); }
     for (const i of x.imps) { count(r, i, 'impostor'); count(r, i, x.caught.includes(i) ? 'pego' : 'escapou'); if (x.guesses[i]?.text) tried(i, x.guesses[i].ok); }
   } else if (k === 'nota') {
     for (const i in x.rates) { tried(i, x.rates[i] === x.note); if (x.rates[i] === x.note) count(r, i, 'mosca'); }
@@ -228,11 +230,13 @@ function startRound(r, redo) {
   const now = Date.now();
   const list = r.players.filter((p) => online(p) || now - p.away < AWAY_LIMIT);
   if (list.length < 3) return FEW;
+  if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas conectadas.';
   if (!redo) r.round++;
   START[r.kind](r, list, list.map((p) => p.id));
 }
 
 const START = {
+  cidade: city.start,
   impostor(r, list, ids) {
     const n = Math.min(r.cfg.impostors, maxImpostors(list.length));
     const here = list.filter(online);
@@ -304,6 +308,7 @@ function postClue(r, by, pid, lap, raw) {
   const mine = (x.clues ||= {})[pid] ||= [];
   if (!mine[lap]) mine[lap] = text;
 }
+const picks = (v) => [].concat(v || []); // com 2 ou mais impostores, cada voto é uma lista de pessoas
 function toVote(r) { r.phase = 'vote'; r.r.votes = {}; }
 function pay(r) { for (const pid in r.r.delta) { const p = get(r, pid); if (p) p.score += r.r.delta[pid]; } noteRound(r); charge(r); }
 function toFinal(r) {
@@ -321,7 +326,7 @@ function toLobby(r) {
 function closeVote(r) {
   const x = r.r;
   const count = {};
-  for (const t of Object.values(x.votes)) count[t] = (count[t] || 0) + 1;
+  for (const t of Object.values(x.votes).flatMap(picks)) count[t] = (count[t] || 0) + 1;
   // pego = está entre os N mais votados sem empate com quem ficou de fora
   x.caught = x.imps.filter((i) => count[i] && x.ids.filter((o) => (count[o] || 0) >= count[i]).length <= x.imps.length);
   if (x.caught.length && r.cfg.guess) { r.phase = 'guess'; x.guesses = {}; } else finish(r);
@@ -334,7 +339,7 @@ function finish(r) {
   const all = x.caught.length === x.imps.length;
   for (const pid of x.ids) {
     if (x.imps.includes(pid)) d[pid] = !x.caught.includes(pid) ? 3 : x.guesses[pid]?.ok ? 2 : 0;
-    else d[pid] = (x.imps.includes(x.votes[pid]) ? 1 : 0) + (all ? 1 : 0);
+    else d[pid] = picks(x.votes[pid]).filter((t) => x.imps.includes(t)).length + (all ? 1 : 0);
   }
   x.delta = d; pay(r); r.phase = 'result';
 }
@@ -385,9 +390,15 @@ function removePlayer(r, pid) {
   const x = r.r;
   if (!x) return auto(r);
   if (!x.ids.includes(pid) || RESULTS.includes(r.phase) || r.phase === 'final') return;
+  if (r.kind === 'cidade') {
+    if (city.leave(r, pid)) return;
+    r.notice = { id: id(4), text: 'Alguém saiu e os papéis foram sorteados de novo.' };
+    if (startRound(r, true)) { toLobby(r); r.notice.text = 'Faltou gente para continuar. Chamem mais alguém.'; }
+    return;
+  }
   const order = x.order || x.ids;
   const pos = (x.turn || 0) % order.length, lap = Math.floor((x.turn || 0) / order.length), at = order.indexOf(pid);
-  const drop = (o) => { if (!o) return; delete o[pid]; for (const k in o) if (o[k] === pid) delete o[k]; };
+  const drop = (o) => { if (!o) return; delete o[pid]; for (const k in o) if (o[k] === pid || (Array.isArray(o[k]) && o[k].includes(pid))) delete o[k]; };
   x.ids = x.ids.filter((i) => i !== pid);
   if (x.order) x.order = x.order.filter((i) => i !== pid);
   if (x.seen) x.seen = x.seen.filter((i) => i !== pid);
@@ -418,11 +429,12 @@ function removePlayer(r, pid) {
   auto(r);
 }
 
-const RESULTS = ['result', 'rated', 'tally', 'chosen'];
+const RESULTS = ['result', 'rated', 'tally', 'chosen', 'ended'];
 // Avança sozinho quando todos terminaram. Quem está com a tela apagada segura a fase; quem comanda pode pular.
 function auto(r) {
   const x = r.r;
   if (r.phase === 'writing' && r.players.length >= 3 && r.players.every((p) => p.words)) startGame(r);
+  else if (r.kind === 'cidade') { if (x) city.auto(r); }
   else if (r.phase === 'reveal' && x.ids.every((i) => x.seen.includes(i))) toTalk(r);
   else if (r.phase === 'more' && x.ids.every((i) => x.more[i])) closeMore(r);
   else if (r.phase === 'vote' && x.ids.every((i) => x.votes[i])) closeVote(r);
@@ -458,7 +470,7 @@ function dare(r, pid, not) { // sorteia uma prenda para a pessoa; quem não bebe
   return { raw: d.text, drink: isDrink(r, d), text: d.text.replace(/\{(quanto|bebida)\}/g, (_, k) => k === 'quanto' ? c.much : low) };
 }
 const PAYS = { // quem pode pagar em cada jogo; havendo mais de um, sorteia
-  impostor: (x) => x.caught.length ? x.caught : x.ids.filter((i) => !x.imps.includes(i) && x.votes[i] && !x.imps.includes(x.votes[i])),
+  impostor: (x) => x.caught.length ? x.caught : x.ids.filter((i) => !x.imps.includes(i) && x.votes[i] && !picks(x.votes[i]).some((t) => x.imps.includes(t))),
   nota(x) {
     const off = (i) => x.rates[i] ? Math.abs(x.rates[i] - x.note) : 0, far = Math.max(0, ...x.order.map(off));
     return far ? x.order.filter((i) => off(i) === far) : []; // todos na mosca: ninguém paga
@@ -470,6 +482,7 @@ const PAYS = { // quem pode pagar em cada jogo; havendo mais de um, sorteia
     const few = a.length < b.length ? a : b;
     return a.length === b.length || !few.length ? x.ids : few;
   },
+  cidade: (x) => city.losers(x),
   quemsou: (x) => { const l = unfound(x); return l.length ? l : x.found.slice(-1); },
 };
 function charge(r) {
@@ -514,7 +527,7 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
 };
 
 /* ---------- tutorial ---------- */
-const TUT = { impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
+const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
 const TUT_MS = 5000;
 const tutT = new WeakMap(); // sala -> relógio da cena; depois de um reinício, volta a andar quando alguém entra
 const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
@@ -538,17 +551,17 @@ function tutArm(r) {
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
-  const done = (p) => ph === 'writing' ? !!p.words
+  const done = (p) => inGame && r.kind === 'cidade' ? city.done(r, p.id) : ph === 'writing' ? !!p.words
     : ph === 'reveal' ? x.seen.includes(p.id)
       : ph === 'more' ? !!x.more[p.id] : ph === 'vote' || ph === 'likely' || ph === 'choose' ? !!x.votes[p.id]
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
-    t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: { ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
+    t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: { ...city.DEF, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
     me: me.id, host: hostId(r),
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   Object.assign(v, viewPrendas(r, me));
-  if (ph === 'lobby') { v.packs = NAMES; v.known = r.known || []; }
+  if (ph === 'lobby') { if (r.kind === 'cidade') v.cast = city.cast(Math.max(city.MIN, r.players.length), city.cfg(r).roles); v.packs = NAMES; v.known = r.known || []; }
   if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
   if (r.rew) v.rew = rewView(r, me);
@@ -559,13 +572,14 @@ function view(r, me) {
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
   if (!inGame) return v;
   v.fora = !x.ids.includes(me.id);
-  if (r.kind === 'impostor') {
+  if (r.kind === 'cidade') Object.assign(v, city.view(r, me));
+  else if (r.kind === 'impostor') {
     v.role = v.fora ? 'fora' : x.imps.includes(me.id) ? 'impostor' : 'palavra';
     v.word = v.role === 'palavra' ? x.word : null;
     v.nImps = x.imps.length; v.order = x.order; v.turn = x.turn;
     v.open = !!x.open; v.clues = x.clues || {}; v.poll = x.poll || null;
     if (ph === 'more') v.myMore = x.more[me.id] || null;
-    if (ph === 'vote') v.myVote = x.votes[me.id] || null;
+    if (ph === 'vote') v.myVote = x.votes[me.id] ? picks(x.votes[me.id]) : null;
     if (ph === 'guess') { v.caught = x.caught;
       const wait = x.caught.includes(me.id) && !x.guesses[me.id]; // quem ainda vai chutar não vê o chute dos outros
       v.guesses = wait ? {} : x.guesses; }
@@ -660,6 +674,7 @@ function setCfg(r, c = {}) {
     asks: clamp(c.asks, 1, 8, r.cfg.asks),
     write: typeof c.write === 'boolean' ? c.write : r.cfg.write,
     own: typeof c.own === 'boolean' ? c.own : !!r.cfg.own,
+    ...city.setCfg(r.cfg, c),
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
@@ -791,9 +806,15 @@ const acts = {
   },
   vote(r, p, m) {
     const x = r.r;
-    if (r.phase !== 'vote' || !x.ids.includes(p.id) || !x.ids.includes(m.target) || m.target === p.id || x.votes[p.id]) return;
-    x.votes[p.id] = m.target; clock(r, p); auto(r);
+    const l = [...new Set(picks(m.targets || m.target))], need = x.imps?.length;
+    if (r.phase !== 'vote' || !x.ids.includes(p.id) || x.votes[p.id] || l.some((t) => !x.ids.includes(t) || t === p.id)) return;
+    if (l.length !== need) return need > 1 ? `Escolha ${need} pessoas.` : undefined;
+    x.votes[p.id] = need > 1 ? l : l[0]; clock(r, p); auto(r);
   },
+  night(r, p, m) { if (r.kind === 'cidade') return city.act(r, p, m); },
+  shoot(r, p, m) { if (r.kind === 'cidade') return city.shoot(r, p, m); },
+  ready(r, p) { if (r.kind === 'cidade' && r.r) return city.ready(r, p); },
+  accuse(r, p, m) { if (r.kind === 'cidade') return city.accuse(r, p, m); },
   guess(r, p, m) {
     const x = r.r;
     if (r.phase !== 'guess' || !x.caught.includes(p.id) || x.guesses[p.id]) return;
@@ -853,6 +874,7 @@ const hostActs = {
   tut(r, p, m) { if (r.phase === 'tutorial' && m.at === r.tut.i) tutStep(r, m.to); }, // "at" evita pular duas cenas
   force(r) { // seguir sem esperar quem falta
     const x = r.r;
+    if (r.kind === 'cidade' && (r.phase === 'reveal' || city.PHASES.includes(r.phase))) return r.phase === 'ended' ? undefined : city.force(r);
     switch (r.phase) {
       case 'writing': return startGame(r);
       case 'reveal': return toTalk(r);
@@ -871,7 +893,7 @@ const hostActs = {
   },
   next(r) {
     if (!RESULTS.includes(r.phase)) return;
-    if (r.round >= r.cfg.rounds) return toFinal(r);
+    if (r.kind !== 'cidade' && r.round >= r.cfg.rounds) return toFinal(r);
     return startRound(r);
   },
   finish(r) { if (RESULTS.includes(r.phase)) toFinal(r); },
@@ -930,6 +952,7 @@ const FILES = {
   '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
   '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],
   '/tutorial.js': [pub('tutorial.js'), 'text/javascript; charset=utf-8'],
+  '/cidade.js': [pub('cidade.js'), 'text/javascript; charset=utf-8'],
   '/throws.js': [pub('throws.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],

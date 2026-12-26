@@ -1,6 +1,6 @@
 # Mesa Cheia
 
-Jogos para jogar em volta da mesa, cada um no seu celular, em salas de 3 a 20 pessoas: Impostor, Nota Secreta, Quem Sou Eu?, Mais Provável, Eu Nunca e Isso ou Aquilo.
+Jogos para jogar em volta da mesa, cada um no seu celular, em salas de 3 a 20 pessoas: Cidade Dorme (a partir de 4), Impostor, Nota Secreta, Quem Sou Eu?, Mais Provável, Eu Nunca e Isso ou Aquilo.
 
 Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma entrada em `GAMES` e as telas em `public/app.js`.
 
@@ -8,6 +8,8 @@ Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma en
 - Publicar: no Render, New > Blueprint, escolher este repositório (usa o `render.yaml`)
 
 O servidor (`server.js`) guarda os segredos; cada celular recebe só a própria visão, mais uma cópia cifrada da sala que serve para recuperar a partida se o servidor reiniciar. As telas ficam em `public/`.
+
+Cidade Dorme tem arquivo próprio: regras em `cidade.js` e telas em `public/cidade.js`. O que dá para jogar nos outros fica em `public/throws.js`.
 
 Os bonecos (pessoas e fantasias) ficam em `public/skins.js`: cada um é uma linha com nome, seção e peças do desenho.
 

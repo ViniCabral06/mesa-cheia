@@ -17,6 +17,8 @@
 [data-tone=green] { --bg: #0f5a41; --fg: #fff; --btn: #ffc83d; --btn-fg: #0c2e25; --low: #0a4532; }
 [data-tone=sky] { --bg: #b5dff5; --fg: #0c2e25; --btn: #0c2e25; --btn-fg: #fff; --low: #94cdea; }
 
+[data-tone=night] { --bg: #1b2550; --fg: #fff; --btn: #ffc83d; --btn-fg: #0c2e25; --low: #2f3d78; }
+
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html { background: #d3222a; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
 body { font: 500 17px/1.45 Texto, system-ui, sans-serif; color: var(--ink); min-height: 100vh; min-height: 100dvh; overflow-x: hidden; }
@@ -261,6 +263,22 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .said { margin: 0 0 6px; gap: 6px; }
 .sides.duel { flex: none; min-height: 0; }
 .sides.duel button { min-height: 112px; font-size: 32px; }
+
+/* Cidade Dorme */
+.moon { width: 100%; height: 84px; margin-bottom: 4px; flex: none; }
+.fallen { display: grid; gap: 12px; margin-top: 18px; }
+.fallen li { display: flex; align-items: center; gap: 16px; animation: up 420ms var(--out) both; animation-delay: calc(250ms + var(--i) * 260ms); }
+.fallen .orn { width: 84px; flex: none; transform: rotate(-78deg); filter: grayscale(1); }
+.fallen h2 { margin: 0 0 4px; }
+.clock strong { font-size: 54px; font-variant-numeric: tabular-nums; }
+.roleset { margin-top: 18px; }
+.roleset h3 { font: 400 20px/1.1 Festa, sans-serif; margin-bottom: 4px; }
+.roleset li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; line-height: 1.3; font-size: 15px; }
+.roleset b { display: block; font-size: 17px; }
+.roleset em { display: block; font-style: normal; font-weight: 700; margin-top: 2px; }
+.roleset .no span { opacity: .6; }
+.roleset small { font-size: 14px; font-weight: 700; flex: none; }
+.votes small { display: block; font-size: 14px; }
 
 /* roletas */
 .show { position: relative; gap: 18px; }

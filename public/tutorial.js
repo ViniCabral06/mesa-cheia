@@ -42,6 +42,16 @@ const tSplit = (c, tone, frase, opts) => [tone, frase, `${tBox(2, 2, 196, 296, '
   ${[[86, 108], [178, 108], [144, 214]].map(([x, y], i) => tPop(2000 + i * 160, tPts(x - 6, y, '+1'))).join('')}`];
 
 const TUT = {
+  cidade(c, cfg) {
+    const w = cfg.scene === 'lobo', bad = w ? 'Lobo' : 'Bandido', moon = '<path d="M150 4a38 38 0 1 0 34 58 34 34 0 0 1-34-58z" fill="#ffc83d" stroke="#0c2e25" stroke-width="4" stroke-linejoin="round"/>';
+    return [
+      ['sky', 'Cada um recebe um papel secreto.', `${tQuad(c)}${TQ.map(([x, y], i) => tPop(400 + i * 350, tCard(x, y + 8, i === 2 ? 122 : 136, [w ? 'Vidente' : 'Detetive', w ? 'Aldeão' : 'Cidadão', bad, 'Anjo'][i].replace('Anjo', w ? 'Cura' : 'Anjo'), i === 2 ? '#d3222a' : '#fff', i === 2 ? '#fff' : INK))).join('')}`],
+      ['night', 'De noite, o bando ataca e os poderes agem.', `${moon}${tDoll(c[2], 14, 120, 120)}${tDoll(c[0], 186, 120, 120)}${tFly(900, -90, 0, tArrow(160, 176, 90))}${tPop(1900, tSay(74, 72, 120, 'Ataco!'))}${tPop(2700, tSay(246, 72, 120, 'Zzz…'))}`],
+      ['yellow', 'De dia, descubram quem está mentindo.', `${tRow(c.slice(1).concat(c[0]).slice(0, 3).concat(c[3]))}${tPop(500, tSay(90, 60, 150, 'Foi você!', 60))}${tPop(1500, tSay(236, 110, 140, 'Eu não!', 250))}`],
+      ['red', 'O mais votado sai do jogo.', `${tDoll(c[2], 104, 0, 112)}${[0, 1, 3].map((k, i) => tDoll(c[k], [8, 122, 236][i], 212, 76)).join('')}${[[78, 168, 42], [160, 172, 0], [242, 168, -42]].map(([x, y, r], i) => tFly(500 + i * 450, [-30, 0, 30][i], 40, tArrow(x, y, r))).join('')}`],
+      ['green', 'A cidade vence se tirar todo o bando.', `${c.map((p, i) => i === 2 ? '' : tG('thop', 500 + i * 200, tDoll(p, [16, 122, 0, 228][i], 90, 90))).join('')}${tPop(1500, tCard(160, 236, 240, 'Vitória!', '#ffc83d'))}`],
+    ];
+  },
   impostor(c, cfg, n) {
     const many = Math.min(cfg.impostors, Math.max(1, Math.floor((n - 1) / 2))) > 1, back = cfg.dir === -1 ? [0, 3, 2, 1] : [0, 1, 2, 3];
     return [
@@ -101,7 +111,7 @@ function lesson(list, i, k) {
 const tutCtl = (a, i, n) => `<div class="tctl" data-key="ctl"><button data-a="${a}" data-v="-1" ${i ? '' : 'disabled'}>Voltar</button><button data-a="${a}" data-v="0">Repetir</button><button data-a="${a}" data-v="1" ${i < n - 1 ? '' : 'disabled'}>Avançar</button></div>`;
 function tutorial() {
   flakes.length = 0; // a neve da sala não cai por cima da lição
-  const s = S.st, list = tutScenes(s.kind), i = Math.min(s.tut.i, list.length - 1), end = i === list.length - 1, lack = 3 - s.players.length;
+  const s = S.st, list = tutScenes(s.kind), i = Math.min(s.tut.i, list.length - 1), end = i === list.length - 1, lack = (s.kind === 'cidade' ? 4 : 3) - s.players.length;
   return main(list[i][0], `tut${s.game}`, lesson(list, i, s.tut.k), isHost()
     ? tutCtl('tut', i, list.length) + `<button class="btn ${end ? '' : 'alt'}" data-key="go" data-a="start" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? wait(lack, 'Falta 1 pessoa', 'Faltam # pessoas') : end ? 'Começar' : 'Começar o jogo'}</button>`
     : `<p class="waiting ${end ? '' : 'hush'}" data-key="wait">Esperando ${esc(P(s.host).name)} começar</p>`, 'tut');

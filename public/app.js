@@ -18,8 +18,11 @@ const MODES = {
 
 /* ---------- estado local ---------- */
 const url = new URL(location.href);
+const _admKey = url.searchParams.get('admin') || '';
+if (_admKey) { url.searchParams.delete('admin'); history.replaceState(null, '', url.pathname + url.search); }
 const S = {
   st: null, // última visão enviada pelo servidor
+  adminKey: _admKey, adminTaps: 0,
   sess: store.get('sess'),
   name: store.get('name') || '',
   code: (url.searchParams.get('s') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4),
@@ -125,6 +128,7 @@ function hear(m) {
 // Coisas que acontecem só quando a fase muda ao vivo (quem está voltando vê direto o resultado)
 function changed(prev, m) {
   const key = (x) => `${x.game}:${x.phase}:${x.round}:${x.notice?.id || ''}`;
+  if (S.adminKey && !m.isAdmin) { const k = S.adminKey; S.adminKey = ''; tell({ t: 'adminAuth', key: k }); }
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
   if (m.phase === 'advogado' && m.adv === m.me && m.provas?.length > (prev?.provas?.length || 0)) buzz(60); // caiu mais uma prova
   if (prev && key(prev) === key(m)) return;
@@ -354,7 +358,8 @@ function bar() {
   return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : isHost() ? '' : '<button data-a="tour">Jogos</button>'}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
 }
 const skipBtn = () => `<button class="link pula" data-key="pula" data-a="pular">${S.arm === 'pular' ? 'Toque de novo para sortear outra' : 'Essa já saiu? Pular'}</button>`; // só host e co-anfitrião recebem
-const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${FESTA && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? tomFesta(tone) : tone}" data-key="${key}">${!S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? CEU : ''}${S.st ? bar() : ''}<div class="body">${body}${S.st?.pula && !S.show ? skipBtn() : ''}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
+const adminBar = () => S.st?.isAdmin ? `<div class="admin-bar" data-key="adm"><b>🛠️ Admin (${S.st.botCount || 0} bots)</b><button data-a="admAdd" data-n="1">+1 Bot</button><button data-a="admAdd" data-n="3">+3 Bots</button><button data-a="admAuto" aria-pressed="${!!S.st.botAuto}">🤖 Auto: ${S.st.botAuto ? 'ON' : 'OFF'}</button><button data-a="admClear">🧹 Limpar</button></div>` : '';
+const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${FESTA && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? tomFesta(tone) : tone}" data-key="${key}">${!S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? CEU : ''}${S.st ? bar() : ''}${adminBar()}<div class="body">${body}${S.st?.pula && !S.show ? skipBtn() : ''}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
 
 // a mesa pode escrever “impostor” como palavra: aí ela vai entre aspas e o papel diz que a pessoa não é
 const isImp = (w) => /impost[oô]r/i.test(w || '');
@@ -436,6 +441,7 @@ function options() {
   if (s.kind === 'cidade') return cityOptions();
   if (T_KINDS.includes(s.kind)) return teamOptions();
   if (Z_KINDS.includes(s.kind)) return zoaOptions(R);
+  if (F_KINDS.includes(s.kind)) return festaOptions(R);
   if (NEW_GAMES[s.kind]) return newOptions(R);
   const sw = (k, label) => `<li><span>${label}</span>${isHost() ? `<button class="sw" role="switch" data-a="flip" data-k="${k}" aria-checked="${c[k]}" aria-label="${label}"><i></i></button>` : `<b>${c[k] ? 'Sim' : 'Não'}</b>`}</li>`;
   if (s.kind === 'nota') return `<ul class="cfg">${sw('todos', 'Todo mundo recebe a nota uma vez')}${c.todos ? '' : R}${stepper('asks', 'Perguntas antes do chute', 1, 8)}</ul><p class="note">${c.todos ? `São ${n} rodadas, uma para cada pessoa.` : c.rounds >= n ? `Com ${c.rounds} rodadas, todo mundo recebe a nota pelo menos uma vez.` : `Para todo mundo receber a nota uma vez, use ${n} rodadas.`} Cada um inventa as próprias perguntas. Para quem ficar sem ideia, a dica sai dos temas marcados acima.</p>`;
@@ -462,7 +468,7 @@ function lobby() {
   const how = `<button class="link left" data-a="how" aria-expanded="${S.how}">${S.how ? 'Fechar' : `Como se joga ${G.name}`}</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}`;
   const setup = `<div class="opts" data-key="o${s.kind}">${s.sides && boss ? teamBox() : ''}${T_NOPACK.includes(s.kind) || s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
   const box = {
-    mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
+    mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" data-a="adminTap" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
       <button class="rack topo" data-key="fanttopo" data-a="closet"><span class="trio">${orn(P(s.me))}${orn({ skin: 'aranha', name: '' })}</span><span><b>Fantasias e visual</b><small>Escolha seu boneco antes de começar</small></span></button>
       <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
       <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
@@ -1053,6 +1059,16 @@ const A = {
   again() { tell({ t: 'again' }); },
   kick(d) { if (armed('kick' + d.id)) tell({ t: 'kick', id: d.id }); },
   leave() { if (armed('leave')) tell({ t: 'leave' }); },
+  adminTap() {
+    if (S.st?.isAdmin) return;
+    S.adminTaps = (S.adminTaps || 0) + 1;
+    clearTimeout(S.adminTapT);
+    S.adminTapT = setTimeout(() => { S.adminTaps = 0; }, 2500);
+    if (S.adminTaps >= 7) { S.adminTaps = 0; const k = prompt('Chave:'); if (k) tell({ t: 'adminAuth', key: k.trim() }); }
+  },
+  admAdd(d) { tell({ t: 'adminBots', do: 'add', n: Number(d.n) || 1 }); },
+  admAuto() { tell({ t: 'adminBots', do: 'auto' }); },
+  admClear() { tell({ t: 'adminBots', do: 'clear' }); },
   ...CITY_ACTS,
   ...NEW_ACTS,
   ...THROW_ACTS, // jogar coisas nos outros

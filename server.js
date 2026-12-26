@@ -91,10 +91,11 @@ const canSkip = (r, p) => runs(r, p) || (r.kind === 'impostor' && r.r?.fiscal ==
 const SKIP = {
   impostor: ['reveal', 'talk', 'more'], provavel: ['likely'], nunca: ['choose'], isso: ['choose'], quemsou: ['play'], disse: ['quote', 'confess'], ordem: ['hint'],
   agentes: ['dica'], chave: ['veto', 'aposta'], vaca: ['lance'], duvido: ['lance'], mentira: ['inventa'], bomba: ['pavio'], tribunal: ['denuncia'], querendo: ['completa'],
+  detetive: ['det_vez'], palestra: ['pal_prep'], especialista: ['esp_arm'], perolas: ['per_resp'], mimica: ['mim_cena'],
 };
 function skippable(r) {
   const x = r.r;
-  return !!x && !!SKIP[r.kind]?.includes(r.phase) && !(r.kind === 'quemsou' && x.found.length) && !(r.kind === 'agentes' && x.o.some(Boolean)) && !(r.kind === 'bomba' && x.n > 1);
+  return !!x && !!SKIP[r.kind]?.includes(r.phase) && !(r.kind === 'quemsou' && x.found.length) && !(r.kind === 'agentes' && x.o.some(Boolean)) && !(r.kind === 'bomba' && x.n > 1) && !(r.kind === 'detetive' && x.log?.length);
 }
 function skip(r, p) {
   const x = r.r;
@@ -103,14 +104,21 @@ function skip(r, p) {
     const by = [get(r, hostId(r)), get(r, r.co), get(r, x.fiscal)].find((q) => q && q !== p && !x.imps.includes(q.id));
     return by ? `Você não viu a palavra. Quem pode pular agora é ${by.name}.` : 'Você não viu a palavra. Peça para alguém que viu pular.';
   }
-  if (r.kind === 'quemsou') r.pool = r.pool.filter((w) => !Object.values(x.names).includes(w.w));
+  // corta da fila todas as cópias estruturais (ignorando espaços, acentos e maiúsculas) e registra na memória
+  const drop = (w) => { if (!w) return; memo.played(r, w); r.pool = r.pool.filter((o) => !same(o.w, w)); };
+  if (r.kind === 'impostor') drop(x.word);
+  if (r.kind === 'quemsou') for (const w of Object.values(x.names || {})) drop(w);
+  if (['provavel', 'nunca', 'isso'].includes(r.kind)) drop(x.q);
   const back = (i, k) => { const q = get(r, i); if (q?.[k]) q[k]--; }; // a vez de quem ia fazer o papel não se perde
   if (x.target) back(x.target, 'hot');
   if (r.kind === 'tribunal') { back(x.reu, 'reu'); back(x.prom, 'prom'); if (x.adv !== x.reu) back(x.adv, 'adv'); }
   if (r.kind === 'agentes') for (const t in x.chief) back(x.chief[t], 'chief');
+  if (r.kind === 'palestra') back(x.speaker, 'pal');
+  if (r.kind === 'especialista') { back(x.spec, 'esp'); back(x.hostE, 'ent'); }
+  if (r.kind === 'mimica' && x.actor) back(x.actor, 'mim');
   const e = startRound(r, true);
   if (e) return e;
-  r.notice = { id: id(4), text: `${p.name} pulou: essa já saiu. Vem outra!` };
+  r.notice = { id: id(4), text: `${p.name} cortou/pulou: essa já saiu. Vem outra!` };
 }
 
 const LOOKS = 48;
@@ -151,11 +159,12 @@ const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, id
 const antes = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), heard: memo.heard, unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p), later }); // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio
 const times = require('./times')({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, later, boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p), toFinal: (r) => toFinal(r) }); // jogos de times e o Mata-mata
 const zoeira = require('./zoeira')({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Vaca, Mentira, Duvido!, Bomba e Tribunal
-// os três módulos têm a mesma forma: daqui para baixo são um só
-const modOf = (k) => times.has(k) ? times : zoeira.has(k) ? zoeira : antes;
+const festa = require('./festa')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Detetive, Palestra, Especialista, Pérolas e Mímica
+// os quatro módulos têm a mesma forma: daqui para baixo são um só
+const modOf = (k) => times.has(k) ? times : zoeira.has(k) ? zoeira : festa.has(k) ? festa : antes;
 const novos = {
-  RESULTS: [...antes.RESULTS, ...times.RESULTS, ...zoeira.RESULTS], start: { ...antes.start, ...times.start, ...zoeira.start }, PAYS: { ...antes.PAYS, ...times.PAYS, ...zoeira.PAYS }, acts: { ...antes.acts, ...times.acts, ...zoeira.acts },
-  has: (k) => antes.has(k) || times.has(k) || zoeira.has(k), sketch: antes.sketch, pics: antes.pics,
+  RESULTS: [...antes.RESULTS, ...times.RESULTS, ...zoeira.RESULTS, ...festa.RESULTS], start: { ...antes.start, ...times.start, ...zoeira.start, ...festa.start }, PAYS: { ...antes.PAYS, ...times.PAYS, ...zoeira.PAYS, ...festa.PAYS }, acts: { ...antes.acts, ...times.acts, ...zoeira.acts, ...festa.acts },
+  has: (k) => antes.has(k) || times.has(k) || zoeira.has(k) || festa.has(k), sketch: antes.sketch, pics: antes.pics,
   ...Object.fromEntries(['settle', 'done', 'auto', 'force', 'next', 'leave', 'note', 'view'].map((f) => [f, (r, ...a) => modOf(r.kind)[f](r, ...a)])),
 };
 const teamed = (r) => times.isTeamed(r);
@@ -191,12 +200,12 @@ function tidy(kind, raw) {
   return W.low && t ? t[0].toLowerCase() + t.slice(1) : t;
 }
 
-// quantas rodadas tem a partida: na Nota Secreta, uma por pessoa; o Desenho sem Fio é uma volta só
-const totalRounds = (r) => ['desenho', 'proibida', 'tempos'].includes(r.kind) ? 1 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false ? r.players.length : r.cfg.rounds;
+// quantas rodadas tem a partida: na Nota Secreta, uma por pessoa; o Desenho sem Fio e Detetive são uma volta só; Pérolas tem 3 rodadas (2 de duelos + final Pérola de Ouro)
+const totalRounds = (r) => ['desenho', 'proibida', 'tempos', 'detetive'].includes(r.kind) ? 1 : r.kind === 'perolas' ? Math.min(3, r.cfg.rounds || 3) : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false ? r.players.length : r.cfg.rounds;
 
 function begin(r) {
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
-  for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = p.leitor = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; }
+  for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = p.leitor = p.pal = p.esp = p.ent = p.mim = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; }
   r.titles = {};
   if (writes(r)) { r.phase = 'writing'; return; }
   return startRound(r);
@@ -299,7 +308,7 @@ function startRound(r, redo) {
   const list = r.players.filter((p) => (online(p) || now - p.away < AWAY_LIMIT) && !(r.kind === 'cidade' && p.cafe));
   if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas jogando, sem contar café com leite.';
   if (list.length < 3) return FEW;
-  if (times.few(r, list.length) || zoeira.few(r, list.length)) return times.few(r, list.length) || zoeira.few(r, list.length);
+  if (times.few(r, list.length) || zoeira.few(r, list.length) || festa.few(r, list.length)) return times.few(r, list.length) || zoeira.few(r, list.length) || festa.few(r, list.length);
   if (!redo) r.round++;
   else if (['proibida', 'tempos'].includes(r.kind)) r.tp = { a: 0, b: 0 }; // a rodada é a partida inteira
   START[r.kind](r, list, list.map((p) => p.id));
@@ -639,7 +648,7 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
 };
 
 /* ---------- tutorial ---------- */
-const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3, vaca: 4, mentira: 3, duvido: 4, bomba: 3, tribunal: 4, querendo: 3 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
+const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3, vaca: 4, mentira: 3, duvido: 4, bomba: 3, tribunal: 4, querendo: 3, detetive: 4, palestra: 4, especialista: 4, perolas: 3, mimica: 4 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
 const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
 function tutStep(r, i) {
   r.phase = 'tutorial';
@@ -649,7 +658,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, ...times.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'mimica', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -664,6 +673,7 @@ function view(r, me) {
   };
   if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
   if (ph === 'final' && times.has(r.kind)) Object.assign(v, times.after(r));
+  if (me.admin) Object.assign(v, { isAdmin: true, botAuto: !!r.botAuto, botCount: r.players.filter((p) => p.bot).length });
   Object.assign(v, viewPrendas(r, me));
   if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.chaves = times.CHAVE_NOMES; v.known = r.known || []; }
   if (ph === 'tutorial') v.tut = r.tut;
@@ -732,6 +742,7 @@ function push(r) {
   r.touched = Date.now(); r.rev = (r.rev || 0) + 1;
   mark(r); rewTick(r);
   for (const p of r.players) if (online(p)) send(socks.get(p.id), view(r, p));
+  adminBots.schedule(r);
   save();
   if (!backups.has(r.code)) backups.set(r.code, setTimeout(() => { backups.delete(r.code); if (rooms.get(r.code) === r) backup(r); }, 900));
 }
@@ -792,6 +803,7 @@ function attach(ws, r, p) {
   if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
   if (r.kind === 'desenho' && ['phrase', 'draw', 'tell'].includes(r.phase) && !nightT.has(r)) antes.arm(r);
   if (zoeira.has(r.kind) && zoeira.TIMED.includes(r.phase) && !nightT.has(r)) zoeira.arm(r);
+  if (festa.has(r.kind) && festa.TIMED.includes(r.phase) && !nightT.has(r)) festa.arm(r);
   if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
   send(ws, { t: 'hello', code: r.code, token: p.token, ver: VER });
   push(r);
@@ -826,6 +838,8 @@ function setCfg(r, c = {}) {
     chave: c.chave === 'surpresa' || times.CHAVE_NOMES.some(([k]) => k === c.chave) ? c.chave : r.cfg.chave ?? NEW_CFG.chave,
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
     mundo: ['br', 'todos'].includes(c.mundo) ? c.mundo : r.cfg.mundo || 'br',
+    mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'mimica',
+    palModo: ['edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'edit',
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
   };
@@ -890,7 +904,7 @@ const acts = {
     for (const raw of Array.isArray(m.words) ? m.words.slice(0, r.cfg.words) : []) {
       const w = tidy(r.kind, raw);
       if (w && WRITE[r.kind].pair && same(...split(w).opts)) return 'As duas opções estão iguais.';
-      if (w && ['impostor', 'quemsou'].includes(r.kind) && memo.heard(r, w)) return `“${w}” já saiu nesta mesa. Escreva outra coisa.`;
+      if (w && WRITE[r.kind] && memo.heard(r, w)) return `“${w}” já saiu nesta mesa. Escreva outra coisa.`;
       if (w && !out.some((o) => same(o, w))) out.push(w);
     }
     if (out.length < r.cfg.words) return r.cfg.words === 1 ? 'Falta escrever.' : `Faltam itens: são ${r.cfg.words} diferentes.`;
@@ -1045,6 +1059,9 @@ const acts = {
   leave(r, p) { const ws = socks.get(p.id); removePlayer(r, p.id); send(ws, { t: 'gone', left: true }); },
 };
 
+const adminBots = require('./admin_bots')({ pick, rnd, id, get, online, acts, hostActs: null, push, socks, newPlayer, removePlayer });
+Object.assign(acts, adminBots.acts);
+
 const hostActs = {
   ...times.hostActs,
   co(r, p, m) { const q = m.id !== p.id && get(r, m.id); r.co = q && r.co !== q.id ? q.id : null; }, // de novo na mesma pessoa: tira
@@ -1184,6 +1201,7 @@ const FILES = {
   '/novos.js': [pub('novos.js'), 'text/javascript; charset=utf-8'],
   '/times.js': [pub('times.js'), 'text/javascript; charset=utf-8'],
   '/zoeira.js': [pub('zoeira.js'), 'text/javascript; charset=utf-8'],
+  '/festa.js': [pub('festa.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

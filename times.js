@@ -198,22 +198,23 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
     if (r.cfg.chaveOwn && r.pool?.length) {
       for (const w of shuffle(r.pool)) {
         if (out.length >= sz) break;
-        if (!has(w.w)) out.push({ n: w.w, sub: w.by?.length ? `da mesa` : '', skin: '' });
+        if (!has(w.w)) out.push({ n: w.w, sub: w.by?.length ? 'da mesa' : '', skin: '' });
       }
       r.pool = r.pool.filter((w) => !out.some((o) => same(o.n, w.w)));
     }
     if (out.length < sz) {
       const bank = CHAVES[k].itens.filter((x) => !has(x.n));
       const extras = many(r, bank.length ? bank : CHAVES[k].itens, sz - out.length, (x) => k + x.n);
-      out.push(...extras);
+      for (const ex of extras) if (!has(ex.n)) out.push(ex);
     }
+    for (const item of out) played(r, item.n);
     return out.slice(0, sz);
   }
   function chave(r, list, ids) {
     const k = CHAVES[cfg(r, 'chave')] ? cfg(r, 'chave') : cfg(r, 'chave') === 'surpresa' ? pick(Object.keys(CHAVES)) : 'filmes';
     const sz = cfg(r, 'tamanho') === 4 ? 4 : 8, own = !!r.cfg.chaveOwn;
     const it = drawChaveItems(r, k, sz);
-    r.r = { ids, tema: own ? 'Da mesa' : CHAVES[k].nome, temaK: k, sz, it, seenNames: it.map((x) => x.n), vetos: {}, vetoDone: [], swapped: 0, w: [], m: 0, bets: {}, repesca: {}, votes: {}, log: [], delta: {} };
+    r.r = { ids, tema: own ? 'Da mesa' : CHAVES[k].nome, temaK: k, sz, it, seenNames: it.map((x) => x.n), vetos: {}, vetoDone: [], swapped: 0, hostCuts: 0, w: [], m: 0, bets: {}, repesca: {}, votes: {}, log: [], delta: {} };
     r.phase = 'veto';
   }
   function closeVeto(r) {
@@ -413,6 +414,18 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         const list = Array.isArray(m.v) ? [...new Set(m.v.map((n) => clamp(n, 0, x.sz - 1, null)).filter((n) => n !== null))] : [];
         x.vetos[p.id] = list; x.vetoDone.push(p.id); clock(r, p); done(r);
       },
+      vetoCut(r, p, m) { // host/co-anfitrião corta na hora um item repetido ou já usado e troca por outro inédito
+        const x = r.r, i = clamp(m.i, 0, x?.sz - 1, null);
+        if (r.kind !== 'chave' || r.phase !== 'veto' || (boss(r) !== p.id && r.co !== p.id) || i === null || !x.it[i]) return;
+        const old = x.it[i].n;
+        (x.seenNames ||= []).push(old);
+        played(r, old);
+        if (r.pool?.length) r.pool = r.pool.filter((w) => !same(w.w, old));
+        const [rep] = drawChaveItems(r, x.temaK || 'filmes', 1, [...x.seenNames, ...x.it.map((o) => o.n)]);
+        if (!rep) return 'Não há mais itens diferentes para trocar.';
+        x.it[i] = rep; x.seenNames.push(rep.n); x.hostCuts = (x.hostCuts || 0) + 1;
+        for (const uid of Object.keys(x.vetos || {})) x.vetos[uid] = x.vetos[uid].filter((idx) => idx !== i);
+      },
       aposta(r, p, m) { const x = r.r, v = clamp(m.v, 0, x.sz - 1, null); if (!mine(r, p, 'aposta') || v === null || x.bets[p.id] !== undefined) return; x.bets[p.id] = v; clock(r, p); done(r); },
       repesca(r, p, m) { const x = r.r, v = clamp(m.v, 0, x.sz - 1, null); if (!mine(r, p, 'repesca') || !needsRepesca(x, p.id) || v === null || !x.w.slice(0, 4).includes(v) || x.repesca[p.id] !== undefined) return; x.repesca[p.id] = v; clock(r, p); done(r); },
       duelo(r, p, m) { const x = r.r; if (!mine(r, p, 'duelo', 'desempate') || m.m !== x.m || ![0, 1].includes(m.v) || x.votes[p.id] !== undefined) return; x.votes[p.id] = m.v; clock(r, p); done(r); },
@@ -449,7 +462,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         if (ph === 'acusa') v.myVote = x.votes[me.id] || null;
         if (ph === 'exposto') Object.assign(v, { spy: x.spy, spies: x.spies || [], caught: x.caught, votes: x.votes, win: x.win, mpts: x.mpts, delta: x.delta });
       } else {
-        Object.assign(v, { tema: x.tema, sz: x.sz, it: x.it, m: x.m, ws: x.w, swapped: x.swapped || 0, myBet: x.bets[me.id] ?? null, myRepesca: x.repesca?.[me.id] ?? null });
+        Object.assign(v, { tema: x.tema, sz: x.sz, it: x.it, m: x.m, ws: x.w, swapped: x.swapped || 0, hostCuts: x.hostCuts || 0, myBet: x.bets[me.id] ?? null, myRepesca: x.repesca?.[me.id] ?? null });
         if (ph === 'veto') v.myVeto = x.vetoDone?.includes(me.id) ? (x.vetos[me.id] || []) : null;
         if (ph === 'repesca') v.canRepesca = needsRepesca(x, me.id);
         if (ph === 'duelo' || ph === 'desempate' || ph === 'minerva') {

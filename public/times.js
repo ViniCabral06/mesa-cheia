@@ -219,15 +219,17 @@ function tree() { // a chave: quem passou fica, quem caiu risca
   return `<h2>A chave</h2><div class="galhos"><div><h3>Quartas</h3><ul>${s.it.map((x, i) => `<li class="${w.length > (i >> 1) ? (w[i >> 1] === i ? 'ok' : 'fora') : ''}">${esc(x.n)}</li>`).join('')}</ul></div><div><h3>Semifinais</h3><ul>${row([w[0], w[1], w[2], w[3]])}</ul></div><div><h3>Final</h3><ul>${row([w[4], w[5]])}</ul></div></div>`;
 }
 function veto8() {
-  const s = S.st, key = rkey('vt');
+  const s = S.st, key = rkey('vt'), boss = isHost();
   if (s.fora) return outside(key);
+  const cutNote = s.hostCuts ? `<p class="note mid" data-key="hc">✂️ O anfitrião trocou ${s.hostCuts === 1 ? '1 item repetido/usado' : `${s.hostCuts} itens repetidos/usados`}.</p>` : '';
+  const hostList = boss ? `<div class="chave8 veto host-cut">${s.it.map((x, i) => `<div class="vrow"><div class="vinfo">${cartaz(i)}<span><b>${esc(x.n)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></div><button class="cut-btn" data-a="vetoCut" data-i="${i}" title="Eliminar repetido ou já usado">✂️ Cortar</button></div>`).join('')}</div>` : '';
   if (s.myVeto !== null) {
     const n = s.myVeto.length;
-    return main('sky', key + 'ok', `<h1 class="big q">${n ? `Você pediu para trocar ${n}` : 'Você conhece todos!'}</h1><p class="lead">${missing()} Quem ninguém conhecer sai antes das apostas.</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
+    return main('sky', key + 'ok', `<h1 class="big q">${n ? `Você pediu para trocar ${n}` : 'Você conhece todos!'}</h1><p class="lead">${missing()} Quem ninguém conhecer sai antes das apostas.${boss ? ' Como anfitrião, você ainda pode cortar itens repetidos ou já usados abaixo.' : ''}</p>${cutNote}${hostList}${crowd(inPlay())}`, force('Seguir sem esperar'));
   }
   const picks = S.vetos?.k === key ? S.vetos.l : [];
-  return main('sky', key, `<h1 class="big q">Todo mundo conhece?</h1><p class="lead">${esc(s.tema)}. Toque nos que você <b>NÃO conhece</b> para trocar antes de começar, ou siga direto.</p>
-    <div class="chave8 veto">${s.it.map((x, i) => `<button data-a="vetoToggle" data-i="${i}" aria-pressed="${picks.includes(i)}">${cartaz(i)}<span><b>${esc(x.n)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><em class="vt">${picks.includes(i) ? '✕ Trocar' : 'Conheço'}</em></button>`).join('')}</div>`,
+  return main('sky', key, `<h1 class="big q">Todo mundo conhece?</h1><p class="lead">${esc(s.tema)}. Toque nos que você <b>NÃO conhece</b> para trocar antes de começar, ou siga direto.${boss ? ' Use ✂️ para eliminar repetidos ou já usados na hora.' : ''}</p>${cutNote}
+    <div class="chave8 veto">${s.it.map((x, i) => `<div class="vitem"><button data-a="vetoToggle" data-i="${i}" aria-pressed="${picks.includes(i)}">${cartaz(i)}<span><b>${esc(x.n)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span><em class="vt">${picks.includes(i) ? '✕ Trocar' : 'Conheço'}</em></button>${boss ? `<button class="cut-btn" data-a="vetoCut" data-i="${i}" title="Eliminar repetido ou já usado">✂️</button>` : ''}</div>`).join('')}</div>`,
     btn('vetoGo', picks.length ? `Trocar ${picks.length} e seguir` : 'Conheço todos, seguir!') + force('Seguir sem esperar'));
 }
 function bet8() {
@@ -287,6 +289,7 @@ Object.assign(NEW_ACTS, {
   opta(d) { S.st.cfg = { ...S.st.cfg, [d.k]: ['tempo', 'dicaTempo', 'tamanho', 'drawTempo'].includes(d.k) ? Number(d.v) : d.v }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   chaveOwn(d) { S.st.cfg = { ...S.st.cfg, chaveOwn: !!d.v }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   vetoToggle(d) { buzz(10); const k = rkey('vt'), i = Number(d.i); if (S.vetos?.k !== k) S.vetos = { k, l: [] }; const l = S.vetos.l, at = l.indexOf(i); if (at >= 0) l.splice(at, 1); else l.push(i); },
+  vetoCut(d) { buzz(18); tell({ t: 'vetoCut', i: Number(d.i) }); },
   vetoGo() { const k = rkey('vt'), l = S.vetos?.k === k ? S.vetos.l : []; buzz(16); tell({ t: 'veto', v: l }); S.vetos = null; },
   casa(d) { buzz(10); const i = Number(d.i); S.casa = { k: casaKey(), i: casaDe() === i ? null : i }; },
   rasc(d) { buzz(8); const k = rkey('r'), i = Number(d.i), m = S.rasc ||= {}, l = m[k] ||= []; const at = l.indexOf(i); if (at >= 0) l.splice(at, 1); else l.push(i); },

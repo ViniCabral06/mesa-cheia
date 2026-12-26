@@ -48,7 +48,7 @@ function resting() {
   const s = S.st;
   if (!s || muted() || document.hidden || S.hold || S.show || s.rew || S.solo || S.ask || vez.el || grave.on || lost || parked || grab || dialing || SHEETS.some((k) => S[k]) || document.activeElement?.matches?.('input, textarea')) return false;
   if (s.phase === 'tutorial') return false;
-  if (['lobby', 'final', 'result', 'rated', 'tally', 'chosen', 'ended', 'verdict'].includes(s.phase)) return true;
+  if (['lobby', 'final', 'result', 'rated', 'tally', 'chosen', 'ended', 'verdict', 'album', ...NEW_RESULTS].includes(s.phase)) return true;
   if (s.phase === 'writing') return !!s.words;
   if (s.fora || s.role === 'fora' || !P(s.me).playing || fromBeyond()) return true;
   if (['talk', 'ask', 'play'].includes(s.phase)) return s.order[s.turn % s.order.length] !== s.me && s.giver !== s.me;

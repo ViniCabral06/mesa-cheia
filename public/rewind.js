@@ -27,6 +27,8 @@ const PRIZE = {
   bando: ['red', ['Terror da cidade', 'Dormiu tranquilo', 'O crime compensou'], [(n) => `Venceu ${nx(n)} pelo bando`]],
   duro: ['yellow', ['Duro na queda', 'Sobreviveu a tudo', 'Ninguém derruba'], [(n) => `Chegou ao fim com vida ${nx(n)} no Cidade Dorme`]],
   cova: ['pink', ['Primeira vítima', 'Nem deu tempo de dormir', 'Azar tem nome'], [(n) => `Foi quem saiu primeiro ${nx(n)} no Cidade Dorme`]],
+  arte: ['pink', ['Artista da mesa', 'Já pode expor', 'Traço de gênio'], [(n) => `${plural(n, 'voto', 'votos')} nos desenhos`]],
+  lingua: ['red', ['Ninguém reconheceu', 'Mistério ambulante'], [(n) => `Respondeu e enganou a mesa ${nx(n)}`]],
   bufao: ['yellow', ['O bobo riu por último', 'Enganou todo mundo'], [(n) => `Fez a mesa votar errado ${nx(n)}`]],
 };
 // cartão de cada pessoa: [títulos, frases]
@@ -55,6 +57,8 @@ const BADGE = {
   vivo: [['Sete vidas', 'Casca grossa'], [(n) => `chegou ao fim com vida ${nx(n)}`]],
   cedo: [['Dormiu e não acordou', 'Saiu cedo da festa'], [(n) => `foi a primeira baixa ${nx(n)} no Cidade Dorme`]],
   bobo: [['Bobo só no nome', 'Riu por último'], [(n) => `venceu como bobo da corte ${nx(n)}`]],
+  arte: [['Mão de artista', 'Rabisco premiado'], [(n) => `${plural(n, 'voto', 'votos')} nos desenhos`]],
+  enganou: [['Caixinha de surpresas', 'Quem diria'], [(n) => `enganou a mesa com uma resposta ${nx(n)}`]],
   energia: [['Energia da mesa', 'Alma da festa', 'Presença ilustre'], [() => 'a noite não seria a mesma sem essa presença']],
 };
 const badgeOf = (q) => [any(BADGE[q.k][0], q.t), any(BADGE[q.k][1], q.t)(q.n)];
@@ -63,6 +67,7 @@ const FACT = { // curiosidades no cartão da pessoa
   jogo: (k, n) => [GAMES[k]?.art, 'Melhor jogo', `${GAMES[k]?.name}, ${plural(n, 'ponto', 'pontos')}`],
   obj: (k, n) => [thingArt(thing(k)), 'O que mais jogou', `${THROWS[thing(k)].name}, ${n}x`],
   alvo: (k, n) => [orn(P(k)), 'Alvo favorito', `${k === S.st.me ? 'Você' : P(k).name}, ${n}x`],
+  titulo: (k, n) => ['', 'Título da mesa', `Mais provável de ${n}`],
   taca: (k, n) => ['', 'Partidas vencidas', String(n)],
   rodadas: (k, n) => ['', 'Rodadas na mesa', String(n)],
 };

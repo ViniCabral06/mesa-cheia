@@ -52,6 +52,11 @@ const TUT = {
     ];
   },
   impostor(c, cfg, n) {
+    if (cfg.twin) return [
+      ['sky', 'Uma pessoa recebe uma palavra diferente.', `${tQuad(c)}${TQ.map(([x, y], i) => tPop(400 + i * 350, tCard(x, y + 8, 124, i === 2 ? 'Piscina' : 'Praia', i === 2 ? '#ff9dba' : '#fff'))).join('')}`],
+      ['yellow', 'Nem ela sabe. Fale algo ligado à sua.', `${tQuad(c)}${TQ.map(([x, y], i) => tPop(300 + i * 850, tSay(x, y + 2, 140, ['Areia', 'Sol', 'Cloro?', 'Onda'][i]))).join('')}`],
+      TUT.impostor(c, { ...cfg, twin: false }, n)[2], TUT.impostor(c, { ...cfg, twin: false }, n)[3],
+    ];
     const many = Math.min(cfg.impostors, Math.max(1, Math.floor((n - 1) / 2))) > 1, back = cfg.dir === -1 ? [0, 3, 2, 1] : [0, 1, 2, 3];
     return [
       ['sky', many ? 'Todos recebem a mesma palavra. Menos os impostores.' : 'Todos recebem a mesma palavra. Um é impostor.', `${tQuad(c)}${TQ.map(([x, y], i) => `${tOut(1300 + i * 150, tFly(150 + i * 120, 0, -90, tGift(x, y + 4)))}${tPop(1450 + i * 150 + (i === 2 ? 700 : 0), i === 2 ? tCard(x, y + 8, 142, 'Impostor', '#d3222a', '#fff') : tCard(x, y + 8, 110, 'Praia'))}`).join('')}`],
@@ -80,13 +85,18 @@ const TUT = {
   nunca: (c) => [
     tAsk(c, 'pink', 'Sai uma frase para todos.', ['Eu nunca', 'dormi no cinema.']),
     tSecret(c, 'Responda em segredo: já ou nunca?', ['Eu já', 'Eu nunca']),
-    tSplit(c, 'green', 'Cada “eu já” vale um ponto.', ['Eu já', 'Eu nunca']),
+    ['green', 'Quantos já fizeram? Acerte e pontue.', `${tRow(c)}${TX.map((x, i) => tPop(1500 + i * 250, tCard(x, 176, 72, i === 2 ? 'Não' : 'Já', i === 2 ? '#ff9dba' : '#ffc83d'))).join('')}${[2, 3, 4].map((v, i) => tG(i === 1 ? 'tpress' : '', 700, tBox(44 + i * 82, 30, 68, 68, i === 1 ? '#ffc83d' : '#fff', 18) + tText(v, 78 + i * 82, 76, 40))).join('')}${tPop(2800, tPts(196, 32, '+2'))}`],
   ],
-  isso: (c) => [
+  isso: (c, cfg) => cfg.alvo !== false ? [
+    ['pink', 'Saem duas opções e um alvo.', `${tFly(200, -170, 0, tBox(4, 8, 100, 150, '#ffc83d', 22) + tText('Praia', 54, 94, 34))}${tFly(500, 170, 0, tBox(216, 8, 100, 150, '#ff9dba', 22) + tText('Serra', 266, 94, 34))}${tG('tgrow', 1000, tDoll(c[0], 114, 40, 92))}${c.slice(1).map((p, i) => tDoll(p, 22 + i * 102, 214, 72)).join('')}`],
+    ['sky', 'O alvo escolhe. A mesa tenta adivinhar.', `${tDoll(c[0], 104, 0, 112)}${tPop(900, tCard(160, 112, 62, '?', '#ffc83d'))}${c.slice(1).map((p, i) => tDoll(p, 22 + i * 102, 226, 66) + tPop(1500 + i * 250, tCard(55 + i * 102, 176, 98, i === 1 ? 'Serra' : 'Praia', i === 1 ? '#ff9dba' : '#ffc83d'))).join('')}`],
+    ['green', 'Adivinhou? Um ponto. Surpreendeu? Também.', `${tDoll(c[0], 104, 0, 112)}${tPop(500, tCard(160, 112, 110, 'Praia', '#ffc83d'))}${c.slice(1).map((p, i) => tDoll(p, 22 + i * 102, 214, 72) + (i === 1 ? '' : tPop(1300 + i * 200, tPts(92 + i * 102, 214, '+1')))).join('')}`],
+  ] : [
     ['pink', 'Saem duas opções.', `${tFly(200, -170, 0, tBox(4, 8, 152, 170, '#ffc83d', 22) + tText('Praia', 80, 104, 42))}${tFly(500, 170, 0, tBox(164, 8, 152, 170, '#ff9dba', 22) + tText('Serra', 240, 104, 42))}${tPop(1100, `<circle cx="160" cy="146" r="28" fill="#fff" stroke="${INK}" stroke-width="4"/>${tText('ou', 160, 155)}`)}${tRow(c, 218)}`],
     tSecret(c, 'Escolha a sua em segredo.', ['Praia', 'Serra']),
     tSplit(c, 'green', 'O lado com mais gente pontua.', ['Praia', 'Serra']),
   ],
+  ...NEW_TUT,
 };
 const TWRITE = {
   impostor: ['Praia', 'Antes, escrevam palavras em segredo.'],
@@ -98,7 +108,7 @@ const TWRITE = {
 function tutScenes(kind) {
   const s = S.st, n = s.players.length, k = kind === 'quemsou' ? s.players.findIndex((p) => p.id === s.me) : s.game % n;
   const c = Array.from({ length: 4 }, (_, i) => i < n ? s.players[(k + i) % n] : CAST[i]); // mesa pequena ganha um figurante
-  return [...(TWRITE[kind] && (kind === 'isso' ? s.cfg.own : s.cfg.write) ? [tWrite(c, ...TWRITE[kind])] : []), ...TUT[kind](c, s.cfg, n)];
+  return [...(TWRITE[kind] && (kind === 'isso' ? s.cfg.own : s.cfg.write && !(kind === 'impostor' && s.cfg.twin)) ? [tWrite(c, ...TWRITE[kind])] : []), ...TUT[kind](c, s.cfg, n)];
 }
 
 /* telas */

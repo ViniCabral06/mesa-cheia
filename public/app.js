@@ -117,7 +117,7 @@ function hear(m) {
     else if (had && !m.left) toast('Essa sala não existe mais.');
     render();
   } else if (m.t === 'error') { S.busy = false; toast(m.text); render(); }
-  else if (m.t === 'toss') tossed(m); else if (m.t === 'emote') emoted(m); else if (m.t === 'lib') { LIB = m; render(); }
+  else if (m.t === 'toss') tossed(m); else if (m.t === 'emote') emoted(m); else if (m.t === 'pics') { Object.assign(PICS, m.pics); render(); } else if (m.t === 'lib') { LIB = m; render(); }
   else if (m.t === 'replaced') { parked = true; over(); }
 }
 
@@ -127,7 +127,7 @@ function changed(prev, m) {
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
   if (prev && key(prev) === key(m)) return;
   clearPops(); // o boneco saiu dali
-  S.hold = false; S.pick = null; S.picks = []; S.val = 5; S.arm = null; S.fill = null; clearTimeout(fillT); S.suspense = false; S.drag = S.order = null; S.closet = S.shelf = false; stopRoll();
+  S.hold = false; S.pick = null; S.picks = []; S.val = 5; S.arm = null; S.fill = null; clearTimeout(fillT); S.suspense = false; S.drag = S.order = S.sel = null; S.closet = S.shelf = false; stopRoll();
   S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
   if (kept && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
@@ -137,7 +137,8 @@ function changed(prev, m) {
   if (!prev || calm.matches) return;
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
   if (startShow(prev, m)) return;
-  if (['result', 'rated', 'tally', 'chosen'].includes(m.phase)) {
+  if (m.phase === 'sorted') setTimeout(() => { if (S.st?.phase === 'sorted' && S.st.all) { buzz(200); confetti(); } }, 500 + m.list.length * 160);
+  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted'].includes(m.phase)) {
     if (prev.phase === 'guess') setTimeout(() => confetti(), 500);
     else {
       S.suspense = true;
@@ -179,11 +180,13 @@ function plan(prev, m) {
     case 'ask': return wheel('Quem recebe a nota?', m.giver, m.giver === m.me ? 'a nota é sua' : 'recebe a nota', [...m.order, m.giver].sort());
     case 'play': return fresh && wheel('Quem começa?', m.order[0], 'começa perguntando');
     case 'likely': return reel('Quem é mais provável de…', DOODLES, 'Saiu!', m.q);
-    case 'choose': return m.q ? reel('Eu nunca…', DOODLES, 'Saiu!', m.q) : reel(asks(m.worse), DOODLES, 'Saiu!', m.opts.join(' ou ').length > 40 ? 'Essa é difícil…' : m.opts.join(' ou '));
+    case 'choose': if (m.target) return wheel('Quem a mesa vai adivinhar?', m.target, m.target === m.me ? 'a mesa vai ler a sua mente' : 'é o alvo da vez');
+      return m.q ? reel('Eu nunca…', DOODLES, 'Saiu!', m.q) : reel(asks(m.worse), DOODLES, 'Saiu!', m.opts.join(' ou ').length > 40 ? 'Essa é difícil…' : m.opts.join(' ou '));
     case 'result': return prev.phase !== 'guess' && wheel(m.imps.length > 1 ? 'Um dos impostores é…' : 'O impostor é…', m.imps[0], 'estava fingindo');
     case 'rated': return reel('A nota era…', [3, 8, 1, 10, 6, 2, 9, 4, 7, 5], `Nota ${m.note}!`, m.note);
     case 'tally': return m.top.length === 1 && wheel('A mesa decidiu…', m.top[0], 'levou essa', m.players.filter((p) => p.playing).map((p) => p.id));
     case 'chosen': {
+      if (m.target) { const his = m.votes[m.target], hit = Object.keys(m.votes).filter((i) => i !== m.target && m.votes[i] === his).length; return !!his && reel(m.target === m.me ? 'Você escolheu…' : `${who(m.target)} escolheu…`, [m.opts[0], m.opts[1]], hit ? `${hit} ${hit === 1 ? 'acertou' : 'acertaram'}!` : 'Ninguém acertou!', m.opts[his === 'a' ? 0 : 1]); }
       const x = count('a'), y = count('b');
       if (m.q) return reel('Quantos já fizeram?', [2, 0, 4, 1, 3, 5], x ? `${x} de ${x + y}` : 'Ninguém!', x);
       return reel(m.worse ? 'Para a mesa, o pior é…' : 'A mesa prefere…', [m.opts[0], m.opts[1]], x === y ? 'Empate!' : 'Deu maioria!', x === y ? 'Empate' : m.opts[x > y ? 0 : 1]);
@@ -268,7 +271,7 @@ function dots(p, rows = [0, 1, 2, 3]) { // bolinhas para montar o boneco
 }
 function orn(p, cls = '', face = false) { // face: só a cabeça, para a roda
   const g = p.g === 'f' ? 'f' : 'm', [sk, hr, cut, rp] = lookOf(p);
-  const hair = HAIR[hr], [back, front] = CUTS[g][cut], tone = SKIN[sk], z = SKINS[p.skin];
+  const hair = HAIR[hr], [back, front] = CUTS[g][cut], tone = SKIN[sk], z = SKINS[p.skin] || FACES[p.skin];
   const open = `<svg class="orn ${cls}"${p.id ? ` data-p="${p.id}"` : ''} viewBox="0 0 80 88" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">`;
   const neck = (c) => `<path d="M32 54h16v10c-3 5-13 5-16 0z" fill="${c}"/>`, head = (c) => `<ellipse cx="40" cy="39" rx="19" ry="21" fill="${c}"/>`;
   if (z) {
@@ -296,17 +299,18 @@ const GAMES = {
   cidade: { name: 'Cidade Dorme', line: 'O clássico Lobisomem: papéis secretos, noites e votações.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="4" y="4" width="56" height="56" rx="12" fill="#1b2550"/><path d="M42 10a13 13 0 1 0 10 21 12 12 0 0 1-10-21z" fill="#ffc83d"/><path d="M8 58V42l10-9 10 9v16zM28 58V46h26v12z" fill="#ff5a4d"/></g><path d="M15 45h6v6h-6zM34 50h5v4h-5zM44 50h5v4h-5z" fill="#ffc83d"/></svg>`,
     how: ['Cada um recebe um papel secreto. O bando se conhece e quer dominar a cidade.', 'De noite, todos tocam em alguém no celular, sem precisar fechar os olhos. O bando ataca: cada um vê na hora quem o outro quer. Quem tem poder investiga, protege ou envenena. Os cidadãos vigiam alguém.', 'De dia, cada um vê a sua pista: se a pessoa vigiada saiu de casa. O diário de quem morreu também aparece. Contem o que viram (o bando vai mentir) até a maioria querer votar.', 'O mais votado se defende em voz alta, e a mesa julga: culpado ou inocente. Depois anoitece de novo, até um lado vencer.', 'A cidade vence se tirar todo o bando. O bando vence quando for metade dos vivos.'], pts: 'Cada pessoa do lado que venceu ganha 2 pontos, e mais 1 se chegou viva ao fim. Quem é o bobo ganha 4 se for votado para sair.' },
   impostor: { name: 'Impostor', line: 'Todos sabem a palavra. Menos um.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="9" y="28" width="46" height="30" rx="4" fill="#ff9dba"/><path d="M27 28h10v30H27z" fill="#ffc83d"/><path d="M4 12l54-6 1 12-54 6z" fill="#ff5a4d"/></g><circle cx="21" cy="40" r="4" fill="${INK}"/><circle cx="43" cy="40" r="4" fill="${INK}"/></svg>`,
-    how: ['A cada rodada o jogo sorteia uma palavra, escrita em segredo pela mesa ou tirada dos temas marcados.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'Com 4 pessoas ou mais, dá para escrever o que você falou e rever depois. Quem comanda também pode anotar pelos outros. A cada volta completa, a mesa escolhe: mais uma rodada de palavras ou seguir para a votação.', 'No fim, todos votam em quem parece estar fingindo.'], pts: 'Acertar o voto vale 1 ponto (com 2 impostores ou mais, cada um acusa essa quantidade de pessoas e ganha 1 por acerto), e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
+    how: ['A cada rodada o jogo sorteia uma palavra, escrita em segredo pela mesa ou tirada dos temas marcados.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'Com 4 pessoas ou mais, dá para escrever o que você falou e rever depois. Quem comanda também pode anotar pelos outros. A cada volta completa, a mesa escolhe: mais uma rodada de palavras ou seguir para a votação.', 'No fim, todos votam em quem parece estar fingindo.', 'No modo Palavra parecida, o impostor recebe outra palavra, próxima da mesa, e ninguém é avisado: nem ele.'], pts: 'Acertar o voto vale 1 ponto (com 2 impostores ou mais, cada um acusa essa quantidade de pessoas e ganha 1 por acerto), e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
   nota: { name: 'Nota Secreta', line: 'Um carro nota 3? Descubra a nota pelas respostas.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M32 48L4 48A28 28 0 0 1 18 24z" fill="#ff5a4d"/><path d="M32 48L18 24a28 28 0 0 1 28 0z" fill="#ffc83d"/><path d="M32 48L46 24a28 28 0 0 1 14 24z" fill="#4fbf86"/><path d="M29 48l14-20-7 23z" fill="${INK}"/><circle cx="32" cy="48" r="6" fill="#fff"/></g></svg>`,
     how: ['Uma pessoa recebe uma nota de 1 a 10 e guarda segredo.', 'Cada um inventa a sua pergunta: um carro com essa nota, um filme, alguém da mesa. Sem ideia? Peça uma dica, que sai dos temas marcados.', 'Ela responde com algo que, na opinião dela, vale aquela nota.', 'Depois cada um aponta no mostrador a nota que acha que é.'], pts: 'Na mosca vale 3 pontos, errar por um vale 2 e por dois vale 1. Quem deu as pistas ganha 1 por pessoa que chegou perto, até 3.' },
   quemsou: { name: 'Quem Sou Eu?', line: 'A mesa toda sabe quem você é. Você, não.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="38" r="21" fill="#e0a878"/><rect x="13" y="5" width="38" height="24" rx="5" fill="#fff"/><path d="M27 49q5 4 10 0" fill="none"/></g><text x="32" y="25" text-anchor="middle" font-size="22" fill="${INK}">?</text><circle cx="24" cy="40" r="3" fill="${INK}"/><circle cx="40" cy="40" r="3" fill="${INK}"/></svg>`,
-    how: ['O jogo sorteia um personagem para cada pessoa, escrito pela mesa ou tirado dos temas marcados. Nunca um que ela mesma escreveu.', 'Você vê o personagem de todo mundo, menos o seu.', 'Na sua vez, faça uma pergunta de sim ou não. Pode arriscar quem é.', 'Quando alguém acertar, outra pessoa toca em “acertou”.'], pts: 'O primeiro a descobrir ganha 3 pontos, o segundo 2, e os outros 1.' },
+    how: ['O jogo sorteia um personagem para cada pessoa, escrito pela mesa ou tirado dos temas marcados. Nunca um que ela mesma escreveu.', 'Você vê o personagem de todo mundo, menos o seu.', 'Na sua vez, faça uma pergunta de sim ou não. Pode arriscar quem é.', 'Quando alguém acertar, outra pessoa toca em “acertou”.', 'Quem demora ganha ajuda: na 4ª volta, a primeira letra; na 6ª, o tamanho do nome.'], pts: 'O primeiro a descobrir ganha 3 pontos, o segundo 2, e os outros 1.' },
   provavel: { name: 'Mais Provável', line: 'Quem daqui faria isso? A mesa decide.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="4" y="34" width="17" height="24" rx="3" fill="#8fd0f0"/><rect x="23" y="12" width="18" height="46" rx="3" fill="#ffc83d"/><rect x="43" y="24" width="17" height="34" rx="3" fill="#ff9dba"/></g><circle cx="28.500" cy="24" r="2.500" fill="${INK}"/><circle cx="36" cy="24" r="2.500" fill="${INK}"/></svg>`,
-    how: ['O jogo sorteia uma situação, como dormir no meio do filme. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Todos votam em segredo em quem da mesa mais combina. Vale votar em si.', 'O resultado aparece de uma vez, e a pessoa pode se defender.'], pts: 'Quem votou com a maioria ganha 1 ponto.' },
+    how: ['O jogo sorteia uma situação, como dormir no meio do filme. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Todos votam em segredo em quem da mesa mais combina. Vale votar em si.', 'O resultado aparece de uma vez, e a pessoa pode se defender.', 'Quem for eleito sem empate leva o título, que volta no fim da partida.'], pts: 'Quem votou com a maioria ganha 1 ponto.' },
   nunca: { name: 'Eu Nunca', line: 'Já fez ou nunca fez? A mesa descobre.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M12 12h34l-4 46H16z" fill="#8fd0f0"/><path d="M14 30h30l-2.500 28H16z" fill="#ff5a4d"/><path d="M36 26L50 4" fill="none" stroke-width="5" stroke-linecap="round"/></g></svg>`,
-    how: ['O jogo sorteia uma confissão, como “eu nunca dormi no cinema”. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Cada um responde em segredo se já fez ou nunca fez.', 'O resultado aparece de uma vez. Quem já fez conta a história.'], pts: 'Cada “eu já” vale 1 ponto. No fim, vence quem mais viveu.' },
-  isso: { name: 'Isso ou Aquilo', line: 'Duas opções, uma escolha, muita discussão.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M5 10h30L25 54H5z" fill="#ffc83d"/><path d="M41 10h18v44H31z" fill="#8fd0f0"/></g></svg>`,
-    how: ['O jogo sorteia duas opções, da biblioteca ou escritas pela mesa. A pergunta diz se é para marcar o que você prefere ou o que é pior, e cada um escolhe em segredo.', 'O resultado mostra a mesa dividida. Defenda o seu lado.'], pts: 'Quem ficou com a maioria ganha 1 ponto. Empate não pontua.' },
+    how: ['O jogo sorteia uma confissão, como “eu nunca dormi no cinema”. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Cada um responde em segredo se já fez ou nunca fez.', 'Depois, chute quantas pessoas da mesa já fizeram, contando você.', 'O resultado aparece de uma vez. Quem já fez conta a história.'], pts: 'Acertar quantos já fizeram vale 2 pontos. Errar por uma pessoa vale 1.' },
+  ...NEW_GAMES,
+  isso: { name: 'Isso ou Aquilo', line: 'O que essa pessoa escolheria? A mesa adivinha.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M5 10h30L25 54H5z" fill="#ffc83d"/><path d="M41 10h18v44H31z" fill="#8fd0f0"/></g></svg>`,
+    how: ['O jogo sorteia duas opções, da biblioteca ou escritas pela mesa. A pergunta diz se é para marcar o que a pessoa prefere ou o que é pior.', 'A cada rodada, uma pessoa é o alvo e escolhe de verdade, em segredo. Os outros tentam adivinhar a escolha dela.', 'Quem comanda pode trocar pelo jeito antigo, em que cada um escolhe por si e vale a maioria.'], pts: 'Quem adivinha ganha 1 ponto. O alvo ganha 1 se surpreender mais da metade da mesa. No jeito antigo, quem fica com a maioria ganha 1.' },
 };
 
 /* ---------- peças de tela ---------- */
@@ -330,14 +334,15 @@ const chosenOne = (id) => S.pick === id || !!S.picks?.includes(id);
 const ballot = (list) => `<ul class="crowd vote ${S.pick || S.picks?.length ? 'has' : ''}">${list.map((p, i) => `<li data-key="v${p.id}" style="--i:${i}"><button data-a="pick" data-id="${p.id}" aria-pressed="${chosenOne(p.id)}">${orn(p)}<span>${you(p.id)}</span></button></li>`).join('')}</ul>`;
 const scores = (delay = 0) => `<ul class="score">${[...S.st.players].sort((a, b) => b.score - a.score).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + delay}">${orn(p)}<span>${esc(p.name)}</span><em>${S.st.delta?.[p.id] ? `+${S.st.delta[p.id]}` : ''}</em><b>${p.score}</b></li>`).join('')}</ul>`;
 function onward() { // rodapé dos resultados
-  const s = S.st, last = s.round >= s.cfg.rounds;
+  const s = S.st, last = s.round >= s.rounds;
   if (!isHost()) return `<p class="waiting">Esperando ${esc(P(s.host).name)} seguir</p>`;
+  if (s.more && s.phase === 'owned') return btn('next', 'Próxima resposta');
   return btn('next', last ? 'Ver quem ganhou' : 'Próxima rodada') + (last ? '' : `<button class="link" data-key="fin" data-a="finish">${S.arm === 'finish' ? 'Toque de novo para confirmar' : 'Encerrar e ver o pódio'}</button>`);
 }
 const suspense = (ids, text) => `<div class="stage"><div class="parade">${ids.slice(0, 7).map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div><h1 class="big">${text}</h1></div>`;
 function bar() {
   const s = S.st;
-  const t = s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : `Rodada ${s.round} de ${s.cfg.rounds}`;
+  const t = s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : `Rodada ${s.round} de ${s.rounds}`;
   return `<header class="bar"><span>${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : ''}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
 }
 const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${tone}" data-key="${key}">${S.st ? bar() : ''}<div class="body">${body}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
@@ -350,6 +355,7 @@ function secret() { // o que o papel do presente mostra para mim
   if (s.kind === 'cidade') return citySecret();
   if (s.kind === 'nota') return s.note ? ['Sua nota é', String(s.note), 'numa escala de 1 a 10'] : null;
   if (s.role === 'impostor') return ['Você é o', 'Impostor', 'Finja que sabe.'];
+  if (s.word && s.twin) return ['Sua palavra é', s.word, 'Alguém recebeu outra. Pode ser você!'];
   return s.word ? ['Sua palavra é', quoted(s.word), isImp(s.word) ? 'É só a palavra. Você NÃO é o impostor!' : 'Não entregue fácil.'] : null;
 }
 function paper(small = false) {
@@ -418,21 +424,23 @@ function packs() {
 function options() {
   const s = S.st, c = s.cfg, n = s.players.length, R = stepper('rounds', 'Rodadas', 1, 20);
   if (s.kind === 'cidade') return cityOptions();
-  if (s.kind === 'nota') return `<ul class="cfg">${R}${stepper('asks', 'Perguntas antes do chute', 1, 8)}</ul><p class="note">${c.rounds >= n ? `Com ${c.rounds} rodadas, todo mundo recebe a nota pelo menos uma vez.` : `Para todo mundo receber a nota uma vez, use ${n} rodadas.`} Cada um inventa as próprias perguntas. Para quem ficar sem ideia, a dica sai dos temas marcados acima.</p>`;
+  if (NEW_GAMES[s.kind]) return newOptions(R);
   const sw = (k, label) => `<li><span>${label}</span>${isHost() ? `<button class="sw" role="switch" data-a="flip" data-k="${k}" aria-checked="${c[k]}" aria-label="${label}"><i></i></button>` : `<b>${c[k] ? 'Sim' : 'Não'}</b>`}</li>`;
-  if (s.kind === 'quemsou') return `<ul class="cfg">${sw('write', 'A mesa escreve os personagens')}${c.write ? stepper('words', 'Personagens que cada um escreve', 1, 10) : ''}</ul><p class="note">${!c.write ? 'Ninguém escreve nada: os personagens saem dos temas marcados acima.' : `${n * c.words > n ? `São ${n * c.words} personagens para ${n} pessoas. Os que sobram ninguém fica sabendo.` : 'Aumente para sobrar personagem e ninguém saber quais entraram.'} Você nunca recebe um que escreveu.`}</p>`;
+  if (s.kind === 'nota') return `<ul class="cfg">${sw('todos', 'Todo mundo recebe a nota uma vez')}${c.todos ? '' : R}${stepper('asks', 'Perguntas antes do chute', 1, 8)}</ul><p class="note">${c.todos ? `São ${n} rodadas, uma para cada pessoa.` : c.rounds >= n ? `Com ${c.rounds} rodadas, todo mundo recebe a nota pelo menos uma vez.` : `Para todo mundo receber a nota uma vez, use ${n} rodadas.`} Cada um inventa as próprias perguntas. Para quem ficar sem ideia, a dica sai dos temas marcados acima.</p>`;
+  if (s.kind === 'quemsou') return `<ul class="cfg">${sw('write', 'A mesa escreve os personagens')}${c.write ? stepper('words', 'Personagens que cada um escreve', 1, 10) : ''}${sw('dica', 'Dicas para quem demorar')}</ul><p class="note">${!c.write ? 'Ninguém escreve nada: os personagens saem dos temas marcados acima.' : `${n * c.words > n ? `São ${n * c.words} personagens para ${n} pessoas. Os que sobram ninguém fica sabendo.` : 'Aumente para sobrar personagem e ninguém saber quais entraram.'} Você nunca recebe um que escreveu.`}</p>`;
   if (s.kind === 'isso') {
     const pick = (v, t, sub) => `<button data-a="own" data-v="${v ? 1 : ''}" aria-pressed="${!!c.own === v}" ${isHost() ? '' : 'disabled'}><b>${t}</b>${sub}</button>`;
     return `<h2>De onde vêm os dilemas?</h2><div class="source" role="group" aria-label="De onde vêm os dilemas?">${pick(false, 'Aleatórios', 'O jogo sorteia, ninguém escreve')}${pick(true, 'A mesa escreve', 'Cada um inventa ou escolhe na biblioteca')}</div>
-      <ul class="cfg">${R}${c.own ? stepper('words', 'Dilemas que cada um escreve', 1, 10) : ''}</ul><p class="note">${c.own ? 'O que faltar vem dos temas marcados acima.' : 'Os dilemas saem dos temas marcados acima. Marque mais de um para misturar.'}</p>`;
+      <ul class="cfg">${sw('alvo', 'A mesa adivinha a escolha de alguém')}${R}${c.own ? stepper('words', 'Dilemas que cada um escreve', 1, 10) : ''}</ul><p class="note">${c.own ? 'O que faltar vem dos temas marcados acima.' : 'Os dilemas saem dos temas marcados acima. Marque mais de um para misturar.'}</p>`;
   }
   if (s.kind !== 'impostor') {
     const sum = n * c.words;
     return `<ul class="cfg">${R}${sw('write', 'A mesa escreve os temas')}${c.write ? stepper('words', 'Temas que cada um escreve', 1, 10) : ''}</ul><p class="note">${!c.write ? 'Ninguém escreve nada: o jogo sorteia dos temas marcados acima.' : sum > c.rounds ? `${sum} temas para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}: ninguém sabe quais vão sair.` : sum === c.rounds ? 'Vai usar todos os temas. Aumente para ter surpresa.' : 'O que faltar vem dos temas marcados acima.'}</p>`;
   }
+  if (c.twin) return `<ul class="cfg">${sw('twin', 'Palavra parecida')}${R}${n < 4 ? stepper('laps', 'Voltas falando por rodada', 1, 4) : ''}${stepper('impostors', 'Impostores', 1, 3)}${sw('guess', 'Impostor pego pode chutar a palavra')}</ul><p class="note">A mesa recebe uma palavra, como Praia, e o impostor recebe outra, como Piscina. Ninguém sabe quem é, nem ele. As palavras são do jogo: ninguém escreve.</p>`;
   const total = n * c.words, lack = c.rounds - total, cap = Math.max(1, Math.floor((n - 1) / 2));
   return `${isHost() ? `<div class="modes">${Object.entries(MODES).map(([k, m]) => `<button data-a="mode" data-k="${k}" aria-pressed="${Object.keys(m).every((q) => m[q] === c[q])}">${k}</button>`).join('')}</div>` : ''}
-    <ul class="cfg">${R}${sw('write', 'A mesa escreve as palavras')}${c.write ? stepper('words', 'Palavras que cada um escreve', 1, 10) : ''}${n < 4 ? stepper('laps', 'Voltas falando por rodada', 1, 4) : ''}${stepper('impostors', 'Impostores', 1, 3)}
+    <ul class="cfg">${sw('twin', 'Palavra parecida')}${R}${sw('write', 'A mesa escreve as palavras')}${c.write ? stepper('words', 'Palavras que cada um escreve', 1, 10) : ''}${n < 4 ? stepper('laps', 'Voltas falando por rodada', 1, 4) : ''}${stepper('impostors', 'Impostores', 1, 3)}
       ${sw('guess', 'Impostor pego pode chutar a palavra')}</ul>
     <p class="note">${!c.write ? 'Ninguém escreve nada: as palavras saem dos temas marcados acima.' : `${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo tira dos temas marcados acima.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.`}${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
 }
@@ -440,7 +448,7 @@ function lobby() {
   const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'cidade' ? 4 : 3, on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
   const tab = boss ? S.tab || 'mesa' : S.tab === 'mesa' || !S.tab ? 'mesa' : 'jogo', tabs = boss ? [['mesa', 'Mesa'], ['jogo', 'Jogo'], ['ajustes', 'Ajustes']] : [['mesa', 'Mesa'], ['jogo', 'Jogo']];
   const how = `<button class="link left" data-a="how" aria-expanded="${S.how}">${S.how ? 'Fechar' : `Como se joga ${G.name}`}</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}`;
-  const setup = `<div class="opts" data-key="o${s.kind}">${s.kind === 'cidade' ? '' : packs()}${options()}</div>`;
+  const setup = `<div class="opts" data-key="o${s.kind}">${s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
   const box = {
     mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
       <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
@@ -448,7 +456,7 @@ function lobby() {
       ${table()}
       ${n > 1 ? ammo() : ''}
       <div class="racks"><button class="rack" data-a="closet"><span class="trio">${['blackpower', 'aranha'].map((k) => orn({ skin: k, name: '' })).join('')}</span><b>Fantasias</b></button><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
-    jogo: () => boss ? `<h2>Escolha o jogo</h2><ul class="games grid">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b></button></li>`).join('')}</ul><p class="picked" data-key="pk${s.kind}"><b>${G.name}.</b> ${G.line}</p>${how}`
+    jogo: () => boss ? `<h2>Escolha o jogo</h2><ul class="games grid">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b></button></li>`).join('')}</ul><p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
       : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul>${how}${setup}`,
     ajustes: () => `<p class="picked"><b>${G.name}</b></p>${setup}`,
   }[tab]();
@@ -466,7 +474,7 @@ const WRITING = {
   isso: { one: 'Isso ou aquilo?', many: 'Isso ou aquilo?', max: 50 },
 };
 /* Isso ou Aquilo: duas opções separadas e a pergunta. Circula como "A ¦ B" ou "pior ¦ A ¦ B" */
-const asks = (worse) => worse ? 'O que é pior?' : 'O que você prefere?';
+const asks = (worse) => worse ? 'O que é pior?' : 'O que você prefere?', askOf = (name, worse) => worse ? `O que é pior para ${esc(name)}?` : `O que ${esc(name)} prefere?`;
 function dil(t) {
   if (t && typeof t === 'object') return t;
   const l = String(t || '').split('¦').map((x) => x.trim()), p = l.length > 2 && l[0] === 'pior', [a = '', b = ''] = p ? l.slice(1) : l;
@@ -584,7 +592,7 @@ function vote() {
 function guess() {
   const s = S.st, key = `g${s.game}.${s.round}`, mine = s.caught.includes(s.me) && !s.guesses[s.me];
   if (mine) {
-    return main('yellow', key + 'me', `<h1 class="big">Pegaram você!</h1><p class="lead">Última chance: acerte a palavra da rodada e leve 2 pontos.</p>
+    return main('yellow', key + 'me', `<h1 class="big">Pegaram você!</h1><p class="lead">${s.twin ? `A sua palavra, “${esc(s.word)}”, era a diferente. ` : ''}Última chance: acerte a palavra da rodada e leve 2 pontos.</p>
       <form data-f="guess" class="form" id="gf"><label for="g">A palavra era</label><input id="g" name="g" maxlength="28" autocomplete="off" enterkeyhint="done" placeholder="Seu chute"></form>`, '<button class="btn" form="gf">Chutar</button>');
   }
   const rows = s.caught.map((i) => {
@@ -608,7 +616,7 @@ function result() {
     <div class="stage tight">${RAYS}<div class="unmask">${s.imps.map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div>
     <h1 class="big pop" style="font-size:${fit(title, 330, names.length > 1 ? 44 : 68)}px">${esc(title)}</h1>
     <p class="lead">${many ? 'Eram os impostores' : 'Era o impostor'}${all ? ', e a mesa descobriu.' : some ? '. A mesa pegou só uma parte.' : ', e ninguém pegou.'}${Object.values(s.guesses).some((g) => g.ok) ? ' Mas acertou a palavra!' : ''}</p></div>
-    <div class="tag"><p>A palavra era</p><strong style="font-size:${fit(s.word, 280, 44)}px">${esc(quoted(s.word))}</strong><p>${s.by ? `escrita por ${esc(s.by)}` : 'sugestão do jogo'}</p></div>
+    <div class="tag"><p>A palavra era</p><strong style="font-size:${fit(s.word, 280, 44)}px">${esc(quoted(s.word))}</strong><p>${s.other ? `e a do impostor era ${esc(s.other)}` : s.by ? `escrita por ${esc(s.by)}` : 'sugestão do jogo'}</p></div>
     ${prendaCard()}
     <h2>Quem acusou quem</h2>
     <ul class="votes">${s.order.map((i) => { const l = [].concat(s.votes[i] || []); return `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b>${l.length ? l.map((t) => `<span class="${s.imps.includes(t) ? 'hit' : ''}">${esc(P(t).name)}</span>`).join(', ') : 'não votou'}</b></li>`; }).join('')}</ul>
@@ -655,7 +663,7 @@ function play() {
   const name = card(cur.id);
   return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage"><div class="brow vivo ${mine ? 'dono' : ''}" data-key="b${s.turn}" data-vez>${mine ? RAYS : ''}<strong style="font-size:${name === '?' ? 60 : fit(name, 190, 34)}px">${esc(name)}</strong>${orn(cur)}</div>
       <h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(mine ? 'Sua vez!' : cur.name, 340, 60)}px">${mine ? 'Sua vez!' : esc(cur.name)}</h1>
-      <p class="lead" data-key="l">${mine ? 'Faça uma pergunta de sim ou não, ou arrisque quem você é.' : 'Responda só sim ou não. Sem rir.'}</p></div>
+      <p class="lead" data-key="l">${mine ? 'Faça uma pergunta de sim ou não, ou arrisque quem você é.' : 'Responda só sim ou não. Sem rir.'}</p>${mine && s.dica ? `<div class="dica" data-key="dica${s.dica.n ? 2 : 1}"><p>Uma ajuda</p>${s.dica.n ? `<div>${s.dica.n.map((q, w) => `<span>${Array.from({ length: q }, (_, z) => `<i>${!w && !z ? esc(s.dica.l) : ''}</i>`).join('')}</span>`).join('')}</div>` : `<strong>Começa com ${esc(s.dica.l)}</strong>`}</div>` : ''}</div>
       <ul class="roles">${s.order.map((i) => `<li data-key="w${i}" class="${s.found.includes(i) ? 'ok' : ''}">${orn(P(i))}<span>${you(i)}</span><b>${esc(card(i))}</b></li>`).join('')}</ul>`,
   mine ? btn('turn', 'Passar a vez') : (s.fora ? '' : `<button class="btn alt" data-key="found" data-a="found">${S.arm === 'found' + s.turn ? 'Toque de novo: acertou mesmo' : `${esc(cur.name)} acertou!`}</button>`) + (isHost() ? '<button class="link" data-a="turn">Passar a vez</button>' : '') + force('Encerrar o jogo'), 'talk');
 }
@@ -686,18 +694,25 @@ function tally() {
 function choose() {
   const s = S.st, key = `h${s.game}.${s.round}`, list = s.players.filter((p) => p.playing), left = list.filter((p) => !p.done).length;
   if (s.fora) return outside(key);
-  const q = `<h1 class="big ${s.q ? 'q' : ''}">${s.q ? `Eu nunca ${esc(s.q)}` : asks(s.worse)}</h1>`;
-  if (s.myVote) return main('sky', key + 'ok', `${q}<p class="lead">Você respondeu: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])}. ${wait(left, 'Falta 1 pessoa.', 'Faltam # pessoas.')}</p>${crowd(list)}`, force('Revelar sem esperar'));
+  const T = s.target && P(s.target), hot = s.target === s.me;
+  const q = `<h1 class="big ${s.q || T ? 'q' : ''}">${s.q ? `Eu nunca ${esc(s.q)}` : T && !hot ? askOf(T.name, s.worse) : asks(s.worse)}</h1>${T ? `<div class="quem" data-key="tg">${orn(T)}<p class="lead">${hot ? 'O alvo é você. Escolha a verdade: a mesa vai tentar adivinhar.' : `Pense como ${esc(T.name)} e adivinhe a escolha.`}</p></div>` : ''}`;
+  if (s.q && s.myVote && s.myBet === null) return main('sky', key + 'n', `${q}<p class="lead">Você respondeu: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])}. Agora chute: quantos da mesa já fizeram, contando você?</p><div class="quantos" role="group" aria-label="Quantos já fizeram">${Array.from({ length: list.length + 1 }, (_, i) => `<button data-a="bet" data-v="${i}">${i}</button>`).join('')}</div>`, force('Revelar sem esperar'));
+  if (s.myVote) return main('sky', key + 'ok', `${q}<p class="lead">${s.q ? `Seu chute: ${s.myBet} de ${list.length}` : `${T && !hot ? 'Seu palpite' : 'Você respondeu'}: ${esc(s.opts[s.myVote === 'a' ? 0 : 1])}`}. ${wait(left, 'Falta 1 pessoa.', 'Faltam # pessoas.')}</p>${crowd(list)}`, force('Revelar sem esperar'));
   return main('sky', key, `${q}<div class="sides">${s.opts.map((o, i) => `<button data-a="choose" data-v="${'ab'[i]}" style="font-size:${roomy(o, 270, 100, 46)}px">${esc(o)}</button>`).join('')}</div>`, force('Revelar sem esperar'));
 }
 function chosen() {
   const s = S.st, key = `j${s.game}.${s.round}`;
   if (S.suspense) return main('sky', key + 's', suspense(s.players.map((p) => p.id), s.q ? 'Quem já fez…' : s.worse ? 'Para a mesa, o pior é…' : 'A mesa prefere…'));
+  if (s.target) {
+    const T = s.target, his = s.votes[T], pickd = his && s.opts[his === 'a' ? 0 : 1], rest = Object.keys(s.votes).filter((i) => i !== T), hits = rest.filter((i) => s.votes[i] === his), head = pickd || 'Ficou em segredo';
+    return main('green', key, `<div class="stage tight">${RAYS}<div class="unmask"><i style="--i:0">${orn(P(T))}</i></div><h1 class="big pop" style="font-size:${roomy(head, 330, 130, 54)}px">${esc(head)}</h1><p class="lead">${his ? `${T === s.me ? 'Foi a sua escolha' : `Para ${esc(P(T).name)}, ${s.worse ? 'é o pior' : 'é o melhor'}`}. ${s.delta[T] ? 'Surpreendeu a mesa e ganhou 1 ponto.' : hits.length === rest.length && rest.length ? 'A mesa toda acertou!' : `${hits.length} de ${rest.length} ${hits.length === 1 ? 'acertou' : 'acertaram'}.`}` : 'O alvo não respondeu, e ninguém pontuou.'}</p></div>
+      ${prendaCard()}<h2>Os palpites</h2><ul class="votes">${rest.map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${s.votes[i] === his ? 'hit' : ''}">${esc(s.opts[s.votes[i] === 'a' ? 0 : 1])}</b></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
+  }
   const side = (v) => Object.keys(s.votes).filter((i) => s.votes[i] === v), a = side('a'), b = side('b');
   const title = s.q ? (!a.length ? 'Que mesa santa!' : a.length === 1 ? `Só ${a[0] === s.me ? 'você' : P(a[0]).name}!` : `${a.length} já fizeram`) : a.length === b.length ? 'Mesa dividida!' : s.opts[a.length > b.length ? 0 : 1];
   return main('green', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 140, 60)}px">${esc(title)}</h1>${s.q ? `<p class="lead">Eu nunca ${esc(s.q)}.</p>` : a.length === b.length ? `<p class="lead">${asks(s.worse)}</p>` : `<p class="lead">${s.worse ? 'É o pior, segundo a mesa.' : 'É o que a mesa prefere.'}</p>`}
     ${prendaCard()}
-    <div class="split">${[a, b].map((l, i) => `<section><h2>${esc(s.opts[i])}${s.q ? ', ' : ': '}${l.length}</h2><ul class="crowd">${l.map((p, k) => `<li style="--i:${k}"><button data-a="toss" data-id="${p}">${orn(P(p))}<span>${you(p)}</span></button></li>`).join('')}</ul></section>`).join('')}</div><h2>Placar</h2>${scores()}`, onward(), 'result');
+    <div class="split">${[a, b].map((l, i) => `<section><h2>${esc(s.opts[i])}${s.q ? ', ' : ': '}${l.length}</h2><ul class="crowd">${l.map((p, k) => `<li style="--i:${k}"><button data-a="toss" data-id="${p}">${orn(P(p))}<span>${you(p)}</span></button></li>`).join('')}</ul></section>`).join('')}</div>${s.q && Object.keys(s.bets).length ? `<h2>Os chutes</h2><ul class="votes">${Object.keys(s.bets).sort((x, y) => Math.abs(s.bets[x] - a.length) - Math.abs(s.bets[y] - a.length)).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}</span><b class="${s.bets[i] === a.length ? 'hit' : ''}">${s.bets[i]}</b></li>`).join('')}</ul>` : ''}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 
 /* ---------- pódio ---------- */
@@ -712,12 +727,13 @@ function final() {
     <div class="podium">${RAYS}${pod.map((p) => `<div class="p${Math.min(2, place(p))}" data-key="p${p.id}"><div class="who">${orn(p)}<span>${esc(p.name)}</span></div><div class="col"><b>${p.score}</b><small>${p.score === 1 ? 'ponto' : 'pontos'}</small></div></div>`).join('')}</div>
     ${prendaCard()}
     ${rank.length > 3 ? `<ul class="score">${rank.slice(3).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + 6}">${orn(p)}<span>${esc(p.name)}</span><em></em><b>${p.score}</b></li>`).join('')}</ul>` : ''}
+    ${s.titles && Object.keys(s.titles).some((i) => s.players.some((p) => p.id === i)) ? `<h2>Os títulos da mesa</h2><ul class="votes titulos">${Object.keys(s.titles).filter((i) => s.players.some((p) => p.id === i)).map((i) => `<li><span>${orn(P(i))}${esc(P(i).name)}</span><b>${s.titles[i].map((t) => `<span>Mais provável de ${esc(t)}</span>`).join('')}</b></li>`).join('')}</ul>` : ''}
     ${s.names ? `<h2>Quem era quem</h2><ul class="votes">${Object.keys(s.names).map((i) => `<li><span>${esc(P(i).name)}</span><b>${esc(s.names[i])}</b></li>`).join('')}</ul>` : ''}
     ${cups.length ? `<h2>Vitórias nesta sala</h2><ul class="votes">${cups.map((p) => `<li><span>${esc(p.name)}</span><b>${p.wins}</b></li>`).join('')}</ul>` : ''}`,
   rewBtn() + (isHost() ? btn('again', `Jogar ${GAMES[s.kind].name} de novo`) + '<button class="link" data-a="lobby">Escolher outro jogo</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} escolher o próximo</p>`), 'final');
 }
 
-const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, rate, rated, play, likely, tally, choose, chosen, final, tutorial, ...CITY_SCREENS };
+const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, rate, rated, play, likely, tally, choose, chosen, final, tutorial, ...CITY_SCREENS, ...NEW_SCREENS };
 
 /* ---------- camada por cima: menu, espiada, conexão ---------- */
 function over() {
@@ -791,11 +807,12 @@ function render() {
   box.innerHTML = S.st ? (S.st.rew ? rewind() : S.show ? show() : SCREENS[S.st.phase]()) : home();
   const neu = box.firstElementChild;
   const olds = [...app.children].filter((c) => !c.classList.contains('bye'));
-  const old = olds[olds.length - 1];
+  const old = olds[olds.length - 1], was = flipFrom();
   if (old && old.dataset.key === neu.dataset.key) {
     const tone = old.dataset.tone !== neu.dataset.tone;
     patch(old, neu);
     if (tone) tint(old);
+    flipTo(was);
   }
   else {
     // troca de capítulo: a cor nova sobe como uma cortina por cima da antiga
@@ -885,7 +902,8 @@ const A = {
   cat() { tell({ t: 'cat' }); },
   rate() { tell({ t: 'rate', v: S.val }); },
   likely() { if (S.pick) tell({ t: 'likely', target: S.pick }); },
-  choose(d) { buzz(12); tell({ t: 'choose', v: d.v }); },
+  bet(d) { buzz(12); tell({ t: 'bet', v: Number(d.v) }); },
+  choose(d) { buzz(12); moved = performance.now(); tell({ t: 'choose', v: d.v }); },
   found() { const at = S.st.turn; if (armed('found' + at)) tell({ t: 'found', at }); },
   lobby() { tell({ t: 'lobby' }); },
   skip() { stopRoll(); render(); },
@@ -970,13 +988,14 @@ const A = {
   kick(d) { if (armed('kick' + d.id)) tell({ t: 'kick', id: d.id }); },
   leave() { if (armed('leave')) tell({ t: 'leave' }); },
   ...CITY_ACTS,
+  ...NEW_ACTS,
   ...THROW_ACTS, // jogar coisas nos outros
 };
 document.addEventListener('click', (e) => {
   if (dragged) { dragged = false; return; }
   const b = e.target.closest('[data-a]');
   if (!b || b.disabled) return;
-  if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found|more|ready|accuse|shoot|sentence)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
+  if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found|more|ready|accuse|shoot|sentence|bet|page)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
   if (S.st && lost) return toast('Reconectando, só um instante.');
   A[b.dataset.a](b.dataset, b);
   render();
@@ -985,6 +1004,7 @@ document.addEventListener('click', (e) => {
 let pending = null;
 function enter(o) { S.busy = true; pending = o; if (!tell(o)) { if (!sock || sock.readyState > 1) connect(); } }
 const F = {
+  ...NEW_FORMS,
   create() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
@@ -1211,7 +1231,8 @@ const PAYS = {
   quemsou: 'o último a descobrir quem é, no fim do jogo.',
   provavel: 'o mais votado.',
   nunca: 'alguém que já fez.',
-  isso: 'alguém do lado com menos gente. Se empatar ou todos concordarem, qualquer um da mesa.',
+  isso: 'alguém que errou o palpite. Se todos acertarem, o alvo. No jeito antigo, alguém do lado com menos gente.',
+  ...NEW_PAYS,
 };
 const TOAST = `<svg class="toastart" viewBox="0 0 84 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(12 24 36)"><path d="M10 16h26l-3 42H13z" fill="#fff"/><path d="M11 30h24l-2 28H13z" fill="#ffc83d"/></g><g transform="rotate(-12 60 36)"><path d="M48 16h26l-3 42H51z" fill="#fff"/><path d="M49 26h24l-2 32H51z" fill="#ff5a4d"/></g><path d="M42 2v7M31 5l3 5M53 5l-3 5" fill="none"/></g></svg>`;
 const prSay = (t) => { const c = S.st.prendas; return t.replace(/\{(quanto|bebida)\}/g, (_, k) => k === 'quanto' ? c.much : c.drink[0].toLowerCase() + c.drink.slice(1)); };

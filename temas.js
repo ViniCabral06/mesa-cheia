@@ -2,6 +2,7 @@
 // Tamanhos: impostor e quemsou até 28 letras, provavel e nunca até 70, isso até 50 em cada opção.
 // isso são dilemas: as duas opções precisam doer (ou tentar) parecido. Se as duas são ruins, 'pior' no fim troca a pergunta para “O que é pior?”.
 // provavel completa "Quem é mais provável de…", nunca completa "Eu nunca…" e nota completa "Que tal perguntar por…".
+const { MAIS } = require('./frases');
 const PACKS = {
   geral: {
     name: 'De tudo um pouco',
@@ -442,6 +443,9 @@ function split(t) { // sala aberta antes da troca ainda pode ter "A ou B"
   if (l.length < 2) return { opts: String(t).split(/ ou /i).slice(0, 2), worse: false };
   return { opts: l.slice(worse ? 1 : 0).slice(0, 2), worse };
 }
+// reforço dos temas (frases.js), sem repetir o que já existe
+const flat = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+for (const k in MAIS) for (const g in MAIS[k]) { const bank = PACKS[k][g]; for (const w of MAIS[k][g]) if (!bank.some((o) => flat(o) === flat(w))) bank.push(w); }
 for (const p of Object.values(PACKS)) p.isso = p.isso.map((o) => join(...o));
 
 const NAMES = Object.entries(PACKS).map(([k, p]) => [k, p.name]);

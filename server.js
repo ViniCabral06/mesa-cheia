@@ -10,6 +10,7 @@ const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 const { slice, join, split, PACKS, NAMES, valid, mix } = require('./temas');
 const retrospectiva = require('./retrospectiva');
+const { PARES } = require('./frases');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA = process.env.DATA_FILE || path.join(__dirname, 'data', 'salas.json');
@@ -122,6 +123,7 @@ function fromPacks(r, used, never = []) {
 }
 const OPEN_MIN = 4; // Impostor: a partir daqui a mesa vota se quer mais uma volta e pode postar o que falou; com 3 vale r.cfg.laps
 const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, ids) => tableOrder(r, ids), pay: (r) => pay(r), later });
+const novos = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), past: (r) => past(r), played: (r, w) => played(r, w), pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio
 const nightT = new WeakMap(); // sala -> hora de amanhecer; depois de um reinício, volta a contar quando alguém entra
 function later(r, ms, fn) {
   clearTimeout(nightT.get(r));
@@ -138,7 +140,8 @@ const WRITE = {
   isso: { max: 50, pair: true },
 };
 // no Isso ou Aquilo o normal é sair dilema pronto; a escolha fica à parte (own) para não mudar os outros jogos
-const writes = (r) => WRITE[r.kind] && (r.kind === 'isso' ? r.cfg.own : r.cfg.write);
+const twin = (r) => r.kind === 'impostor' && !!r.cfg.twin; // palavra parecida: o impostor não sabe que é ele, e ninguém escreve nada
+const writes = (r) => WRITE[r.kind] && !twin(r) && (r.kind === 'isso' ? r.cfg.own : r.cfg.write);
 function tidy(kind, raw) {
   const W = WRITE[kind];
   if (W.pair) { // duas opções separadas; vazio se faltar alguma
@@ -152,9 +155,13 @@ function tidy(kind, raw) {
   return W.low && t ? t[0].toLowerCase() + t.slice(1) : t;
 }
 
+// quantas rodadas tem a partida: na Nota Secreta, uma por pessoa; o Desenho sem Fio é uma volta só
+const totalRounds = (r) => r.kind === 'desenho' ? 1 : r.kind === 'nota' && r.cfg.todos !== false ? r.players.length : r.cfg.rounds;
+
 function begin(r) {
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null;
-  for (const p of r.players) { p.score = 0; p.words = null; p.gave = 0; }
+  for (const p of r.players) { p.score = 0; p.words = null; p.gave = 0; p.hot = 0; }
+  r.titles = {};
   if (writes(r)) { r.phase = 'writing'; return; }
   return startRound(r);
 }
@@ -199,8 +206,12 @@ function noteRound(r) {
   } else if (k === 'provavel') {
     const tie = new Set(votes.map(([, t]) => t)).size === votes.length; // cada um votou numa pessoa: não há maioria
     for (const [i, t] of votes) { count(r, t, 'provavel'); if (!tie) sides(i, x.top.includes(t)); }
+  } else if (novos.has(k)) novos.note(r, tried, count);
+  else if (k === 'isso' && x.target) {
+    for (const [i, v] of votes) if (i !== x.target && x.votes[x.target]) tried(i, v === x.votes[x.target]);
   } else {
     const a = votes.filter(([, v]) => v === 'a').length, b = votes.length - a;
+    if (k === 'nunca') for (const i in x.bets || {}) tried(i, x.bets[i] === a);
     for (const [i, v] of votes) { if (k === 'nunca' && v === 'a') count(r, i, 'ja'); if (a !== b) sides(i, (v === 'a') === (a > b)); }
   }
   const by = k === 'quemsou' ? Object.values(x.names).flatMap((w) => r.pool.find((q) => q.w === w)?.by || []) : WRITE[k] ? r.src || [] : [];
@@ -262,10 +273,17 @@ const START = {
     const n = Math.min(r.cfg.impostors, maxImpostors(list.length));
     const here = list.filter(online);
     const imps = shuffle(here.length >= n ? here : list).slice(0, n).map((p) => p.id);
-    const word = draw(r, imps);
+    let order = rotate(tableOrder(r, ids), rnd(ids.length));
+    if (imps.includes(order[0])) order = rotate(tableOrder(r, ids), rnd(ids.length)); // começar sem ter ouvido nada é a pior posição: sai menos vezes
+    let word, other = null;
+    if (twin(r)) {
+      const old = past(r), free = PARES.filter(([a, b]) => !old.includes(a) && !old.includes(b)), two = shuffle(pick(free.length ? free : PARES));
+      word = { w: two[0], by: [] }; other = two[1]; r.src = []; played(r, two[0]);
+    } else word = draw(r, imps);
     r.r = {
+      other,
       ids, imps, word: word.w, by: word.by.map((b) => get(r, b)?.name).filter(Boolean).join(' e ') || null,
-      seen: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0, open: ids.length >= OPEN_MIN, clues: {}, more: {}, poll: null, votes: {}, guesses: {}, caught: [], delta: {},
+      seen: [], order, turn: 0, open: ids.length >= OPEN_MIN, clues: {}, more: {}, poll: null, votes: {}, guesses: {}, caught: [], delta: {},
     };
     r.phase = 'reveal';
   },
@@ -299,13 +317,18 @@ const START = {
     r.phase = 'likely';
   },
   nunca(r, list, ids) {
-    r.r = { ids, q: draw(r).w, opts: ['Eu já', 'Eu nunca'], votes: {}, delta: {} };
+    r.r = { ids, q: draw(r).w, opts: ['Eu já', 'Eu nunca'], votes: {}, bets: {}, delta: {} };
     r.phase = 'choose';
   },
   isso(r, list, ids) {
     r.r = { ids, q: '', ...split(draw(r).w), votes: {}, delta: {} };
+    if (r.cfg.alvo !== false) { // a mesa adivinha a escolha de uma pessoa: vai quem foi menos vezes
+      const here = list.filter(online), all = here.length ? here : list, least = Math.min(...all.map((p) => p.hot || 0));
+      const p = pick(all.filter((q) => (q.hot || 0) === least)); p.hot = least + 1; r.r.target = p.id;
+    }
     r.phase = 'choose';
   },
+  ...novos.start,
 };
 
 function newCat(r) { const c = fromPacks(r, r.used, [r.r.cat]); if (r.used.includes(c)) r.used = []; r.used.push(c); r.r.cat = c; }
@@ -326,7 +349,7 @@ function postClue(r, by, pid, lap, raw) {
   const x = r.r, text = clean(raw, 40);
   if (!x.open || !text || lap < 0) return;
   // a recusa depende só de quem digita já saber a palavra: assim não entrega a palavra nem quem é o impostor
-  if (same(text, x.word) && x.ids.includes(by) && !x.imps.includes(by)) return 'Essa é a palavra secreta! Escreva só o que foi falado.';
+  if (x.ids.includes(by) && (!x.imps.includes(by) || x.other) && same(text, x.imps.includes(by) ? x.other : x.word)) return 'Essa é a palavra secreta! Escreva só o que foi falado.';
   const mine = (x.clues ||= {})[pid] ||= [];
   if (!mine[lap]) mine[lap] = text;
 }
@@ -389,12 +412,21 @@ function closeLikely(r) {
   const max = Math.max(0, ...Object.values(count));
   x.top = Object.keys(count).filter((i) => count[i] === max);
   for (const i of x.ids) d[i] = max > 1 && x.top.includes(x.votes[i]) ? 1 : 0; // votou com a maioria
+  if (max && x.top.length === 1) { // leva o título, que volta no pódio e na retrospectiva
+    const who = x.top[0], p = get(r, who); ((r.titles ||= {})[who] ||= []).push(x.q);
+    if (p) { const s = (r.stats ||= {})[nameKey(p)] ||= {}; s.titulos = [x.q, ...(s.titulos || [])].slice(0, 8); }
+  }
   x.delta = d; pay(r); r.phase = 'tally';
 }
 
 function closeChoose(r) {
   const x = r.r, all = Object.values(x.votes), a = all.filter((v) => v === 'a').length, b = all.length - a;
-  for (const i of x.ids) x.delta[i] = r.kind === 'nunca' ? (x.votes[i] === 'a' ? 1 : 0) : a !== b && x.votes[i] === (a > b ? 'a' : 'b') ? 1 : 0;
+  if (r.kind === 'nunca') for (const i of x.ids) { const off = Number.isInteger(x.bets?.[i]) ? Math.abs(x.bets[i] - a) : 9; x.delta[i] = Math.max(0, 2 - off); } // chute de quantos já fizeram: na mosca 2, por um 1
+  else if (x.target) {
+    const his = x.votes[x.target], rest = x.ids.filter((i) => i !== x.target), hits = rest.filter((i) => his && x.votes[i] === his);
+    for (const i of rest) x.delta[i] = hits.includes(i) ? 1 : 0;
+    x.delta[x.target] = his && hits.length * 2 < rest.filter((i) => x.votes[i]).length ? 1 : 0; // surpreendeu a mesa
+  } else for (const i of x.ids) x.delta[i] = a !== b && x.votes[i] === (a > b ? 'a' : 'b') ? 1 : 0;
   pay(r); r.phase = 'chosen';
 }
 
@@ -418,6 +450,12 @@ function removePlayer(r, pid) {
     if (startRound(r, true)) { toLobby(r); r.notice.text = 'Faltou gente para continuar. Chamem mais alguém.'; }
     return;
   }
+  if (novos.has(r.kind)) {
+    if (x.ids.length > 3 && novos.leave(r, pid)) return auto(r);
+    r.notice = { id: id(4), text: 'Alguém saiu e a rodada recomeçou.' };
+    if (startRound(r, true)) { toLobby(r); r.notice.text = 'Faltou gente para continuar. Chamem mais alguém.'; }
+    return;
+  }
   const order = x.order || x.ids;
   const pos = (x.turn || 0) % order.length, lap = Math.floor((x.turn || 0) / order.length), at = order.indexOf(pid);
   const drop = (o) => { if (!o) return; delete o[pid]; for (const k in o) if (o[k] === pid || (Array.isArray(o[k]) && o[k].includes(pid))) delete o[k]; };
@@ -425,10 +463,10 @@ function removePlayer(r, pid) {
   if (x.order) x.order = x.order.filter((i) => i !== pid);
   if (x.seen) x.seen = x.seen.filter((i) => i !== pid);
   if (x.found) x.found = x.found.filter((i) => i !== pid);
-  drop(x.votes); drop(x.more);
+  drop(x.votes); drop(x.more); if (x.bets) delete x.bets[pid];
   if (x.clues) delete x.clues[pid];
   if (x.rates) delete x.rates[pid];
-  if (x.ids.length < 3 || (x.imps && x.imps.includes(pid)) || x.giver === pid) {
+  if (x.ids.length < 3 || (x.imps && x.imps.includes(pid)) || x.giver === pid || x.target === pid) {
     // sem impostor, sem dono da nota ou sem gente a rodada não faz sentido: refaz
     r.notice = { id: id(4), text: 'Alguém saiu e a rodada recomeçou.' };
     if (startRound(r, true)) { toLobby(r); r.notice.text = 'Faltou gente para continuar. Chamem mais alguém.'; }
@@ -451,18 +489,20 @@ function removePlayer(r, pid) {
   auto(r);
 }
 
-const RESULTS = ['result', 'rated', 'tally', 'chosen', 'ended'];
+const RESULTS = ['result', 'rated', 'tally', 'chosen', 'ended', ...novos.RESULTS];
+const answered = (r, i) => !!r.r.votes[i] && (r.kind !== 'nunca' || Number.isInteger(r.r.bets?.[i])); // no Eu Nunca falta ainda o chute
 // Avança sozinho quando todos terminaram. Quem está com a tela apagada segura a fase; quem comanda pode pular.
 function auto(r) {
   const x = r.r;
   if (r.phase === 'writing' && r.players.length >= 3 && r.players.every((p) => p.words)) startGame(r);
   else if (r.kind === 'cidade') { if (x) city.auto(r); }
+  else if (novos.has(r.kind)) { if (x) novos.auto(r); }
   else if (r.phase === 'reveal' && x.ids.every((i) => x.seen.includes(i))) toTalk(r);
   else if (r.phase === 'more' && x.ids.every((i) => x.more[i])) closeMore(r);
   else if (r.phase === 'vote' && x.ids.every((i) => x.votes[i])) closeVote(r);
   else if (r.phase === 'rate' && x.order.every((i) => x.rates[i])) closeRate(r);
   else if (r.phase === 'likely' && x.ids.every((i) => x.votes[i])) closeLikely(r);
-  else if (r.phase === 'choose' && x.ids.every((i) => x.votes[i])) closeChoose(r);
+  else if (r.phase === 'choose' && x.ids.every((i) => answered(r, i))) closeChoose(r);
 }
 
 /* ---------- prendas ---------- */
@@ -499,7 +539,9 @@ const PAYS = { // quem pode pagar em cada jogo; havendo mais de um, sorteia
   },
   provavel: (x) => x.top,
   nunca: (x) => x.ids.filter((i) => x.votes[i] === 'a'),
+  ...novos.PAYS,
   isso(x) {
+    if (x.target) { const his = x.votes[x.target], miss = x.ids.filter((i) => i !== x.target && x.votes[i] && x.votes[i] !== his); return !his ? [] : miss.length ? miss : [x.target]; } // quem errou; se todos acertaram, quem é previsível
     const a = x.ids.filter((i) => x.votes[i] === 'a'), b = x.ids.filter((i) => x.votes[i] === 'b');
     const few = a.length < b.length ? a : b;
     return a.length === b.length || !few.length ? x.ids : few;
@@ -549,7 +591,7 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
 };
 
 /* ---------- tutorial ---------- */
-const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
+const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
 const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
 function tutStep(r, i) {
   r.phase = 'tutorial';
@@ -559,15 +601,16 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos' }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
-  const done = (p) => inGame && r.kind === 'cidade' ? city.done(r, p.id) : ph === 'writing' ? !!p.words
+  const done = (p) => inGame && r.kind === 'cidade' ? city.done(r, p.id) : inGame && novos.has(r.kind) ? novos.done(r, p.id) : ph === 'writing' ? !!p.words
     : ph === 'reveal' ? x.seen.includes(p.id)
-      : ph === 'more' ? !!x.more[p.id] : ph === 'vote' || ph === 'likely' || ph === 'choose' ? !!x.votes[p.id]
+      : ph === 'more' ? !!x.more[p.id] : ph === 'vote' || ph === 'likely' ? !!x.votes[p.id] : ph === 'choose' ? answered(r, p.id)
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
-    t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, cfg: { ...city.DEF, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
+    t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, rounds: totalRounds(r), cfg: { ...city.DEF, ...NEW_CFG, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
     me: me.id, host: hostId(r),
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
@@ -582,12 +625,17 @@ function view(r, me) {
     v.ideas = [...new Set([...mine, ...mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 16)])].slice(0, 16); // ideias diferentes para cada pessoa
   }
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
+  if (ph === 'final' && r.kind === 'provavel') v.titles = r.titles || {};
   if (!inGame) return v;
   v.fora = !x.ids.includes(me.id);
   if (r.kind === 'cidade') Object.assign(v, city.view(r, me));
+  else if (novos.has(r.kind)) Object.assign(v, novos.view(r, me));
   else if (r.kind === 'impostor') {
     v.role = v.fora ? 'fora' : x.imps.includes(me.id) ? 'impostor' : 'palavra';
-    v.word = v.role === 'palavra' ? x.word : null;
+    const blind = x.other && v.role === 'impostor' && !['guess', 'result'].includes(ph); // palavra parecida: até a votação acabar, nem o impostor sabe
+    v.twin = !!x.other;
+    v.word = v.role === 'palavra' ? x.word : blind || (x.other && v.role === 'impostor') ? x.other : null;
+    if (blind) v.role = 'palavra';
     v.nImps = x.imps.length; v.order = x.order; v.turn = x.turn;
     v.open = !!x.open; v.clues = x.clues || {}; v.poll = x.poll || null;
     if (ph === 'more') v.myMore = x.more[me.id] || null;
@@ -595,7 +643,7 @@ function view(r, me) {
     if (ph === 'guess') { v.caught = x.caught;
       const wait = x.caught.includes(me.id) && !x.guesses[me.id]; // quem ainda vai chutar não vê o chute dos outros
       v.guesses = wait ? {} : x.guesses; }
-    if (ph === 'result') Object.assign(v, { word: x.word, by: x.by, imps: x.imps, caught: x.caught, guesses: x.guesses, votes: x.votes, delta: x.delta });
+    if (ph === 'result') Object.assign(v, { word: x.word, other: x.other || null, by: x.by, imps: x.imps, caught: x.caught, guesses: x.guesses, votes: x.votes, delta: x.delta });
   } else if (r.kind === 'nota') {
     Object.assign(v, { giver: x.giver, order: x.order, turn: x.turn, cat: x.order[x.turn % x.order.length] === me.id ? x.cat : '' }); // a dica só aparece para quem pediu
     v.note = me.id === x.giver || ph === 'rated' ? x.note : null;
@@ -603,11 +651,14 @@ function view(r, me) {
     if (ph === 'rated') Object.assign(v, { rates: x.rates, delta: x.delta });
   } else if (r.kind === 'quemsou') {
     v.order = x.order; v.turn = x.turn; v.found = x.found;
+    const lap = Math.floor(x.turn / x.order.length); // ajuda para quem demora: na 4ª volta a primeira letra, na 6ª o tamanho das palavras
+    if (ph === 'play' && r.cfg.dica !== false && lap >= 3 && x.names[me.id] && !x.found.includes(me.id)) v.dica = { l: [...x.names[me.id]][0].toUpperCase(), n: lap >= 5 ? x.names[me.id].split(/\s+/).map((w) => [...w].length) : null };
     // cada um vê o papel de todos, menos o próprio
     if (ph === 'play') v.names = Object.fromEntries(Object.entries(x.names).filter(([i]) => i !== me.id || x.found.includes(i)));
   } else {
-    v.q = x.q; v.opts = x.opts; v.worse = !!x.worse;
-    if (ph === 'chosen') Object.assign(v, { votes: x.votes, delta: x.delta });
+    v.q = x.q; v.opts = x.opts; v.worse = !!x.worse; v.target = x.target || null;
+    if (r.kind === 'nunca') v.myBet = x.bets?.[me.id] ?? null;
+    if (ph === 'chosen') Object.assign(v, { bets: x.bets || {}, votes: x.votes, delta: x.delta });
     v.myVote = x.votes[me.id] || null;
     if (ph === 'tally') Object.assign(v, { votes: x.votes, top: x.top, delta: x.delta });
   }
@@ -629,7 +680,7 @@ function push(r) {
 function backup(r) {
   const iv = crypto.randomBytes(12);
   const c = crypto.createCipheriv('aes-256-gcm', KEY, iv);
-  const body = Buffer.concat([c.update(zlib.deflateRawSync(JSON.stringify(r))), c.final()]);
+  const body = Buffer.concat([c.update(zlib.deflateRawSync(JSON.stringify(r, (k, v) => k === 'pics' || k === 'sketch' ? undefined : v))), c.final()]);
   const blob = Buffer.concat([iv, c.getAuthTag(), body]).toString('base64');
   for (const p of r.players) if (online(p)) send(socks.get(p.id), { t: 'save', rev: r.rev, blob });
 }
@@ -643,6 +694,7 @@ function openBackup(blob) {
   } catch { return null; }
 }
 function restore(r) {
+  if (r.kind === 'desenho' && r.r && !['lobby', 'final'].includes(r.phase)) { toLobby(r); r.notice = { id: id(4), text: 'O servidor reiniciou e os desenhos se perderam. Comecem de novo.' }; } // os desenhos são grandes demais para a cópia
   const old = rooms.get(r.code);
   for (const p of r.players) {
     p.away = p.away || Date.now();
@@ -688,6 +740,8 @@ function setCfg(r, c = {}) {
     own: typeof c.own === 'boolean' ? c.own : !!r.cfg.own,
     ...city.setCfg(r.cfg, c),
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
+    ...Object.fromEntries(['todos', 'twin', 'alvo', 'dica'].map((k) => [k, typeof c[k] === 'boolean' ? c[k] : r.cfg[k] ?? NEW_CFG[k]])),
+    fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
   };
@@ -811,6 +865,12 @@ const acts = {
     if (r.phase !== 'likely' || !x.ids.includes(p.id) || !x.ids.includes(m.target) || x.votes[p.id]) return;
     x.votes[p.id] = m.target; clock(r, p); auto(r);
   },
+  bet(r, p, m) { // Eu Nunca: quantos da mesa já fizeram
+    const x = r.r, v = clamp(m.v, 0, x?.ids.length || 0, -1);
+    if (r.phase !== 'choose' || r.kind !== 'nunca' || !x.votes[p.id] || !x.ids.includes(p.id) || Number.isInteger(x.bets?.[p.id]) || v < 0) return;
+    (x.bets ||= {})[p.id] = v; auto(r);
+  },
+  ...novos.acts,
   choose(r, p, m) {
     const x = r.r;
     if (r.phase !== 'choose' || !x.ids.includes(p.id) || x.votes[p.id] || !['a', 'b'].includes(m.v)) return;
@@ -893,6 +953,7 @@ const hostActs = {
   force(r) { // seguir sem esperar quem falta
     const x = r.r;
     if (r.kind === 'cidade' && (r.phase === 'reveal' || city.PHASES.includes(r.phase))) return r.phase === 'ended' ? undefined : city.force(r);
+    if (novos.has(r.kind) && x && r.phase !== 'final') return novos.force(r);
     switch (r.phase) {
       case 'writing': return startGame(r);
       case 'reveal': return toTalk(r);
@@ -911,10 +972,11 @@ const hostActs = {
   },
   next(r) {
     if (!RESULTS.includes(r.phase)) return;
-    if (r.kind !== 'cidade' && r.round >= r.cfg.rounds) return toFinal(r);
+    if (novos.has(r.kind) && novos.next(r)) return;
+    if (r.kind !== 'cidade' && r.round >= totalRounds(r)) return toFinal(r);
     return startRound(r);
   },
-  finish(r) { if (RESULTS.includes(r.phase)) toFinal(r); },
+  finish(r) { if (RESULTS.includes(r.phase)) { if (novos.has(r.kind)) novos.settle(r); toFinal(r); } },
   again(r) { if (r.phase === 'final') { if (r.players.length < 3) return FEW; const e = begin(r); if (e) return e; r.game++; } },
   lobby(r, p, m) { // troca de jogo sem ninguém sair da sala
     if (r.phase !== 'lobby') toLobby(r);
@@ -964,6 +1026,8 @@ function handle(ws, m) {
     for (const q of r.players) if (q !== p && !(dorme && out(p) && !out(q))) send(socks.get(q.id), { t: 'emote', from: p.id, k, to }); // quem morreu só fala com quem morreu
     return;
   }
+  if (m.t === 'sketch') return novos.sketch(r, p, m); // rascunho do desenho: só guarda, caso a mesa siga sem esperar
+  if (m.t === 'pics') return send(ws, { t: 'pics', pics: novos.pics(r, m.ids) }); // cada desenho viaja uma vez por celular
   if (m.t === 'lib') return r.phase === 'writing' && LIB_KINDS.includes(r.kind) ? send(ws, { t: 'lib', key: r.game + r.kind, packs: shelf(r, p) }) : undefined;
   let err;
   if (own(acts, m.t)) err = acts[m.t](r, p, m);
@@ -987,6 +1051,7 @@ const FILES = {
   '/mortes.js': [pub('mortes.js'), 'text/javascript; charset=utf-8'],
   '/throws.js': [pub('throws.js'), 'text/javascript; charset=utf-8'],
   '/emotes.js': [pub('emotes.js'), 'text/javascript; charset=utf-8'],
+  '/novos.js': [pub('novos.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

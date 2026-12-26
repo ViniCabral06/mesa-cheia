@@ -867,3 +867,58 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .epop .a-oculos { animation-name: oculos; animation-duration: 900ms; animation-iteration-count: 1; animation-fill-mode: backwards; } @keyframes oculos { from { transform: translateY(-26px) rotate(-14deg); opacity: 0; } 55% { transform: translateY(3px); opacity: 1; } 75% { transform: translateY(-2px); } }
 .emoset { margin: 18px 0 0; }
 @media (prefers-reduced-motion: reduce) { .epop { animation: none; } }
+
+/* ---------- Quem Disse Isso?, Ordem Secreta e Desenho sem Fio ---------- */
+.fala { background: #fff; color: var(--ink); border: 4px solid var(--ink); border-radius: 22px; padding: 18px 20px; margin-top: 18px; font: 400 30px/1.12 Festa, sans-serif; text-wrap: balance; overflow-wrap: anywhere; }
+.fala.min { font-size: 22px !important; padding: 14px 18px; }
+.duelo { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 18px; }
+.duelo button { height: 100%; min-height: 200px; border-radius: 26px; background: #fff; color: var(--ink); padding: 14px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.2; transition: transform 160ms var(--out); }
+.duelo button:active { transform: scale(.96); }
+.duelo .orn { width: min(100%, 124px); }
+.duelo b { font: 400 21px/1.05 Festa, sans-serif; margin: 10px 0 4px; overflow-wrap: anywhere; }
+.duelo small { font-size: 14px; }
+.duelo em { font: 400 22px/1 Festa, sans-serif; }
+.note.mid + .crowd { margin-top: 14px; }
+.quantos { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; margin-top: 22px; }
+.quantos button { min-height: 64px; border-radius: 20px; background: #ffc83d; color: var(--ink); font: 400 30px/1 Festa, sans-serif; transition: transform 160ms var(--out); }
+.quantos button:active { transform: scale(.95); }
+.dica { margin-top: 14px; background: #fff; color: var(--ink); border-radius: 18px; padding: 10px 16px; animation: pop 320ms var(--back) both; }
+.dica p { font-weight: 700; font-size: 15px; } .dica strong { font: 400 26px/1.1 Festa, sans-serif; }
+.dica div { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 6px; } .dica span { display: flex; gap: 3px; }
+.dica i { width: 17px; height: 24px; border-bottom: 3px solid var(--ink); font: 400 20px/24px Festa, sans-serif; text-align: center; }
+.titulos li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); align-items: center; } .titulos li > span { display: flex; align-items: center; gap: 10px; font-weight: 700; } .titulos .orn { width: 38px; flex: none; } .titulos b span { display: block; }
+.regua { margin: 72px 0 6px; } .regua > div { position: relative; height: 20px; border-radius: 10px; background: #fff; border: 3px solid var(--ink); }
+.regua i { position: absolute; bottom: 10px; min-width: 64px; margin-left: -32px; padding: 6px 8px; border-radius: 18px; border: 3px solid var(--ink); background: #ffc83d; font: 400 38px/1 Festa, sans-serif; text-align: center; animation: pop 420ms var(--back) both 300ms; }
+.regua p { display: flex; justify-content: space-between; gap: 20px; font-weight: 700; font-size: 15px; margin-top: 8px; } .regua p span + span { text-align: right; }
+.ponta { font-weight: 700; font-size: 16px; margin: 14px 0 8px; } .fila + .ponta { margin: 8px 0 0; }
+.fila { display: grid; gap: 6px; }
+.fila button, .fila div { width: 100%; min-height: 60px; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; text-align: left; padding: 6px 14px 6px 10px; border-radius: 18px; background: #fff; color: var(--ink); line-height: 1.15; transition: transform 160ms var(--out), background-color 180ms ease; }
+.fila button:active { transform: scale(.98); } .fila [aria-pressed=true] { background: #ffc83d; }
+.fila .orn { width: 40px; } .fila b { display: block; font: 400 21px/1.1 Festa, sans-serif; overflow-wrap: anywhere; } .fila small { font-size: 14px; font-weight: 600; }
+.fila em { font: 400 20px/1 Festa, sans-serif; }
+.fila.fim { margin-top: 20px; } .fila.fim em { min-width: 56px; padding: 8px 6px; border-radius: 14px; background: #ff9dba; font-size: 26px; text-align: center; animation: pop 420ms var(--back) both; animation-delay: calc(400ms + var(--i) * 160ms); }
+.fila.fim .ok em { background: #8fd8a8; }
+.numero .regua { flex: none; }
+.folha { display: block; width: 100%; aspect-ratio: 1; background: #fff; border-radius: inherit; }
+.folha.vazia { display: grid; place-items: center; color: var(--ink); font-weight: 700; padding: 10px; text-align: center; }
+.quadro, .pad { border: 4px solid var(--ink); border-radius: 18px; overflow: hidden; background: #fff; align-self: center; flex: none; }
+.quadro { width: min(100%, 42vh, 340px); margin: 16px auto 0; }
+.tarefa { font: 400 28px/1.05 Festa, sans-serif; text-wrap: balance; text-align: center; overflow-wrap: anywhere; }
+.pad { width: min(100%, 52vh); margin-top: 12px; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.pad .folha { border-radius: 0; } .ideia { margin-top: 16px; } .body > .pad { animation: none; } .desenha .body { padding-bottom: 8px; }
+.cores { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; margin-top: 10px; justify-items: center; }
+.cores button { width: 44px; height: 44px; border-radius: 50%; background: var(--c); border: 3px solid var(--ink); display: grid; place-items: center; transform: scale(.78); transition: transform 180ms var(--back); }
+.cores [aria-checked=true] { transform: none; } .cores svg { width: 24px; }
+.pontas { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; margin-top: 8px; } .pontas > div { display: flex; gap: 4px; }
+.pontas button { min-height: 46px; min-width: 46px; border-radius: 23px; background: var(--low); font-weight: 700; font-size: 16px; transition: transform 160ms var(--out), opacity 160ms ease; } .pontas button:active { transform: scale(.96); } .pontas button:disabled { opacity: .5; }
+.pontas [aria-checked=true] { background: #fff; } .pontas i { display: block; width: var(--w); height: var(--w); border-radius: 50%; background: var(--ink); margin: auto; }
+.antes { margin-top: 12px; text-align: center; font-weight: 700; font-size: 17px; } .antes .quadro { width: 104px; margin-top: 0; border-width: 3px; border-radius: 12px; }
+.agora { margin-top: 10px; animation: pop 380ms var(--back) both !important; } .autor { display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; font-size: 18px; } .autor .orn { width: 44px; }
+.frase { background: #fff; color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; padding: 24px 18px; margin-top: 12px; font-family: Festa, sans-serif; line-height: 1.08; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+.galeria { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.galeria button, .galeria div:not(.folha) { width: 100%; text-align: center; border-radius: 18px; transition: transform 160ms var(--out), opacity 180ms ease; } .galeria button:active { transform: scale(.97); } .galeria button:disabled { opacity: .55; }
+.galeria .folha { border: 4px solid var(--ink); border-radius: 18px; } .galeria [aria-pressed=true] .folha { border-color: #ffc83d; } .galeria [aria-pressed=true] { transform: scale(1.03); }
+.galeria span { display: block; font-weight: 700; font-size: 15px; line-height: 1.2; margin-top: 6px; overflow-wrap: anywhere; }
+.premio { width: min(100%, 38vh, 300px); margin: 4px auto 14px; animation: pop 460ms var(--back) both; }
+@media (max-height: 700px) { .pad { width: min(100%, 44vh); } .fala { padding: 12px 16px; margin-top: 12px; } .duelo { margin-top: 12px; } .duelo button { min-height: 150px; padding: 8px 6px; } .duelo .orn { width: 76px; } .duelo b { font-size: 19px; margin-top: 6px; } }
+.dupla i { width: 72px; margin: 0 2px; }

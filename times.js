@@ -124,7 +124,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
     const solo = !cfg(r, 'times2');
     if (!solo) even(r, ids, 3);
     const s = solo ? { a: ids } : split(r, ids), sides = solo ? ['a'] : SIDES, spy = {};
-    const plan = shuffle(['sintonia', 'debate', 'cofre', 'termo']);
+    const plan = shuffle(['sintonia', 'debate', 'termo']);
     let spies = [];
     if (solo) {
       const here = ids.filter((i) => online(get(r, i))), nSpies = ids.length >= 8 ? 2 : 1;
@@ -142,7 +142,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
       const bank = k === 'debate' ? DEBATES : SINTONIAS, got = many(r, bank, sides.length, (q) => q.q);
       return Object.fromEntries(sides.map((t, i) => [t, { k, q: got[i].q, op: got[i].op }]));
     });
-    r.r = { ids, solo, spy, spies, meta: 5, mis, m: 0, ans: {}, pts: { a: 0, b: 0 }, res: [], votes: {}, seen: [], delta: {} };
+    r.r = { ids, solo, spy, spies, meta: 4, mis, m: 0, ans: {}, pts: { a: 0, b: 0 }, res: [], votes: {}, seen: [], delta: {} };
     r.phase = 'reveal';
   }
   const groupOf = (r, x, t) => x.solo ? x.ids : team(r, t, x.ids);
@@ -275,7 +275,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
       const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
       if (top === undefined || +top < 0) turnOver(r); else openWord(r, +top);
     },
-    mfim: (r) => { next(r); }, dfim: (r) => { next(r); },
+    conversa: (r) => { r.phase = 'acusa'; }, mfim: (r) => { next(r); }, dfim: (r) => { next(r); },
   };
   const WAITS = ['reveal', 'missao', 'acusa', 'veto', 'aposta', 'duelo', 'desempate', 'repesca'];
   const needsRepesca = (x, i) => x.sz === 8 && x.bets[i] !== undefined && !x.w.slice(0, 4).includes(x.bets[i]);
@@ -301,7 +301,9 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   const mine = (r, p, ...ph) => KINDS.includes(r.kind) && ph.includes(r.phase) && r.r?.ids.includes(p.id);
   function next(r) {
     const x = r.r;
-    if (r.phase === 'mfim') { x.ids = x.ids.filter((i) => get(r, i)); x.ans = {}; if (++x.m < x.mis.length) r.phase = 'missao'; else r.phase = 'acusa'; return true; }
+    if (r.phase === 'mfim') { x.ids = x.ids.filter((i) => get(r, i)); x.ans = {}; if (++x.m < x.mis.length) r.phase = 'missao'; else { // um minuto de conversa antes da acusação
+      r.phase = 'conversa'; x.end = Date.now() + 60000; later(r, 60000, () => { if (r.phase === 'conversa' && r.r === x) r.phase = 'acusa'; }); } return true; }
+    if (r.phase === 'conversa') { r.phase = 'acusa'; return true; }
     if (r.phase === 'dfim') {
       x.m++; x.votes = {};
       if (x.sz === 8 && x.m === 4 && x.ids.some((i) => needsRepesca(x, i))) { r.phase = 'repesca'; return true; }
@@ -459,6 +461,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         const q = x.mis[Math.min(x.m, x.mis.length - 1)];
         if (ph === 'missao' && inn) { v.q = q[t]; v.my = x.ans[me.id] ?? null; }
         if (ph === 'mfim') { v.qs = q; v.res = x.res.at(-1); }
+        if (ph === 'conversa') v.ms = Math.max(0, x.end - Date.now());
         if (ph === 'acusa') v.myVote = x.votes[me.id] || null;
         if (ph === 'exposto') Object.assign(v, { spy: x.spy, spies: x.spies || [], caught: x.caught, votes: x.votes, win: x.win, mpts: x.mpts, delta: x.delta });
       } else {

@@ -12,7 +12,7 @@ Object.assign(NEW_GAMES, {
   tempos: { name: 'Três Tempos', line: 'Fale, resuma e faça mímica, com as mesmas cartas.', art: artT('<circle cx="32" cy="36" r="23" fill="#fff"/><path d="M32 36V13a23 23 0 0 1 20 34.500z" fill="#ff5a4d"/><path d="M32 36l20 11.500a23 23 0 0 1-40 0z" fill="#ffc83d"/><path d="M27 5h10M32 5v8" fill="none"/>'),
     how: ['O jogo sorteia um monte de personagens dos temas marcados. As mesmas cartas voltam nos três tempos.', 'Primeiro tempo: explique falando o que quiser, menos o nome.', 'Segundo tempo: agora só vale uma palavra por carta.', 'Terceiro tempo: só mímica, sem som. Como todo mundo já viu as cartas, dá certo e fica muito engraçado.', 'Os times se revezam até o monte acabar. Pular devolve a carta para o fim do monte.'], pts: 'Cada carta adivinhada vale 1 ponto para o time.' },
   infiltrado: { name: 'Infiltrado', line: 'Alguém na mesa está sabotando. Descubram quem é.', art: artT('<circle cx="21" cy="24" r="12" fill="#8fd0f0"/><path d="M3 58c0-13 8-19 18-19s18 6 18 19z" fill="#8fd0f0"/><circle cx="45" cy="28" r="11" fill="#ff5a4d"/><path d="M28 59c0-12 7-17 17-17s16 5 16 17z" fill="#ff5a4d"/><path d="M34 26h22v5q-5 4-10-1h-2q-5 5-10 1z" fill="#0c2e25"/>'),
-    how: ['Um jogador da mesa é escolhido em segredo como o Infiltrado (ou dois, com 8+ pessoas). Também dá para jogar em Dois Times nos ajustes.', 'São quatro missões sociais: Sintonia (marquem igual sem falar), Debate (combinem em voz alta uma resposta), Cofre (juntem a soma certa de moedas) e Termômetro (notas próximas de 1 a 5 sem falar).', 'O infiltrado tenta sabotar as missões sem levantar suspeita.', 'O resultado aparece sem dizer quem marcou o quê. Depois das 4 missões, todos votam em quem é o infiltrado.'], pts: 'Se a mesa pegar o infiltrado, os leais vencem (2 pts + 1 se bateram a meta + 1 para quem votou certo). Se ele escapar, o infiltrado leva 3 pts (+2 se sabotou a meta).' },
+    how: ['Um jogador da mesa é escolhido em segredo como o Infiltrado (ou dois, com 8+ pessoas). Também dá para jogar em Dois Times nos ajustes.', 'São três missões sociais: Sintonia (marquem igual sem falar), Debate (combinem em voz alta uma resposta) e Termômetro (notas próximas de 1 a 5 sem falar).', 'O infiltrado tenta sabotar as missões sem levantar suspeita.', 'O resultado mostra quem marcou o quê. Depois das 3 missões, a mesa conversa e vota em quem é o infiltrado.'], pts: 'Se a mesa pegar o infiltrado, os leais vencem (2 pts + 1 se bateram a meta + 1 para quem votou certo). Se ele escapar, o infiltrado leva 3 pts (+2 se sabotou a meta).' },
   chave: { name: 'Mata-mata', line: 'Uma chave eliminatória com o gosto da mesa.', art: artT('<rect x="3" y="4" width="58" height="56" rx="8" fill="#fff"/><path d="M10 14h9v14h-9M10 38h9v14h-9M19 21h10v24H19M29 33h9" fill="none" stroke-width="4"/><path d="M40 22h15v8a7 7 0 0 1-15 0zM47 38v7M42 46h11" fill="#ffc83d"/>'),
     how: ['Escolha uma categoria pronta (Filmes Clássicos, Comédia, Terror, Séries, Comidas, Perrengues…) ou deixe a mesa escrever os próprios competidores!', 'No início, todos podem marcar o que NÃO conhecem para o jogo trocar antes das apostas.', 'Antes dos duelos, cada um aposta em segredo no campeão. Se sua aposta cair nas quartas, ganha Repescagem na semifinal!', 'A cada duelo, todos votam no preferido. Empatou? Desempate no grito (15s) ou Voto de Minerva!'], pts: 'Aposta inicial campeã: 4 pts (final: 2, semi: 1). Repescagem campeã: 2 pts (final: 1).' },
 });
@@ -186,6 +186,10 @@ function missionEnd() {
   return main('yellow', rkey('j') + s.m, `<p class="lead tag6">Missão ${s.m + 1} de ${s.ms2} · ${MISSAO[q0.k][0]}</p><h1 class="big q">Evidências na mesa</h1>${bar}${cards}
     <p class="note mid">Alguém furou o combinado ou destoou? Apontem o dedo em voz alta!</p>`, isHost() ? btn('next', last ? 'Hora de acusar' : 'Próxima missão') : `<p class="waiting">Esperando ${esc(P(s.host).name)} seguir</p>`, 'result');
 }
+function talkSpy() {
+  const s = S.st;
+  return main('pink', rkey('cv'), `${cron()}<h1 class="big q">Quem está sabotando?</h1><p class="lead">Conversem. Lembrem quem marcou o quê e cobrem explicações.</p>`, isHost() ? btn('next', 'Votar agora') : '<p class="waiting">A votação abre em seguida</p>');
+}
 function accuse6() {
   const s = S.st, key = rkey('k'), t = s.solo ? null : meuT(), tone = s.solo ? 'red' : toneT(t);
   const team = s.solo ? inPlay().filter((p) => p.id !== s.me) : inPlay().filter((p) => p.tm === t && p.id !== s.me);
@@ -280,7 +284,7 @@ function champion() {
   return main('yellow', key, `<div class="stage tight">${RAYS}<div class="unmask">${cartaz(c)}</div><h1 class="big pop" style="font-size:${roomy(win.n, 330, 130, 56)}px">${esc(win.n)}</h1><p class="lead">${l.minerva ? `Decidido no Voto de Minerva de ${esc(P(l.minerva).name)}!` : l.tie ? 'Empate na final, decidido no sorteio.' : `Venceu ${esc(s.it[l.d[1 - l.w]].n)} por ${Math.max(...l.n)} a ${Math.min(...l.n)}.`} ${hit.length ? `${hit.map(you).join(', ')} ${hit.length > 1 ? 'apostaram' : 'apostou'} certo.` : 'Ninguém apostou nele de cara.'}</p></div>
     ${prendaCard()}<h2>As apostas</h2><ul class="votes">${Object.keys(s.bets).sort((a, b) => s.delta[b] - s.delta[a]).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}${s.repesca?.[i] !== undefined ? `<small>repescagem: ${esc(s.it[s.repesca[i]].n)}</small>` : ''}</span><b class="${s.bets[i] === c ? 'hit' : ''}">${esc(s.it[s.bets[i]].n)}</b></li>`).join('')}</ul>${tree()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
-Object.assign(NEW_SCREENS, { dica: spyHint, aponta: spyPoint, espiado: spyEnd, vai: getReady, fala: talkOut, missao: mission6, mfim: missionEnd, acusa: accuse6, exposto: exposed, veto: veto8, aposta: bet8, repesca: repesca8, duelo: duel8, desempate: duel8, minerva: minerva8, dfim: duelEnd, campeao: champion });
+Object.assign(NEW_SCREENS, { dica: spyHint, aponta: spyPoint, espiado: spyEnd, vai: getReady, fala: talkOut, missao: mission6, mfim: missionEnd, conversa: talkSpy, acusa: accuse6, exposto: exposed, veto: veto8, aposta: bet8, repesca: repesca8, duelo: duel8, desempate: duel8, minerva: minerva8, dfim: duelEnd, campeao: champion });
 
 /* ---------- toques ---------- */
 Object.assign(NEW_ACTS, {
@@ -336,12 +340,12 @@ Object.assign(NEW_TUT, {
     ['sky', 'Terceiro tempo: só mímica.', `${tCard(160, 4, 150, 'Batman')}${tG('thop', 500, tG('thop', 1500, tDoll({ skin: 'morcego' }, 90, 90, 140)))}`],
     ['green', 'Cada carta certa é um ponto do time.', `${tRow(c)}${TX.map((x, i) => tPop(500 + i * 200, tPts(x, 180, '+1'))).join('')}${tPop(100, tCard(160, 60, 250, 'Acertaram!', '#ffc83d'))}`],
   ],
-  infiltrado: (c) => { const A = tintaDe('a')[0], B = tintaDe('b')[0]; return [
-    ['sky', 'Cada time tem um infiltrado do outro lado.', `${tBox(4, 60, 150, 180, A, 20)}${tBox(166, 60, 150, 180, B, 20)}${[0, 1].map((i) => tDoll(c[i], 10 + i * 70, 120, 70)).join('')}${[2, 3].map((i) => tDoll(c[i], 172 + (i - 2) * 70, 120, 70)).join('')}${tPop(900, tCard(116, 200, 44, '?', '#ffc83d'))}${tPop(1200, tCard(206, 200, 44, '?', '#ffc83d'))}`],
-    ['yellow', 'O time faz missões juntos.', `${tPop(200, tBox(20, 4, 280, 96, '#fff', 16) + tText('Juntem 20', 160, 46, 30) + tText('moedas no cofre', 160, 84, 28))}${tRow(c)}${TX.map((x, i) => tFly(900 + i * 200, 0, 40, tPts(x, 184, ['5', '5', '1', '5'][i]))).join('')}`],
-    ['pink', 'Deu 16? Alguém sabotou, e não aparece quem.', `${tPop(200, tCard(160, 10, 250, '16 de 20', '#ff9dba'))}${tPop(900, tSay(100, 110, 170, 'Fui eu não', 60))}${tPop(1500, tSay(234, 164, 120, 'Hum…', 270))}${tRow(c)}`],
-    ['green', 'No fim, votem em quem é o traidor.', `${tG('tgrow', 600, tDoll(c[2], 100, 10, 120))}${[0, 1, 3].map((k, i) => tDoll(c[k], [12, 124, 236][i], 218, 72)).join('')}${[0, 1, 2].map((i) => tFly(500 + i * 250, 0, 50, tVote([48, 160, 272][i], 180))).join('')}`],
-  ]; },
+  infiltrado: (c) => [
+    ['sky', 'Um de vocês é o infiltrado, em segredo.', `${tPop(600, tCard(160, 40, 80, '?', '#ffc83d'))}${tRow(c)}`],
+    ['yellow', 'A mesa faz três missões juntos.', `${tPop(200, tBox(20, 20, 280, 110, '#fff', 16) + tText('Marquem igual', 160, 68, 30) + tText('sem falar', 160, 106, 28))}${tRow(c)}`],
+    ['pink', 'Depois aparece quem marcou o quê.', `${tPop(300, tCard(160, 40, 250, 'Quem destoou?', '#ff9dba'))}${tRow(c)}`],
+    ['green', 'Conversem e votem no traidor.', `${tG('tgrow', 600, tDoll(c[2], 100, 10, 120))}${[0, 1, 3].map((k, i) => tDoll(c[k], [12, 124, 236][i], 218, 72)).join('')}${[0, 1, 2].map((i) => tFly(500 + i * 250, 0, 50, tVote([48, 160, 272][i], 180))).join('')}`],
+  ],
   chave: (c) => [
     ['pink', 'Saem oito nomes. Aposte no campeão da mesa.', `${tPop(200, tFour([['Titanic', '#ffc83d'], ['Avatar', '#fff'], ['Shrek', '#fff'], ['Matrix', '#fff']]))}${tRow(c)}${TX.map((x, i) => tPop(1200 + i * 160, tCard(x, 168, 44, '?'))).join('')}`],
     ['sky', 'Duelo por duelo, todos votam no preferido.', `${tFly(200, -170, 0, tBox(4, 8, 146, 150, '#ffc83d', 22) + tText('Titanic', 77, 94, 32))}${tFly(500, 170, 0, tBox(170, 8, 146, 150, '#ff9dba', 22) + tText('Shrek', 243, 94, 32))}${tPop(1000, `<circle cx="160" cy="84" r="24" fill="#fff" stroke="#0c2e25" stroke-width="4"/>${tText('ou', 160, 93)}`)}${tRow(c, 218)}${TX.map((x, i) => tFly(1300 + i * 200, 0, 40, tVote(x, 176))).join('')}`],

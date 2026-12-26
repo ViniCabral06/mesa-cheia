@@ -1,9 +1,12 @@
 // Cidade Dorme (Lobisomem). Ciclo: papéis -> noite -> dia -> julgamento -> veredito -> noite... até um lado vencer.
-// Quem tem poder e quem não tem toca na tela do mesmo jeito à noite: pelo gesto ninguém descobre nada.
+// À noite a tela é igual para todos, e cada um pode mudar a escolha até amanhecer. O bando vê ao vivo quem o outro quer:
+// é assim que combina, sem falar, sem chat e sem ninguém precisar fechar os olhos.
 const SPECIAL = ['vidente', 'medico', 'bobo', 'cacador', 'bruxa', 'prefeito', 'traidor', 'irmao']; // na ordem em que entram quando falta lugar
 const FROM = { bruxa: 5, bobo: 5, prefeito: 5, traidor: 7, irmao: 7 }; // menos gente que isso desequilibra
-const DEF = { scene: 'cidade', roles: ['vidente', 'medico', 'cacador', 'bruxa', 'bobo'], mins: 3, show: true };
+const DEF = { scene: 'cidade', roles: ['vidente', 'medico', 'bobo'], mins: 3, show: true };
 const MIN = 4;
+const PACE = Number(process.env.NIGHT_PACE) || 1; // só os testes aceleram
+const NIGHT = { one: 30000 * PACE, pack: 45000 * PACE, least: 15000 * PACE, still: 4000 * PACE };
 const PHASES = ['night', 'shot', 'day', 'trial', 'verdict', 'ended'];
 const wolves = (n) => n < 7 ? 1 : n < 11 ? 2 : n < 16 ? 3 : 4;
 function cast(n, roles) {
@@ -20,7 +23,7 @@ function cast(n, roles) {
 }
 const side = (k) => k === 'lobo' || k === 'traidor' ? 'lobo' : k === 'bobo' ? 'bobo' : 'cidade';
 
-module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay }) => {
+module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
   const cfg = (r) => ({ ...DEF, ...r.cfg });
   const alive = (x, i) => x.alive.includes(i);
   function top(count) { // os mais votados
@@ -55,15 +58,25 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay }) => {
     if (p === 'lobo') return x.alive.filter((t) => x.role[t] !== 'lobo');
     return x.alive.filter((t) => t !== i);
   }
-  function night(r) { const x = r.r; x.day++; x.act = {}; x.ready = []; r.phase = 'night'; }
+  const wolvesOf = (x) => x.alive.filter((i) => x.role[i] === 'lobo');
+  function night(r) { const x = r.r; x.day++; x.act = {}; x.ready = []; x.nightAt = x.moved = Date.now(); x.nightEnd = 0; r.phase = 'night'; arm(r); }
+  // Amanhece no fim do tempo, ou antes se todos escolheram, o bando concorda e ninguém mexe há um instante.
+  function arm(r) {
+    const x = r.r, now = Date.now();
+    if (r.phase !== 'night') return;
+    x.nightAt ||= now; x.moved ||= now;
+    x.nightEnd ||= x.nightAt + (wolvesOf(x).length > 1 ? NIGHT.pack : NIGHT.one);
+    const agree = calm(x) || new Set(wolvesOf(x).map((i) => x.act[i]?.t)).size === 1;
+    const soon = x.alive.every((i) => x.act[i]) && agree ? Math.max(x.nightAt + NIGHT.least, x.moved + NIGHT.still) : Infinity;
+    later(r, Math.max(0, Math.min(soon, x.nightEnd) - now), () => { if (r.phase === 'night' && r.r === x) dawn(r); });
+  }
   function act(r, p, m) {
     const x = r.r;
-    if (r.phase !== 'night' || !alive(x, p.id) || x.act[p.id]) return;
+    if (r.phase !== 'night' || !alive(x, p.id)) return;
     const k = power(x, p.id), t = m.target === 'none' && k === 'bruxa' ? null : m.target;
     if (t !== null && !targets(x, p.id).includes(t)) return;
-    x.act[p.id] = { k, t };
-    if (k === 'vidente') (x.notes[p.id] ||= []).push({ id: t, lobo: x.role[t] === 'lobo' });
-    auto(r);
+    x.act[p.id] = { k, t }; x.moved = Date.now(); // vale a última escolha
+    arm(r);
   }
   function kill(x, i, how) {
     if (!alive(x, i)) return;
@@ -79,6 +92,7 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay }) => {
       const { k, t } = x.act[i];
       if (k === 'lobo') prey[t] = (prey[t] || 0) + 1;
       if (k === 'palpite') dream[t] = (dream[t] || 0) + 1;
+      if (k === 'vidente') (x.notes[i] ||= []).push({ id: t, lobo: x.role[t] === 'lobo' });
       if (k === 'medico') { safe.push(t); x.guard[i] = t; }
       if (k === 'bruxa' && t) x.used.push(i);
     }
@@ -143,7 +157,7 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay }) => {
   function auto(r) {
     const x = r.r;
     if (r.phase === 'reveal' && x.ids.every((i) => x.seen.includes(i))) night(r);
-    else if (r.phase === 'night' && x.alive.every((i) => x.act[i])) dawn(r);
+    else if (r.phase === 'night') arm(r);
     else if (r.phase === 'trial' && x.alive.every((i) => x.votes[i])) closeTrial(r);
     else if (['day', 'verdict'].includes(r.phase) && enough(x)) advance(r);
   }
@@ -172,7 +186,7 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay }) => {
   }
   const done = (r, i) => {
     const x = r.r;
-    return r.phase === 'reveal' ? x.seen.includes(i) : r.phase === 'night' ? !!x.act[i] : r.phase === 'trial' ? !!x.votes[i] : x.ready.includes(i);
+    return r.phase === 'reveal' ? x.seen.includes(i) : r.phase === 'night' ? false : r.phase === 'trial' ? !!x.votes[i] : x.ready.includes(i);
   };
   function view(r, me) {
     const x = r.r, ph = r.phase, i = me.id, k = x.role[i], up = alive(x, i), over = ph === 'ended', show = cfg(r).show;
@@ -189,7 +203,7 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay }) => {
     if (k === 'lobo' || k === 'irmao') v.mates = x.ids.filter((q) => q !== i && x.role[q] === k);
     if (x.notes[i]) v.notes = x.notes[i];
     if (ph === 'night' && up) {
-      v.power = power(x, i); v.can = targets(x, i); v.acted = !!x.act[i];
+      v.power = power(x, i); v.can = targets(x, i); v.mine = x.act[i] ? x.act[i].t || 'none' : null; v.left = Math.max(0, x.nightEnd - Date.now());
       if (k === 'medico') v.last = x.guard[i] || null;
       if (v.power === 'lobo') v.pack = Object.fromEntries(v.mates.filter((q) => x.act[q]).map((q) => [q, x.act[q].t])); // o bando combina por aqui
     }
@@ -203,5 +217,5 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay }) => {
     return v;
   }
   const losers = (x) => x.ids.filter((i) => !x.delta[i]);
-  return { DEF, MIN, PHASES, cast, cfg, setCfg, start, act, shoot, ready, accuse, auto, force, leave, done, view, losers, side };
+  return { arm, DEF, MIN, PHASES, cast, cfg, setCfg, start, act, shoot, ready, accuse, auto, force, leave, done, view, losers, side };
 };

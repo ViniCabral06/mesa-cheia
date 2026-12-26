@@ -1,7 +1,6 @@
 'use strict';
 /* Tutorial animado: cenas curtas com os bonecos da sala. Carrega antes do app.js; tudo que é dele só é usado dentro das funções.
    Cada cena é [cor, frase, desenho] num quadro de 320 x 300, em que 1 unidade vale pelo menos 1 px. O quadro final precisa se explicar parado. */
-const TUT_MS = 5000; // igual ao do servidor
 
 /* peças */
 const tG = (cls, d, body, vars = '') => `<g class="${cls}" style="--d:${d}ms;${vars}">${body}</g>`;
@@ -105,7 +104,7 @@ function tutScenes(kind) {
 /* telas */
 function lesson(list, i, k) {
   const [, text, art] = list[i];
-  return `<div class="tsegs" data-key="segs" role="img" aria-label="Cena ${i + 1} de ${list.length}">${list.map((_, j) => `<i data-key="${j === i ? `now${i}.${k}` : `${j < i ? 'ok' : 'no'}${j}`}" class="${j < i ? 'ok' : j === i ? 'now' : ''}" style="--ms:${TUT_MS}ms"></i>`).join('')}</div>
+  return `<div class="tsegs" data-key="segs" role="img" aria-label="Cena ${i + 1} de ${list.length}">${list.map((_, j) => `<i data-key="${j === i ? `now${i}.${k}` : `${j < i ? 'ok' : 'no'}${j}`}" class="${j < i ? 'ok' : j === i ? 'now' : ''}"></i>`).join('')}</div>
     <div class="tart" data-key="art${i}.${k}"><svg viewBox="0 0 320 300" aria-hidden="true">${art}</svg></div><h1 class="tcap" data-key="cap${i}.${k}" aria-live="polite">${text}</h1>`;
 }
 const tutCtl = (a, i, n) => `<div class="tctl" data-key="ctl"><button data-a="${a}" data-v="-1" ${i ? '' : 'disabled'}>Voltar</button><button data-a="${a}" data-v="0">Repetir</button><button data-a="${a}" data-v="1" ${i < n - 1 ? '' : 'disabled'}>Avançar</button></div>`;
@@ -113,14 +112,13 @@ function tutorial() {
   flakes.length = 0; // a neve da sala não cai por cima da lição
   const s = S.st, list = tutScenes(s.kind), i = Math.min(s.tut.i, list.length - 1), end = i === list.length - 1, lack = s.kind === 'cidade' ? 4 - s.players.filter((p) => !p.cafe).length : 3 - s.players.length;
   return main(list[i][0], `tut${s.game}`, lesson(list, i, s.tut.k), isHost()
-    ? tutCtl('tut', i, list.length) + `<button class="btn ${end ? '' : 'alt'}" data-key="go" data-a="start" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? wait(lack, 'Falta 1 pessoa', 'Faltam # pessoas') : end ? 'Começar' : 'Começar o jogo'}</button>`
-    : `<p class="waiting ${end ? '' : 'hush'}" data-key="wait">Esperando ${esc(P(s.host).name)} começar</p>`, 'tut');
+    ? (end ? `<button class="btn" data-key="go" data-a="start" ${lack > 0 ? 'disabled' : ''}>${lack > 0 ? wait(lack, 'Falta 1 pessoa', 'Faltam # pessoas') : 'Começar o jogo'}</button>` : `<button class="btn" data-key="nx" data-a="tut" data-v="1">Todos entenderam? Próxima (${i + 1} de ${list.length})</button>`)
+      + `<div class="tctl two2" data-key="ctl"><button data-a="tut" data-v="-1" ${i ? '' : 'disabled'}>Voltar</button><button data-a="tut" data-v="0">Repetir</button></div>${end || lack > 0 ? '' : '<button class="link" data-key="sk" data-a="start">Pular o tutorial</button>'}`
+    : `<p class="waiting ${end ? '' : 'hush'}" data-key="wait">${esc(P(s.host).name)} ${end ? 'vai começar o jogo' : 'passa para a próxima quando todos entenderem'}</p>`, 'tut');
 }
 
 // "Ver o tutorial": só neste celular. Fecha sozinho quando o jogo anda ou chega a vez da pessoa.
-let soloT;
 const soloKey = (s) => `${s.game}:${s.phase}:${s.round}:${!!s.order && s.order[s.turn % s.order.length] === s.me}`;
-function soloArm() { clearTimeout(soloT); soloT = setTimeout(() => { if (S.solo && S.st && S.solo.i < tutScenes(S.solo.kind).length - 1) { S.solo.i++; S.solo.k++; soloArm(); render(); } }, TUT_MS); }
 function tutLayers() { // dentro de over(): a pergunta de quem comanda e o tutorial particular
   const s = S.st, ask = S.ask && s.phase === 'lobby' && isHost();
   let h = `<div class="sheet task ${ask ? 'open' : ''}" data-key="ask" ${ask ? '' : 'inert'}><button class="shade" data-a="askClose" aria-label="Fechar"></button><section role="dialog" aria-label="Todos sabem jogar?"><h2>Todos sabem jogar?</h2>${btn('askYes', 'Sim, começar')}<button class="btn alt" data-a="askNo">Não, mostrar</button></section></div>`;
@@ -143,8 +141,8 @@ const TUT_ACTS = {
   askYes() { if (askOk()) { S.ask = false; tell({ t: 'start' }); } },
   askNo() { if (askOk()) { S.ask = false; tell({ t: 'start', tut: true }); } },
   tut(d) { if (performance.now() - moved > 600) tell({ t: 'tut', at: S.st.tut.i, to: S.st.tut.i + Number(d.v) }); },
-  solo(d) { S.menu = false; S.solo = { kind: d.k, i: 0, k: 0, key: soloKey(S.st) }; soloArm(); },
-  soloStep(d) { S.solo.i = Math.max(0, S.solo.i + Number(d.v)); S.solo.k++; soloArm(); },
-  soloClose() { S.solo = null; clearTimeout(soloT); },
+  solo(d) { S.menu = false; S.solo = { kind: d.k, i: 0, k: 0, key: soloKey(S.st) }; },
+  soloStep(d) { S.solo.i = Math.max(0, S.solo.i + Number(d.v)); S.solo.k++; },
+  soloClose() { S.solo = null; },
 };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.solo || S.ask)) { S.solo = null; S.ask = false; render(); } });

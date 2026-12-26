@@ -96,6 +96,7 @@ function hear(m) {
     changed(prev, m);
     rewound(prev, m);
     render();
+    mourn(prev, m); // cenas de morte do Cidade Dorme
   } else if (m.t === 'save') store.set('copy', { code: S.sess?.code, rev: m.rev, blob: m.blob });
   else if (m.t === 'need') { if (S.sess) resume(true); } else if (m.t === 'hello') {
     if (S.ver && m.ver && S.ver !== m.ver) { store.set('sess', { code: m.code, token: m.token }); return location.reload(); }
@@ -110,6 +111,7 @@ function hear(m) {
     const had = S.st || resuming;
     S.sess = null; resuming = false; S.st = null; S.busy = false; S.menu = false; stopRoll();
     store.set('sess', null); store.set('copy', null);
+    mourn(null, null);
     if (m.left) { S.code = ''; S.invited = false; history.replaceState(null, '', '/'); }
     if (m.kicked) toast('Você foi tirado da sala. Dá para entrar de novo.');
     else if (had && !m.left) toast('Essa sala não existe mais.');
@@ -128,7 +130,7 @@ function changed(prev, m) {
   S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
   if (kept && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
-  S.lib = null;
+  S.lib = null; S.brief = false; document.querySelectorAll('.splat').forEach((x) => x.remove());
   if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game) || [];
   if (!prev || calm.matches) return;
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
@@ -278,7 +280,7 @@ const dial = (v, cls = '', attrs = '') => `<div class="dial ${cls}" data-key="di
 /* ---------- jogos ---------- */
 const GAMES = {
   cidade: { name: 'Cidade Dorme', line: 'O clássico Lobisomem: papéis secretos, noites e votações.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="4" y="4" width="56" height="56" rx="12" fill="#1b2550"/><path d="M42 10a13 13 0 1 0 10 21 12 12 0 0 1-10-21z" fill="#ffc83d"/><path d="M8 58V42l10-9 10 9v16zM28 58V46h26v12z" fill="#ff5a4d"/></g><path d="M15 45h6v6h-6zM34 50h5v4h-5zM44 50h5v4h-5z" fill="#ffc83d"/></svg>`,
-    how: ['Cada um recebe um papel secreto. O bando se conhece e quer dominar a cidade.', 'De noite, todos escolhem alguém no celular. O bando ataca, e quem tem poder investiga, protege ou envenena.', 'De dia, o jogo conta quem morreu. Conversem até a maioria querer votar.', 'O mais votado sai. Depois anoitece de novo, até um lado vencer.', 'A cidade vence se tirar todo o bando. O bando vence quando for metade dos vivos.'], pts: 'Cada pessoa do lado que venceu ganha 2 pontos, e mais 1 se chegou viva ao fim. Quem é o bobo ganha 4 se for votado para sair.' },
+    how: ['Cada um recebe um papel secreto. O bando se conhece e quer dominar a cidade.', 'De noite, todos tocam em alguém no celular, sem precisar fechar os olhos. O bando ataca: cada um vê na hora quem o outro quer. Quem tem poder investiga, protege ou envenena.', 'De dia, o jogo conta quem morreu. Conversem até a maioria querer votar.', 'O mais votado sai. Depois anoitece de novo, até um lado vencer.', 'A cidade vence se tirar todo o bando. O bando vence quando for metade dos vivos.'], pts: 'Cada pessoa do lado que venceu ganha 2 pontos, e mais 1 se chegou viva ao fim. Quem é o bobo ganha 4 se for votado para sair.' },
   impostor: { name: 'Impostor', line: 'Todos sabem a palavra. Menos um.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="9" y="28" width="46" height="30" rx="4" fill="#ff9dba"/><path d="M27 28h10v30H27z" fill="#ffc83d"/><path d="M4 12l54-6 1 12-54 6z" fill="#ff5a4d"/></g><circle cx="21" cy="40" r="4" fill="${INK}"/><circle cx="43" cy="40" r="4" fill="${INK}"/></svg>`,
     how: ['A cada rodada o jogo sorteia uma palavra, escrita em segredo pela mesa ou tirada dos temas marcados.', 'Todos recebem a mesma palavra no presente, menos o impostor.', 'Na sua vez, fale em voz alta uma palavra ligada à sua. O impostor disfarça.', 'Com 4 pessoas ou mais, dá para escrever o que você falou e rever depois. Quem comanda também pode anotar pelos outros. A cada volta completa, a mesa escolhe: mais uma rodada de palavras ou seguir para a votação.', 'No fim, todos votam em quem parece estar fingindo.'], pts: 'Acertar o voto vale 1 ponto (com 2 impostores ou mais, cada um acusa essa quantidade de pessoas e ganha 1 por acerto), e pegar o impostor dá mais 1 para cada um. O impostor que escapa ganha 3. Se for pego mas acertar a palavra, ganha 2.' },
   nota: { name: 'Nota Secreta', line: 'Um carro nota 3? Descubra a nota pelas respostas.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M32 48L4 48A28 28 0 0 1 18 24z" fill="#ff5a4d"/><path d="M32 48L18 24a28 28 0 0 1 28 0z" fill="#ffc83d"/><path d="M32 48L46 24a28 28 0 0 1 14 24z" fill="#4fbf86"/><path d="M29 48l14-20-7 23z" fill="${INK}"/><circle cx="32" cy="48" r="6" fill="#fff"/></g></svg>`,
@@ -495,9 +497,10 @@ function reveal() {
   if (s.cafe) return ghost(key, 'green');
   if (s.role === 'fora') return outside(key);
   const mine = P(s.me).done, left = s.players.filter((p) => p.playing && !p.done);
+  if (s.kind === 'cidade' && !mine && S.told === key) return main('green', key + 'm', `<p class="note mid">Esconda a tela. Só você pode ver isto.</p>${mission()}`, btn('learnt', 'Entendi'), 'brief');
   return main('green', key, `${gift(mine ? 'Guarde segredo' : 'Segure o presente', mine ? wait(left.length, 'Falta 1 pessoa abrir.', 'Faltam # pessoas abrir.') : 'Esconda a tela dos outros antes.', mine)}
       ${mine ? `<p class="note mid">Falta: ${left.map((p) => esc(p.name) + (p.on ? '' : ' (tela apagada)')).join(', ')}</p>` : s.nImps > 1 ? `<p class="note mid">Há ${s.nImps} impostores nesta rodada.</p>` : ''}`,
-  mine ? force('Seguir sem esperar') : btn('seen', 'Já vi', S.peeked === key ? '' : 'disabled'), 'reveal');
+  mine ? force('Seguir sem esperar') : btn(s.kind === 'cidade' ? 'opened' : 'seen', 'Já vi', S.peeked === key ? '' : 'disabled'), 'reveal');
 }
 
 function outside(key) {
@@ -720,6 +723,7 @@ function over() {
       <ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="x${k}"><button data-a="swap" data-k="${k}" aria-pressed="${S.arm === 'swap' + k}">${g.art}<span><b>${S.arm === 'swap' + k ? 'Toque de novo' : g.name}</b>${S.arm === 'swap' + k ? `para trocar para ${g.name}` : g.line}</span></button></li>`).join('')}</ul><button class="link" data-a="shelf">Voltar ao jogo</button></section></div>`;
   }
   if (s) h += `<div class="sheet ${S.lib ? 'open' : ''}" data-key="lib" ${S.lib ? '' : 'inert'}><button class="shade" data-a="libClose" aria-label="Fechar biblioteca"></button><section role="dialog" aria-label="Biblioteca de dilemas">${S.lib ? library() : ''}</section></div>`;
+  if (s?.kind === 'cidade') h += briefSheet();
   if (s) h += prendaSheet() + tutLayers();
   if (parked) h += '<div class="lost" data-key="park" role="alert"><p>O jogo está aberto em outra aba.</p><button class="btn" data-a="here">Usar esta</button></div>';
   else if (lost && (!sock || sock.readyState !== 1)) h += '<div class="lost" data-key="lost" role="status"><i></i><p>Reconectando. Seu lugar está guardado.</p></div>';
@@ -896,7 +900,7 @@ document.addEventListener('click', (e) => {
   if (dragged) { dragged = false; return; }
   const b = e.target.closest('[data-a]');
   if (!b || b.disabled) return;
-  if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found|more|ready|night|accuse|shoot)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
+  if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found|more|ready|accuse|shoot)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
   if (S.st && lost) return toast('Reconectando, só um instante.');
   A[b.dataset.a](b.dataset, b);
   render();
@@ -975,7 +979,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ' && !e.repeat && e.target.closest?.('[data-fill]')) fillHold(true);
   if (e.key === ' ' && !e.repeat && e.target.closest?.('[data-hold]')) { e.preventDefault(); hold(true); }
   if (e.target.closest?.('[data-dial]') && /^Arrow/.test(e.key)) { e.preventDefault(); aim(S.val + (/Right|Up/.test(e.key) ? 1 : -1)); }
-  if (e.key === 'Escape' && (S.menu || S.closet || S.shelf || S.lib)) { S.menu = S.closet = S.shelf = false; S.lib = null; render(); }
+  if (e.key === 'Escape' && (S.menu || S.closet || S.shelf || S.lib || S.brief)) { S.brief = false; S.menu = S.closet = S.shelf = false; S.lib = null; render(); }
 });
 document.addEventListener('keyup', (e) => { if (e.key === ' ' && S.fill === 'holding') fillHold(false); if (e.key === ' ' && S.hold) { e.preventDefault(); hold(false); } });
 
@@ -1213,7 +1217,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.prenda
 const bust = (p, key, mine) => `<div class="spin land vivo ${mine ? 'dono' : ''}" data-key="${key}" data-vez>${mine ? RAYS : ''}${orn(p)}</div>`;
 const STAR = '<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-18L5-5 18 0 5 5 0 18-5 5-18 0-5-5z"/></svg>';
 const vez = { seen: null, el: null, now: null, next: null, t: 0, eat: 0 };
-const live = () => !calm.matches && !document.hidden && !S.hold && !S.menu && !S.closet && !S.shelf && !S.lib && !S.prendas && !S.st?.rew;
+const live = () => !calm.matches && !document.hidden && !S.hold && !S.menu && !S.closet && !S.shelf && !S.lib && !S.brief && !S.prendas && !S.st?.rew;
 function cues() {
   const m = S.st;
   if (!m) { vez.seen = null; endVez(); return; }
@@ -1288,7 +1292,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) endVe
 
 let pipT;
 function react(phase) { // seu boneco pula na borda da tela quando você termina
-  const text = { writing: 'Guardado!', reveal: 'Pronto!', more: 'Escolhi!', night: 'Zzz…', trial: 'Votei!', vote: 'Votei!', likely: 'Votei!', rate: 'Cravei!', choose: 'Escolhi!' }[phase];
+  const text = { writing: 'Guardado!', reveal: 'Pronto!', more: 'Escolhi!', trial: 'Votei!', vote: 'Votei!', likely: 'Votei!', rate: 'Cravei!', choose: 'Escolhi!' }[phase];
   if (!text) return;
   clearTimeout(pipT); $('#pip')?.remove();
   const d = document.createElement('div');

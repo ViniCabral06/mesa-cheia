@@ -80,10 +80,29 @@ function smack(o, k, side) {
 /* chegou um arremesso: em mim suja a tela toda; nos outros, vejo o boneco levar */
 function tossed(m) {
   const k = thing(m.k);
-  if (m.to === S.st?.me) return splat(m.from, k);
+  if (m.to === S.st?.me) return idle() ? splat(m.from, k) : nudge(m.from, k);
   if (document.hidden || S.show || S.menu || S.closet || S.lib) return;
   const el = m.to && $(`main:not(.bye) [data-a="toss"][data-id="${m.to}"]`);
   if (el) fly(el, k, innerWidth * (Math.random() < 0.5 ? 0.05 : 0.95));
+}
+// só suja a tela toda de quem está esperando; quem está lendo, escrevendo ou escolhendo recebe no cantinho
+function idle() {
+  const s = S.st, el = document.activeElement;
+  if (S.show || S.hold || S.menu || S.closet || S.shelf || S.lib || S.brief || S.prendas || S.solo || S.ask || s.rew || grab || dialing || grave.on || el?.matches?.('input, textarea')) return false;
+  if (s.phase === 'lobby') return !isHost();
+  if (s.phase === 'final') return true;
+  if (s.phase === 'tutorial') return false;
+  if (s.phase === 'writing') return !!s.words;
+  if (s.fora || s.role === 'fora' || (s.alive && s.phase !== 'ended' && !upNow())) return true;
+  return P(s.me).done;
+}
+function nudge(from, k) { // pequeno, no alto à esquerda, em cima do nome da rodada: não cobre o que a pessoa lê
+  buzz([30, 20, 40]);
+  document.querySelector('.nudge')?.remove();
+  const d = document.createElement('div');
+  d.className = 'nudge';
+  d.innerHTML = `<div>${mess(k)}<i>${thingArt(k)}</i></div><span>${esc(from)}: ${THROWS[k].word}</span>`;
+  document.body.append(d); setTimeout(() => d.remove(), 1600);
 }
 function splat(from, k) {
   const t = THROWS[k], many = document.querySelectorAll('.splat').length;

@@ -107,7 +107,12 @@ function fromPacks(r, used, never = []) {
   return pick(pick([[...used, ...never], never, []].map(free).find((l) => l.length)));
 }
 const OPEN_MIN = 4; // Impostor: a partir daqui a mesa vota se quer mais uma volta e pode postar o que falou; com 3 vale r.cfg.laps
-const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, ids) => tableOrder(r, ids), pay: (r) => pay(r) });
+const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, ids) => tableOrder(r, ids), pay: (r) => pay(r), later });
+const nightT = new WeakMap(); // sala -> hora de amanhecer; depois de um reinício, volta a contar quando alguém entra
+function later(r, ms, fn) {
+  clearTimeout(nightT.get(r));
+  nightT.set(r, setTimeout(() => { nightT.delete(r); if (rooms.get(r.code) === r) { fn(); push(r); } }, ms).unref());
+}
 const FEW = 'Precisa de pelo menos 3 pessoas conectadas.';
 
 // jogos em que a mesa escreve os temas antes; tam = tamanho máximo, tira = começo que a pessoa repete sem querer
@@ -528,23 +533,12 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
 
 /* ---------- tutorial ---------- */
 const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
-const TUT_MS = 5000;
-const tutT = new WeakMap(); // sala -> relógio da cena; depois de um reinício, volta a andar quando alguém entra
 const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
 function tutStep(r, i) {
   r.phase = 'tutorial';
   r.tut = { n: TUT[r.kind] + (writes(r) ? 1 : 0), k: (r.tut?.k || 0) + 1 };
   r.tut.i = clamp(i, 0, r.tut.n - 1, 0);
-  if (r.tut.i === r.tut.n - 1) learn(r);
-  tutArm(r);
-}
-function tutArm(r) {
-  clearTimeout(tutT.get(r));
-  if (r.phase !== 'tutorial' || r.tut.i >= r.tut.n - 1) return void tutT.delete(r);
-  tutT.set(r, setTimeout(() => {
-    tutT.delete(r);
-    if (rooms.get(r.code) === r && r.phase === 'tutorial') { tutStep(r, r.tut.i + 1); push(r); }
-  }, TUT_MS).unref());
+  if (r.tut.i === r.tut.n - 1) learn(r); // as cenas não passam sozinhas: quem comanda avança quando a mesa entendeu
 }
 
 /* ---------- o que cada celular enxerga ---------- */
@@ -649,7 +643,7 @@ function attach(ws, r, p) {
   ws.player = p; ws.room = r;
   socks.set(p.id, ws);
   p.away = 0; p.back = Date.now();
-  if (!tutT.has(r)) tutArm(r);
+  if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
   if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
   send(ws, { t: 'hello', code: r.code, token: p.token, ver: VER });
   push(r);
@@ -954,6 +948,7 @@ const FILES = {
   '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],
   '/tutorial.js': [pub('tutorial.js'), 'text/javascript; charset=utf-8'],
   '/cidade.js': [pub('cidade.js'), 'text/javascript; charset=utf-8'],
+  '/mortes.js': [pub('mortes.js'), 'text/javascript; charset=utf-8'],
   '/throws.js': [pub('throws.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],

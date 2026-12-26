@@ -1,5 +1,5 @@
 // Quem Disse Isso?, Ordem Secreta e Desenho sem Fio: as regras. O servidor passa as ferramentas; as telas ficam em public/novos.js.
-const { QUEM, FALAS, PESADOS, PERGUNTAS, ESCALAS, CENAS } = require('./frases');
+const { QUEM, FALAS, FICCAO, PESADOS, PERGUNTAS, ESCALAS, CENAS } = require('./frases');
 
 module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tableOrder, rotate, past, played, pay, clock, boss }) => {
   const KINDS = ['disse', 'ordem', 'desenho'];
@@ -13,8 +13,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
       r.phase = 'confess'; return;
     }
     const kids = valid(r.cfg.packs).includes('criancas'); // com crianças na mesa, as frases adultas ficam de fora
-    const [who, q, rivals, where] = fresh(r, FALAS.filter((f) => !(kids && f[4])), (f) => f[1]);
-    r.r = { ids, q, who, where, duo: shuffle([who, pick(rivals.filter((k) => !(kids && PESADOS.includes(k))))]), votes: {}, delta: {}, hits: [] };
+    // duelo maluco: personagem de ficção contra gente de verdade; os outros ficam no mesmo mundo
+    const maluco = rnd(2) === 0, ator = rnd(2) === 0, mixed = (a, b) => FICCAO.includes(a) !== FICCAO.includes(b);
+    const pool = FALAS.filter((f) => !(kids && f[4])).map(([who, q, l, where]) => [who, q, l.filter((k) => !(kids && PESADOS.includes(k)) && mixed(who, k) === maluco), where]).filter((f) => f[2].length && (!maluco || FICCAO.includes(f[0]) === ator)); // no maluco, o personagem é o autor em metade das vezes
+    const [who, q, rivals, where] = fresh(r, pool, (f) => f[1]);
+    r.r = { ids, q, who, where, duo: shuffle([who, pick(rivals)]), votes: {}, delta: {}, hits: [] };
     r.phase = 'quote';
   }
   function closeQuote(r) {

@@ -609,35 +609,44 @@ NEW_FORMS.palSlide = (f) => {
 NEW_FORMS.perAns = (f) => { const el = $('#pt', f), text = el.value.trim(); if (!text) return need(el, 'Escreva sua resposta.'); el.blur(); tell({ t: 'perAns', k: Number(f.dataset.k), text }); };
 NEW_FORMS.mimGuess = (f) => { const el = $('#mt', f), text = el.value.trim(); if (!text) return need(el, 'Escreva o que acha que era.'); el.blur(); tell({ t: 'mimGuess', text }); };
 
-/* ---------- Tutoriais animados dos 5 novos jogos ---------- */
+/* ---------- Tutoriais animados dos 5 novos jogos (com auto-fit para NUNCA vazar do balão!) ---------- */
+const fFit = (t, w, max = 23) => Math.min(max, Math.max(14, Math.floor((w - 26) / (Math.max(1, [...String(t)].length) * 0.62))));
+const fCard = (cx, y, w, t, c = '#fff', ink = INK) => {
+  const fs = fFit(t, w, 23);
+  return tBox(cx - w / 2, y, w, 44, c) + tText(t, cx, Math.round(y + 22 + fs * 0.36), fs, ink);
+};
+const fSay = (cx, y, w, t, tip = cx, c = '#fff') => {
+  const fs = fFit(t, w, 22);
+  return `${tBox(cx - w / 2, y, w, 48, c, 20)}<path d="M${tip - 10} ${y + 46}l10 16 10-16" fill="${c}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>${tText(t, cx, Math.round(y + 24 + fs * 0.36), fs)}`;
+};
 Object.assign(NEW_TUT, {
   detetive: (c) => [
     ['sky', 'Três cartas do crime ficam escondidas no envelope.', `${tPop(200, tBox(50, 20, 220, 120, '#d3222a', 16) + tText('?', 160, 102, 68, '#ffc83d'))}${tRow(c)}`],
-    ['yellow', 'Na sua vez, dê um palpite: quem, onde e arma.', `${tDoll(c[0], 10, 148, 120)}${tPop(350, tSay(188, 36, 240, 'Tio do Pavê na', 80))}${tPop(950, tCard(188, 110, 220, 'Cozinha · Panetone', '#ffc83d'))}${tDoll(c[1], 196, 174, 106)}`],
-    ['pink', 'Quem tiver uma carta mostra só pra você e inventa álibi!', `${tDoll(c[1], 196, 150, 114)}${tDoll(c[0], 10, 150, 114)}${tFly(500, 90, 0, tCard(160, 72, 160, 'Panetone!', '#fff'))}${tPop(1300, tSay(210, 8, 196, 'Tava comigo!', 240))}`],
-    ['green', 'Matou a charada? Acuse o crime e vença!', `${tG('thop', 400, tDoll(c[0], 96, 92, 128))}${tPop(900, tCard(160, 20, 240, 'Caso encerrado!', '#ffc83d'))}${tPop(1500, tPts(256, 130, '+4'))}`],
+    ['yellow', 'Na sua vez, dê um palpite: quem, onde e arma.', `${tDoll(c[0], 10, 148, 120)}${tPop(350, fSay(184, 34, 248, 'Tio do Pavê na', 80))}${tPop(950, fCard(184, 108, 248, 'Cozinha · Panetone', '#ffc83d'))}${tDoll(c[1], 196, 174, 106)}`],
+    ['pink', 'Quem tiver uma carta mostra só pra você e inventa álibi!', `${tDoll(c[1], 196, 150, 114)}${tDoll(c[0], 10, 150, 114)}${tFly(500, 90, 0, fCard(160, 76, 180, 'Panetone!', '#fff'))}${tPop(1300, fSay(196, 8, 220, 'Tava comigo!', 240))}`],
+    ['green', 'Matou a charada? Acuse o crime e vença!', `${tG('thop', 400, tDoll(c[0], 96, 92, 128))}${tPop(900, fCard(160, 20, 248, 'Caso encerrado!', '#ffc83d'))}${tPop(1500, tPts(256, 130, '+4'))}`],
   ],
   palestra: (c) => [
-    ['yellow', 'O Palestrante escolhe um estilo. Os outros editam partes da palestra!', `${tDoll(c[0], 14, 140, 120)}${tPop(300, tCard(200, 24, 210, 'Tema maluco', '#fff'))}${[1, 2, 3].map((k, i) => tDoll(c[k], 140 + i * 56, 214, 64)).join('')}${tPop(900, tCard(216, 136, 170, 'Capa · Gráfico!', '#ff9dba'))}`],
-    ['red', 'Todos os slides caem na ordem sem aviso!', `${tPop(250, tBox(46, 10, 228, 126, '#fff', 14) + tText('Pato de terno', 160, 66, 28) + tText('comprova tudo!', 160, 106, 26, '#d3222a'))}${tDoll(c[0], 104, 156, 112)}`],
-    ['sky', 'Ele improvisa no estilo secreto como se fosse sério!', `${tDoll(c[0], 16, 150, 120)}${tPop(400, tSay(190, 48, 228, 'Como mostra o pato…', 84))}${[1, 2, 3].map((k, i) => tG('thop', 1100 + i * 200, tDoll(c[k], 146 + i * 56, 214, 62))).join('')}`],
-    ['green', 'A mesa dá nota e escolhe o melhor slide!', `${tPop(200, tCard(160, 24, 190, '★★★★★ 5', '#ffc83d'))}${tRow(c)}${tPop(1100, tPts(TX[0] + 18, 218, '+5'))}${tPop(1500, tPts(TX[2] + 18, 218, '+2'))}`],
+    ['yellow', 'O Palestrante escolhe um estilo. Os outros editam partes da palestra!', `${tDoll(c[0], 14, 140, 120)}${tPop(300, fCard(200, 24, 216, 'Tema maluco', '#fff'))}${[1, 2, 3].map((k, i) => tDoll(c[k], 140 + i * 56, 214, 64)).join('')}${tPop(900, fCard(212, 136, 196, 'Capa · Gráfico!', '#ff9dba'))}`],
+    ['red', 'Todos os slides caem na ordem sem aviso!', `${tPop(250, tBox(32, 10, 256, 126, '#fff', 14) + tText('Pato de terno', 160, 62, 23) + tText('comprova tudo!', 160, 102, 21, '#d3222a'))}${tDoll(c[0], 104, 156, 112)}`],
+    ['sky', 'Ele improvisa no estilo secreto como se fosse sério!', `${tDoll(c[0], 16, 150, 120)}${tPop(400, fSay(182, 46, 256, 'Como mostra o pato…', 84))}${[1, 2, 3].map((k, i) => tG('thop', 1100 + i * 200, tDoll(c[k], 146 + i * 56, 214, 62))).join('')}`],
+    ['green', 'A mesa dá nota e escolhe o melhor slide!', `${tPop(200, fCard(160, 24, 210, '★★★★★ 5', '#ffc83d'))}${tRow(c)}${tPop(1100, tPts(TX[0] + 18, 218, '+5'))}${tPop(1500, tPts(TX[2] + 18, 218, '+2'))}`],
   ],
   especialista: (c) => [
-    ['pink', 'A plateia escolhe uma palavra-armadilha secreta.', `${tPop(250, tCard(160, 18, 210, 'Sogra · Cimento', '#fff'))}${tPop(900, tCard(160, 86, 160, 'CIMENTO!', '#ffc83d'))}${tRow(c)}`],
-    ['sky', 'O Especialista encaixa na entrevista enquanto a plateia aposta!', `${tDoll(c[0], 10, 150, 116)}${tDoll(c[1], 190, 150, 116)}${tPop(400, tSay(110, 56, 200, 'Tipo cimento…', 68))}${tPop(1300, tSay(234, 8, 130, '👀 Ops!', 248))}`],
-    ['yellow', 'No fim, o Entrevistador pesca entre 8 opções!', `${tDoll(c[1], 100, 160, 116)}${['Pagode', 'Cimento', 'Boleto'].map((w, i) => tG(i === 1 ? 'tpress' : '', 800, tBox(36, 4 + i * 48, 248, 42, i === 1 ? '#ffc83d' : '#fff', 12) + tText(w, 160, 34 + i * 48, 24))).join('')}`],
-    ['green', 'Pescou ou disfarçou bem? Leva +3 (e +2 na aposta)!', `${tG('thop', 400, tDoll(c[0], 100, 96, 120))}${tPop(900, tCard(160, 20, 210, 'Disfarçou bem!', '#ffc83d'))}${tPop(1400, tPts(248, 120, '+3'))}`],
+    ['pink', 'A plateia escolhe uma palavra-armadilha secreta.', `${tPop(250, fCard(160, 18, 240, 'Sogra · Cimento', '#fff'))}${tPop(900, fCard(160, 86, 184, 'CIMENTO!', '#ffc83d'))}${tRow(c)}`],
+    ['sky', 'O Especialista encaixa na entrevista enquanto a plateia aposta!', `${tDoll(c[0], 10, 150, 116)}${tDoll(c[1], 190, 150, 116)}${tPop(400, fSay(118, 56, 216, 'Tipo cimento…', 68))}${tPop(1300, fSay(236, 6, 144, '👀 Ops!', 248))}`],
+    ['yellow', 'No fim, o Entrevistador pesca entre 8 opções!', `${tDoll(c[1], 100, 160, 116)}${['Pagode', 'Cimento', 'Boleto'].map((w, i) => tG(i === 1 ? 'tpress' : '', 800, tBox(36, 4 + i * 48, 248, 42, i === 1 ? '#ffc83d' : '#fff', 12) + tText(w, 160, 33 + i * 48, 22))).join('')}`],
+    ['green', 'Pescou ou disfarçou bem? Leva +3 (e +2 na aposta)!', `${tG('thop', 400, tDoll(c[0], 100, 96, 120))}${tPop(900, fCard(160, 20, 230, 'Disfarçou bem!', '#ffc83d'))}${tPop(1400, tPts(248, 120, '+3'))}`],
   ],
   perolas: (c) => [
-    tAsk(c, 'pink', 'Duas pessoas respondem à mesma pergunta em segredo.', ['Pior coisa para', 'ouvir do dentista']),
-    ['sky', 'As respostas duelam frente a frente (e na final: Pérola de Ouro!).', `${tFly(200, -160, 0, tBox(8, 20, 144, 130, '#ffc83d', 18) + tText('“Ops!”', 80, 96, 30))}${tFly(500, 160, 0, tBox(168, 20, 144, 130, '#ff9dba', 18) + tText('“Era o outro”', 240, 96, 22))}${tRow(c, 216)}`],
-    ['green', 'A mesa vota! Unanimidade dá bônus de LAVADA!', `${tPop(200, tCard(160, 16, 220, '🔥 LAVADA!', '#ffc83d'))}${tG('thop', 600, tDoll(c[1], 100, 96, 120))}${tPop(1200, tPts(250, 130, '+5'))}`],
+    ['pink', 'Duas pessoas respondem à mesma pergunta em segredo.', `${tPop(250, tBox(10, 16, 300, 108, '#fff', 18) + tText('Pior coisa para', 160, 58, 23) + tText('ouvir do dentista', 160, 94, 23))}${c.map((p, i) => tG('thop', 1400 + i * 180, tDoll(p, TX[i] - 36, 208, 72))).join('')}`],
+    ['sky', 'As respostas duelam frente a frente (e na final: Pérola de Ouro!).', `${tFly(200, -160, 0, tBox(8, 20, 144, 130, '#ffc83d', 18) + tText('“Ops!”', 80, 94, 26))}${tFly(500, 160, 0, tBox(168, 20, 144, 130, '#ff9dba', 18) + tText('“Era o outro”', 240, 92, 18))}${tRow(c, 216)}`],
+    ['green', 'A mesa vota! Unanimidade dá bônus de LAVADA!', `${tPop(200, fCard(160, 16, 236, '🔥 LAVADA!', '#ffc83d'))}${tG('thop', 600, tDoll(c[1], 100, 96, 120))}${tPop(1200, tPts(250, 130, '+5'))}`],
   ],
   mimica: (c) => [
-    ['yellow', 'Só a primeira pessoa vê a cena (ou faz o Rádio Caos!).', `${tDoll(c[0], 100, 136, 124)}${tPop(300, tCard(160, 28, 250, 'Padre x Barata', '#ffc83d'))}`],
-    ['red', 'Passe em 15s! Quem já atuou assiste em silêncio.', `${tDoll(c[0], 16, 140, 116)}${tG('thop', 500, tDoll(c[1], 188, 140, 116))}${tPop(300, tCard(160, 24, 240, '🍿 Só 1 olha!', '#ff9dba'))}`],
-    ['sky', 'O último da corrente chuta o que acha que era.', `${tDoll(c[3], 100, 148, 120)}${tPop(500, tSay(160, 44, 260, 'Ninja no banho?!', 160))}`],
-    ['green', 'A tela revela como começou e no que virou!', `${tPop(200, tCard(160, 20, 250, 'Padre x Barata', '#fff'))}${tArrow(160, 96, 180)}${tPop(800, tCard(160, 134, 250, 'Ninja no banho!', '#ffc83d'))}${tRow(c, 222)}`],
+    ['yellow', 'Só a primeira pessoa vê a cena (ou faz o Rádio Caos!).', `${tDoll(c[0], 100, 136, 124)}${tPop(300, fCard(160, 28, 260, 'Padre x Barata', '#ffc83d'))}`],
+    ['red', 'Passe em 15s! Quem já atuou assiste em silêncio.', `${tDoll(c[0], 16, 140, 116)}${tG('thop', 500, tDoll(c[1], 188, 140, 116))}${tPop(300, fCard(160, 24, 240, '🍿 Só 1 olha!', '#ff9dba'))}`],
+    ['sky', 'O último da corrente chuta o que acha que era.', `${tDoll(c[3], 100, 148, 120)}${tPop(500, fSay(160, 44, 268, 'Ninja no banho?!', 160))}`],
+    ['green', 'A tela revela como começou e no que virou!', `${tPop(200, fCard(160, 20, 256, 'Padre x Barata', '#fff'))}${tArrow(160, 96, 180)}${tPop(800, fCard(160, 134, 256, 'Ninja no banho!', '#ffc83d'))}${tRow(c, 222)}`],
   ],
 });

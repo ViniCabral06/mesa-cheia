@@ -80,7 +80,7 @@ function mission() {
 }
 const canBrief = () => !!ROLES[S.st?.role] && upNow() && ['night', 'day', 'trial', 'defense', 'judge', 'verdict'].includes(S.st.phase);
 const briefBtn = () => '<button class="link" data-key="brief" data-a="brief">O que eu faço?</button>';
-const briefSheet = () => `<div class="sheet ${S.brief ? 'open' : ''}" data-key="briefs" ${S.brief ? '' : 'inert'}><button class="shade" data-a="brief" aria-label="Fechar"></button><section role="dialog" aria-label="O que eu faço">${S.brief && canBrief() ? `${mission()}<button class="btn" data-a="brief">Entendi</button>` : ''}</section></div>`;
+const briefSheet = () => `<div class="sheet ${S.brief ? 'open' : ''}" data-key="briefs" ${S.brief ? '' : 'inert'}><button class="shade" data-a="brief" aria-label="Fechar"></button><section role="dialog" aria-label="O que eu faço"><div class="back" data-key="back"><button data-a="brief">Voltar</button></div>${S.brief && canBrief() ? `${mission()}<button class="btn" data-a="brief">Entendi</button>` : ''}</section></div>`;
 // onde estamos no ciclo, igual em todas as telas
 const cycle = () => { const at = { night: 0, day: 1, trial: 2, shot: 2, defense: 3, judge: 3, verdict: S.st.judged ? 3 : 2 }[S.st.phase], all = ['Noite', 'Conversa', 'Votação', ...(S.st.cfg.court ? ['Defesa'] : [])]; return `<ol class="cycle" data-key="cycle" aria-label="Etapas" style="--n:${all.length}">${all.map((t, i) => `<li class="${i === at ? 'on' : ''}">${t}</li>`).join('')}</ol>`; };
 
@@ -91,15 +91,16 @@ function cityOptions() {
   const scene = (k, t, sub) => `<button data-a="scene" data-k="${k}" aria-pressed="${c.scene === k}" ${boss ? '' : 'disabled'}><b>${t}</b>${sub}</button>`;
   const fixed = (k) => k === 'lobo' || k === 'aldeao';
   return `<h2>Qual história?</h2><div class="source" role="group" aria-label="Qual história?">${scene('cidade', 'Cidade Dorme', 'Assassinos, detetive e anjo')}${scene('lobo', 'Lobisomem', 'Lobisomens, vidente e curandeiro')}</div>
-    <h2>Café com leite</h2><p>${boss ? 'Toque em quem vai só assistir. A pessoa vê os papéis de todos e aprende como é a partida.' : s.players.some((p) => p.cafe) ? `Só assistem: ${esc(names(s.players.filter((p) => p.cafe).map((p) => p.id)))}.` : 'Quem comanda pode deixar alguém só assistindo.'}</p>
-    ${boss ? `<div class="modes chips cafe" role="group" aria-label="Café com leite">${s.players.map((p) => `<button data-key="cf${p.id}" data-a="cafe" data-id="${p.id}" aria-pressed="${p.cafe}">${you(p.id)}</button>`).join('')}</div>` : ''}
-    <h2>Papéis</h2>${boss ? `<div class="modes levels">${Object.entries(LEVELS).map(([t, l]) => `<button data-a="level" data-k="${t}" aria-pressed="${l ? !c.auto && l.length === c.roles.length && l.every((k) => c.roles.includes(k)) : !!c.auto}">${t}</button>`).join('')}</div>` : ''}<p>${n < 4 ? 'Com 4 pessoas' : `Com ${n} pessoas`} entram: <b>${Object.entries(count).map(([k, q]) => `${q > 1 ? q + 'x ' : ''}${roleName(k).toLowerCase()}`).join(', ')}</b>.</p>
-    <p class="note">${c.auto ? 'O Ideal escolhe os papéis pelo número de pessoas, para os dois lados terem chance parecida.' : cast.filter((k) => !fixed(k)).length > s.most ? `<b>Muitos papéis especiais para ${n} pessoas: até ${s.most} fica mais fácil de entender.</b> Toque em Ideal para o jogo escolher.` : 'Escolhido por você. Toque em Ideal para o jogo escolher.'}</p>
+    <h2>Papéis</h2>${boss ? `<div class="modes levels">${Object.entries(LEVELS).map(([t, l]) => `<button data-a="level" data-k="${t}" aria-pressed="${l ? !c.auto && !c.bad && l.length === c.roles.length && l.every((k) => c.roles.includes(k)) : !!c.auto}">${t}</button>`).join('')}</div>` : ''}<p>${n < 4 ? 'Com 4 pessoas' : `Com ${n} pessoas`} entram: <b>${Object.entries(count).map(([k, q]) => `${q > 1 ? q + 'x ' : ''}${roleName(k).toLowerCase()}`).join(', ')}</b>.</p>
+    <p class="note">${c.auto ? 'O Ideal escolhe os papéis pelo número de pessoas, para os dois lados terem chance parecida. Use − e + para mudar do seu jeito.' : cast.filter((k) => !fixed(k)).length > s.most ? `<b>Muitos papéis especiais para ${n} pessoas: até ${s.most} fica mais fácil de entender.</b> Toque em Ideal para o jogo escolher.` : 'Escolhido por você. Use − e + para mudar, ou toque em Ideal para o jogo escolher.'}</p>
     ${sets.map((t) => `<div class="roleset" data-key="rs${t}"><h3>${t}</h3><ul>${Object.entries(ROLES).filter(([, r]) => r.set === t).map(([k, r]) => {
-    const on = fixed(k) || (s.use || c.roles).includes(k), out = on && !fixed(k) && !count[k];
-    return `<li data-key="r${k}" class="${on ? '' : 'no'}"><span><b>${roleName(k)}</b>${r.tip}${out ? `<em>${n < (r.from || 0) ? `Entra com ${r.from} pessoas ou mais.` : 'Não coube. Desligue outro papel ou chame mais gente.'}</em>` : ''}</span>${fixed(k) ? '<small>sempre</small>' : boss ? `<button class="sw" role="switch" data-a="role" data-k="${k}" aria-checked="${on}" aria-label="${roleName(k)}"><i></i></button>` : `<small>${on ? 'sim' : 'não'}</small>`}</li>`;
+    const now = count[k] || 0, want = c.auto || fixed(k) ? now : c.roles.filter((q) => q === k).length, full = k === 'lobo' ? now >= s.maxBad : !count.aldeao || now >= 4;
+    const dec = k === 'irmao' && now === 2 ? 0 : now - 1, inc = k === 'irmao' && !now ? 2 : now + 1;
+    return `<li data-key="r${k}" class="${now ? '' : 'no'}"><span><b>${roleName(k)}</b>${r.tip}${want > now ? '<em>Não coube: falta lugar na mesa.</em>' : ''}</span>${k === 'aldeao' || !boss ? `<strong>${now}</strong>` : `<div class="step"><button data-a="roleN" data-k="${k}" data-v="${dec}" ${now <= (k === 'lobo' ? 1 : 0) ? 'disabled' : ''} aria-label="Menos ${roleName(k)}">−</button><b data-key="${k}${now}">${now}</b><button data-a="roleN" data-k="${k}" data-v="${inc}" ${full || (k === 'irmao' && !now && (count.aldeao || 0) < 2) ? 'disabled' : ''} aria-label="Mais ${roleName(k)}">+</button></div>`}</li>`;
   }).join('')}</ul></div>`).join('')}
     <ul class="cfg">${stepper('mins', 'Minutos de conversa por dia', 1, 10)}<li><span>Mostrar o papel de quem morre</span>${boss ? `<button class="sw" role="switch" data-a="flip" data-k="show" aria-checked="${c.show}" aria-label="Mostrar o papel de quem morre"><i></i></button>` : `<b>${c.show ? 'Sim' : 'Não'}</b>`}</li><li><span>Defesa e julgamento antes de alguém sair</span>${boss ? `<button class="sw" role="switch" data-a="flip" data-k="court" aria-checked="${c.court}" aria-label="Defesa e julgamento"><i></i></button>` : `<b>${c.court ? 'Sim' : 'Não'}</b>`}</li></ul>
+    ${boss && !S.cafeOpen && !s.players.some((p) => p.cafe) ? '<button class="link left" data-a="cafeOpen">Alguém vai só assistir? Café com leite</button>' : !boss && !s.players.some((p) => p.cafe) ? '' : `<h2>Café com leite</h2><p>${boss ? 'Toque em quem vai só assistir. A pessoa vê os papéis de todos e aprende como é a partida.' : s.players.some((p) => p.cafe) ? `Só assistem: ${esc(names(s.players.filter((p) => p.cafe).map((p) => p.id)))}.` : 'Quem comanda pode deixar alguém só assistindo.'}</p>
+    ${boss ? `<div class="modes chips cafe" role="group" aria-label="Café com leite">${s.players.map((p) => `<button data-key="cf${p.id}" data-a="cafe" data-id="${p.id}" aria-pressed="${p.cafe}">${you(p.id)}</button>`).join('')}</div>` : ''}`}
     <p class="note">Bom a partir de 6 pessoas. Ninguém precisa narrar nem fechar os olhos: à noite, cada um olha só para o próprio celular.</p>`;
 }
 
@@ -175,13 +176,13 @@ function day() {
   const quiet = !s.news.length, talkers = living().filter((p) => p.id !== s.me).slice(0, 2);
   return main('sky', key, `${cycle()}<h1 class="big pop">Conversem agora!</h1>
     <div class="talkers" aria-hidden="true">${talkers.map((p, i) => `<i style="--i:${i}">${orn(p)}<b>${['Foi você!', 'Eu não!'][i]}</b></i>`).join('')}</div>
+    <h2>O que houve à noite</h2>
+    ${quiet ? `<p class="lead">${s.saved ? 'O bando atacou, mas alguém foi protegido a tempo.' : 'Ninguém morreu esta noite.'}</p>` : news(s.news)}
     <button class="btn alt hold clue" data-key="clue" data-hold>Segure para ver sua pista</button>
     <ol class="steps"><li><b>Vejam a própria pista,</b> sem mostrar a tela.</li><li><b>Contem em voz alta o que viram.</b> Alguém vai mentir.</li><li><b>Prontos?</b> Toquem em “Quero votar”. Com mais da metade, a votação abre.</li></ol>
     <div class="tag ideas"><p>Para puxar assunto</p>${TALKS[Math.min(2, s.day - 1)].map((t) => `<b>${t}</b>`).join('')}<p>Saem de casa: ${['lobo', 'medico', 'vidente', 'bruxa'].filter((k) => s.cast.includes(k)).map((k) => k === 'lobo' ? 'o bando' : roleName(k).toLowerCase()).join(', ')}. Sair não prova culpa!</p></div>
     <div class="tag clock"><p>Tempo sugerido</p><strong data-until="${s.until}">${clockText(s.until - Date.now())}</strong></div>
-    <h2>O que houve à noite</h2>
-    ${quiet ? `<p class="lead">${s.saved ? 'O bando atacou, mas alguém foi protegido a tempo.' : 'Ninguém morreu esta noite.'}</p>` : news(s.news)}
-        <h2>Ainda no jogo</h2>${crowd(living(), false)}${graves()}${castLine()}`, readyBtn('Quero votar') + `<div class="pair" data-key="pair">${peekRole()}${briefBtn()}</div>` + cityForce());
+    <h2>Ainda no jogo</h2>${crowd(living(), false)}${graves()}${castLine()}`, readyBtn('Quero votar') + `<div class="pair" data-key="pair">${peekRole()}${briefBtn()}</div>` + cityForce());
 }
 function trial() {
   const s = S.st, key = myKey('v');
@@ -236,12 +237,17 @@ function ended() {
 }
 const CITY_SCREENS = { night, shot, day, trial, defense, judge, verdict, ended };
 const CITY_ACTS = {
-  level(d) { S.st.cfg = { ...S.st.cfg, auto: !LEVELS[d.k], ...(LEVELS[d.k] ? { roles: LEVELS[d.k] } : {}) }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+  cafeOpen() { S.cafeOpen = !S.cafeOpen; },
+  level(d) { S.st.cfg = { ...S.st.cfg, auto: !LEVELS[d.k], bad: 0, ...(LEVELS[d.k] ? { roles: LEVELS[d.k] } : {}) }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   brief() { S.brief = !S.brief; if (S.brief) mLoop++; },
   learnt() { S.brief = false; tell({ t: 'seen' }); },
   opened() { S.told = $('main:not(.bye)').dataset.key; mLoop++; },
   scene(d) { S.st.cfg = { ...S.st.cfg, scene: d.k }; tell({ t: 'cfg', cfg: S.st.cfg }); },
-  role(d) { const l = S.st.cfg.auto ? S.st.use : S.st.cfg.roles; S.st.cfg = { ...S.st.cfg, auto: false, roles: l.includes(d.k) ? l.filter((k) => k !== d.k) : [...l, d.k] }; tell({ t: 'cfg', cfg: S.st.cfg }); },
+roleN(d) { // mexeu em qualquer número: vira escolha sua, a partir do que estava na tela
+    const c = S.st.cfg, cast = S.st.cast, n = Number(d.v), rest = cast.filter((k) => k !== 'lobo' && k !== 'aldeao');
+    const bad = d.k === 'lobo' ? n : cast.filter((k) => k === 'lobo').length, roles = d.k === 'lobo' ? rest : [...rest.filter((k) => k !== d.k), ...Array(n).fill(d.k)];
+    S.st.cfg = { ...c, auto: false, bad, roles }; tell({ t: 'cfg', cfg: S.st.cfg });
+  },
   cafe(d) { const p = P(d.id); p.cafe = !p.cafe; tell({ t: 'cafe', id: d.id }); },
   dream(d) { S.pick = d.id; buzz(10); tell({ t: 'night', target: d.id }); }, // já vale; dá para mudar até amanhecer
   keep() { S.pick = 'none'; buzz(10); tell({ t: 'night', target: 'none' }); },

@@ -117,7 +117,7 @@ function hear(m) {
     else if (had && !m.left) toast('Essa sala não existe mais.');
     render();
   } else if (m.t === 'error') { S.busy = false; toast(m.text); render(); }
-  else if (m.t === 'toss') tossed(m);
+  else if (m.t === 'toss') tossed(m); else if (m.t === 'lib') { LIB = m; render(); }
   else if (m.t === 'replaced') { parked = true; over(); }
 }
 
@@ -131,6 +131,7 @@ function changed(prev, m) {
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
   if (kept && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
   S.lib = null; S.brief = false; document.querySelectorAll('.splat').forEach((x) => x.remove());
+  if (prev && prev.phase !== 'lobby' && m.phase === 'lobby') S.tab = 'jogo'; // voltou de um jogo: já abre a escolha do próximo
   if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game) || [];
   if (!prev || calm.matches) return;
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
@@ -436,19 +437,23 @@ function options() {
 }
 function lobby() {
   const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'cidade' ? 4 : 3, on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
-  return main('pink', `lobby${s.game}`, `
-    <h1 class="code" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>
-    <div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="116" height="116" alt="Código QR para entrar na sala"><div>${btn('share', 'Enviar convite')}<p>Ou entre com as 4 letras. Saiu? O mesmo link traz você de volta.</p></div></div>
-    <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
-    <p>${boss ? 'Arraste cada um para o lugar onde está sentado. Toque no meio para mudar o sentido.' : `${esc(P(s.host).name)} arruma os lugares. A vez segue as setas.`}</p>
-    ${table()}
-    ${n > 1 ? ammo() : ''}
-    <button class="rack" data-a="closet"><span class="trio">${['franjinha', 'blackpower', 'aranha'].map((k) => orn({ skin: k, name: '' })).join('')}</span><span><b>Pessoas e fantasias</b>${Object.keys(SKINS).length} para escolher enquanto espera</span></button>
-    ${prendaRack()}
-    <h2>${boss ? 'Escolha o jogo' : G.name}</h2>
-    ${boss ? `<ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<span><b>${g.name}</b>${g.line}</span></button></li>`).join('')}</ul>` : `<p>${G.line}</p>`}
-    <div class="opts" data-key="o${s.kind}">${s.kind === 'cidade' ? '' : packs()}${options()}<button class="link left" data-a="how" aria-expanded="${S.how}">Como se joga</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}</div>`,
-  boss ? btn('start', on < min ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, on < min ? 'disabled' : '') : `<p class="waiting">Esperando ${esc(P(s.host).name)} começar</p>`, 'lobby');
+  const tab = boss ? S.tab || 'mesa' : S.tab === 'mesa' || !S.tab ? 'mesa' : 'jogo', tabs = boss ? [['mesa', 'Mesa'], ['jogo', 'Jogo'], ['ajustes', 'Ajustes']] : [['mesa', 'Mesa'], ['jogo', 'Jogo']];
+  const how = `<button class="link left" data-a="how" aria-expanded="${S.how}">${S.how ? 'Fechar' : `Como se joga ${G.name}`}</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}`;
+  const setup = `<div class="opts" data-key="o${s.kind}">${s.kind === 'cidade' ? '' : packs()}${options()}</div>`;
+  const box = {
+    mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
+      <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
+      <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
+      ${table()}
+      ${n > 1 ? ammo() : ''}
+      <div class="racks"><button class="rack" data-a="closet"><span class="trio">${['blackpower', 'aranha'].map((k) => orn({ skin: k, name: '' })).join('')}</span><b>Fantasias</b></button><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
+    jogo: () => boss ? `<h2>Escolha o jogo</h2><ul class="games grid">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b></button></li>`).join('')}</ul><p class="picked" data-key="pk${s.kind}"><b>${G.name}.</b> ${G.line}</p>${how}`
+      : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul>${how}${setup}`,
+    ajustes: () => `<p class="picked"><b>${G.name}</b></p>${setup}`,
+  }[tab]();
+  const lack = on < min, play = btn('start', lack ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, lack ? 'disabled' : '');
+  return main('pink', `lobby${s.game}`, `<div class="tabs" role="tablist" data-key="tabs" style="--n:${tabs.length}">${tabs.map(([k, t]) => `<button role="tab" data-a="tab" data-k="${k}" aria-selected="${tab === k}">${t}</button>`).join('')}</div><div class="tabbox" data-key="tb${tab}">${box}</div>`,
+  !boss ? `<p class="waiting">Esperando ${esc(P(s.host).name)} começar</p>` : tab === 'mesa' ? `<button class="btn" data-key="pickgame" data-a="tab" data-k="jogo">Escolher o jogo</button>` : (tab === 'jogo' ? `<button class="btn alt gear" data-key="adj" data-a="tab" data-k="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="9" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="3"/></svg>Configurar</button>` : '') + play, 'lobby');
 }
 
 /* ---------- Impostor ---------- */
@@ -481,11 +486,12 @@ function duoCards() {
     <button type="button" class="link" data-a="lib" data-i="${i}">Escolher um pronto na biblioteca</button></fieldset>`).join('');
 }
 let LIB = null;
-function library() { // folha com todos os dilemas prontos, por tema
-  const t = LIB?.find((x) => x.k === S.lib.tab) || LIB?.[0], mine = duos().map(undil);
-  return `<h2>Biblioteca de dilemas</h2><p>Toque em um para usar${S.st.cfg.words > 1 ? ` no dilema ${S.lib.i + 1}` : ''}. Depois dá para mudar o texto.</p>${!t ? '<p class="waiting">Abrindo…</p>' : `
-    <div class="sets" role="tablist">${LIB.map((x) => `<button role="tab" data-a="libTab" data-k="${x.k}" aria-selected="${x === t}">${x.name}</button>`).join('')}</div>
-    <ul class="shelf2" data-key="l${t.k}">${t.list.map((x, i) => { const d = dil(x), got = mine.includes(x); return `<li><button data-a="libPick" data-n="${i}" ${got ? 'disabled' : ''}><small>${got ? 'Você já escolheu' : asks(d.p)}</small><span>${esc(d.a)}</span><em>ou</em><span>${esc(d.b)}</span></button></li>`; }).join('')}</ul>`}
+const libList = () => LIB?.key === S.st.game + S.st.kind ? LIB.packs : null;
+function library() { // folha com perguntas prontas, por tema; cada pessoa recebe uma parte diferente
+  const L = libList(), t = L?.find((x) => x.k === S.lib.tab) || L?.[0], duo = S.st.kind === 'isso', mine = duo ? duos().map(undil) : S.draft;
+  return `<h2>${duo ? 'Biblioteca de dilemas' : 'Quem é mais provável de…'}</h2><p>Toque para usar${S.st.cfg.words > 1 ? ` no ${duo ? 'dilema' : 'campo'} ${S.lib.i + 1}` : ''}. Só você recebeu estas opções: não leia em voz alta.</p>${!t ? '<p class="waiting">Abrindo…</p>' : `
+    <div class="sets" role="tablist">${L.map((x) => `<button role="tab" data-a="libTab" data-k="${x.k}" aria-selected="${x === t}">${x.name}</button>`).join('')}</div>
+    <ul class="shelf2" data-key="l${t.k}">${t.list.map((x, i) => { const got = mine.includes(x); if (!duo) return `<li><button data-a="libPick" data-n="${i}" ${got ? 'disabled' : ''}>${got ? '<small>Você já escolheu</small>' : ''}<span>${esc(x)}</span></button></li>`; const d = dil(x); return `<li><button data-a="libPick" data-n="${i}" ${got ? 'disabled' : ''}><small>${got ? 'Você já escolheu' : asks(d.p)}</small><span>${esc(d.a)}</span><em>ou</em><span>${esc(d.b)}</span></button></li>`; }).join('')}</ul>`}
     <div class="dock"><button class="btn" data-a="libClose">Voltar</button></div>`;
 }
 function writing() {
@@ -501,7 +507,7 @@ function writing() {
   `<button class="btn fill ${S.fill || ''}" form="wf" data-fill>${S.fill ? 'Segure para completar com dilemas prontos' : 'Seguir'}</button>${force('Começar sem esperar')}`);
   return main('yellow', `w${s.game}`, `<h1 class="big">${n === 1 ? W.one : W.many.replace('#', n)}</h1><p class="lead">${W.lead}</p>
     <form data-f="words" class="form words" id="wf">${Array.from({ length: n }, (_, i) => `<div class="w" data-key="w${i}" style="--i:${i}"><input name="w${i}" data-w="${i}" maxlength="${W.max}" autocomplete="off" autocapitalize="${W.max > 28 ? 'none' : 'sentences'}" enterkeyhint="${i === n - 1 ? 'done' : 'next'}" aria-label="Item ${i + 1}" placeholder="Toque e escreva" value="${esc(S.draft[i] || '')}"></div>`).join('')}</form>
-    <p class="note">${left - 1 <= 0 ? 'Só falta você.' : `${s.players.length - left} de ${s.players.length} já terminaram.`}</p>`,
+    ${s.kind === 'provavel' ? '<button class="link" data-a="lib">Escolher uma pronta na biblioteca</button>' : ''}<p class="note">${left - 1 <= 0 ? 'Só falta você.' : `${s.players.length - left} de ${s.players.length} já terminaram.`}</p>`,
   `<button class="btn fill ${S.fill || ''}" form="wf" data-fill>${S.fill ? 'Segure para completar com ideias aleatórias' : 'Seguir'}</button>${force('Começar sem esperar')}`);
 }
 
@@ -718,25 +724,25 @@ function over() {
   let h = '';
   if (s && (['talk', 'more', 'vote', 'rate'].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
   if (s) {
-    h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala">${!S.menu ? '' : `
+    h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala"><div class="back" data-key="back"><button data-a="menu">Voltar</button></div>${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
       ${rewBtn()}${prendaRack()}
       <ul class="people">${s.players.map((p) => `<li data-key="m${p.id}">${orn(p)}<span>${esc(p.name)}<small>${p.id === s.me ? 'você' : p.on ? (p.id === s.host ? 'comanda a sala' : 'na sala') : 'tela apagada ou saiu'}</small></span>${isHost() && p.id !== s.me ? `<button data-a="kick" data-id="${p.id}">${S.arm === 'kick' + p.id ? 'Confirmar' : 'Tirar'}</button>` : ''}</li>`).join('')}</ul>
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
-      <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button><button class="link" data-a="menu">Voltar ao jogo</button>`}</section></div>`;
+      <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button>`}</section></div>`;
   }
   if (s) {
     const mine = P(s.me), sets = [...new Set(Object.values(SKINS).map((k) => k.set))];
-    h += `<div class="sheet ${S.closet ? 'open' : ''}" data-key="closet" ${S.closet ? '' : 'inert'}><button class="shade" data-a="closet" aria-label="Fechar fantasias"></button><section role="dialog" aria-label="Fantasias">${!S.closet ? '' : `
+    h += `<div class="sheet ${S.closet ? 'open' : ''}" data-key="closet" ${S.closet ? '' : 'inert'}><button class="shade" data-a="closet" aria-label="Fechar fantasias"></button><section role="dialog" aria-label="Fantasias"><div class="back" data-key="back"><button data-a="closet">Voltar</button></div>${!S.closet ? '' : `
       <div class="mirror ${S.lucky ? 'fast' : ''}"><div data-key="m${mine.skin}${mine.g}${mine.av}">${orn(mine)}</div><div><h2>${SKINS[mine.skin]?.name || 'Seu boneco'}</h2><button class="link left" data-a="lucky">Sortear</button>${mine.skin ? '<button class="link left" data-a="skin" data-k="">Usar meu boneco</button>' : ''}</div></div>
       ${dots(mine)}
       <div class="sets" role="tablist">${sets.map((k) => `<button role="tab" data-a="set" data-k="${k}" aria-selected="${S.set === k}">${k}</button>`).join('')}</div>
       <ul class="wardrobe" data-key="w${S.set}">${Object.entries(SKINS).filter(([, k]) => k.set === S.set).map(([id, k]) => `<li><button data-a="skin" data-k="${id}" aria-pressed="${mine.skin === id}">${orn({ ...mine, skin: id })}<span>${k.name}</span></button></li>`).join('')}</ul>
       <div class="dock"><button class="btn" data-a="closet">Pronto</button></div>`}</section></div>`;
-    if (isHost()) h += `<div class="sheet ${S.shelf ? 'open' : ''}" data-key="shelf" ${S.shelf ? '' : 'inert'}><button class="shade" data-a="shelf" aria-label="Fechar jogos"></button><section role="dialog" aria-label="Trocar de jogo"><h2>Trocar de jogo</h2><p>Todo mundo continua na sala e volta para a mesa com o jogo escolhido. A partida atual acaba.</p>
+    if (isHost()) h += `<div class="sheet ${S.shelf ? 'open' : ''}" data-key="shelf" ${S.shelf ? '' : 'inert'}><button class="shade" data-a="shelf" aria-label="Fechar jogos"></button><section role="dialog" aria-label="Trocar de jogo"><div class="back" data-key="back"><button data-a="shelf">Voltar</button></div><h2>Trocar de jogo</h2><p>Todo mundo continua na sala e volta para a mesa com o jogo escolhido. A partida atual acaba.</p>
       <ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="x${k}"><button data-a="swap" data-k="${k}" aria-pressed="${S.arm === 'swap' + k}">${g.art}<span><b>${S.arm === 'swap' + k ? 'Toque de novo' : g.name}</b>${S.arm === 'swap' + k ? `para trocar para ${g.name}` : g.line}</span></button></li>`).join('')}</ul><button class="link" data-a="shelf">Voltar ao jogo</button></section></div>`;
   }
-  if (s) h += `<div class="sheet ${S.lib ? 'open' : ''}" data-key="lib" ${S.lib ? '' : 'inert'}><button class="shade" data-a="libClose" aria-label="Fechar biblioteca"></button><section role="dialog" aria-label="Biblioteca de dilemas">${S.lib ? library() : ''}</section></div>`;
+  if (s) h += `<div class="sheet ${S.lib ? 'open' : ''}" data-key="lib" ${S.lib ? '' : 'inert'}><button class="shade" data-a="libClose" aria-label="Fechar biblioteca"></button><section role="dialog" aria-label="Biblioteca"><div class="back" data-key="back"><button data-a="libClose">Voltar</button></div>${S.lib ? library() : ''}</section></div>`;
   if (s?.kind === 'cidade') h += briefSheet();
   if (s) h += prendaSheet() + tutLayers();
   if (parked) h += '<div class="lost" data-key="park" role="alert"><p>O jogo está aberto em outra aba.</p><button class="btn" data-a="here">Usar esta</button></div>';
@@ -812,7 +818,45 @@ function render() {
   if (snowing) paint();
   over();
   cues();
+  sheetBack();
+  setTimeout(hintMore, 60);
 }
+
+/* ---------- não se perder: voltar e "tem mais embaixo" ---------- */
+// o Voltar do celular fecha a folha branca em vez de sair do jogo
+const SHEETS = ['menu', 'closet', 'shelf', 'lib', 'prendas', 'brief'];
+const homeUrl = () => S.sess ? '/?s=' + S.sess.code : S.invited && S.code ? '/?s=' + S.code : '/';
+let pushed = false, skipPop = false;
+function sheetBack() {
+  const open = !!S.st && SHEETS.some((k) => S[k]);
+  if (open && !pushed) { pushed = true; history.pushState({ sheet: true }, '', location.href); } else if (!open && pushed) { pushed = false; skipPop = true; history.back(); }
+}
+addEventListener('popstate', () => {
+  if (skipPop) { skipPop = false; history.replaceState(null, '', homeUrl()); return; }
+  if (!pushed) return;
+  pushed = false; S.prEdit = null;
+  for (const k of SHEETS) S[k] = k === 'lib' ? null : false;
+  render();
+});
+// aviso quando sobra conteúdo para baixo, na página ou na folha aberta
+const moreEl = document.createElement('button');
+moreEl.id = 'more'; moreEl.type = 'button'; moreEl.innerHTML = 'Tem mais embaixo<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v13M4 10l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+document.body.append(moreEl);
+let seenMore = '';
+const scroller = () => $('.sheet.open section') || document.documentElement;
+function hintMore() {
+  const el = scroller(), sheet = el !== document.documentElement, foot = $(sheet ? '.sheet.open .dock' : 'main:not(.bye) .cta'), solo = S.solo || S.ask || $('.tsolo');
+  const left = el.scrollHeight - (sheet ? el.clientHeight : innerHeight) - (sheet ? el.scrollTop : scrollY);
+  const quiet = S.show || S.hold || S.st?.rew || solo || vez.el || grave.on || lost || parked || document.activeElement?.matches?.('input, textarea');
+  const at = sheet ? el.closest('.sheet').dataset.key : $('main:not(.bye)')?.dataset.key + (S.tab || ''), y = sheet ? el.scrollTop : scrollY;
+  if (y > 90) seenMore = at; // já rolou nesta tela: não precisa mais avisar
+  moreEl.classList.toggle('on', left > (S.st?.phase === 'talk' ? 220 : 60) && !quiet && seenMore !== at);
+  moreEl.style.bottom = (foot ? foot.offsetHeight : 14) + 10 + 'px';
+}
+moreEl.addEventListener('click', () => { const el = scroller(); (el === document.documentElement ? window : el).scrollBy({ top: innerHeight * 0.55, behavior: calm.matches ? 'auto' : 'smooth' }); });
+document.addEventListener('scroll', () => requestAnimationFrame(hintMore), { capture: true, passive: true });
+addEventListener('resize', hintMore);
+setInterval(hintMore, 900);
 
 /* ---------- toques ---------- */
 let armT;
@@ -825,7 +869,10 @@ function armed(k) { // devolve true no segundo toque
 const A = {
   ...REW_ACTS,
   gender(d) { S.g = d.g; store.set('g', S.g); },
-  kind(d) { S.st.kind = d.k; tell({ t: 'kind', kind: d.k }); },
+  kind(d) {
+    if (S.st.kind === d.k) return A.tab({ k: 'ajustes' }); // tocou de novo no jogo escolhido: abre a configuração
+    S.st.kind = d.k; tell({ t: 'kind', kind: d.k });
+  },
   dir() { S.st.cfg = { ...S.st.cfg, dir: -S.st.cfg.dir }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   dot(d) {
     const p = S.st ? P(S.st.me) : { g: S.g, av: S.g === 'f' ? 26 : 5, lk: S.lk }, l = lookOf(p);
@@ -839,6 +886,7 @@ const A = {
   found() { const at = S.st.turn; if (armed('found' + at)) tell({ t: 'found', at }); },
   lobby() { tell({ t: 'lobby' }); },
   skip() { stopRoll(); render(); },
+  tab(d) { S.tab = d.k; S.how = false; scrollTo(0, 0); },
   shelf() { S.shelf = !S.shelf; S.arm = null; },
   swap(d) { if (armed('swap' + d.k)) { S.shelf = false; tell({ t: 'lobby', kind: d.k }); } },
   closet() { S.closet = !S.closet; S.menu = false; if (S.closet && SKINS[P(S.st.me).skin]) S.set = SKINS[P(S.st.me).skin].set; },
@@ -881,13 +929,19 @@ const A = {
   duoAsk(d) { setDuo(Number(d.i), { p: !!d.v }); buzz(10); },
   lib(d) {
     document.activeElement?.blur();
-    S.lib = { i: Number(d.i), tab: S.libTab || S.st.cfg.packs[0] };
-    if (!LIB) fetch('/dilemas.json').then((r) => r.json()).then((l) => { LIB = l; render(); }).catch(() => { S.lib = null; render(); toast('A biblioteca não abriu. Tente de novo.'); });
+    const n = S.st.cfg.words, free = Array.from({ length: n }, (_, i) => i).find((i) => !String(S.draft[i] || '').trim());
+    S.lib = { i: d.i === undefined ? free ?? n - 1 : Number(d.i), tab: S.libTab || S.st.cfg.packs[0] };
+    if (!libList()) tell({ t: 'lib' });
   },
   libTab(d) { S.lib.tab = S.libTab = d.k; const el = $('.sheet.open section'); if (el) el.scrollTop = 0; },
   libClose() { S.lib = null; },
   libPick(d) {
-    const i = S.lib.i, v = dil((LIB.find((x) => x.k === S.lib.tab) || LIB[0]).list[d.n]);
+    const L = libList(), i = S.lib.i, raw = (L.find((x) => x.k === S.lib.tab) || L[0]).list[d.n], v = dil(raw);
+    if (S.st.kind !== 'isso') {
+      const el = $(`main:not(.bye) [data-w="${i}"]`);
+      S.lib = null; buzz(15); if (el) { el.value = raw; draft(el); }
+      return;
+    }
     setDuo(i, v); S.lib = null; buzz(15);
     for (const k of ['a', 'b']) { const el = $(`main:not(.bye) [data-duo="${i}"][data-s="${k}"]`); if (el) el.value = v[k]; }
   },
@@ -1187,7 +1241,7 @@ function prendaSheet() {
       <div data-key="d4">${S.prEdit === 'new' ? prendaForm() : c.list.length < 20 ? '<button class="btn alt" data-key="add" data-a="prendaEdit" data-id="new">Escrever uma prenda</button>' : '<p class="note" data-key="full">A lista está cheia: são até 20.</p>'}</div>` : `
       <h2 data-key="h1">O que vai ser servido</h2><p data-key="d1">${esc(c.drink)}, ${esc(c.much)} por prenda.</p>
       <h2 data-key="h3">Prendas</h2><ul class="cfg prlist" data-key="d3">${c.list.filter((d) => d.on).map((d) => `<li data-key="i${d.id}"><span>${esc(prSay(d.text))}${low(d)}</span></li>`).join('')}</ul>`;
-  return `<div class="sheet ${S.prendas ? 'open' : ''}" data-key="prendas" ${S.prendas ? '' : 'inert'}><button class="shade" data-a="prendas" aria-label="Fechar prendas"></button><section role="dialog" aria-label="Prendas">${!S.prendas ? '' : `
+  return `<div class="sheet ${S.prendas ? 'open' : ''}" data-key="prendas" ${S.prendas ? '' : 'inert'}><button class="shade" data-a="prendas" aria-label="Fechar prendas"></button><section role="dialog" aria-label="Prendas"><div class="back" data-key="back"><button data-a="prendas">Voltar</button></div>${!S.prendas ? '' : `
       <h2 data-key="h0">Prendas</h2><p data-key="p0">A cada rodada, no máximo uma pessoa paga. ${boss ? 'Você escolhe tudo.' : `${esc(P(s.host).name)} escolhe.`}</p>
       <ul class="cfg" data-key="u0"><li><span>Jogar com prendas</span>${boss ? prSw('prendaFlip', 'Jogar com prendas', c.on) : `<b>${c.on ? 'Sim' : 'Não'}</b>`}</li></ul>
       <div class="line dry" data-key="dry"><span><b>Não vou beber</b>Você só recebe prendas sem bebida. Ninguém fica sabendo.</span>${prSw('prendaDry', 'Não vou beber', s.dry)}</div>

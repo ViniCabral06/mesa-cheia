@@ -3,7 +3,7 @@
 // é assim que combina, sem falar, sem chat e sem ninguém precisar fechar os olhos.
 const SPECIAL = ['vidente', 'medico', 'bobo', 'cacador', 'bruxa', 'prefeito', 'traidor', 'irmao']; // na ordem em que entram quando falta lugar
 const FROM = { bruxa: 5, bobo: 5, prefeito: 5, traidor: 7, irmao: 7 }; // menos gente que isso desequilibra
-const DEF = { scene: 'cidade', roles: ['vidente', 'medico', 'bobo'], mins: 3, show: true, auto: true, court: true };
+const DEF = { scene: 'cidade', roles: ['vidente', 'medico', 'bobo'], mins: 3, show: true, auto: true, bad: 0, court: true }; // bad: quantos do bando; 0 = pelo tamanho da mesa
 const MIN = 4;
 const PACE = Number(process.env.NIGHT_PACE) || 1; // só os testes aceleram
 const NIGHT = { one: 30000 * PACE, pack: 45000 * PACE, least: 15000 * PACE, still: 4000 * PACE };
@@ -14,12 +14,14 @@ const TALK = ['day', 'defense', 'verdict']; // fases que seguem quando mais da m
 const wolves = (n) => n < 8 ? 1 : n < 11 ? 2 : n < 14 ? 3 : n < 17 ? 4 : 5;
 const ideal = (n) => ['medico', ...(n > 8 ? ['bobo'] : []), ...(n > 9 ? ['vidente'] : []), ...(n > 13 ? ['cacador'] : []), ...(n > 16 ? ['prefeito'] : [])];
 const most = (n) => Math.max(2, Math.floor((n - wolves(n)) / 2)); // acima disso a mesa fica confusa: só um aviso
-function cast(n, roles) {
-  const out = Array(wolves(n)).fill('lobo');
-  let room = n - out.length - 1; // sobra sempre pelo menos um cidadão comum
+const maxBad = (n) => Math.max(1, Math.floor((n - 1) / 2));
+// roles pode repetir (dois anjos, por exemplo). free: o host escolheu na mão, então só vale o limite de lugares
+function cast(n, roles, bad = 0, free = false) {
+  const out = Array(Math.min(bad || wolves(n), maxBad(n))).fill('lobo');
+  let room = n - out.length - (free ? 0 : 1);
   for (const k of SPECIAL) {
-    const size = k === 'irmao' ? 2 : 1;
-    if (!roles.includes(k) || n < (FROM[k] || 0) || size > room) continue;
+    const want = roles.filter((q) => q === k).length, size = Math.min(k === 'irmao' && want ? Math.max(2, want) : want, room);
+    if (!size || (!free && n < (FROM[k] || 0)) || (k === 'irmao' && size < 2)) continue;
     for (let i = 0; i < size; i++) out.push(k);
     room -= size;
   }
@@ -28,7 +30,7 @@ function cast(n, roles) {
 }
 const side = (k) => k === 'lobo' || k === 'traidor' ? 'lobo' : k === 'bobo' ? 'bobo' : 'cidade';
 
-const rolesOf = (c, n) => c.auto ? ideal(n) : c.roles;
+const deck = (c, n) => c.auto ? cast(n, ideal(n)) : cast(n, c.roles, c.bad, true);
 module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
   const cfg = (r) => ({ ...DEF, ...r.cfg });
   const alive = (x, i) => x.alive.includes(i);
@@ -41,13 +43,13 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
     return {
       scene: ['cidade', 'lobo'].includes(c.scene) ? c.scene : o.scene, mins: clamp(c.mins, 1, 10, o.mins), show: typeof c.show === 'boolean' ? c.show : o.show,
       auto: typeof c.auto === 'boolean' ? c.auto : o.auto, court: typeof c.court === 'boolean' ? c.court : o.court,
-      roles: Array.isArray(c.roles) ? SPECIAL.filter((k) => c.roles.includes(k)) : o.roles,
+      roles: Array.isArray(c.roles) ? SPECIAL.flatMap((k) => c.roles.filter((q) => q === k).slice(0, 4)) : o.roles, bad: clamp(c.bad, 0, 9, o.bad),
     };
   }
   function start(r, list, ids) {
-    const all = cast(ids.length, rolesOf(cfg(r), ids.length)), deck = shuffle(all);
+    const all = deck(cfg(r), ids.length), hand = shuffle(all);
     r.r = {
-      ids, order: tableOrder(r, ids), cast: all, role: Object.fromEntries(ids.map((i, k) => [i, deck[k]])), alive: [...ids], seen: [], day: 0,
+      ids, order: tableOrder(r, ids), cast: all, role: Object.fromEntries(ids.map((i, k) => [i, hand[k]])), alive: [...ids], seen: [], day: 0,
       act: {}, votes: {}, ready: [], deaths: [], news: [], notes: {}, guard: {}, used: [], shots: [], delta: {},
     };
     r.phase = 'reveal';
@@ -265,5 +267,5 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
     return v;
   }
   const losers = (x) => x.ids.filter((i) => !x.delta[i]);
-  return { judge, ideal, most, rolesOf, arm, DEF, MIN, PHASES, cast, cfg, setCfg, start, act, shoot, ready, accuse, auto, force, leave, done, view, losers, side };
+  return { judge, ideal, most, deck, maxBad, arm, DEF, MIN, PHASES, cast, cfg, setCfg, start, act, shoot, ready, accuse, auto, force, leave, done, view, losers, side };
 };

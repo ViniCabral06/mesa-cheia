@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
-const { join, split, PACKS, NAMES, valid, mix } = require('./temas');
+const { slice, join, split, PACKS, NAMES, valid, mix } = require('./temas');
 const retrospectiva = require('./retrospectiva');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -103,9 +103,22 @@ const rotate = (a, k) => [...a.slice(k), ...a.slice(0, k)];
 // r.players está na ordem da mesa, em sentido horário
 const tableOrder = (r, ids) => r.cfg.dir === -1 ? [...ids].reverse() : ids;
 // Sorteia um tema dos pacotes da sala, com a mesma chance para cada pacote. "used" só repete quando tudo acabou; "never" não sai.
+// o que já saiu nesta noite não volta, nem em outra partida, enquanto houver opção nova
+const past = (r, kind = r.kind) => (r.past ||= {})[kind] ||= [];
+function played(r, w) { const l = past(r); l.push(w); if (l.length > 400) l.shift(); }
+const LIB_KINDS = ['isso', 'provavel'];
+function shelf(r, p) { // a fatia da biblioteca desta pessoa, fixa durante a partida
+  const key = r.game + r.kind, d = r.deal?.key === key ? r.deal : r.deal = { key, ids: r.players.map((q) => q.id), slots: r.players.length + 2 };
+  if (!d.ids.includes(p.id)) d.ids.push(p.id); // chegou depois: usa um lugar de sobra
+  const out = past(r);
+  return NAMES.map(([k, name]) => {
+    const all = PACKS[k][r.kind], fresh = all.filter((w) => !out.some((o) => same(o, w)));
+    return { k, name, list: slice(fresh.length >= d.slots * 2 ? fresh : all, r.code + key + k, d.ids.indexOf(p.id), d.slots) };
+  });
+}
 function fromPacks(r, used, never = []) {
   const free = (no) => valid(r.cfg.packs).map((k) => PACKS[k][r.kind].filter((w) => !no.some((u) => same(u, w)))).filter((l) => l.length);
-  return pick(pick([[...used, ...never], never, []].map(free).find((l) => l.length)));
+  return pick(pick([[...used, ...never, ...past(r)], [...used, ...never], never, []].map(free).find((l) => l.length)));
 }
 const OPEN_MIN = 4; // Impostor: a partir daqui a mesa vota se quer mais uma volta e pode postar o que falou; com 3 vale r.cfg.laps
 const city = require('./cidade')({ pick, shuffle, clamp, get, tableOrder: (r, ids) => tableOrder(r, ids), pay: (r) => pay(r), later });
@@ -230,7 +243,7 @@ function draw(r, avoid = []) {
   const i = r.pool.findIndex((x) => !x.by.some((b) => avoid.includes(b)));
   const theirs = avoid.flatMap((b) => get(r, b)?.words || []);
   const got = i >= 0 ? r.pool.splice(i, 1)[0] : { w: fromPacks(r, r.used, theirs), by: [] };
-  r.used.push(got.w); r.src = got.by;
+  r.used.push(got.w); r.src = got.by; played(r, got.w);
   return got;
 }
 
@@ -277,6 +290,7 @@ const START = {
       if (Object.keys(names).length === ids.length) break;
     }
     for (const p of list) if (!names[p.id]) names[p.id] = fromPacks(r, Object.values(names), p.words || []);
+    for (const w of Object.values(names)) played(r, w);
     r.r = { ids, names, found: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0 };
     r.phase = 'play';
   },
@@ -558,13 +572,14 @@ function view(r, me) {
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   Object.assign(v, viewPrendas(r, me));
-  if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), use = city.rolesOf(city.cfg(r), n); Object.assign(v, { cast: city.cast(n, use), use, most: city.most(n) }); } v.packs = NAMES; v.known = r.known || []; }
+  if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.known = r.known || []; }
   if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
   if (r.rew) v.rew = rewView(r, me);
   if (ph === 'writing') {
     v.words = me.words;
-    v.ideas = mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 16); // ideias diferentes para cada pessoa
+    const mine = LIB_KINDS.includes(r.kind) ? shelf(r, me).filter((x) => valid(r.cfg.packs).includes(x.k)).flatMap((x) => x.list) : [];
+    v.ideas = [...new Set([...mine, ...mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 16)])].slice(0, 16); // ideias diferentes para cada pessoa
   }
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
   if (!inGame) return v;
@@ -940,6 +955,7 @@ function handle(ws, m) {
     for (const q of r.players) if (q !== p) send(socks.get(q.id), hit); // a mesa toda vê a pancada
     return;
   }
+  if (m.t === 'lib') return r.phase === 'writing' && LIB_KINDS.includes(r.kind) ? send(ws, { t: 'lib', key: r.game + r.kind, packs: shelf(r, p) }) : undefined;
   let err;
   if (own(acts, m.t)) err = acts[m.t](r, p, m);
   else if (own(hostActs, m.t)) err = hostId(r) === p.id ? hostActs[m.t](r, p, m) : 'Só quem comanda a sala pode fazer isso.';
@@ -969,7 +985,6 @@ const FILES = {
 // muda quando sai uma versão nova: o celular com a página antiga recarrega sozinho
 const VER = crypto.createHash('sha1').update(Object.keys(FILES).filter((k) => /js$|css$/.test(k)).map((k) => fs.readFileSync(FILES[k][0])).join()).digest('hex').slice(0, 8);
 
-const LIBRARY = JSON.stringify(NAMES.map(([k, name]) => ({ k, name, list: PACKS[k].isso })));
 const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
@@ -978,10 +993,6 @@ const server = http.createServer(async (req, res) => {
       const svg = await QRCode.toString(link || 'x', { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0c2e25', light: '#ffffff' } });
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=3600' });
       return res.end(svg);
-    }
-    if (u.pathname === '/dilemas.json') { // biblioteca do Isso ou Aquilo
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-cache' });
-      return res.end(LIBRARY);
     }
     if (u.pathname === '/saude') { res.writeHead(200, { 'Cache-Control': 'no-store' }); return res.end('ok'); }
     const f = FILES[u.pathname];

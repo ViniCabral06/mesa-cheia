@@ -64,7 +64,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     esp_arm: startInterview,
     esp_live: toCheck,
     esp_check: resolveCheck,
-    esp_pesca: (r) => closeEsp(r, ''),
+    esp_pesca: (r) => closeEsp(r, []),
     per_resp: startDuels,
     per_duelo: closePerDuel,
     per_res: advancePerDuel,
@@ -218,43 +218,31 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   function startInterview(r) {
     const x = r.r, n = x.trapOpts.length, cnt = Array(n).fill(0);
     for (const v of Object.values(x.votes)) if (v >= 0 && v < n) cnt[v]++;
-    const top = Math.max(...cnt), win = cnt.flatMap((c, i) => c === top ? [i] : []);
-    const chosen = x.trapObjs[pick(win)] || x.trapObjs[0];
-    x.trap = chosen.t; x.trapCat = chosen.cat;
-    // 8 opções na pesca: a armadilha, 2 da mesma categoria e 5 de outras, para o grupo não entregar a resposta
-    const sameCat = shuffle(poolOf(r, ARMADILHAS_CATS[x.trapCat] || ARMADILHAS).filter((o) => o.t !== x.trap)).slice(0, 2).map((o) => o.t);
-    const otherCat = shuffle(poolOf(r, ARMADILHAS).filter((o) => o.t !== x.trap && !sameCat.includes(o.t))).slice(0, 7 - sameCat.length).map((o) => o.t);
-    x.fishOpts = shuffle([x.trap, ...sameCat, ...otherCat]);
-    r.phase = 'esp_live'; due(r, 70);
+    const top = shuffle(x.trapObjs.map((o, i) => i)).sort((a, b) => cnt[b] - cnt[a]).slice(0, 3);
+    x.traps = top.map((i) => x.trapObjs[i].t); x.trap = x.traps.join(' · ');
+    const outras = shuffle(poolOf(r, ARMADILHAS).map((o) => o.t).filter((t) => !x.traps.includes(t))).slice(0, 8 - x.traps.length);
+    x.fishOpts = shuffle([...x.traps, ...outras]);
+    r.phase = 'esp_live'; due(r, 85); // 10 s para decorar + 75 s de entrevista
   }
   function toCheck(r) {
     const x = r.r;
     const aud = x.ids.filter((i) => i !== x.spec && i !== x.hostE);
-    if (!aud.length) { x.spoke = true; r.phase = 'esp_pesca'; due(r, 18); return; }
+    if (!aud.length) { x.said = 3; r.phase = 'esp_pesca'; due(r, 18); return; }
     x.spokeVotes = {}; r.phase = 'esp_check'; due(r, 15);
   }
-  function resolveCheck(r) {
-    const x = r.r, { [x.spec]: eu, ...resto } = x.spokeVotes, vs = Object.values(resto);
-    const noCount = vs.filter((v) => v === 'n').length;
-    if (eu === 'n' || (vs.length > 0 && noCount > vs.length / 2)) { // o próprio especialista também confirma
-      x.spoke = false;
-      return closeEsp(r, '__nao_falou__');
-    }
-    x.spoke = true;
-    r.phase = 'esp_pesca'; due(r, 25);
+  function resolveCheck(r) { // a plateia decide quantas palavras saíram (mediana dos votos)
+    const x = r.r, v = Object.values(x.spokeVotes).map(Number).sort((a, b) => a - b);
+    x.said = v.length ? v[(v.length - 1) >> 1] : 2;
+    if (x.said < 2) return closeEsp(r, []);
+    r.phase = 'esp_pesca'; due(r, 30);
   }
-  function closeEsp(r, pickWord) {
-    const x = r.r;
-    x.fish = pickWord === '__nao_falou__' ? null : pickWord;
-    x.caught = !x.spoke || pickWord === x.trap;
+  function closeEsp(r, picks) {
+    const x = r.r, hits = picks.filter((w) => x.traps.includes(w)).length;
+    x.fish = picks; x.hits = hits; x.spoke = x.said >= 2; x.caught = !x.spoke || hits >= 2;
     for (const i of x.ids) {
-      if (i === x.hostE) x.delta[i] = x.caught ? 3 : 0;
-      else if (i === x.spec) x.delta[i] = x.caught ? 0 : 3;
-      else {
-        const bet = x.bets[i]; // 'pesca' ou 'escapa'
-        const ok = (bet === 'pesca' && x.caught) || (bet === 'escapa' && !x.caught);
-        x.delta[i] = ok && x.spoke ? 2 : 0; // quem confere não ganha aposta dizendo que a palavra não saiu
-      }
+      if (i === x.hostE) x.delta[i] = x.spoke ? hits : 2;
+      else if (i === x.spec) x.delta[i] = !x.spoke ? 0 : hits < 2 ? 3 : 1;
+      else x.delta[i] = Number(x.spokeVotes[i]) === x.said ? 1 : 0;
     }
     x.end = 0; pay(r); r.phase = 'esp_fim';
   }
@@ -419,7 +407,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   const close = {
     det_vez: nextDet, det_refuta: autoRefute, det_mostra: nextDet, det_final: closeFinal,
     pal_prep: startShow, pal_show: nextSlide, pal_vota: closePal,
-    esp_arm: startInterview, esp_live: toCheck, esp_check: resolveCheck, esp_pesca: (r) => closeEsp(r, ''),
+    esp_arm: startInterview, esp_live: toCheck, esp_check: resolveCheck, esp_pesca: (r) => closeEsp(r, []),
     per_resp: startDuels, per_duelo: closePerDuel, per_res: advancePerDuel, per_ouro_vota: closeOuro,
     mim_cena: startMimPass, mim_passa: startMimAct, mim_atua: nextMimic, mim_chute: toMimVote, mim_vota: closeMim,
   };
@@ -629,21 +617,19 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       espBet(r, p, m) {
         const x = r.r;
         if (!mine(r, p, 'esp_live') || [x.spec, x.hostE].includes(p.id)) return;
-        // trava a aposta (não pode trocar depois de apostar nem nos últimos 8s)
-        if (['pesca', 'escapa'].includes(m.bet) && !x.bets[p.id] && (!x.end || x.end - Date.now() > 8000)) x.bets[p.id] = m.bet;
-        if (m.sus) x.suspect[p.id] = true;
         if (m.bomb && !x.bombQ && x.bombPool?.length) x.bombQ = { q: pick(x.bombPool), by: p.id };
       },
-      espDone(r, p) { if (mine(r, p, 'esp_live') && (p.id === r.r.hostE || boss(r) === p.id)) { if (r.r.end - Date.now() > 40000) return 'A entrevista precisa durar pelo menos 30 segundos.'; toCheck(r); } },
+      espDone(r, p) { if (mine(r, p, 'esp_live') && (p.id === r.r.hostE || boss(r) === p.id)) { if (r.r.end - Date.now() > 45000) return 'A entrevista precisa durar pelo menos 30 segundos.'; toCheck(r); } },
       espCheck(r, p, m) {
         const x = r.r;
-        if (!mine(r, p, 'esp_check') || p.id === x.hostE || !['s', 'n'].includes(m.v) || x.spokeVotes[p.id]) return;
+        if (!mine(r, p, 'esp_check') || p.id === x.hostE || !['0', '1', '2', '3'].includes(m.v) || x.spokeVotes[p.id]) return;
         x.spokeVotes[p.id] = m.v; clock(r, p); done(r);
       },
       espFish(r, p, m) {
         const x = r.r;
-        if (!mine(r, p, 'esp_pesca') || p.id !== x.hostE || !x.fishOpts.includes(m.w)) return;
-        closeEsp(r, m.w);
+        const w = [...new Set(Array.isArray(m.w) ? m.w : [])].filter((o) => x.fishOpts.includes(o));
+        if (!mine(r, p, 'esp_pesca') || p.id !== x.hostE || w.length !== 3) return;
+        closeEsp(r, w);
       },
       /* Duelo de Pérolas */
       perAns(r, p, m) {
@@ -734,14 +720,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
             trap: me.id !== x.hostE ? x.trap : null,
             prompts: me.id === x.hostE ? x.prompts : [],
             bombQ: x.bombQ || null,
-            myBet: x.bets[me.id] || null,
-            mySus: !!x.suspect[me.id],
-            susCount: me.id === x.hostE ? 0 : Object.keys(x.suspect).length, // quem entrevista não recebe dica da plateia
           });
         }
         if (ph === 'esp_check') Object.assign(v, { trap: me.id !== x.hostE ? x.trap : null, myCheck: x.spokeVotes[me.id] || null });
         if (ph === 'esp_pesca') Object.assign(v, { fishOpts: x.fishOpts, trap: me.id !== x.hostE ? x.trap : null });
-        if (ph === 'esp_fim') Object.assign(v, { trap: x.trap, fish: x.fish, caught: x.caught, spoke: x.spoke });
+        if (ph === 'esp_fim') Object.assign(v, { trap: x.trap, fish: x.fish, caught: x.caught, spoke: x.spoke, traps: x.traps, said: x.said, hits: x.hits });
       } else if (r.kind === 'perolas') {
         v.ouro = !!x.ouro;
         if (ph === 'per_resp') {

@@ -18,9 +18,9 @@ Object.assign(NEW_GAMES, {
     pts: 'O palestrante ganha a média das estrelas. Cada slide que apareceu vale 1, e o melhor ganha mais 2.',
   },
   especialista: {
-    name: 'Falso Especialista', line: 'Encaixe a palavra secreta na entrevista sem dar na cara.', art: artF(micG),
-    how: ['Uma pessoa vira especialista em um assunto absurdo e outra faz as perguntas. A plateia escolhe uma palavra-armadilha.', 'O especialista precisa encaixar a palavra na conversa sem ninguém perceber. A plateia aposta em quem vence e pode mandar uma pergunta bomba.', 'No fim, o entrevistador procura a palavra entre 8 opções.'],
-    pts: 'Achou a palavra, ou ela não foi dita: 3 para o entrevistador. Passou batida: 3 para o especialista. Aposta certa vale 2.',
+    name: 'Falso Especialista', line: 'Encaixe 3 palavras secretas na entrevista sem dar na cara.', art: artF(micG),
+    how: ['Uma pessoa vira especialista em um assunto absurdo e outra faz as perguntas. A plateia escolhe 3 palavras-armadilha.', 'O especialista tem 10 segundos para decorar e 75 para encaixar pelo menos 2. A plateia pode mandar uma pergunta bomba.', 'A plateia diz quantas saíram e o entrevistador escolhe 3 entre 8 opções.'],
+    pts: 'Falou 2 ou mais e o entrevistador achou menos de 2: 3 para o especialista. Cada acerto vale 1 para o entrevistador.',
   },
   perolas: {
     name: 'Duelo de Pérolas', line: 'Duas respostas absurdas, um voto. Vence a pior.', art: artF(perolasG),
@@ -196,41 +196,41 @@ const duplaE = () => { const s = S.st; return `<div class="mesa2" data-key="dup"
 function espArm() {
   const s = S.st, key = rkey('ea');
   if (s.fora) return outside(key);
-  if (s.me === s.spec) return main('yellow', key + 'sp', `${cron()}${palco(micG, 'Você é especialista!', `Assunto: <b>${esc(s.tema)}</b>. A plateia está escolhendo a palavra que você vai ter que encaixar.`)}`, force('Começar a entrevista'));
+  if (s.me === s.spec) return main('yellow', key + 'sp', `${cron()}${palco(micG, 'Você é especialista!', `Assunto: <b>${esc(s.tema)}</b>. A plateia está escolhendo as 3 palavras que você vai ter que encaixar.`)}`, force('Começar a entrevista'));
   if (s.me === s.hostE) return main('yellow', key + 'ho', `${cron()}${palco(micG, `Você entrevista ${nomeF(s.spec)}`, `Assunto: <b>${esc(s.tema)}</b>. Fique de ouvido em qualquer palavra fora do lugar.`)}`, force('Começar a entrevista'));
-  return main('pink', key, `${cron()}<h1 class="big q">Escolha a palavra-armadilha</h1><p class="lead">${nomeF(s.spec)} vai ter que encaixar essa palavra falando sobre: <b>${esc(s.tema)}</b>.</p>
+  return main('pink', key, `${cron()}<h1 class="big q">Vote numa palavra-armadilha</h1><p class="lead">${nomeF(s.spec)} vai ter que encaixar as 3 mais votadas falando sobre: <b>${esc(s.tema)}</b>.</p>
     <div class="opcoes">${s.trapOpts.map((w, i) => `<button data-a="espArm" data-v="${i}" aria-pressed="${s.myVote === i}" ${s.myVote !== null ? 'disabled' : ''}>${esc(w)}</button>`).join('')}</div>${s.myVote !== null ? `<p class="lead mid">${missing()}</p>` : ''}`, force('Começar a entrevista'));
 }
 function espLive() {
-  const s = S.st, key = rkey('el'), spec = s.me === s.spec, ent = s.me === s.hostE, foi = s.tempo * 1000 - restaMs();
+  const s = S.st, key = rkey('el'), spec = s.me === s.spec, ent = s.me === s.hostE, foi = s.tempo * 1000 - restaMs(), antes = foi < 10000;
   if (s.fora) return outside(key);
-  const desc = s.susCount ? `<p class="note mid" data-key="sus${s.susCount}">${s.susCount === 1 ? '1 pessoa desconfiou' : `${s.susCount} pessoas desconfiaram`}.</p>` : '';
   const bomba = s.bombQ ? `<div class="pena bombaq" data-key="bq"><small>Pergunta bomba de ${nomeF(s.bombQ.by)}</small><b>${esc(s.bombQ.q)}</b></div>` : '';
   const acao = (a, b, small, on, off, x = '') => `<button class="acao" data-a="${a}" ${x} aria-pressed="${!!on}" ${off ? 'disabled' : ''}><b>${b}</b><small>${small}</small></button>`;
-  const body = spec ? `<div class="cartona" data-key="ct"><small>Encaixe na conversa, sem dar na cara</small><b>${esc(s.trap)}</b></div>${bomba}${desc}`
-    : ent ? `${bomba}${desc}<h2>Perguntas para ajudar</h2><ul class="provas">${(s.prompts || []).map((q) => `<li>${esc(q)}</li>`).join('')}</ul>`
-      : `<div class="cartona mini" data-key="ct"><small>A armadilha (segredo da plateia)</small><b>${esc(s.trap)}</b></div>
-        <h2>Quem vai ganhar?</h2><div class="acoes">${acao('espBet', nomeF(s.hostE), 'vai achar a palavra', s.myBet === 'pesca', s.myBet, 'data-v="pesca"')}${acao('espBet', nomeF(s.spec), 'vai passar batido', s.myBet === 'escapa', s.myBet, 'data-v="escapa"')}</div>
-        ${!s.myBet ? '<p class="note">Aposte para poder atrapalhar.</p>' : `<h2>Atrapalhe</h2><div class="acoes">${acao('espSus', 'Desconfiei!', 'deixa o especialista nervoso', s.mySus, s.mySus)}${acao('espBomb', 'Pergunta bomba', s.bombQ ? 'já foi mandada' : 'manda uma pergunta difícil', s.bombQ, s.bombQ)}</div>`}${bomba}${desc}`;
-  return main('yellow', key, `${cron()}${spec || ent ? duplaE() : ''}<p class="lead mid"><b>${esc(s.tema)}</b></p>${body}`, ent || isHost() ? btn('espDone', foi < 30000 ? `Dá para encerrar em ${Math.ceil((30000 - foi) / 1000)}` : 'Encerrar a entrevista', foi < 30000 ? 'disabled' : '') : '');
+  const body = spec ? `<div class="cartona" data-key="ct"><small>${antes ? 'Decore! A entrevista já vai começar' : 'Encaixe pelo menos 2, sem dar na cara'}</small><b>${esc(s.trap)}</b></div>${bomba}`
+    : ent ? `${antes ? '<p class="lead mid">Espere: o especialista está decorando as palavras.</p>' : bomba}<h2>Perguntas para ajudar</h2><ul class="provas">${(s.prompts || []).map((q) => `<li>${esc(q)}</li>`).join('')}</ul>`
+      : `<div class="cartona mini" data-key="ct"><small>As armadilhas (segredo da plateia)</small><b>${esc(s.trap)}</b></div><p class="note">Contem quantas saem.</p>
+        <h2>Atrapalhe</h2><div class="acoes">${acao('espBomb', 'Pergunta bomba', s.bombQ ? 'já foi mandada' : 'manda uma pergunta difícil', s.bombQ, s.bombQ)}</div>${bomba}`;
+  return main('yellow', key, `${cron()}${spec || ent ? duplaE() : ''}<p class="lead mid"><b>${esc(s.tema)}</b></p>${body}`, ent || isHost() ? btn('espDone', foi < 40000 ? `Dá para encerrar em ${Math.ceil((40000 - foi) / 1000)}` : 'Encerrar a entrevista', foi < 40000 ? 'disabled' : '') : '');
 }
 function espCheck() {
   const s = S.st, key = rkey('ec');
   if (s.fora) return outside(key);
   if (s.me === s.hostE) return main('sky', key + 'w', `${cron()}${espera('A mesa está conferindo', 'A palavra-armadilha foi dita ou não?')}`, force('Seguir sem esperar'));
-  return main('yellow', key, `${cron()}<h1 class="big q">${s.me === s.spec ? 'Você' : nomeF(s.spec)} falou “${esc(s.trap)}”?</h1><div class="sides duel par"><button data-a="espCheck" data-v="s" aria-pressed="${s.myCheck === 's'}" ${s.myCheck ? 'disabled' : ''}>Falou</button><button data-a="espCheck" data-v="n" aria-pressed="${s.myCheck === 'n'}" ${s.myCheck ? 'disabled' : ''}>Não falou</button></div>${s.myCheck ? `<p class="lead mid">${missing()}</p>` : ''}`, force('Seguir sem esperar'));
+  return main('yellow', key, `${cron()}<h1 class="big q">Quantas palavras ${s.me === s.spec ? 'você' : nomeF(s.spec)} falou?</h1><p class="lead"><b>${esc(s.trap)}</b></p><div class="opcoes">${['0', '1', '2', '3'].map((n) => `<button data-a="espCheck" data-v="${n}" aria-pressed="${s.myCheck === n}" ${s.myCheck ? 'disabled' : ''}>${n}</button>`).join('')}</div>${s.myCheck ? `<p class="lead mid">${missing()}</p>` : ''}`, force('Seguir sem esperar'));
 }
 function espPesca() {
   const s = S.st, key = rkey('ep');
   if (s.fora) return outside(key);
-  if (s.me !== s.hostE) return main('sky', key + 'w', `${cron()}${palco(anzolG, `${nomeF(s.hostE)} está procurando`, `A palavra era <b>${esc(s.trap)}</b>. Ninguém fala nada!`, 'pesca')}`, force('Encerrar a procura'));
-  return main('sky', key, `${cron()}<h1 class="big q">Qual era a palavra-armadilha?</h1><div class="oito">${s.fishOpts.map((w) => `<button data-a="espFish" data-v="${esc(w)}">${esc(w)}</button>`).join('')}</div>`, force('Encerrar a procura'));
+  if (s.me !== s.hostE) return main('sky', key + 'w', `${cron()}${palco(anzolG, `${nomeF(s.hostE)} está procurando`, `As palavras eram <b>${esc(s.trap)}</b>. Ninguém fala nada!`, 'pesca')}`, force('Encerrar a procura'));
+  if (S.espK !== key) { S.espK = key; S.espP = []; }
+  const n = S.espP.length;
+  return main('sky', key, `${cron()}<h1 class="big q">Quais eram as 3 palavras?</h1><div class="oito">${s.fishOpts.map((w) => `<button data-a="espPick" data-v="${esc(w)}" aria-pressed="${S.espP.includes(w)}">${esc(w)}</button>`).join('')}</div>`, btn('espFish', n < 3 ? `Escolha mais ${3 - n}` : 'Confirmar', n < 3 ? 'disabled' : '') + force('Encerrar a procura'));
 }
 function espFim() {
   const s = S.st, key = rkey('ef');
-  if (S.suspense) return main('night', key + 's', palco(anzolG, !s.spoke ? 'A plateia não ouviu a palavra…' : s.fish ? `${nomeF(s.hostE)} disse “${esc(s.fish)}”` : `${nomeF(s.hostE)} não chutou nada`, s.spoke ? 'Será?' : '', 'pesca'));
+  if (S.suspense) return main('night', key + 's', palco(anzolG, !s.spoke ? 'A plateia não ouviu o bastante…' : 'Conferindo os chutes…', '', 'pesca'));
   const quem = s.caught ? s.hostE : s.spec;
-  return main(s.caught ? 'pink' : 'green', key, `<div class="stage tight">${RAYS}<div class="culpado">${orn(P(quem))}</div><p class="lead tag6">A palavra era</p><h1 class="big pop">${esc(s.trap)}</h1><p class="lead">${!s.spoke ? `${nomeF(s.spec)} não conseguiu falar. Ponto de ${nomeF(s.hostE)}!` : s.caught ? `${nomeF(s.hostE)} achou!` : `Passou batido. ${nomeF(s.spec)} enganou todo mundo!`}</p></div>${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
+  return main(s.caught ? 'pink' : 'green', key, `<div class="stage tight">${RAYS}<div class="culpado">${orn(P(quem))}</div><p class="lead tag6">As palavras eram</p><h1 class="big pop">${esc(s.trap)}</h1><p class="lead">${!s.spoke ? `${nomeF(s.spec)} só falou ${s.said}. Ponto de ${nomeF(s.hostE)}!` : `Saíram ${s.said}. ${nomeF(s.hostE)} achou ${s.hits}. ${s.caught ? 'Pegou!' : `${nomeF(s.spec)} enganou!`}`}</p></div>${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 
 /* ---------- 4. Duelo de Pérolas ---------- */
@@ -376,11 +376,11 @@ Object.assign(NEW_ACTS, {
   palConfirm() { const d = S.palDraft; if (d && d.rate !== null && d.best !== null) { buzz(16); tell({ t: 'palVote', rate: d.rate, best: d.best }); } },
   espArm(d) { buzz(14); tell({ t: 'espArm', v: Number(d.v) }); },
   espBet(d) { buzz(14); tell({ t: 'espBet', bet: d.v }); },
-  espSus() { buzz(18); tell({ t: 'espBet', sus: true }); },
+  espPick(d) { buzz(10); const l = S.espP ||= [], i = l.indexOf(d.v); if (i >= 0) l.splice(i, 1); else if (l.length < 3) l.push(d.v); },
   espBomb() { buzz(20); tell({ t: 'espBet', bomb: true }); },
   espDone() { buzz(16); tell({ t: 'espDone' }); },
   espCheck(d) { buzz(14); tell({ t: 'espCheck', v: d.v }); },
-  espFish(d) { buzz(18); tell({ t: 'espFish', w: d.v }); },
+  espFish() { buzz(18); tell({ t: 'espFish', w: S.espP }); },
   perIdea() { buzz(10); poe('pt', ideia('perIdea', S.st.ideas || [], 'Foi o cachorro')); },
   perVote(d) { buzz(14); tell({ t: 'perVote', v: Number(d.v) }); },
   perOuroVote(d) { buzz(14); tell({ t: 'perVote', id: d.v }); },

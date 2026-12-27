@@ -139,7 +139,7 @@ function casaVoz() { // interrogatório: a pessoa responde em voz alta, no papel
   if (fim) return main(z.ok ? 'green' : 'red', key + 'r', `<div class="stage tight">${cara}<h1 class="big pop">${z.ok ? 'A mesa acreditou!' : 'Ninguém engoliu essa!'}</h1><p class="lead">${z.ok ? eu ? z.card ? `Prêmio: <b>${casaNome(z.card)}</b> é inocente. Já risquei no caderno.` : 'Você já conhece todas as cartas da mesa!' : `${nomeF(z.by)} ganhou uma pista secreta.` : `${B.nome} continua na lista.`}</p></div>`, force('Seguir'));
   const q = `<div class="balao cperga" data-key="cq"><small>O delegado pergunta:</small><b>“${z.p}”</b></div>`;
   if (eu) return main('yellow', key, `${cron()}<h1 class="big q">Você é ${B.nome}!</h1>${cara}${q}<p class="lead">Responda em voz alta, com a voz ${B.g === 'f' ? 'dela' : 'dele'}. Se a mesa acreditar, você ganha uma pista.</p>`, `<p class="waiting">${z.n ? `${z.n} já votaram` : 'A mesa vota depois de ouvir'}</p>${force('Fechar a votação')}`);
-  return main('pink', key, `${cron()}<h1 class="big q">${nomeF(z.by)} é ${B.nome}!</h1>${cara}${q}${s.fora ? '' : `<div class="sides duel par" role="group" aria-label="Seu voto">${[['s', 'Acredito'], ['n', 'Mentira!']].map(([v, t]) => `<button data-a="casVoz" data-v="${v}" aria-pressed="${z.meu === v}">${t}</button>`).join('')}</div>`}`, force('Fechar a votação'));
+  return main('pink', key, `${cron()}<h1 class="big q">${nomeF(z.by)} é ${B.nome}!</h1>${cara}${q}${s.fora ? '' : `<div class="sides duel par" role="group" aria-label="Seu voto">${[['s', 'Acredito'], ['n', 'Mentira!']].map(([v, t]) => `<button data-a="casVoz" data-v="${v}" aria-pressed="${z.meu === v}">${t}</button>`).join('')}</div><p class="note mid">Votar com a maioria vale 1 ponto.</p>`}`, force('Fechar a votação'));
 }
 function casaFinal() {
   const s = S.st;
@@ -170,15 +170,15 @@ Object.assign(NEW_ACTS, {
   casMostra(d) { buzz(16); tell({ t: 'casMostra', by: d.by, card: d.v }); },
   casPronto() { buzz(12); casaLocal().aba = 'casa'; tell({ t: 'casPronto' }); },
   casAcusa() { const D = casaLocal(); buzz(12); S.arm = null; D.acusa = !D.acusa; scrollTo(0, 0); },
-  casLac(d) { buzz(10); S.arm = null; const D = casaLocal(); D.lac[d.k] = d.v; if (S.st.phase === 'cas_final') tell({ t: 'casRasc', ...D.lac }); },
+  casLac(d) { buzz(10); S.arm = null; const D = casaLocal(); D.lac[d.k] = d.v; tell({ t: 'casRasc', ...D.lac }); },
   casVoz(d) { buzz(14); tell({ t: 'casVoz', v: d.v }); },
   casLacra() { if (!armed('casLacra')) return; const D = casaLocal(); buzz([30, 40, 60]); tell({ t: 'casLacra', ...D.lac }); D.acusa = false; },
   casRisca(d) { if (S.st.seen?.[d.v]) return; buzz(8); const D = casaLocal(); D.risco[d.v] = !D.risco[d.v]; store.set('caso2', { id: D.id, risco: D.risco }); },
 });
 Object.assign(NEW_GAMES.detetive, {
   line: 'Ande pelo Casarão, pergunte e descubra o culpado.', art: artF(`<g transform="translate(14 4) scale(1.42)">${SUSPEITO.cebola.d('')}</g>`),
-  how: ['Mataram o Mostarda. O jogo esconde três cartas: quem foi, onde e com que arma. As outras são inocentes, e cada um recebe algumas.', 'Todos jogam ao mesmo tempo. Role o dado e ande: num cômodo, você pergunta sobre um suspeito e uma arma naquele lugar. Se alguém tiver uma dessas cartas, mostra só para você.', 'Parar numa lupa risca uma carta inocente na hora, mas você fica sem perguntar. Quem está no mesmo cômodo escuta parte da resposta. E cada um tem uma casca de banana: quem escorregar nela mostra uma carta a você.', 'Duas vezes por partida tem interrogatório: alguém vira um suspeito e responde em voz alta. Se a mesa acreditar, ganha uma pista.', 'Quando souber, lacre a acusação. São até 6 rodadas, e tudo acaba antes se metade da mesa lacrar.'],
-  pts: 'Cada acerto da acusação vale 2: quem, onde e arma. Os três certos valem mais 3, e o primeiro a lacrar certo ganha mais 2.',
+  how: ['Mataram o Mostarda. O jogo esconde três cartas: quem foi, onde e com que arma. As outras são inocentes, e cada um recebe algumas.', 'Todos jogam ao mesmo tempo. Role o dado e ande: num cômodo, você pergunta sobre um suspeito e uma arma naquele lugar. Se alguém tiver uma dessas cartas, mostra só para você.', 'Parar numa lupa risca uma carta inocente na hora, mas você fica sem perguntar. Quem está no mesmo cômodo escuta parte da resposta. E cada um tem uma casca de banana: quem escorregar nela mostra uma carta a você.', 'Três vezes por partida tem interrogatório: alguém vira um suspeito e responde em voz alta. Se a mesa acreditar, ganha uma pista.', 'Quando souber, lacre a acusação. São até 6 rodadas, e tudo acaba antes se metade da mesa lacrar.'],
+  pts: 'Cada acerto da acusação vale 2: quem, onde e arma. Os três certos valem mais 3, e o primeiro a lacrar certo ganha mais 2. No interrogatório, votar com a maioria vale 1.',
 });
 NEW_PAYS.detetive = 'quem errou mais na acusação.';
 const tSusp = (id, x, y, w, h) => `<svg x="${x}" y="${y}" width="${w}" height="${w * 1.14}" viewBox="-4 -4 128 146">${SUSPEITO[id].d(h || '')}</svg>`, tArm = (id, x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="-2 -4 100 100">${ARMA[id].d}</svg>`, tSala = (id, x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w * 0.6}" viewBox="0 0 200 120"><rect x="4" y="4" width="192" height="112" rx="14" fill="${SALA_ART[id][0]}" ${cs(6)}/>${SALA_ART[id][1]}</svg>`;

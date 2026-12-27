@@ -2,7 +2,7 @@
 // Fases: cas_anda (dados, andar, perguntar) > cas_mostra (quem tem mais de uma carta escolhe) > cas_pista (o que cada um descobriu) > ... > cas_final > det_fim
 const TAB = require('./public/tabuleiro');
 const S = ['ketchup', 'maionese', 'picles', 'cebola', 'queijo', 'sal'], A = ['frigideira', 'rolo', 'ralador', 'garfo', 'canudo', 'peixe'], C = Object.keys(TAB.salas);
-const VOLTAS = 6, VOZ = [2, 4]; // depois destas rodadas tem interrogatório
+const VOLTAS = 6, VOZ = [1, 3, 5]; // depois destas rodadas tem interrogatório
 const INTERROGA = [ // {s} é o suspeito; a pessoa sorteada responde em voz alta, no papel dele
   'Por que tem mostarda na sua roupa?', 'Onde você estava quando a luz apagou?', 'Por que você riu no velório?', 'O que tinha na mala que você jogou no lago?', 'Quem é a pessoa da foto no seu bolso?', 'Por que você comprou duas passagens só de ida?',
   'Você devia dinheiro para o Mostarda?', 'Por que o seu relógio parou na hora do crime?', 'O que você cochichou para a vítima no jantar?', 'Por que você já estava de luto ontem?', 'De quem é este bilhete de amor?', 'Por que você tentou ir embora pela janela?',
@@ -22,7 +22,7 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
     r.r = {
       ids, order: shuffle(ids), crime, abertas, hands, vez: 0, delta: {}, lacre: {}, casca: {}, usouCasca: {}, lupas: [], log: [], qs: [], ready: [], trilha: {}, seq: 0, tombos: {},
       seen: Object.fromEntries(ids.map((i) => [i, Object.fromEntries([...abertas.map((c) => [c, 'saiu']), ...hands[i].map((c) => [c, 'eu'])])])),
-      pos: Object.fromEntries(ids.map((i, k) => [i, salas[k % 6]])), npc: Object.fromEntries(S.map((s, k) => [s, nova[k]])), rasc: {}, vozes: [], perguntas: shuffle(INTERROGA),
+      pos: Object.fromEntries(ids.map((i, k) => [i, salas[k % 6]])), npc: Object.fromEntries(S.map((s, k) => [s, nova[k]])), rasc: {}, faro: {}, vozes: [], perguntas: shuffle(INTERROGA),
     };
     rodada(r);
   }
@@ -61,6 +61,7 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
   function fechaVoz(r) {
     const x = r.r, l = Object.values(x.voz.v), sim = l.filter((v) => v === 's').length;
     if (sim > 0 && sim * 2 >= l.length) { const n = pistaNova(x, x.voz.by); if (n) x.seen[x.voz.by][n[0]] = n[1]; x.voz.card = n ? n[0] : null; x.voz.ok = true; }
+    if (sim * 2 !== l.length) for (const i in x.voz.v) if ((x.voz.v[i] === 's') === (sim * 2 > l.length)) x.faro[i] = (x.faro[i] || 0) + 1; // votou com a maioria
     r.phase = 'cas_vozr'; due(r, 7);
   }
   function fim(r) {
@@ -68,7 +69,7 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
     for (const i of x.ids) if (!x.lacre[i] && x.rasc[i]) x.lacre[i] = { ...x.rasc[i], v: 99, n: 99 }; // escolheu e não lacrou a tempo: vale o que marcou
     for (const i of x.ids) ok[i] = ['s', 'c', 'a'].filter((k) => x.lacre[i]?.[k] === x.crime[k]).length;
     const certos = x.ids.filter((i) => ok[i] === 3).sort((a, b) => x.lacre[a].n - x.lacre[b].n);
-    for (const i of x.ids) x.delta[i] = ok[i] * 2 + (ok[i] === 3 ? 3 : 0) + (i === certos[0] ? 2 : 0); // o primeiro a lacrar certo ganha mais 2
+    for (const i of x.ids) x.delta[i] = ok[i] * 2 + (ok[i] === 3 ? 3 : 0) + (i === certos[0] && x.lacre[i].n < 99 ? 2 : 0) + (x.faro[i] || 0); // o primeiro a lacrar certo ganha mais 2
     x.ok = ok; x.win = certos[0] || null; pay(r); r.phase = 'det_fim';
   }
   const lacra = (r, p, m) => {
@@ -82,7 +83,7 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
       if (ph === 'cas_anda') return !!x.perg[i] || !!x.lacre[i];
       if (ph === 'cas_mostra') return !x.qs.some((q) => q.who === i && !q.card);
       if (ph === 'cas_pista') return x.ready.includes(i);
-      if (ph === 'cas_voz') return i !== x.voz.by && !!x.voz.v[i];
+      if (ph === 'cas_voz') return i === x.voz.by ? x.ids.every((o) => o === i || x.voz.v[o]) : !!x.voz.v[i];
       if (ph === 'cas_vozr') return false;
       return !!x.lacre[i];
     },
@@ -93,7 +94,8 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
       x.ids = x.ids.filter((i) => i !== pid); x.order = x.order.filter((i) => i !== pid); x.qs = x.qs.filter((q) => q.by !== pid);
       for (const c in x.casca) if (x.casca[c] === pid) delete x.casca[c];
       if (x.voz?.by === pid && r.phase === 'cas_voz') { x.voz.v = {}; fechaVoz(r); }
-      for (const o of [x.rasc, x.pos, x.hands, x.lacre, x.perg, x.foi, x.dado, x.trilha]) delete o[pid];
+      if (x.voz) delete x.voz.v[pid];
+      for (const o of [x.rasc, x.faro, x.pos, x.hands, x.lacre, x.perg, x.foi, x.dado, x.trilha]) delete o[pid];
       return x.ids.length >= 3;
     },
     acts: {
@@ -135,8 +137,8 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
       casMostra(r, p, m) { const q = r.r?.qs?.find((o) => o.by === m.by && o.who === p.id && !o.card); if (!mine(r, p, 'cas_mostra') || !q || !q.opts.includes(m.card)) return; q.card = m.card; clock(r, p); done(r); },
       casPronto(r, p) { const x = r.r; if (mine(r, p, 'cas_pista') && !x.ready.includes(p.id)) { x.ready.push(p.id); done(r); } },
       casLacra: lacra,
-      casRasc(r, p, m) { const x = r.r; if (mine(r, p, 'cas_final') && !x.lacre[p.id]) x.rasc[p.id] = { s: S.includes(m.s) ? m.s : null, c: C.includes(m.c) ? m.c : null, a: A.includes(m.a) ? m.a : null }; },
-      casVoz(r, p, m) { const x = r.r; if (!mine(r, p, 'cas_voz') || p.id === x.voz.by || !['s', 'n'].includes(m.v)) return; x.voz.v[p.id] = m.v; if (x.ids.every((i) => i === x.voz.by || x.voz.v[i])) fechaVoz(r); },
+      casRasc(r, p, m) { const x = r.r; if (mine(r, p, 'cas_anda', 'cas_pista', 'cas_final') && !x.lacre[p.id]) x.rasc[p.id] = { s: S.includes(m.s) ? m.s : null, c: C.includes(m.c) ? m.c : null, a: A.includes(m.a) ? m.a : null }; },
+      casVoz(r, p, m) { const x = r.r; if (!mine(r, p, 'cas_voz') || p.id === x.voz.by || !['s', 'n'].includes(m.v)) return; x.voz.v[p.id] = m.v; done(r); },
     },
     view(r, me, v) {
       const x = r.r, ph = r.phase, eu = me.id, minha = x.qs.find((q) => q.by === eu);

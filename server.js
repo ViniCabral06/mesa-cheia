@@ -841,7 +841,7 @@ function setCfg(r, c = {}) {
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
     mundo: ['br', 'todos'].includes(c.mundo) ? c.mundo : r.cfg.mundo || 'br',
     mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'som',
-    palModo: ['edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'edit',
+    palModo: ['pronto', 'edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'pronto',
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
   };

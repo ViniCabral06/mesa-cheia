@@ -5,6 +5,7 @@ const {
   ESPECIALIDADES, ARMADILHAS, ARMADILHAS_CATS, ESP_PERGUNTAS,
   PEROLAS_Q, PEROLAS_OURO, PEROLAS_IDEIAS, MIMICAS, RADIO_CAOS,
 } = require('./acervo/festa');
+const { PRONTAS } = require('./acervo/palestras');
 
 module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, online, tableOrder, rotate, unheard, played, pay, clock, boss, later }) => {
   const KINDS = ['detetive', 'palestra', 'especialista', 'perolas', 'mimica'];
@@ -148,6 +149,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   const SLIDE_PARTS = ['capa', 'grafico', 'antes_depois', 'prova', 'depoimento', 'passos'];
   function palestra(r, list, ids) {
     const speaker = least(r, ids, 'pal');
+    if (!['edit', 'rapido'].includes(r.cfg.palModo)) return prontos(r, ids, speaker);
     const tema = fresh(r, PALESTRA_TEMAS).t;
     const writers = shuffle(ids.filter((i) => i !== speaker));
     const modo = r.cfg.palModo === 'rapido' ? 'rapido' : 'edit';
@@ -167,9 +169,22 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     };
     r.phase = 'pal_prep'; due(r, modo === 'edit' ? 85 : 50);
   }
+  function prontos(r, ids, speaker) { // apresentação pronta: cada um escolhe entre duas versões da sua parte, e tudo combina com o tema
+    const p = fresh(r, PRONTAS), writers = shuffle(ids.filter((i) => i !== speaker)).slice(0, 12), vagas = shuffle([0, 1, 2, 3, 4, 5]);
+    const slot = Object.fromEntries(writers.map((w, k) => [w, vagas[k % 6]]));
+    r.r = {
+      ids, speaker, tema: p.t, modo: 'pronto', partes: p.partes, slot, opts: Object.fromEntries(writers.map((w) => [w, p.partes[slot[w]]])), roles: {},
+      styleOpts: freshMany(r, PALESTRA_ESTILOS, 3, (s) => s), style: null, ideasBy: {}, subs: {}, slides: [], si: 0, rates: {}, best: {}, delta: {},
+    };
+    r.phase = 'pal_prep'; due(r, 30);
+  }
   function startShow(r) {
     const x = r.r;
     if (!x.style) x.style = x.styleOpts[0];
+    if (x.modo === 'pronto') { // na ordem da história; parte que ninguém escolheu é sorteada
+      x.slides = x.partes.flatMap((l, k) => { const e = Object.entries(x.subs).filter(([i]) => x.slot[i] === k).map(([by, s]) => ({ by, ...s })); return e.length ? e : [{ by: null, ...pick(l) }]; });
+      x.si = 0; x.perSlide = x.slides.length > 8 ? 15 : 20; r.phase = 'pal_show'; due(r, x.perSlide); return;
+    }
     // Ordena os slides pela ordem lógica de uma palestra real (Capa -> Gráfico -> Antes/Depois -> Prova -> Depoimento -> 3 Passos)
     const list = Object.entries(x.subs)
       .map(([by, s]) => ({ by, ...s }))
@@ -415,7 +430,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       case 'det_refuta': return x.refuter !== i;
       case 'det_mostra': return x.order[x.turn % x.order.length] !== i;
       case 'det_final': return x.final[i] !== undefined;
-      case 'pal_prep': return i === x.speaker ? !!x.style : !!x.subs[i];
+      case 'pal_prep': return i === x.speaker ? !!x.style : !!x.subs[i] || (x.modo === 'pronto' && !x.opts[i]);
       case 'pal_vota': return i === x.speaker || (x.rates[i] !== undefined && x.best[i] !== undefined);
       case 'esp_arm': return i === x.spec || i === x.hostE || x.votes[i] !== undefined;
       case 'esp_check': return i === x.hostE || x.spokeVotes[i] !== undefined;
@@ -561,6 +576,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       palSlide(r, p, m) {
         const x = r.r;
         if (!mine(r, p, 'pal_prep') || p.id === x.speaker || x.subs[p.id]) return;
+        if (x.modo === 'pronto') {
+          const s = x.opts[p.id]?.[clamp(m.v, 0, 1, -1)]; if (!s) return;
+          if (Object.values(x.subs).some((o) => o.cap === s.cap)) return 'Já escolheram esse. Pegue o outro.';
+          x.subs[p.id] = s; clock(r, p); done(r); return;
+        }
         const kind = x.roles?.[p.id] || 'prova';
         const art = SLIDE_ARTES.includes(m.art) ? m.art : pick(x.opts[p.id] || SLIDE_ARTES);
         const art2 = SLIDE_ARTES.includes(m.art2) ? m.art2 : pick(SLIDE_ARTES.filter((a) => a !== art));

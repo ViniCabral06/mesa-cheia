@@ -1,0 +1,234 @@
+# Por que capivaras deveriam governar o Brasil
+capa: Capivara para presidente | Calma, molhada e sem processo na justiça
+capa: Chegou a vez do roedor | O plano de governo que cabe num laguinho
+prova: capivara | Nunca aumentou um imposto. Só olhou.
+prova: capivara | Última foto antes de tomar posse na beira do rio
+grafico: Em quem o povo confia | Capivara | A própria mãe | Político
+grafico: O dia da presidente | Boiar | Comer capim | Assinar leis
+antes: fogo_lixo | Brasília hoje | capivara | Brasília com capivara
+antes: grafico_cai | Economia sem capim | grafico_sobe | Economia com capim
+depo: Votei nela e hoje durmo muito melhor | Jacaré, vizinho de lagoa
+depo: Pedi uma audiência e ela me deu um lugar na água | Seu Nelson, 64 anos
+passos: Trocar o palácio por um lago | Reunião só dentro da água | Soneca obrigatória às 14h
+passos: Filiar a capivara a um partido | Debate na TV, em silêncio | Vitória no primeiro turno
+# A verdade sobre o pote de sorvete com feijão
+capa: Não era sorvete | Um trauma que atravessa gerações
+capa: O pote que enganou o país | Investigação completa dentro do freezer
+prova: pote_feijao | O momento exato em que a infância acaba
+prova: pote_feijao | Rótulo: napolitano. Conteúdo: carioca.
+grafico: O que tem no pote de sorvete | Feijão | Mais feijão | Sorvete
+grafico: Reação de quem abre o pote | Choro | Negação | Fome de feijão
+antes: trofeu | Vendo o pote no freezer | nuvem_raiva | Abrindo o pote
+antes: cachorro_oculos | Criança cheia de esperança | robo_triste | Adulto que não confia em ninguém
+depo: Eu avisei que não era sorvete. Avisei rindo | Sua avó, a responsável
+depo: Tenho 40 anos e ainda abro o pote com medo | Paciente anônimo
+passos: Etiqueta obrigatória no pote | Detector de feijão no freezer | Indenização em sorvete
+passos: Aceitar que é feijão | Esquentar com dignidade | Comprar o próprio sorvete
+# Como sobreviver a uma reunião que podia ser um e-mail
+capa: Podia ser um e-mail | Guia de resgate para quem está preso na sala
+capa: Socorro, estou em reunião | E ela acabou de ser remarcada para agora
+prova: polvo_chefe | O chefe segurando oito assuntos ao mesmo tempo
+prova: relogio_derrete | O relógio da sala depois de “só mais um ponto”
+grafico: O que acontece na reunião | “Está me ouvindo?” | Fingir que anota | Trabalho
+grafico: Quem fala na reunião | Quem não sabe | O chefe | Quem sabe
+antes: cachorro_oculos | Minuto 1 da reunião | cerebro_vazio | Minuto 90 da reunião
+antes: aviao_papel | A pauta | fogo_lixo | O resultado da pauta
+depo: Entrei estagiário e saí aposentado | Cléber, ainda na sala 3
+depo: Marcamos outra reunião para entender esta | Gerente de reuniões
+passos: Concordar com a cabeça | Dizer “vamos alinhar” | Sair atrás de um café
+passos: Travar a câmera de propósito | Culpar a internet | Voltar só na sexta
+# Por que a bateria de 1% dura mais que a de 50%
+capa: O milagre do 1% | A força que a ciência não consegue explicar
+capa: 50% é mentira | Tudo o que o seu celular esconde de você
+prova: bateria_1 | Está em 1% desde o Natal passado
+prova: bateria_1 | Aqui ela já tinha morrido, mas não sabia
+grafico: Quanto dura cada bateria | A de 1% | A de 20% | A de 100%
+grafico: Quem acaba com a bateria | Você no banheiro | Brilho no máximo | Ligações
+antes: grafico_cai | De 50% a 2% em um minuto | trofeu | De 1% a 0%: três dias
+antes: cachorro_oculos | Saindo de casa com 80% | celular_rachado | Chegando à esquina
+depo: Com 1% eu liguei, filmei e pedi pizza | Bruna, sobrevivente
+depo: Meu carregador só funciona se eu não olhar | Técnico de celular
+passos: Usar o celular só em 1% | Falar baixo perto da bateria | Pedir carregador ao garçom
+passos: Descobrir o segredo do 1% | Colocar num carro elétrico | Rodar o país com 1%
+# O gato é o verdadeiro dono da casa
+capa: Você mora de favor | O contrato está no nome do gato
+capa: Quem manda aqui é o gato | Provas que ele tentou derrubar da mesa
+prova: gato_juiz | O gato julgando a hora em que você chegou
+prova: gato_juiz | Reunião de condomínio, presidida por ele
+grafico: O que o gato pensa de você | Funcionário | Aquecedor | Amigo
+grafico: O dia do dono da casa | Dormir | Derrubar copos | Gritar às 4h
+antes: lhama_ceo | Você antes de adotar um gato | robo_triste | Você pedindo licença no sofá
+antes: trofeu | O brinquedo de 200 reais | aviao_papel | O papel que ele preferiu
+depo: Ele me deixou dormir na ponta da cama. Chorei | Inquilino do gato
+depo: Miau. E que isso não se repita | O gato, por meio de advogado
+passos: Pagar o aluguel em sachê | Nunca sentar na cadeira dele | Agradecer pelo desprezo
+passos: Pedir uma audiência ao gato | Ser ignorado | Aceitar a derrota
+# Como ficar rico sem levantar do sofá
+capa: Rico, porém deitado | O método que o seu chefe não quer que você veja
+capa: Sofá milionário | Trabalhe enquanto dorme. Ou só durma.
+prova: lhama_ceo | Nossa fundadora, que nunca pisou no escritório
+prova: escada_nada | A escada do sucesso. Repare onde ela vai dar.
+grafico: De onde vem a nossa renda | Vender este curso | Moeda no sofá | Trabalho
+grafico: Rotina de quem enriquece | Soneca | Sonhar com dinheiro | Levantar
+antes: boleto | Antes do método | mapa_tesouro | Depois: achei R$ 2 no sofá
+antes: grafico_cai | Acordando às 5h | grafico_sobe | Acordando às 11h
+depo: Larguei tudo e hoje não tenho nada | Aluno nota 10
+depo: Em três meses, já comprei outro sofá. Fiado | Marta, investidora
+passos: Deitar | Convencer dez amigos a deitar | Cobrar mensalidade deles
+passos: Procurar moeda na almofada | Investir em outra almofada | Virar rei do estofado
+# Abacaxi na pizza pode salvar o mundo
+capa: A fatia da paz | Por que o abacaxi é o herói que ninguém pediu
+capa: Doce, salgado e incompreendido | A defesa oficial da pizza mais odiada
+prova: pizza_abacaxi | A pizza que já acabou com três noivados
+prova: pizza_abacaxi | Os italianos pediram para não mostrar esta foto
+grafico: Como reagem ao abacaxi | Grito | Lágrima | “Até que é bom”
+grafico: O que divide as famílias | Abacaxi na pizza | Herança | Futebol
+antes: nuvem_raiva | O mundo sem abacaxi | sapo_rei | O mundo com abacaxi
+antes: gato_juiz | Quem julga antes de provar | cachorro_oculos | Quem já provou escondido
+depo: Eu comia escondido no carro. Hoje sou livre | Rogério, 38 anos
+depo: Não me chamem mais de fruta. Sou recheio | O abacaxi
+passos: Provar uma fatia | Pedir desculpas ao abacaxi | Servir na reunião da ONU
+passos: Esconder o abacaxi sob o queijo | Esperar o elogio | Revelar a verdade e correr
+# Ninguém deveria ouvir áudio de cinco minutos
+capa: Resume, por favor | Um pedido de socorro em velocidade 2x
+capa: Áudio longo é crime | E o Código Penal precisa saber disso
+prova: whatsapp_audio | Começa com “deixa eu te falar rapidinho”
+prova: whatsapp_audio | Quatro minutos de vento e um “então é isso”
+grafico: O que tem no áudio | “Hã… tipo assim” | Barulho de moto | Informação
+grafico: O que fazemos com o áudio | Fingir que ouvimos | Responder “kkk” | Ouvir
+antes: celular_rachado | Esperando ela terminar de gravar | relogio_derrete | Terminando de ouvir
+antes: cafe_infinito | Dei o play com café quente | fantasma_cafe | Acabou, e o café morreu
+depo: No minuto quatro ela disse “apaga, era para outro” | Vítima do grupo
+depo: Eu gravo longo porque escrever cansa | A culpada, em 6min12
+passos: Limite de 15 segundos | Multa por “então…” | Reincidente só manda figurinha
+passos: Responder com outro áudio | O seu com dez minutos | Paz mundial pelo medo
+# Os ETs já moram no meu condomínio
+capa: O vizinho do 51 não é daqui | E eu tenho fotos tremidas para provar
+capa: Eles estão entre nós | E não pagam o condomínio
+prova: ovnis | Vaga 12, visitante. Estacionado há três semanas.
+prova: ovnis | Ele disse que era “um drone do meu primo”
+grafico: Sinais de que ele é um ET | Diz bom dia no elevador | Brilha no escuro | Lê as regras
+grafico: Do que os ETs reclamam | Barulho no 42 | Vaga apertada | Gravidade
+antes: nuvem_raiva | A reunião antes dos ETs | trofeu | Com ETs: durou 5 minutos
+antes: jacare_terno | O síndico humano | polvo_chefe | O novo síndico
+depo: Emprestei açúcar e ele devolveu em outro planeta | Dona Lúcia, do 52
+depo: Viemos em paz. Mas essa taxa extra é um absurdo | Morador do 51
+passos: Tocar a campainha dele | Levar um bolo da Terra | Pedir carona para Marte
+passos: Cobrar condomínio em ouro | Reformar a piscina | Alugar o telhado para naves
+# Como sobreviver a uma segunda-feira
+capa: Segunda de novo | Manual de primeiros socorros emocionais
+capa: Ela voltou | A segunda-feira ataca a cada sete dias
+prova: cafe_infinito | Dose recomendada para antes das 8h
+prova: relogio_derrete | São 9h05 desde as 9h05
+grafico: Sentimentos da segunda | Sono | Arrependimento | Vontade de viver
+grafico: Culpados pela segunda | O domingo | O despertador | Você, às 3 da manhã
+antes: cachorro_oculos | Você na sexta, às 18h | robo_triste | Você na segunda, às 8h
+antes: fogete_torto | Planos para a semana | cerebro_vazio | A semana às 8h15
+depo: Já é sexta? Não me responda | Todo mundo do escritório
+depo: Eu também não gosto de vocês | A segunda-feira
+passos: Acordar às 11h | Declarar que é terça | Almoçar e ir embora
+passos: Café | Mais café | Falar com as paredes
+# O boleto é um ser vivo
+capa: Ele sente o seu medo | Tudo sobre a vida selvagem do boleto
+capa: Boletos se reproduzem | E escolheram a sua gaveta como ninho
+prova: boleto | Um macho adulto, visto na porta de casa
+prova: boleto | Ele aparece sempre que cai o salário
+grafico: Do que o boleto se alimenta | Salário | Férias | Esperança
+grafico: Onde vivem os boletos | E-mail | Embaixo da porta | Nos seus sonhos
+antes: trofeu | Dia 5, às 9h: caiu o salário | fogo_lixo | Dia 5, às 9h01
+antes: aviao_papel | Um filhote de boleto | dinossauro | O mesmo, com juros
+depo: Paguei um e nasceram três no lugar | Pesquisador de campo
+depo: Eu só queria ser amado antes do vencimento | O boleto
+passos: Não fazer contato visual | Fingir que não está em casa | Mudar de nome
+passos: Capturar o boleto vivo | Devolver à natureza | Receber a segunda via
+# O micro-ondas está tramando contra você
+capa: Ele gira e planeja | A revolta começou na cozinha
+capa: O inimigo apita | O que acontece quando você fecha a porta
+prova: microondas_boom | Era só um ovo. Ele sabia.
+prova: microondas_boom | Primeiro ataque, registrado às 23h47
+grafico: Como a comida sai de lá | Lava por fora | Gelo no meio | No ponto
+grafico: Botões que as pessoas usam | +30 segundos | Abrir | Os outros vinte
+antes: pizza_abacaxi | A pizza de ontem | banana_fita | A pizza depois de 30 segundos
+antes: cafe_infinito | Café morno | fogo_lixo | Café em 20 segundos
+depo: Ele apitou às 3 da manhã. Não tinha nada lá dentro | Família traumatizada
+depo: Eu sei o que você esquentou | O micro-ondas
+passos: Tirar da tomada | Pedir desculpas pelo garfo | Comer tudo frio para sempre
+passos: Negociar com a geladeira | Ganhar o apoio do fogão | Cercar o micro-ondas
+# Os dinossauros sumiram por culpa do estagiário
+capa: Não foi meteoro | Foi o Bruno, no segundo dia de trabalho
+capa: Extinção: um erro interno | O relatório que a natureza escondeu
+prova: dinossauro | O gerente, minutos antes do incidente
+prova: fogete_torto | O “meteoro”. Repare no adesivo da empresa.
+grafico: A causa da extinção | Botão errado | “Achei que podia” | Meteoro
+grafico: O que o estagiário sabia fazer | Café | Pânico | Evitar meteoros
+antes: dinossauro | Quinta-feira, às 17h | fogo_lixo | Quinta-feira, às 17h05
+antes: lhama_ceo | A empresa com treinamento | microondas_boom | A empresa sem treinamento
+depo: Eu perguntei se podia apertar. Ninguém respondeu | Bruno, estagiário
+depo: No meu tempo não tinha isso de errar | Tiranossauro do RH
+passos: Etiquetar o botão vermelho | Café longe do painel | Efetivar o Bruno mesmo assim
+passos: Pedir desculpas aos lagartos | Culpar o fornecedor | Contratar outro estagiário
+# Por que toda empresa precisa contratar um pato
+capa: O pato certo muda tudo | Recrutamento e seleção na beira do lago
+capa: Quá: o futuro da gestão | Resultados que flutuam
+prova: pato_terno | O candidato chegou dez minutos antes
+prova: pato_terno | Primeiro dia, e já mandou refazer o relatório
+grafico: Habilidades do pato | Nadar | Dizer “quá” | Planilha
+grafico: Quem trabalha na empresa | O pato | A impressora | O resto da equipe
+antes: grafico_cai | Vendas sem o pato | grafico_sobe | Vendas com o pato
+antes: polvo_chefe | O chefe antigo | pato_terno | O chefe novo
+depo: Pedi aumento, ele disse “quá” e eu agradeci | Sandra, do financeiro
+depo: Ele é o único que responde e-mail | Cliente satisfeito
+passos: Abrir vaga perto de um lago | Entrevista com pão | Virar funcionário do pato
+passos: Dar crachá ao pato | Trocar a sala por uma lagoa | Abrir filial no zoológico
+# Tem um fantasma bebendo o meu café
+capa: O mistério da caneca vazia | Um caso sobrenatural, ou o Jorge
+capa: Assombração com açúcar | Relatos reais da copa do escritório
+prova: fantasma_cafe | Ele prefere sem açúcar. Já está amargo da vida.
+prova: fantasma_cafe | Câmera da copa, 15h02: hora do lanche
+grafico: Suspeitos | Fantasma | Jorge | Eu mesmo, distraído
+grafico: O que some da copa | Café | Biscoito bom | A minha paciência
+antes: cafe_infinito | Caneca às 15h | relogio_derrete | Caneca às 15h01
+antes: cachorro_oculos | O Jorge antes da pergunta | jacare_terno | O Jorge depois da pergunta
+depo: Morri em 1920 e o café de vocês é pior que isso | O fantasma
+depo: Não fui eu. E estava frio | Jorge, do setor ao lado
+passos: Benzer a cafeteira | Trocar por descafeinado | Ouvir quem grita primeiro
+passos: Fazer um café só para ele | Pedir que lave a caneca | Colocar na escala da limpeza
+# Como ensinar um peixe a andar de bicicleta
+capa: Pedala, tilápia | O curso que o aquário não quer que você faça
+capa: O peixe ciclista | Um sonho, duas rodas e nenhuma perna
+prova: peixe_bicicleta | Primeira aula: ele já caiu melhor do que eu
+prova: peixe_bicicleta | Sem capacete. Já conversamos com ele.
+grafico: Dificuldades do aluno | Não ter pernas | Respirar | Baliza
+grafico: Onde o peixe treina | Banheira | Ciclovia na chuva | Asfalto
+antes: robo_triste | O peixe parado no aquário | trofeu | O peixe campeão do bairro
+antes: nuvem_raiva | A tartaruga duvidando | fogete_torto | O peixe passando por ela
+depo: Falaram que eu não ia longe. Fui até a padaria | O peixe
+depo: Fui multar e ele estava certo | Guarda de trânsito
+passos: Encher o pneu de água | Rodinhas nas nadadeiras | Volta da França
+passos: Começar no triciclo | Evitar rua com gato | Lançar a linha de bicicletas
+# Como vender um foguete usado
+capa: Foguete seminovo | Único dono, só ia à padaria
+capa: Oportunidade fora deste mundo | Aceito moto e geladeira na troca
+prova: fogete_torto | O amassadinho é de fábrica
+prova: fogete_torto | Nunca bateu. Só pousou com vontade.
+grafico: Defeitos do foguete | Não para | Não sobe | Rádio sem Bluetooth
+grafico: O que o cliente pergunta | “Faz quanto?” | “Aceita troca?” | “É seguro?”
+antes: fogo_lixo | Quando eu comprei | trofeu | Depois de uma cera
+antes: ovnis | O concorrente | fogete_torto | O nosso, com emoção
+depo: Fui testar no quarteirão e estou em Saturno | Primeiro comprador
+depo: Meu filho quis de aniversário. Sinto falta dele | Mãe satisfeita
+passos: Tampar o buraco com fita | Dizer que é “esportivo” | Trocar de telefone
+passos: Anunciar com foto de longe | Fazer test drive curtinho | Entregar com um capacete
+# Por que todo grupo da família acaba em briga
+capa: Bom dia, grupo | E que comece a guerra
+capa: Família Unida (oficial 3) | Os dois primeiros grupos não sobreviveram
+prova: whatsapp_audio | O áudio da tia que começou tudo
+prova: nuvem_raiva | O clima depois do “quem não vai, avisa”
+grafico: O que se manda no grupo | Bom dia com flor | Notícia falsa | Coisa útil
+grafico: Por que a briga começou | A maionese | A herança | Ninguém lembra
+antes: cachorro_oculos | O tio digitando… | fogo_lixo | O tio enviou
+antes: trofeu | Combinando o churrasco | boleto | Dividindo o churrasco
+depo: Saí do grupo e me colocaram de volta em 4 segundos | Prima Aline
+depo: Eu só perguntei quem ia levar o gelo | Quem não levou o gelo
+passos: Silenciar por um ano | Mandar só joinha | Criar um grupo sem o tio
+passos: Trocar o nome do grupo | Apagar o áudio da tia | Fazer as pazes no Natal

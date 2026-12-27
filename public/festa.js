@@ -14,7 +14,7 @@ Object.assign(NEW_GAMES, {
   },
   palestra: {
     name: 'Apresentação no Escuro', line: 'Uma palestra séria com slides que a mesa sabotou.', art: artF(palcoG),
-    how: ['Uma pessoa é o palestrante e escolhe um estilo secreto. As outras montam os slides, cada uma uma parte: capa, gráfico, antes e depois, depoimento ou prova.', 'Os slides aparecem um a um, sem o palestrante ter visto nada. Ele explica tudo como se fosse sério.', 'No fim, a mesa dá de 1 a 5 estrelas e escolhe o melhor slide.'],
+    how: ['Uma pessoa é o palestrante e escolhe um estilo secreto. As outras escolhem os slides prontos daquele tema, um para cada parte. Nos ajustes, dá para a mesa escrever os slides.', 'Os slides aparecem um a um, sem o palestrante ter visto nada. Ele explica tudo como se fosse sério.', 'No fim, a mesa dá de 1 a 5 estrelas e escolhe o melhor slide.'],
     pts: 'O palestrante ganha a média das estrelas. Cada slide que apareceu vale 1, e o melhor ganha mais 2.',
   },
   especialista: {
@@ -47,7 +47,7 @@ function festaOptions(R) {
   const adult = kids ? ' Com Crianças marcado, o conteúdo adulto fica de fora.' : ' Se houver criança na mesa, marque Crianças.';
   const chips = (t, key, items, cur) => `<h2>${t}</h2><div class="modes chips" role="group">${items.map(([v, l]) => `<button data-key="o${v}" data-a="opta" data-k="${key}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
   let extra = '';
-  if (k === 'palestra') extra = chips('Como montar os slides', 'palModo', [['edit', 'Cada um faz uma parte'], ['rapido', 'Só desenho e legenda']], c.palModo === 'rapido' ? 'rapido' : 'edit');
+  if (k === 'palestra') extra = chips('Como montar os slides', 'palModo', [['pronto', 'Slides prontos'], ['edit', 'Cada um escreve uma parte'], ['rapido', 'Só desenho e legenda']], ['edit', 'rapido'].includes(c.palModo) ? c.palModo : 'pronto');
   if (k === 'mimica') extra = chips('Modo', 'mimModo', [['mimica', 'Mímica'], ['som', 'Rádio Caos (só barulhos)']], c.mimModo === 'som' ? 'som' : 'mimica');
   const tip = { detetive: 'Cada partida é um caso novo, com outros suspeitos, armas e lugares.', palestra: 'O papel de palestrante passa por todo mundo.', especialista: 'Especialista e entrevistador mudam a cada rodada.', perolas: 'São 3 rodadas. A última é a Pérola de Ouro.', mimica: 'Precisa de 4 pessoas.' }[k];
   return `${extra}${k === 'detetive' || k === 'perolas' ? '' : `<ul class="cfg">${R}</ul>`}<p class="note">${tip}${adult}</p>`;
@@ -150,6 +150,10 @@ function palPrep() {
   if (s.speaker === s.me) return main('yellow', key + 'sp', `${cron()}<p class="lead tag6">Você é o palestrante. O tema:</p><h1 class="big q">${esc(s.tema)}</h1><p class="lead">A mesa está montando os seus slides. Escolha como você vai falar:</p>
     <div class="opcoes">${(s.styleOpts || []).map((st) => `<button data-a="palStyle" data-v="${esc(st)}" aria-pressed="${s.style === st}">${esc(st)}</button>`).join('')}</div>`, force('Começar sem esperar'));
   if (s.mySub) return main('green', key + 'ok', `${cron()}<h1 class="big q">Seu slide está pronto</h1>${telao(s.mySub, 'meu')}<p class="lead">${missing()}</p>`, force('Começar sem esperar'));
+  if (s.modo === 'pronto') {
+    if (!s.opts.length) return main('sky', key + 'w', `${cron()}${espera('A mesa está escolhendo os slides', missing())}`, force('Começar sem esperar'));
+    return main('sky', key, `${cron()}<h1 class="big q">Escolha um slide</h1><p class="lead">${nomeF(s.speaker)} vai falar sobre: <b>${esc(s.tema)}</b>.</p><div class="prontos">${s.opts.map((sl, i) => `<button data-a="palPronto" data-v="${i}">${renderSlide(sl)}</button>`).join('')}</div>`, force('Começar sem esperar'));
+  }
   const role = s.role || 'prova', [h, sub] = PAL_ROLE[role] || PAL_ROLE.prova;
   const art = S.palArt?.k === key ? S.palArt.a : s.opts[0] || 'pato_terno', art2 = S.palArt2?.k === key ? S.palArt2.a : s.opts[1] || s.opts[0] || 'boleto';
   const grade = (a, cur) => `<div class="sgrid">${(s.opts || []).map((o) => `<button type="button" data-a="${a}" data-v="${o}" aria-label="Desenho ${o.replace(/_/g, ' ')}" aria-pressed="${cur === o}">${slideSvg(o)}</button>`).join('')}</div>`;
@@ -359,6 +363,7 @@ Object.assign(NEW_ACTS, {
   detShow(d) { buzz(16); tell({ t: 'detShow', card: d.v }); },
   detAlibi() { buzz(12); tell({ t: 'detAlibi' }); },
   detNext() { buzz(12); tell({ t: 'detNext' }); },
+  palPronto(d) { buzz(14); tell({ t: 'palSlide', v: Number(d.v) }); },
   palStyle(d) { buzz(12); tell({ t: 'palStyle', style: d.v }); },
   palArt(d) { buzz(10); S.palArt = { k: rkey('pp'), a: d.v }; },
   palArt2(d) { buzz(10); S.palArt2 = { k: rkey('pp'), a: d.v }; },

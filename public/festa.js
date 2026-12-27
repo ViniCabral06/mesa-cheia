@@ -265,7 +265,7 @@ Object.assign(NEW_SCREENS, {
 // o botão de encerrar a entrevista conta os segundos sozinho
 // se o relógio vai acabar com algo escrito no campo, manda o que tiver
 setInterval(() => {
-  if (typeof S === 'undefined' || !['pal_prep', 'per_resp', 'mim_chute'].includes(S.st?.phase) || restaMs() > 1300) return;
+  if (typeof S === 'undefined' || !['pal_prep', 'per_resp', 'mim_chute', 'dz_mas'].includes(S.st?.phase) || restaMs() > 1300) return;
   const f = $('main:not(.bye) form[data-f]'), k = rkey(S.st.phase) + (f?.dataset.k || ''); if (!f || S.mandou === k || ![...f.querySelectorAll('input')].some((i) => i.value.trim())) return;
   S.mandou = k; NEW_FORMS[f.dataset.f]?.(f);
 }, 400);

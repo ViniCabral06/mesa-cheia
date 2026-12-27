@@ -90,7 +90,7 @@ const canSkip = (r, p) => runs(r, p) || (r.kind === 'impostor' && r.r?.fiscal ==
 // "essa já saiu": fases em que dá para trocar a rodada sem mexer em pontos já contados
 const SKIP = {
   impostor: ['reveal', 'talk', 'more'], provavel: ['likely'], nunca: ['choose'], isso: ['choose'], quemsou: ['play'], disse: ['quote', 'confess'], ordem: ['hint'],
-  agentes: ['dica'], chave: ['veto', 'aposta'], vaca: ['lance'], duvido: ['lance'], mentira: ['inventa'], bomba: ['pavio'], tribunal: ['denuncia'], contatinho: ['ct_monta'], querendo: ['completa'],
+  agentes: ['dica'], chave: ['veto', 'aposta'], vaca: ['lance'], duvido: ['lance'], mentira: ['inventa'], bomba: ['pavio'], tribunal: ['denuncia'], contatinho: ['ct_monta', 'dz_monta'], querendo: ['completa'],
   detetive: ['cas_anda'], palestra: ['pal_prep'], especialista: ['esp_arm'], perolas: ['per_resp'], mimica: ['mim_cena'],
 };
 function skippable(r) {
@@ -116,6 +116,7 @@ function skip(r, p) {
   if (r.kind === 'palestra') back(x.speaker, 'pal');
   if (r.kind === 'especialista') { back(x.spec, 'esp'); back(x.hostE, 'ent'); }
   if (r.kind === 'mimica' && x.actor) back(x.actor, 'mim');
+  if (r.kind === 'contatinho') back(x.sol, 'solta');
   const e = startRound(r, true);
   if (e) return e;
   r.notice = { id: id(4), text: `${p.name} cortou/pulou: essa já saiu. Vem outra!` };
@@ -160,7 +161,7 @@ const antes = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, cla
 const times = require('./times')({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, later, boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p), toFinal: (r) => toFinal(r) }); // jogos de times e o Mata-mata
 const zoeira = require('./zoeira')({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Vaca, Mentira, Duvido!, Bomba e Tribunal
 const festa = require('./festa')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Detetive, Palestra, Especialista, Pérolas e Mímica
-const contatinho = require('./contatinho')({ pick, shuffle, rnd, get, valid, online, later, unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) });
+const contatinho = require('./contatinho')({ pick, shuffle, rnd, clean, get, valid, online, later, unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) });
 // os cinco módulos têm a mesma forma: daqui para baixo são um só
 const modOf = (k) => times.has(k) ? times : zoeira.has(k) ? zoeira : festa.has(k) ? festa : contatinho.has(k) ? contatinho : antes;
 const novos = {
@@ -666,7 +667,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', ordemModo: 'cada', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', ordemModo: 'cada', ctModo: 'cupido', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -850,6 +851,7 @@ function setCfg(r, c = {}) {
     ordemModo: ['cada', 'juntos'].includes(c.ordemModo) ? c.ordemModo : r.cfg.ordemModo || 'cada',
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
     mundo: ['br', 'todos'].includes(c.mundo) ? c.mundo : r.cfg.mundo || 'br',
+    ctModo: ['cupido', 'dez'].includes(c.ctModo) ? c.ctModo : r.cfg.ctModo || 'cupido',
     juriModo: ['equipes', 'solo'].includes(c.juriModo) ? c.juriModo : r.cfg.juriModo || 'equipes',
     mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'som',
     palModo: ['pronto', 'edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'pronto',

@@ -1,6 +1,6 @@
 'use strict';
 /* Contatinho: telas, pretendentes e animações. Regras em contatinho.js (raiz). */
-NEW_RESULTS.push('ct_match');
+NEW_RESULTS.push('ct_match', 'dz_fim');
 const CT_PELE = ['#f7cfae', '#e8b48a', '#c98a5b', '#9a623a', '#6b4128'], CT_CAB = ['#2b1a14', '#5b3420', '#a8643a', '#e3b04b', '#b03a2e', '#6d5bd0'], CT_ROUPA = ['#d3202a', '#3f8fd6', '#2f9a4f', '#ff9f2e', '#e58ad0', '#5b4bb7', '#fff'];
 function pretG(p, h = '') { // cada pretendente nasce de um número: pele, cabelo, roupa e acessório; h = '' | 'pisca' | 'susto' | 'amor'
   const d = (n, k) => Math.floor(p.s / k) % n, pele = CT_PELE[d(5, 1)], cab = CT_CAB[d(6, 5)], roupa = CT_ROUPA[d(7, 30)], st = d(5, 210), ac = d(6, 1050), f = p.g === 'f';
@@ -66,15 +66,58 @@ function ctMatch() {
     <div class="ctdepois" data-key="dp"><small>Um mês depois…</small><b>${esc(s.depois)}</b></div>
     ${b ? `<div class="ctbloq" data-key="bq">${pret(b, 'susto')}<p><b>${esc(b.nome)} levou block!</b> A culpa é de ${nomeF(b.sab)}: +2 pela sabotagem.</p></div>` : ''}${certos.length ? `<p class="note mid">Acertaram a escolha: ${certos.map(you).join(', ')}.</p>` : ''}${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
-function ctOptions(R) { return `<ul class="cfg">${R}</ul><p class="note">Fica melhor com 4 pessoas ou mais. Cada rodada tem uma pessoa solteira diferente, e é ela quem escolhe se quer conhecer homens, mulheres ou tanto faz.</p>`; }
+function ctOptions(R) {
+  const dez = S.st.cfg.ctModo === 'dez';
+  return `<h2>Como vai ser?</h2><div class="modes chips" role="group">${[['cupido', 'Cupidos'], ['dez', 'É um 10, mas…']].map(([v, t]) => `<button data-key="cm${v}" data-a="opta" data-k="ctModo" data-v="${v}" aria-pressed="${(S.st.cfg.ctModo || 'cupido') === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div><ul class="cfg">${R}</ul><p class="note">${dez ? `Uma pessoa monta o crush perfeito. O resto escreve em segredo um “mas…”, e ela diz qual destrói mais. Com ${S.st.players.length} rodadas, todo mundo monta o seu.` : 'Fica melhor com 4 pessoas ou mais. Cada rodada tem uma pessoa solteira diferente, e é ela quem escolhe se quer conhecer homens, mulheres ou tanto faz.'}</p>`;
+}
 
-Object.assign(NEW_SCREENS, { ct_monta: ctMonta, ct_sabota: ctSabota, ct_desfile: ctDesfile, ct_escolhe: ctEscolhe, ct_match: ctMatch });
+/* ---------- É um 10, mas… ---------- */
+const dzMin = (t) => /^\p{Lu}(?!\p{Lu})/u.test(t) ? t[0].toLowerCase() + t.slice(1) : t; // “mas mora com três ex”
+const dzNota = (n, cls = '') => `<b class="dznota ${cls}" data-key="n${n}">${n}</b>`;
+const dzFicha = (s, o = {}) => `<div class="dzfi" data-key="dzf">${dzNota(o.nota ?? 10, o.nota === undefined ? '' : 'caiu')}${ctFicha({ f: 'dz', ...s.crush, boas: s.boas }, { h: o.h || 'pisca', cls: o.cls || 'baixa', k: o.k || '' })}</div>`;
+function dzMonta() {
+  const s = S.st, key = rkey('zM');
+  if (s.fora) return outside(key);
+  if (s.sol !== s.me) return main('yellow', key + 'e', `${cron()}<h1 class="big q">${nomeF(s.sol)} está montando o crush perfeito</h1><div class="cvoo">${orn(P(s.sol))}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">Vai ser um 10. Já pense no que acaba com tudo.</p>`, force('Seguir sem esperar'));
+  if (S.dzK !== key) { S.dzK = key; S.dzP = []; S.dzG = s.par || 'mix'; }
+  const n = S.dzP.length;
+  return main('pink', key, `${cron()}<h1 class="big q">Monte o seu 10</h1><div class="modes chips dzpar">${[['m', 'Homem'], ['f', 'Mulher'], ['mix', 'Tanto faz']].map(([v, t]) => `<button data-a="dzPar" data-v="${v}" aria-pressed="${S.dzG === v}">${t}</button>`).join('')}</div><p class="note">Escolha 3 qualidades.</p><div class="ctmao">${s.oito.map((t, i) => `<button data-key="c${esc(t)}" data-a="dzPega" data-v="${i}" aria-pressed="${S.dzP.includes(t)}" style="--i:${i}">${ctCora()}<b>${esc(t)}</b></button>`).join('')}</div>`, btn('dzMonta', n < 3 ? `Escolha mais ${3 - n}` : 'Este é o meu 10', n < 3 ? 'disabled' : ''));
+}
+function dzMas() {
+  const s = S.st, key = rkey('zS');
+  if (s.fora) return outside(key);
+  if (s.sol === s.me) return main('pink', key + 'd', `${cron()}<h1 class="big q">O seu 10 está pronto</h1>${dzFicha(s, { h: 'amor' })}<p class="lead mid">Estão tentando destruir. ${missing()}</p>`, force('Seguir sem esperar'));
+  if (s.said) return main('red', key + 'ok', `${cron()}<h1 class="big q">É um 10, mas…</h1><blockquote class="fala">${esc(s.said)}</blockquote><p class="lead">${missing()} Não entregue que é seu.</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
+  return main('red', key, `${cron()}<h1 class="big q">O 10 de ${nomeF(s.sol)}, mas…</h1>${dzFicha(s)}<form data-f="dzMas" class="form" id="zf"><label for="zt">O que destrói para ${nomeF(s.sol)}?</label><input id="zt" maxlength="70" autocomplete="off" autocapitalize="none" enterkeyhint="done" placeholder="mora com três ex"></form><h2>Travou? Use um pronto</h2><div class="ctmao ruim">${s.minhas.map((t, i) => `<button data-key="r${esc(t)}" data-a="dzPronto" data-v="${i}" style="--i:${i}">${ctBand()}<b>${esc(t)}</b></button>`).join('')}</div>`, `<button class="btn" form="zf">Destruir</button>${force('Seguir sem esperar')}`);
+}
+function dzVota() {
+  const s = S.st, key = rkey('zV'), sol = s.sol === s.me;
+  if (s.fora) return outside(key);
+  if (sol && s.pior !== null) return main('red', key + 'n', `${cron()}<h1 class="big q">Era um 10. Virou quanto?</h1><blockquote class="fala">Mas ${esc(dzMin(s.opts[s.pior].t))}</blockquote><div class="quantos onze dez">${Array.from({ length: 10 }, (_, i) => `<button data-a="dzNota" data-v="${i}">${i}</button>`).join('')}</div>`);
+  if (!sol && s.my !== null) return main('sky', key + 'ok', `${cron()}<h1 class="big q">Seu palpite</h1><blockquote class="fala">${esc(s.opts[s.my].t)}</blockquote><p class="lead">${nomeF(s.sol)} está decidindo o que destrói mais.</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
+  return main(sol ? 'red' : 'sky', key, `${cron()}<h1 class="big q">${sol ? 'O que destrói mais?' : `O que destrói mais para ${nomeF(s.sol)}?`}</h1><p class="note">${sol ? 'Leia todos em voz alta, com “é um 10, mas…”, e escolha.' : 'Acertou, 1 ponto. No seu não vale.'}</p><div class="ctmao ruim">${s.opts.map((o, i) => `<button data-key="o${i}" data-a="dzVota" data-v="${i}" style="--i:${i}" ${o.own ? 'disabled' : ''}>${ctBand()}<b>${esc(o.t)}${o.own ? ' (o seu)' : ''}</b></button>`).join('')}</div>`, force('Revelar sem esperar'));
+}
+function dzFim() {
+  const s = S.st, key = rkey('zF'), o = s.opts[s.pior], certos = Object.keys(s.apostas).filter((i) => s.apostas[i] === s.pior);
+  if (S.suspense) return main('night', key + 's', `<div class="stage">${dzNota(10, 'treme')}<h1 class="big">É um 10, mas…</h1></div>`);
+  return main('red', key, `<h1 class="big q">Mas ${esc(dzMin(o.t))}</h1>${dzFicha(s, { nota: s.nota, h: 'susto', cls: 'abala' })}<p class="lead mid">Para ${nomeF(s.sol).replace('Você', 'você')}, caiu de 10 para ${s.nota}. Quem destruiu: <b>${nomeF(o.by)}</b>, +3.</p>${certos.length ? `<p class="note mid">${certos.map(you).join(', ')} ${certos.length > 1 ? 'sabiam' : 'sabia'} que era esse: +1.</p>` : '<p class="note mid">Ninguém adivinhou.</p>'}
+    ${prendaCard()}<h2>Os outros “mas…”</h2><ul class="lorotas">${s.opts.map((q, i) => i === s.pior ? '' : `<li style="--i:${i}"><b>${esc(q.t)}</b><p>De ${q.by === s.me ? 'você' : esc(P(q.by).name)}.</p></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
+}
+NEW_FORMS.dzMas = (f) => { const el = $('#zt', f), text = el.value.trim(); if (!text) return need(el, 'Escreva o defeito.'); el.blur(); tell({ t: 'dzMas', text }); };
+
+Object.assign(NEW_SCREENS, { ct_monta: ctMonta, ct_sabota: ctSabota, ct_desfile: ctDesfile, ct_escolhe: ctEscolhe, ct_match: ctMatch, dz_monta: dzMonta, dz_mas: dzMas, dz_vota: dzVota, dz_fim: dzFim });
 Object.assign(NEW_ACTS, {
   ctQuero(d) { buzz(12); tell({ t: 'ctQuero', [d.k]: d.v }); },
   ctPega(d) { buzz(10); const t = S.st.mao[d.v], l = S.ctP ||= [], i = l.indexOf(t); if (i >= 0) l.splice(i, 1); else { if (l.length > 1) l.shift(); l.push(t); } },
   ctMonta() { buzz(20); tell({ t: 'ctMonta', l: S.ctP }); },
   ctTroca() { buzz(14); tell({ t: 'ctTroca' }); },
   ctSabota(d) { buzz([30, 30, 60]); const p = S.st.meus.find((o) => o.f === d.f); if (p) tell({ t: 'ctSabota', f: d.f, c: p.ruins[d.v] }); },
+  dzPar(d) { buzz(10); S.dzG = d.v; },
+  dzPega(d) { buzz(10); const t = S.st.oito[d.v], l = S.dzP, i = l.indexOf(t); if (i >= 0) l.splice(i, 1); else { if (l.length > 2) l.shift(); l.push(t); } },
+  dzMonta() { buzz(20); tell({ t: 'dzMonta', l: S.dzP, par: S.dzG }); },
+  dzPronto(d) { buzz([30, 30, 60]); tell({ t: 'dzMas', v: Number(d.v) }); },
+  dzVota(d) { buzz([20, 40, 20]); tell({ t: 'dzVota', v: Number(d.v) }); },
+  dzNota(d) { buzz([30, 30, 60]); tell({ t: 'dzVota', nota: Number(d.v) }); },
   ctAnda() { buzz(16); tell({ t: 'ctAnda', at: S.st.di * 2 + S.st.passo }); },
   ctReac(d) { buzz(d.v === 'a' ? 12 : [10, 30, 10]); tell({ t: 'ctReac', v: d.v }); },
   ctEscolhe(d) { buzz([20, 40, 20]); tell({ t: 'ctEscolhe', f: d.v }); },
@@ -82,13 +125,18 @@ Object.assign(NEW_ACTS, {
 Object.assign(NEW_GAMES, {
   contatinho: {
     name: 'Contatinho', line: 'Arrume um par para a sua amiga. E estrague o das outras.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(2 6) scale(.52)">${pretG({ s: 34 + 210 * 2, g: 'f' }, 'amor')}</g><g transform="translate(34 30) scale(.5)"><path d="M12 6v54" ${cs(8)}/><path d="M14 8q11-7 21 0t19 0v25q-9 7-19 0t-21 0z" fill="#d3202a" ${cs(5)}/></g></svg>`,
-    how: ['A cada rodada, uma pessoa está solteira e diz o que quer hoje. O resto da mesa vira cupido.', 'Cada cupido escolhe 2 qualidades para montar o par dos sonhos dela. Depois, outra pessoa cola uma bandeira vermelha nesse par: um defeito terrível.', 'No desfile, cada cupido vende o seu par em voz alta. Aí o defeito aparece, e é preciso explicar na hora.', 'A pessoa solteira escolhe um match e bloqueia outro. No fim, descubra o que aconteceu um mês depois. Com 7 pessoas ou mais, alguns só sabotam.'],
-    pts: 'O cupido do match ganha 3. Quem colou o defeito no par bloqueado ganha 2. Quem adivinhou a escolha ganha 1.',
+    how: ['A cada rodada, uma pessoa está solteira e diz o que quer hoje. O resto da mesa vira cupido.', 'Cada cupido escolhe 2 qualidades para montar o par dos sonhos dela. Depois, outra pessoa cola uma bandeira vermelha nesse par: um defeito terrível.', 'No desfile, cada cupido vende o seu par em voz alta. Aí o defeito aparece, e é preciso explicar na hora.', 'A pessoa solteira escolhe um match e bloqueia outro. No fim, descubra o que aconteceu um mês depois. Com 7 pessoas ou mais, alguns só sabotam.', 'No modo “É um 10, mas…”, uma pessoa monta o crush perfeito e cada um escreve em segredo um defeito. Ela diz qual destrói mais, e a mesa tenta adivinhar.'],
+    pts: 'O cupido do match ganha 3. Quem colou o defeito no par bloqueado ganha 2. Quem adivinhou a escolha ganha 1. No “É um 10, mas…”, o pior defeito vale 3 e o palpite certo vale 1.',
   },
 });
-NEW_PAYS.contatinho = 'o cupido do par que levou block.';
+NEW_PAYS.contatinho = 'o cupido do par que levou block. No “É um 10, mas…”, alguém que não pontuou.';
 const tPret = (s, g, x, y, w, h) => `<svg x="${x}" y="${y}" width="${w}" height="${w * 1.15}" viewBox="0 -4 120 138">${pretG({ s, g }, h)}</svg>`, tCor = (x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="0 0 60 56">${ctCora().replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`, tBan = (x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="0 0 60 64">${ctBand().replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`;
-NEW_TUT.contatinho = (c) => [
+NEW_TUT.contatinho = (c, cfg) => cfg.ctModo === 'dez' ? [
+  ['pink', 'Uma pessoa monta o crush perfeito: um 10!', `${tPret(1241, 'm', 92, 0, 136, 'pisca')}${tPop(500, tPts(252, 40, '10'))}${['Cozinha bem', 'Tem barquinho'].map((t, i) => tPop(800 + i * 400, tBox(30, 168 + i * 62, 260, 52, '#fff', 14) + tCor(42, 177 + i * 62, 34) + tText(t, 180, 203 + i * 62, 25))).join('')}`],
+  ['red', 'Os outros escrevem: “mas…”', `${tPret(1241, 'm', 112, 0, 96, 'susto')}${tPop(500, tCard(160, 116, 270, 'Fala com planta'))}${tPop(900, tCard(160, 170, 270, 'Mora com três ex'))}${tRow(c.slice(1).concat(c[0]))}`],
+  ['yellow', 'Ela diz qual destrói mais. A mesa adivinha.', `${tDoll(c[0], 100, 0, 120)}${tG('tpress', 900, tBox(24, 142, 272, 50, '#ffc83d', 14) + tText('Mora com três ex', 160, 176, 26))}${[1, 2, 3].map((k, i) => tDoll(c[k], 22 + i * 102, 220, 70) + tPop(1400 + i * 200, tCard(60 + i * 102, 200, 40, '?'))).join('')}`],
+  ['green', 'O pior defeito vale 3. Palpite certo, 1.', `${tG('thop', 400, tDoll(c[1], 30, 90, 130))}${tPop(900, tPts(166, 90, '+3'))}${tDoll(c[2], 200, 130, 96)}${tPop(1400, tPts(292, 130, '+1'))}`],
+] : [
   ['pink', 'Alguém está solteiro. Os outros são cupidos.', `${tDoll(c[0], 95, 6, 130)}${tPop(500, tCor(212, 0, 60))}${tPop(800, tCor(48, 24, 46))}${tRow(c)}`],
   ['yellow', 'Escolha 2 qualidades para o par dos sonhos.', `${tPret(1241, 'm', 104, 0, 112, 'pisca')}${['Cozinha bem', 'Tem barquinho'].map((t, i) => tPop(500 + i * 400, tBox(30, 142 + i * 66, 260, 54, '#fff', 14) + tCor(42, 152 + i * 66, 34) + tText(t, 180, 178 + i * 66, 25))).join('')}`],
   ['red', 'Outra pessoa cola um defeito terrível nele.', `${tPret(1241, 'm', 104, 0, 112, 'susto')}${tPop(700, tBox(20, 150, 280, 84, '#fff', 14) + tBan(30, 162, 56) + tText('Mora com', 190, 184, 27) + tText('três ex', 190, 218, 27))}`],

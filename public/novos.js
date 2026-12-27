@@ -5,7 +5,7 @@ const NEW_GAMES = {
   disse: { name: 'Quem Disse Isso?', line: 'Uma frase absurda e três suspeitos.', art: '<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3" stroke-linejoin="round"><path d="M6 6h38a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6H24L12 47V36H6a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#fff"/><circle cx="48" cy="46" r="14" fill="#ffc83d"/></g><path d="M13 25v-6q0-5 5-6M27 25v-6q0-5 5-6" fill="none" stroke="#d3222a" stroke-width="5" stroke-linecap="round"/><path d="M44 43q0-4 4-4t4 4q0 3-4 4v2M48 53v.500" fill="none" stroke="#0c2e25" stroke-width="3" stroke-linecap="round"/></svg>',
     how: ['Dá para jogar de dois jeitos: com frases reais de famosos ou com respostas da própria mesa.', 'Famosos: aparece uma frase real e até três suspeitos. Dá para dar palpite normal (+1) ou ligar “Cravei!” (+2 se acertar, −1 se errar).', 'Da mesa: todos respondem à mesma pergunta em segredo. O jogo mostra até três respostas, uma por vez, e a mesa vota em quem escreveu.', 'Se a resposta for sua, vote em outra pessoa para disfarçar.'], pts: 'Acerto normal vale 1 ponto; com “Cravei!” vale 2 (mas errar tira 1). No jeito da mesa, enganar mais da metade também vale 1.' },
   ordem: { name: 'Ordem Secreta', line: 'Cada um tem um número. A mesa arruma a fila sem falar qual.', art: '<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3" stroke-linejoin="round"><rect x="6" y="42" width="52" height="16" rx="5" fill="#ff5a4d"/><rect x="6" y="24" width="38" height="16" rx="5" fill="#ffc83d"/><rect x="6" y="6" width="24" height="16" rx="5" fill="#8fd0f0"/></g></svg>',
-    how: ['Cada pessoa recebe um número secreto de 1 a 100, e a mesa recebe um tema, como “coisas assustadoras”.', 'Escreva um exemplo que valha o seu número. Com 90, algo de sair correndo. Com 5, uma joaninha.', 'Conversem e arrumem a fila, do menor para o maior. Vale tudo, menos falar o número.', 'Quando todos concordarem, os números aparecem.'], pts: 'Quem ficou no lugar certo ganha 1 ponto. Se a fila inteira estiver certa, cada um ganha mais 2.' },
+    how: ['Cada pessoa recebe um número secreto de 1 a 100, e a mesa recebe um tema, como “coisas assustadoras”.', 'Escreva um exemplo que valha o seu número. Com 90, algo de sair correndo. Com 5, uma joaninha.', 'Uma pessoa organiza a fila, do menor para o maior. As outras votam no lugar de cada cartão. Vale conversar, menos falar o número.', 'Quem organiza fecha a fila e os números aparecem. A cada rodada, outra pessoa organiza.'], pts: 'Quem ficou no lugar certo ganha 1 ponto. Se a fila inteira estiver certa, cada um ganha mais 2.' },
   desenho: { name: 'Desenho sem Fio', line: 'Desenhe a frase, adivinhe o desenho e veja no que deu.', art: '<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="8" width="42" height="48" rx="5" fill="#fff"/><path d="M13 42c5-16 9-16 11-5s6 8 9-2" fill="none" stroke="#d3222a" stroke-width="4"/><path d="M36 47l3-11L55 8l8 5-17 28z" fill="#ffc83d"/><path d="M13 18h16M13 25h10" fill="none"/></g></svg>',
     how: ['Cada um escreve uma frase maluca, ou pega uma ideia pronta.', 'O caderno passa para a próxima pessoa, que desenha a frase. A seguinte só vê o desenho e escreve o que acha que é. E assim por diante.', 'No fim, a mesa abre os cadernos juntos e descobre no que cada frase virou.', 'Depois todos votam no melhor desenho.'], pts: 'Cada voto que o seu desenho receber vale 1 ponto. Uma partida é uma volta completa.' },
 };
@@ -76,20 +76,25 @@ function owned() {
 }
 
 /* ---------- Ordem Secreta ---------- */
-const ruler = (s, n) => `<div class="regua" data-key="reg"><div><i style="left:${n - 0.5}%">${n}</i></div><p><span>1, ${esc(s.lo)}</span><span>100, ${esc(s.hi)}</span></p></div>`;
+// o número só aparece enquanto a pessoa segura o botão: o celular pode ficar na mesa
+const verNum = () => peekBtn('Segure para ver seu número');
 function hint() {
   const s = S.st, key = rkey('o');
   if (s.fora) return outside(key);
-  if (s.said) return main('sky', key + 'ok', `<h1 class="big">Exemplo guardado</h1><p class="lead">Seu ${s.num} virou “${esc(s.said)}”. ${missing()}</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
-  return main('sky', key, `<h1 class="big q">${esc(s.tema)}</h1><p class="lead">Seu número é este. Esconda a tela e não fale para ninguém.</p>${ruler(s, s.num)}${oneField(`Um exemplo que valha ${s.num}`, 36, 'Sem escrever o número')}`, `<button class="btn" form="nf">Guardar</button>${force('Seguir sem esperar')}`, 'numero');
+  if (s.said) return main('sky', key + 'ok', `<h1 class="big">Exemplo guardado</h1><p class="lead">“${esc(s.said)}”. ${missing()}</p>${crowd(inPlay())}`, verNum() + force('Seguir sem esperar'));
+  return main('sky', key, `<h1 class="big q">${esc(s.tema)}</h1><p class="lead">1 é ${esc(s.lo)} e 100 é ${esc(s.hi)}.</p><button class="btn alt hold vernum" data-key="vn" data-hold>Segure para ver seu número</button>${oneField('Um exemplo que valha o seu número', 36, 'Sem escrever o número')}`, `<button class="btn" form="nf">Guardar</button>${force('Seguir sem esperar')}`, 'numero');
 }
 function sorting() {
-  const s = S.st, key = rkey('O'), at = s.list.indexOf(S.sel), done = P(s.me).done, agreed = inPlay().filter((p) => p.done).length;
-  const rows = s.list.map((i, k) => `<li data-key="f${i}"><button data-a="sel" data-id="${i}" aria-pressed="${S.sel === i}" ${s.fora ? 'disabled' : ''}>${orn(P(i))}<span><b>${esc(s.says[i])}</b><small>${i === s.me ? `Você, número ${s.num}` : esc(P(i).name)}</small></span><em>${k + 1}º</em></button></li>`).join('');
-  return main('sky', key, `<h1 class="big q">${esc(s.tema)}</h1><p class="lead">${at < 0 ? 'Conversem sem falar os números. Toque em um cartão para mudar de lugar.' : 'Agora toque no lugar para onde ele vai.'}</p>
-    <p class="ponta" data-key="p1">Menor: ${esc(s.lo)}</p><ol class="fila" data-key="fila">${rows}</ol><p class="ponta" data-key="p2">Maior: ${esc(s.hi)}</p>`,
-  s.fora ? '' : at >= 0 ? `<div class="two2 tctl" data-key="mv"><button data-a="nudge" data-v="-1" ${at ? '' : 'disabled'}>Subir</button><button data-a="nudge" data-v="1" ${at < s.list.length - 1 ? '' : 'disabled'}>Descer</button></div><button class="link" data-a="sel" data-id="${S.sel}">Deixar aqui</button>`
-    : `<button class="btn ${done ? 'alt' : ''}" data-key="ag" data-a="agree">${done ? 'Quero mexer de novo' : 'Para mim está certo'}</button><p class="note mid" data-key="agn">${agreed} de ${inPlay().length} concordam.${s.mover ? ` ${s.mover === s.me ? 'Você mexeu' : esc(P(s.mover).name) + ' mexeu'} por último.` : ''}</p>${force('Revelar sem esperar')}`);
+  const s = S.st, key = rkey('O'), org = s.org === s.me, at = s.list.indexOf(S.sel), voters = inPlay().filter((p) => p.id !== s.org), n = voters.filter((p) => p.done).length;
+  const votos = (i, k) => Object.entries(s.vt[i]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([v, q]) => `<u class="${Number(v) === k ? 'bate' : ''} ${s.meus[i] === Number(v) ? 'mv' : ''}">${Number(v) + 1}º${q > 1 ? ` ×${q}` : ''}</u>`).join('');
+  const rows = s.list.map((i, k) => `<li data-key="f${i}"><button data-a="sel" data-id="${i}" aria-pressed="${S.sel === i}" ${s.fora ? 'disabled' : ''}>${orn(P(i))}<span><b>${esc(s.says[i])}</b><small>${you(i)}${votos(i, k)}</small></span><em>${k + 1}º</em></button></li>`).join('');
+  const lead = at >= 0 ? (org ? 'Agora toque no lugar para onde ele vai.' : 'Toque no lugar onde ele deveria ficar.') : org ? `Você organiza: toque em um cartão para mover. ${n} de ${voters.length} já votaram.` : `${esc(P(s.org).name)} organiza. Toque em um cartão para votar no lugar dele. ${n} de ${voters.length} já votaram.`;
+  const cta = s.fora ? force('Revelar sem esperar')
+    : at >= 0 ? (org ? `<div class="two2 tctl" data-key="mv"><button data-a="nudge" data-v="-1" ${at ? '' : 'disabled'}>Subir</button><button data-a="nudge" data-v="1" ${at < s.list.length - 1 ? '' : 'disabled'}>Descer</button></div>` : btn('fica', 'Está certo onde está')) + `<button class="link" data-a="sel" data-id="${S.sel}">${org ? 'Deixar aqui' : 'Cancelar'}</button>`
+      : org ? `${btn('shut', S.arm === 'fila' + key ? 'Toque de novo para revelar' : 'Fechar a fila')}<div class="par2" data-key="pair"><button class="link" data-a="byVotes" ${n ? '' : 'disabled'}>Usar os votos</button>${peekBtn('Segure: número')}</div>`
+        : verNum() + force('Revelar sem esperar');
+  return main('sky', key, `<h1 class="big q">${esc(s.tema)}</h1><p class="lead">${lead}</p>
+    <p class="ponta" data-key="p1">Menor: ${esc(s.lo)}</p><ol class="fila" data-key="fila">${rows}</ol><p class="ponta" data-key="p2">Maior: ${esc(s.hi)}</p>`, cta);
 }
 function sorted2() {
   const s = S.st, key = rkey('X'), title = s.all ? 'Fila perfeita!' : s.ok.length ? `${s.ok.length} no lugar certo` : 'Tudo trocado!';
@@ -223,13 +228,15 @@ const NEW_ACTS = {
   crava() { const k = rkey('q'); buzz(14); S.crava = S.crava === k ? null : k; },
   quote(d) { const k = rkey('q'); buzz(12); tell({ t: 'quote', v: d.v, conf: S.crava === k }); S.crava = null; },
   whose() { if (S.pick) tell({ t: 'whose', target: S.pick }); },
-  sel(d) { // toca em um, depois no lugar onde ele deve ficar
-    buzz(10);
+  sel(d) { // toca em um, depois no lugar onde ele deve ficar: quem organiza move, os outros votam
+    buzz(10); S.arm = null;
     if (!S.sel || S.sel === d.id) { S.sel = S.sel === d.id ? null : d.id; return; }
     tell({ t: 'place', id: S.sel, to: S.st.list.indexOf(d.id) }); S.sel = null;
   },
   nudge(d) { buzz(10); tell({ t: 'place', id: S.sel, to: S.st.list.indexOf(S.sel) + Number(d.v) }); },
-  agree() { buzz(12); tell({ t: 'agree' }); },
+  fica() { buzz(12); tell({ t: 'place', id: S.sel, to: S.st.list.indexOf(S.sel) }); S.sel = null; },
+  byVotes() { buzz(12); S.arm = null; tell({ t: 'byVotes' }); },
+  shut() { const k = 'fila' + rkey('O'); buzz(14); if (S.arm !== k) { S.arm = k; return; } S.arm = null; tell({ t: 'shut' }); },
   idea() { const l = S.st.ideas; if (!l.length) return; S.ideaAt = ((S.ideaAt ?? -1) + 1) % l.length; const el = $('main:not(.bye) #nt'); if (el) el.value = l[S.ideaAt]; buzz(10); },
   pen(d) { S.ink.c = Number(d.v); if (S.ink.c === 2 && !S.ink.w) S.ink.w = 2; if (S.ink.c === 2 && S.ink.tool === 'b') S.ink.tool = 'p'; },
   tool(d) { buzz(8); S.ink.tool = d.v; },
@@ -328,8 +335,8 @@ const NEW_TUT = {
   ordem: (c) => [
     ['sky', 'Cada um recebe um número secreto.', `${tQuad(c)}${TQ.map(([x, y], i) => tPop(400 + i * 350, tCard(x, y + 8, 76, ['73', '5', '41', '98'][i], i ? '#fff' : '#ffc83d'))).join('')}`],
     ['yellow', 'Dê um exemplo que valha o seu número.', `${tText('Coisas assustadoras', 160, 34, 28)}${tDoll(c[0], 14, 138, 144)}${tCard(238, 196, 76, '73', '#ffc83d')}${tPop(700, tSay(160, 62, 220, 'Barata voadora', 86))}`],
-    ['pink', 'Arrumem a fila, sem falar os números.', `${tFly(1300, 0, 114, tBar(20, 200, 'Joaninha', '#8fd0f0'))}${tBar(78, 240, 'Trovão', '#ffc83d')}${tFly(1300, 0, -114, tBar(136, 296, 'Barata voadora', '#ff9dba'))}${tRow(c, 222)}`],
-    ['green', 'Todos concordam? Os números aparecem.', `${[['Joaninha', 200, '5', '#8fd0f0'], ['Trovão', 240, '41', '#ffc83d'], ['Barata voadora', 296, '73', '#ff9dba']].map(([t, , v, k], i) => tBar(10 + i * 62, 230, t, k) + tPop(500 + i * 400, tCard(280, 11 + i * 62, 64, v))).join('')}${tRow(c, 222)}${TX.map((x, i) => tPop(2000 + i * 150, tPts(x + 22, 222, '+1'))).join('')}`],
+    ['pink', 'Um organiza a fila. Os outros votam no lugar.', `${tFly(1300, 0, 114, tBar(20, 200, 'Joaninha', '#8fd0f0'))}${tBar(78, 240, 'Trovão', '#ffc83d')}${tFly(1300, 0, -114, tBar(136, 296, 'Barata voadora', '#ff9dba'))}${tRow(c, 222)}`],
+    ['green', 'Quem organiza fecha, e os números aparecem.', `${[['Joaninha', 200, '5', '#8fd0f0'], ['Trovão', 240, '41', '#ffc83d'], ['Barata voadora', 296, '73', '#ff9dba']].map(([t, , v, k], i) => tBar(10 + i * 62, 230, t, k) + tPop(500 + i * 400, tCard(280, 11 + i * 62, 64, v))).join('')}${tRow(c, 222)}${TX.map((x, i) => tPop(2000 + i * 150, tPts(x + 22, 222, '+1'))).join('')}`],
   ],
   desenho: (c) => [
     tAsk(c, 'pink', 'Cada um escreve uma cena maluca.', ['Um gato', 'na academia']),

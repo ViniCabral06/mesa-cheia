@@ -70,8 +70,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
   function toSort(r) {
     const x = r.r;
     for (const i of x.ids) x.says[i] ||= '…';
-    x.list = shuffle(x.ids); x.ready = []; r.phase = 'sort';
+    x.list = shuffle(x.ids); x.vt = {}; r.phase = 'sort';
+    const roda = tableOrder(r, x.ids); // uma pessoa organiza por rodada, e a vez gira na mesa
+    x.org = r.orgFila = roda[(roda.indexOf(r.orgFila) + 1) % roda.length];
   }
+  const orgOf = (x) => x.ids.includes(x.org) ? x.org : x.ids[0]; // se quem organiza sair, outra pessoa assume
   function closeSort(r) {
     const x = r.r, right = [...x.list].sort((a, b) => x.num[a] - x.num[b]);
     x.ok = x.list.filter((i, k) => right[k] === i); x.all = x.ok.length === x.list.length;
@@ -136,7 +139,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
       case 'quote': case 'whose': return !!x.votes[i];
       case 'art': return !!x.votes[i] || !drawings(x).some((d) => d.by !== i);
       case 'confess': case 'hint': return !!x.says[i];
-      case 'sort': return x.ready.includes(i);
+      case 'sort': return i !== orgOf(x) && !!x.vt?.[i]; // quem organiza é quem fecha a fila
       case 'phrase': case 'draw': case 'tell': return !!x.work[i];
     }
     return false;
@@ -158,7 +161,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
       for (const o of [x.votes, x.says, x.num, x.now, x.delta]) if (o) delete o[pid];
       if (r.phase === 'whose') for (const i in x.votes) if (x.votes[i] === pid) delete x.votes[i];
       if (x.hits) x.hits = x.hits.filter(([i]) => i !== pid);
-      if (r.kind === 'ordem') { x.list = x.list.filter((i) => i !== pid); x.ready = []; }
+      if (r.kind === 'ordem') { x.list = x.list.filter((i) => i !== pid); x.vt = {}; } // as posições mudaram: vota de novo
       return true; // no Desenho sem Fio a cadeira fica vazia e os cadernos continuam andando
     },
     note(r, tried, count) {
@@ -188,14 +191,20 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
         if (/\d/.test(t)) return 'Sem números! Dê um exemplo do tema.';
         r.r.says[p.id] = t; clock(r, p); done(r);
       },
-      place(r, p, m) { // qualquer pessoa arruma a fila; mexeu, todos precisam confirmar de novo
+      place(r, p, m) { // quem organiza muda a fila; os outros votam no lugar de cada cartão
         const x = r.r;
         if (!mine(r, p, 'sort')) return;
         const a = x.list.indexOf(m.id), b = clamp(m.to, 0, x.list.length - 1, a);
-        if (a < 0 || a === b) return;
-        x.list.splice(b, 0, x.list.splice(a, 1)[0]); x.ready = []; x.mover = p.id;
+        if (a < 0) return;
+        if (p.id !== orgOf(x)) { ((x.vt ||= {})[p.id] ||= {})[m.id] = b; return; }
+        if (a !== b) x.list.splice(b, 0, x.list.splice(a, 1)[0]);
       },
-      agree(r, p) { const x = r.r; if (!mine(r, p, 'sort')) return; x.ready = x.ready.includes(p.id) ? x.ready.filter((i) => i !== p.id) : [...x.ready, p.id]; done(r); },
+      byVotes(r, p) { // arruma pela média dos votos; cartão sem voto fica onde está
+        const x = r.r; if (!mine(r, p, 'sort') || p.id !== orgOf(x)) return;
+        const at = Object.fromEntries(x.list.map((i, k) => { const v = Object.values(x.vt || {}).map((o) => o[i]).filter((n) => n !== undefined); const m = v.length ? v.reduce((a, b) => a + b, 0) / v.length : k; return [i, m + Math.sign(m - k) / 2]; } /* empate: passa à frente de quem já estava lá */));
+        x.list = [...x.list].sort((a, b) => at[a] - at[b]);
+      },
+      shut(r, p) { if (mine(r, p, 'sort') && p.id === orgOf(r.r)) closeSort(r); },
       pass(r, p, m) { // entrega a frase ou o desenho desta etapa
         const x = r.r;
         if (!mine(r, p, 'phrase', 'draw', 'tell') || m.step !== x.step || x.work[p.id]) return;
@@ -223,7 +232,8 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
         }
       } else if (r.kind === 'ordem') {
         Object.assign(v, { tema: x.tema, lo: x.lo, hi: x.hi, num: x.num[me.id] || null, said: x.says[me.id] || null });
-        if (ph !== 'hint') Object.assign(v, { list: x.list, says: x.says, mover: x.mover || null });
+        if (ph !== 'hint') Object.assign(v, { list: x.list, says: x.says });
+        if (ph === 'sort') Object.assign(v, { org: orgOf(x), meus: x.vt?.[me.id] || {}, vt: Object.fromEntries(x.list.map((i) => { const n = {}; for (const o of Object.values(x.vt || {})) if (o[i] !== undefined) n[o[i]] = (n[o[i]] || 0) + 1; return [i, n]; })) });
         if (ph === 'sorted') Object.assign(v, { nums: x.num, ok: x.ok, all: x.all, delta: x.delta });
       } else {
         Object.assign(v, { step: x.step, T: x.T });

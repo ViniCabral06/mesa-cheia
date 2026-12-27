@@ -370,6 +370,7 @@ function secret() { // o que o papel do presente mostra para mim
   const s = S.st;
   if (s.kind === 'cidade') return citySecret();
   if (s.kind === 'infiltrado') return s.role && s.role !== 'fora' ? spySecret() : null;
+  if (s.kind === 'ordem') return s.num ? ['Seu número é', String(s.num), `1: ${s.lo}. 100: ${s.hi}.`] : null;
   if (s.kind === 'nota') return s.note ? ['Sua nota é', String(s.note), 'numa escala de 1 a 10'] : null;
   if (s.role === 'impostor') return ['Você é o', 'Impostor', 'Finja que sabe.'];
   if (s.word && s.twin) return ['Sua palavra é', s.word, 'Alguém recebeu outra. Pode ser você!'];
@@ -788,7 +789,7 @@ const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, 
 function over() {
   const s = S.st;
   let h = '';
-  if (s && (['talk', 'more', 'vote', 'rate', 'missao'].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
+  if (s && (['talk', 'more', 'vote', 'rate', 'missao', 'hint', 'sort'].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
   if (s) {
     h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala"><div class="back" data-key="back"><button data-a="menu">Voltar</button></div>${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>

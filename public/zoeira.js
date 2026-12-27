@@ -175,7 +175,7 @@ function filling() {
   if (s.fora) return outside(key);
   if (s.said) return main('sky', key + 'ok', `<h1 class="big q">Carta na mesa</h1>${frase(s, s.said)}<p class="lead">${missing()} Não entregue que é sua.</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
   const mine = s.mao.includes(S.carta) ? S.carta : '';
-  return main('sky', key, `<h1 class="big q">Complete a frase</h1>${frase(s, mine, 130)}<div class="opcoes mao" data-key="mao">${s.mao.map((c) => `<button data-a="carta" data-v="${esc(c)}" aria-pressed="${c === mine}">${esc(c)}</button>`).join('')}</div>${s.trocou ? '' : '<button class="link" data-key="tm" data-a="trocamao">Trocar as 6 cartas</button>'}<form data-f="carta" data-key="qf" class="form" id="qf"><label for="qt">Ou escreva a sua</label><input id="qt" maxlength="45" autocomplete="off" autocapitalize="none" enterkeyhint="send"><button class="btn alt">Usar a minha</button></form>`, btn('jogacarta', mine ? 'Jogar esta carta' : 'Escolha uma carta', mine ? '' : 'disabled') + force('Seguir sem esperar'));
+  return main('sky', key, `<h1 class="big q">Complete a frase</h1>${frase(s, mine, 130)}<div class="opcoes mao" data-key="mao">${s.mao.map((c) => `<button data-a="cartaD" data-v="${esc(c)}" aria-pressed="${c === mine}">${esc(c)}</button>`).join('')}</div>${s.trocou ? '' : '<button class="link" data-key="tm" data-a="trocamao">Trocar as 6 cartas</button>'}<form data-f="carta" data-key="qf" class="form" id="qf"><label for="qt">Ou escreva a sua</label><input id="qt" maxlength="45" autocomplete="off" autocapitalize="none" enterkeyhint="send"><button class="btn alt">Usar a minha</button></form>`, btn('jogacarta', mine ? 'Jogar esta carta' : 'Escolha uma carta', mine ? '' : 'disabled') + force('Seguir sem esperar'));
 }
 function best() {
   const s = S.st, key = rkey('b'), leitor = s.leitor ? P(s.leitor) : null;
@@ -203,7 +203,7 @@ Object.assign(NEW_ACTS, {
   subiu() { buzz(30); tell({ t: 'subiu' }); },
   conta(d) { buzz(d.v === '1' ? 30 : 12); tell({ t: 'conta', v: Number(d.v) }); },
   escolhe(d) { buzz(12); tell({ t: 'escolhe', v: Number(d.v) }); },
-  carta(d) { buzz(12); S.carta = S.carta === d.v ? '' : d.v; render(); if (S.carta) $('.fato')?.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); },
+  cartaD(d) { buzz(12); S.carta = S.carta === d.v ? '' : d.v; render(); if (S.carta) $('.fato')?.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); },
   jogacarta() { if (S.carta) { buzz(20); tell({ t: 'completa', v: S.carta }); } },
   trocamao() { buzz(20); S.carta = ''; tell({ t: 'trocamao' }); },
   prefere(d) { buzz(12); tell({ t: 'prefere', v: Number(d.v) }); },

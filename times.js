@@ -10,7 +10,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   const MIN = { agentes: 4, proibida: 4, tempos: 4, infiltrado: 6 };
   const NO = { agentes: 'Agentes na Mesa', proibida: 'Palavra Proibida', tempos: 'Três Tempos', infiltrado: 'Infiltrado' };
   const COLORS = ['vermelho', 'azul', 'verde', 'amarelo', 'rosa', 'laranja'], SIDES = ['a', 'b'];
-  const DEF = { voltas: 2, vez: 1, tempo: 60, dicaTempo: 60, chave: 'filmes', chaveOwn: false, times2: false, tamanho: 8 };
+  const DEF = { voltas: 2, vez: 1, tempo: 60, dicaTempo: 60, chave: 'filmes', chaveOwn: false, temposOwn: true, times2: false, tamanho: 8 };
   const isTeamed = (r) => WHOLE.includes(r.kind) || (r.kind === 'infiltrado' && !!r.cfg.times2);
   const cfg = (r, k) => r.cfg[k] ?? DEF[k];
   const other = (t) => t === 'a' ? 'b' : 'a';
@@ -80,7 +80,10 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   }
   function tempos(r, list, ids) {
     even(r, ids, 2);
-    const words = [...new Set(valid(r.cfg.packs).flatMap((k) => PACKS[k].quemsou))], deck = many(r, words, clamp(ids.length * 3, 15, 30), (w) => w);
+    const words = [...new Set(valid(r.cfg.packs).flatMap((k) => PACKS[k].quemsou))], own = cfg(r, 'temposOwn') ? (r.pool || []).map((c) => c.w).slice(0, 40) : [];
+    for (const w of own) played(r, w);
+    const falta = own.length ? 15 - own.length : clamp(ids.length * 3, 15, 30); // cartas da mesa; os temas só completam até 15
+    const deck = [...own, ...(falta > 0 ? many(r, words.filter((w) => !own.some((o) => same(o, w))), falta, (w) => w) : [])];
     r.r = { ids, all: deck, deck: shuffle(deck), stage: 0, turn: 0, first: rnd(2), at: { a: 0, b: 0 }, n: 0, prev: null, best: {}, delta: {} };
     toGo(r);
   }

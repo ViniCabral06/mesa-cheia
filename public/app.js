@@ -496,6 +496,7 @@ const WRITING = {
   nunca: { one: 'Eu nunca…', many: 'Eu nunca…', lead: 'Complete a frase. Ninguém sabe quem escreveu.', max: 70 },
   isso: { one: 'Isso ou aquilo?', many: 'Isso ou aquilo?', max: 50 },
   chave: { one: 'Escreva um competidor', many: 'Escreva # competidores', lead: 'Filmes, séries, comidas, músicas ou o que a mesa quiser no Mata-mata!', max: 36 },
+  tempos: { one: 'Escreva uma carta', many: 'Escreva # cartas', lead: 'Pessoas, coisas, lugares ou piadas da turma. Tudo vai para o monte e volta nos três tempos.', max: 28 },
 };
 /* Isso ou Aquilo: duas opções separadas e a pergunta. Circula como "A ¦ B" ou "pior ¦ A ¦ B" */
 const asks = (worse) => worse ? 'O que é pior?' : 'O que você prefere?', askOf = (name, worse) => worse ? `O que é pior para ${esc(name)}?` : `O que ${esc(name)} prefere?`;

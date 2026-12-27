@@ -119,28 +119,6 @@
 - Latiu uma única vez na vida: para avisar de um incêndio.
 - O incêndio era na casa de quem o matou.
 - Ele já tinha salvado a família inteira quando aconteceu.
-# + desligar o aparelho do avô no hospital
-= O avô vivia repetindo: “me desliguem disso”.
-= A etiqueta da tomada dizia “ventilador”.
-= Não havia nenhuma enfermeira no corredor para avisar.
-= As três tomadas livres davam choque.
-= O avô abriu um olho e fez sinal de positivo.
-- Foi para carregar o celular.
-- A bateria ainda estava em 64%.
-- Havia três tomadas livres na mesma parede.
-- O celular foi usado para pesquisar “quanto custa um jazigo”.
-- O avô ia receber alta naquela tarde.
-# + incendiar o asilo
-= A fiação do prédio era de 1950.
-= Os moradores pediam um churrasco havia meses.
-= Quem começou o fogo ajudou a tirar todo mundo de lá.
-= O alarme tocava todo dia, e nunca era fogo.
-= Os moradores deram nota dez para o churrasco.
-- Começou com um churrasquinho dentro do quarto 12.
-- Era dia de visita, e a visita não conhecia nenhum morador.
-- Quando o alarme tocou, tiraram a pilha “porque estava irritando”.
-- A primeira coisa salva do fogo foi a picanha.
-- Na véspera, a mesma pessoa tinha feito um seguro do prédio.
 # + jogar o colega de trabalho pela janela
 = O escritório ficava no térreo.
 = O colega vivia saindo por aquela janela para fumar.
@@ -196,17 +174,6 @@
 - O dinheiro virou um videogame.
 - O irmão ganhou um controle para jogar junto, mas sem pilha.
 - Já existe outro anúncio no ar, e nele está escrito “últimas unidades”.
-# + roubar o dinheiro do tratamento de uma criança
-= A conta da vaquinha estava no nome errado.
-= Quem pegou o dinheiro jura que ia devolver em dobro.
-= A criança já está curada, e o médico confirma.
-= A festa deu prejuízo, então ninguém lucrou nada.
-= A família elogiou muito os salgadinhos.
-- A vaquinha tinha juntado quarenta mil reais.
-- O dinheiro foi gasto numa festa com o tema “gratidão”.
-- A família da criança foi convidada e teve que pagar a entrada.
-- No telão da festa passou um vídeo pedindo mais doações.
-- A criança subiu ao palco e agradeceu a quem tinha roubado tudo.
 # + fingir a própria morte
 = Foi o cartório que errou primeiro e emitiu o atestado.
 = Ficou um bilhete na geladeira: “volto logo”.

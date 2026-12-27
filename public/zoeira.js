@@ -19,7 +19,7 @@ const artZ = (vb, g) => `<svg viewBox="${vb}" aria-hidden="true">${g}</svg>`;
 
 Object.assign(NEW_GAMES, {
   vaca: { name: 'Nem que a Vaca Tussa', line: 'Chute um número, suba o lance ou duvide.', art: artZ('-4 -20 208 200', vacaG(false)),
-    how: ['Aparece uma pergunta que se responde com um número, como “quantos ossos tem o pescoço da girafa?”. Ninguém precisa saber a resposta.', 'A primeira pessoa dá um chute baixo. A próxima diz um número maior ou grita “nem que a vaca tussa!”.', 'Duvidou, a resposta aparece. Se o último número passou da resposta, quem chutou leva o mico. Se não passou, o mico é de quem duvidou.'], pts: 'Quem ganha a disputa leva 2 pontos, ou 3 se o número for exato. Quem leva o mico não pontua, e o resto da mesa ganha 1.' },
+    how: ['Aparece uma pergunta que se responde com um número, como “quantos ossos tem o pescoço da girafa?”. Ninguém precisa saber a resposta.', 'A primeira pessoa dá um chute baixo. A próxima sobe pelo menos 10% ou grita “nem que a vaca tussa!”.', 'Duvidou, a resposta aparece. Se o último número passou da resposta, quem chutou leva o mico. Se não passou, o mico é de quem duvidou.'], pts: 'Quem ganha a disputa leva 2 pontos, ou 3 se o número for exato ou quase. Quem leva o mico não pontua, e quem ficou de fora ganha 1 se acertar o palpite.' },
   mentira: { name: 'Mentira Deslavada', line: 'Invente uma mentira que pareça verdade.', art: artT('<circle cx="28" cy="34" r="22" fill="#ffc83d"/><path d="M40 32l20 3q3 5-2 7l-20-1" fill="#ff9dba"/><path d="M14 22l8 3M34 25l8-4M18 47q8 5 15-1" fill="none"/><path d="M20 32v1M34 32v1" fill="none" stroke-width="5"/>'),
     how: ['Aparece um fato verdadeiro e muito estranho, com um pedaço faltando.', 'Cada um completa com uma mentira, em segredo. Quanto mais convincente, melhor.', 'Todas as respostas aparecem misturadas com a verdadeira. Escolha a que você acha que é real.'], pts: 'Achar a verdade vale 2 pontos. Cada pessoa que cair na sua mentira vale 1.' },
   duvido: { name: 'Duvido!', line: 'Diga quantos você consegue. Alguém vai duvidar.', art: artT('<path d="M8 6h48a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5H34L20 57V42H8a5 5 0 0 1-5-5V11a5 5 0 0 1 5-5z" fill="#ff5a4d"/><path d="M32 13v13" fill="none" stroke="#fff" stroke-width="7"/><path d="M32 35v.5" fill="none" stroke="#fff" stroke-width="7"/>'),
@@ -49,18 +49,22 @@ function bidding() {
   const said = b ? `<div class="lance" data-key="b${s.bids.length}">${orn(P(b.by))}<p><small>${you(b.by)} disse</small><b style="font-size:${umaLinha(num(b.n), 210, 64)}px">${num(b.n)}</b></p></div>` : `<div class="lance nada" data-key="b0">${cow ? VACA(false) : ''}<p><small>${me ? 'Você começa.' : `${cur} começa.`} ${cow ? 'Um número baixo é mais seguro.' : 'Quantos dá para falar em 30 segundos?'}</small></p></div>`;
   const quick = (b ? [1, 2, 3, 5].map((k) => n0 + k) : [3, 5, 7, 10]).filter((k) => k <= 60);
   const cowStep = n0 < 10 ? [1, 2, 5, 10] : n0 < 50 ? [2, 5, 10, 25] : n0 < 300 ? [5, 15, 50, 100] : n0 < 2000 ? [25, 100, 250, 500] : [100, 500, 2000, 5000];
-  const cowQuick = b ? cowStep.map((k) => n0 + k) : [5, 15, 50, 100];
+  const cowMin = n0 + Math.max(1, Math.ceil(n0 / 10)), cowQuick = b ? [...new Set(cowStep.map((k) => Math.max(cowMin, n0 + k)))] : [5, 15, 50, 100];
   const turn = !me ? `<p class="lead mid" data-key="t${s.bids.length}${s.cur}">${b ? `Vez de ${cur}: mais que isso ou ${cow ? 'a vaca tosse' : 'duvida'}?` : ''}</p>`
-    : cow ? `<div class="digo" role="group" aria-label="Subir rápido" data-key="cq${s.bids.length}">${cowQuick.map((k) => `<button data-a="digo" data-v="${k}">${num(k)}</button>`).join('')}</div><form data-f="lance" class="form" id="lf" data-key="lf${s.bids.length}"><label for="ln">${b ? `Ou digite outro número (mais que ${num(n0)})` : 'Ou digite seu número'}</label><input id="ln" type="text" inputmode="numeric" maxlength="9" autocomplete="off" enterkeyhint="done"></form>`
+    : cow ? `<div class="digo" role="group" aria-label="Subir rápido" data-key="cq${s.bids.length}">${cowQuick.map((k) => `<button data-a="digo" data-v="${k}">${num(k)}</button>`).join('')}</div><form data-f="lance" class="form" id="lf" data-key="lf${s.bids.length}"><label for="ln">${b ? `Ou digite outro número (${num(cowMin)} ou mais)` : 'Ou digite seu número'}</label><input id="ln" type="text" inputmode="numeric" maxlength="9" autocomplete="off" enterkeyhint="done"></form>`
       : `<div class="digo" role="group" aria-label="Quantos você consegue?" data-key="dg${s.bids.length}">${quick.map((k) => `<button data-a="digo" data-v="${k}">${k}</button>`).join('')}</div>`;
   const old = s.bids.slice(0, -1).reverse();
   return main(cow ? 'sky' : 'yellow', key, `<h1 class="big q">${cow ? esc(s.q) : `Quantos você consegue: ${esc(s.tema)}?`}</h1>${cow && s.u ? `<p class="lead tag6">Resposta em: <b>${esc(s.u)}</b></p>` : ''}${said}${turn}${old.length ? `<ul class="votes antigos">${old.slice(0, 5).map((o, i) => `<li data-key="h${s.bids.length - 2 - i}"><span>${you(o.by)}</span><b>${num(o.n)}</b></li>`).join('')}</ul>` : ''}`,
   me ? (cow ? (b ? '<div class="duo3"><button class="btn" form="lf">Falar</button><button class="btn alt" data-a="naovai">Nem que a vaca tussa!</button></div>' : '<button class="btn" form="lf">Falar</button>') : b ? `<button class="btn" data-a="naovai">Duvido ${b.n}!</button>` : '') : `<p class="waiting">Esperando ${cur}</p>${force(`Pular a vez de ${cur}`)}`, 'lances');
 }
+function guessCow() { // a disputa acabou; quem ficou de fora palpita antes de a resposta sair
+  const s = S.st, key = rkey('se'), who = esc(P(s.who).name), free = !s.fora && ![s.who, s.by].includes(s.me);
+  return main('pink', key, `${cron()}<h1 class="big q">${esc(s.q)}</h1><div class="lance" data-key="sl">${orn(P(s.who))}<p><small>${you(s.who)} disse</small><b style="font-size:${umaLinha(num(s.alvo), 210, 64)}px">${num(s.alvo)}</b></p></div>${free ? `<h2>E aí, passou da resposta?</h2><div class="sides duel par" role="group" aria-label="Seu palpite">${[['sim', 'Passou'], ['nao', 'Não passou']].map(([v, t]) => `<button data-a="palpita" data-v="${v}" aria-pressed="${s.myBet === v}">${t}</button>`).join('')}</div><p class="note mid">Acertou o palpite, 1 ponto.</p>` : `<p class="lead mid">${s.by === s.me ? `Você duvidou de ${who}.` : s.who === s.me ? `${esc(P(s.by).name)} duvidou de você.` : ''} A mesa está dando palpite.</p>`}`, force('Mostrar a resposta'), 'lances');
+}
 function coughed() {
   const s = S.st, key = rkey('t'), u = s.certa === 1 ? s.u.replace(/s$/, '') : s.u;
   if (S.suspense) return main('sky', key + 's', `<div class="stage">${VACA(false, 'quase')}<h1 class="big">Será que a vaca tosse?</h1><p class="lead">${esc(s.q)}</p></div>`);
-  const bad = P(s.perdeu), txt = s.mosca ? `${you(s.who)} disse ${num(s.bids.at(-1).n)}. Na mosca! (+3)` : s.quase ? `${you(s.who)} disse ${num(s.bids.at(-1).n)} — quase na mosca! (+3)` : s.ok ? `${you(s.who)} disse ${num(s.bids.at(-1).n)} e não passou.` : `${you(s.who)} disse ${num(s.bids.at(-1).n)} e passou da conta.`;
+  const bad = P(s.perdeu), txt = s.mosca ? `${you(s.who)} disse ${num(s.bids.at(-1).n)}. Na mosca! (+3)` : s.quase ? `${you(s.who)} disse ${num(s.bids.at(-1).n)} e foi quase na mosca! (+3)` : s.ok ? `${you(s.who)} disse ${num(s.bids.at(-1).n)} e não passou.` : `${you(s.who)} disse ${num(s.bids.at(-1).n)} e passou da conta.`;
   return main(s.perdeu === s.me ? 'red' : 'green', key, `<div class="stage tight">${VACA(true, 'tosse')}<h1 class="big pop" style="font-size:${umaLinha(num(s.certa), 320, 96)}px">${num(s.certa)}</h1><p class="lead"><b>${esc(u)}</b></p><p class="lead">${txt}</p></div>
     <div class="mico">${orn(bad)}<p>${s.perdeu === s.me ? 'O mico é seu' : `O mico é de ${esc(bad.name)}`}</p></div><p class="note mid">${esc(s.q)}</p>
     ${prendaCard()}<h2>Os lances</h2><ul class="votes">${s.bids.map((o) => `<li><span>${you(o.by)}</span><b class="${o.n <= s.certa ? 'hit' : ''}">${num(o.n)}</b></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
@@ -207,7 +211,7 @@ function best() {
   const s = S.st, key = rkey('b'), leitor = s.leitor ? P(s.leitor) : null;
   if (s.fora) return outside(key);
   if (s.my !== null) return main('pink', key + 'ok', `<h1 class="big q">Seu voto</h1>${frase(s, s.opts[s.my].t)}<p class="lead">${missing('Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
-  const readCard = leitor ? `<div class="pena" data-key="lt"><small>📢 Leitor da rodada</small><b>${leitor.id === s.me ? 'Você lê todas em voz alta!' : `${esc(leitor.name)} lê em voz alta antes da votação`}</b></div>` : '';
+  const readCard = leitor ? `<div class="pena" data-key="lt"><small>Quem lê esta rodada</small><b>${leitor.id === s.me ? 'Você lê todas em voz alta!' : `${esc(leitor.name)} lê em voz alta antes da votação`}</b></div>` : '';
   return main('pink', key, `<h1 class="big q">Qual ficou melhor?</h1>${readCard}<div class="opcoes frases">${s.opts.map((o, i) => `<button data-a="prefere" data-v="${i}" ${o.own ? 'disabled' : ''}><span>${encaixa(s.q, o.t)}</span>${o.own ? '<small>A sua carta</small>' : ''}</button>`).join('')}</div>`, force('Revelar sem esperar'));
 }
 function pearl() {
@@ -216,10 +220,10 @@ function pearl() {
   const n = (i) => Object.values(s.votes).filter((v) => v === i).length, who = (o) => o.by.length ? o.by.map(you).join(' e ') : 'Carta da sorte';
   const rows = s.opts.map((o, i) => ({ ...o, n: n(i) })).sort((a, b) => b.n - a.n), one = s.top.length === 1 ? s.opts[s.top[0]] : null;
   const title = !s.top.length ? 'Ninguém votou' : one ? (one.by.length ? one.by.map(you).join(' e ') : 'Deu a sorte!') : 'Deu empate!';
-  return main('yellow', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 90, 56)}px">${esc(title)}</h1>${s.top.slice(0, 3).map((i) => frase(s, s.opts[i].t, s.top.length > 1 ? 90 : 170)).join('')}${one && !one.by.length ? '<p class="lead">A carta que ninguém escolheu ganhou de todos vocês.</p>' : one?.nova ? '<p class="lead">✍️ Escrita na hora! (+1 bônus de originalidade)</p>' : ''}
-    ${prendaCard()}<h2>As cartas</h2><ul class="lorotas">${rows.map((o, i) => `<li style="--i:${i}"><b>${esc(o.t)}</b><p>${who(o)}${o.nova ? ' · ✍️ escrita na hora' : ''}. ${o.n ? (o.n > 1 ? `${o.n} votos.` : '1 voto.') : 'Nenhum voto.'}</p></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
+  return main('yellow', key, `<h1 class="big pop" style="font-size:${roomy(title, 330, 90, 56)}px">${esc(title)}</h1>${s.top.slice(0, 3).map((i) => frase(s, s.opts[i].t, s.top.length > 1 ? 90 : 170)).join('')}${one && !one.by.length ? '<p class="lead">A carta que ninguém escolheu ganhou de todos vocês.</p>' : one?.nova ? '<p class="lead">Escrita na hora! (+1 bônus de originalidade)</p>' : ''}
+    ${prendaCard()}<h2>As cartas</h2><ul class="lorotas">${rows.map((o, i) => `<li style="--i:${i}"><b>${esc(o.t)}</b><p>${who(o)}${o.nova ? ' · escrita na hora' : ''}. ${o.n ? (o.n > 1 ? `${o.n} votos.` : '1 voto.') : 'Nenhum voto.'}</p></li>`).join('')}</ul><h2>Placar</h2>${scores()}`, onward(), 'result');
 }
-Object.assign(NEW_SCREENS, { completa: filling, prefere: best, perola: pearl, lance: bidding, tossiu: coughed, palco: stageUp, prova: proving, provou: proved, inventa: lying, escolhe: truthPick, verdade: truthOut, acende: lightUp, pavio: burning, bum: boomed, denuncia: charge, combina: huddle, promotor: pleading, advogado: pleading, juri: verdictVote, sentenca: sentence });
+Object.assign(NEW_SCREENS, { sera: guessCow, completa: filling, prefere: best, perola: pearl, lance: bidding, tossiu: coughed, palco: stageUp, prova: proving, provou: proved, inventa: lying, escolhe: truthPick, verdade: truthOut, acende: lightUp, pavio: burning, bum: boomed, denuncia: charge, combina: huddle, promotor: pleading, advogado: pleading, juri: verdictVote, sentenca: sentence });
 
 /* ---------- toques ---------- */
 Object.assign(NEW_ACTS, {
@@ -254,10 +258,10 @@ NEW_FORMS.mente = (f) => { const el = $('#nt', f), text = el.value.trim(); if (!
 const tArt = (g, x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})">${g}</g>`;
 Object.assign(NEW_TUT, {
   vaca: (c) => [
-    tAsk(c, 'sky', 'A resposta é sempre um número.', ['Quantas teclas', 'tem um piano?']),
-    ['yellow', 'Um por vez, sempre subindo.', `${[0, 1, 2].map((i) => tDoll(c[i], 6 + i * 106, 170, 96) + tPop(300 + i * 700, tSay(54 + i * 106, 100 - i * 38, 84, ['20', '50', '100'][i]))).join('')}`],
+    tAsk(c, 'sky', 'A resposta é sempre um número.', ['Quantos dentes', 'tem um cachorro?']),
+    ['yellow', 'Um por vez, sempre subindo.', `${[0, 1, 2].map((i) => tDoll(c[i], 6 + i * 106, 170, 96) + tPop(300 + i * 700, tSay(54 + i * 106, 100 - i * 38, 84, ['20', '35', '60'][i]))).join('')}`],
     ['pink', 'Achou demais? Duvide!', `${tDoll(c[3], 100, 150, 126)}${tPop(500, tSay(160, 74, 300, 'Nem que a vaca tussa!', 160).replace('font-size="28"', 'font-size="26"'))}`],
-    ['green', 'Passou da resposta? O mico é seu.', `${tG('thop', 300, tArt(vacaG(true), 74, 0, 0.86))}${tPop(900, tCard(160, 150, 150, 'São 88'))}${tDoll(c[2], 20, 206, 84)}${tDoll(c[3], 216, 206, 84)}${tPop(1500, tCard(150, 246, 76, 'Mico', '#ff9dba'))}${tPop(1800, tPts(292, 216, '+2'))}`],
+    ['green', 'Passou da resposta? O mico é seu.', `${tG('thop', 300, tArt(vacaG(true), 74, 0, 0.86))}${tPop(900, tCard(160, 150, 150, 'São 42'))}${tDoll(c[2], 20, 206, 84)}${tDoll(c[3], 216, 206, 84)}${tPop(1500, tCard(150, 246, 76, 'Mico', '#ff9dba'))}${tPop(1800, tPts(292, 216, '+2'))}`],
   ],
   mentira: (c) => [
     ['pink', 'O fato é real. Falta um pedaço.', `${tPop(250, `${tBox(4, 20, 312, 150, '#fff', 18)}${tText('O cocô do vombate', 160, 66)}${tText('tem formato de', 160, 102)}${tBox(96, 118, 128, 38, '#ffc83d', 10)}`)}${tRow(c)}`],

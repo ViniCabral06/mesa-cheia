@@ -90,7 +90,7 @@ const TUT = {
   isso: (c, cfg) => cfg.alvo !== false ? [
     ['pink', 'Saem duas opções e um alvo.', `${tFly(200, -170, 0, tBox(4, 8, 100, 150, '#ffc83d', 22) + tText('Praia', 54, 94, 34))}${tFly(500, 170, 0, tBox(216, 8, 100, 150, '#ff9dba', 22) + tText('Serra', 266, 94, 34))}${tG('tgrow', 1000, tDoll(c[0], 114, 40, 92))}${c.slice(1).map((p, i) => tDoll(p, 22 + i * 102, 214, 72)).join('')}`],
     ['sky', 'O alvo escolhe. A mesa tenta adivinhar.', `${tDoll(c[0], 104, 0, 112)}${tPop(900, tCard(160, 112, 62, '?', '#ffc83d'))}${c.slice(1).map((p, i) => tDoll(p, 22 + i * 102, 226, 66) + tPop(1500 + i * 250, tCard(55 + i * 102, 176, 98, i === 1 ? 'Serra' : 'Praia', i === 1 ? '#ff9dba' : '#ffc83d'))).join('')}`],
-    ['green', 'Adivinhou? Um ponto. Surpreendeu? Também.', `${tDoll(c[0], 104, 0, 112)}${tPop(500, tCard(160, 112, 110, 'Praia', '#ffc83d'))}${c.slice(1).map((p, i) => tDoll(p, 22 + i * 102, 214, 72) + (i === 1 ? '' : tPop(1300 + i * 200, tPts(92 + i * 102, 214, '+1')))).join('')}`],
+    ['green', 'Adivinhou, 1 ponto. O alvo enganou a mesa, 2.', `${tDoll(c[0], 104, 0, 112)}${tPop(500, tCard(160, 112, 110, 'Praia', '#ffc83d'))}${c.slice(1).map((p, i) => tDoll(p, 22 + i * 102, 214, 72) + (i === 1 ? '' : tPop(1300 + i * 200, tPts(92 + i * 102, 214, '+1')))).join('')}`],
   ] : [
     ['pink', 'Saem duas opções.', `${tFly(200, -170, 0, tBox(4, 8, 152, 170, '#ffc83d', 22) + tText('Praia', 80, 104, 42))}${tFly(500, 170, 0, tBox(164, 8, 152, 170, '#ff9dba', 22) + tText('Serra', 240, 104, 42))}${tPop(1100, `<circle cx="160" cy="146" r="28" fill="#fff" stroke="${INK}" stroke-width="4"/>${tText('ou', 160, 155)}`)}${tRow(c, 218)}`],
     tSecret(c, 'Escolha a sua em segredo.', ['Praia', 'Serra']),

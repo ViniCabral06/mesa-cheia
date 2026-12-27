@@ -7,11 +7,12 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
   const fresh = (r, list, key) => { const got = pick(unheard(r, list, key)); played(r, key(got)); return got; };
 
   /* ---------- Quem Disse Isso? ---------- */
-  // Brasil e Pop: 100% figuras que a mesa brasileira toda (16 a 65 anos) conhece sem gringo perdido.
+  // Brasil e Pop: só quem a mesa brasileira toda (16 a 65 anos) conhece.
   const BR_FUT = ['romario', 'ronaldo', 'maradona', 'cr7', 'dada'];
   const BR_TV = ['patrao', 'faustao', 'galvao', 'hebe', 'dercy', 'anamaria', 'xuxa', 'luana', 'clodovil', 'tim', 'zeca', 'rc'];
   const BR_FIC = ['madruga', 'homer'];
-  const POP_BR = new Set([...BR_FUT, ...BR_TV, ...BR_FIC]);
+  const GRINGOS = ['trump', 'musk', 'tyson', 'arnold', 'putin', 'diddy', 'epstein', 'borat', 'cartman']; // os de fora mais conhecidos por aqui; o resto fica no modo Todos
+  const POP_BR = new Set([...BR_FUT, ...BR_TV, ...BR_FIC, ...GRINGOS]);
   function disse(r, list, ids) {
     if (r.cfg.fonte === 'mesa') {
       r.r = { ids, mesa: true, q: fresh(r, PERGUNTAS, (q) => q), says: {}, list: [], at: 0, votes: {}, now: {}, delta: {}, hits: [] };
@@ -24,11 +25,15 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
     const some = (maluco, ator) => base.filter((f) => !(kids && f[4])).map(([who, q, l, where]) => [who, q, l.filter((k) => keepRival(k) && mixed(who, k) === maluco), where]).filter((f) => f[2].length && (!maluco || FICCAO.includes(f[0]) === ator));
     const sorts = [some(rnd(2) === 0, rnd(2) === 0), ...shuffle([some(false), some(true, true), some(true, false)])].filter((l) => l.length);
     const pool = sorts.find((l) => l.some((f) => !heard(r, f[1]))) || sorts[0] || base.filter((f) => !(kids && f[4]));
-    const [who, q, rivals, where] = fresh(r, pool, (f) => f[1]);
+    // reveza os rostos: sem isto o Trump aparecia em quase toda rodada
+    const face = (r.rostos ||= {}), vez = (k) => face[k] || 0, ineditas = pool.filter((f) => !heard(r, f[1])), alvo = ineditas.length ? ineditas : pool;
+    const menos = Math.min(...alvo.map((f) => vez(f[0])));
+    const [who, q, rivals, where] = fresh(r, alvo.filter((f) => vez(f[0]) === menos), (f) => f[1]);
     // 3 suspeitos sempre (completa com rivais do mesmo universo se o filtro BR deixou só 1 rival)
-    const sameWorld = BR_FUT.includes(who) ? BR_FUT : BR_TV.includes(who) ? BR_TV : [...BR_FIC, ...BR_TV];
+    const sameWorld = BR_FUT.includes(who) ? BR_FUT : BR_TV.includes(who) ? BR_TV : GRINGOS.includes(who) ? GRINGOS : [...BR_FIC, ...BR_TV];
     const extras = shuffle((brOnly ? sameWorld : Object.keys(QUEM)).filter((k) => k !== who && !rivals.includes(k) && !(kids && PESADOS.includes(k))));
-    const picks = [...shuffle(rivals), ...extras].slice(0, 2);
+    const picks = [...shuffle(rivals), ...extras].map((k, i) => [k, vez(k) + (i < rivals.length ? 0 : 1.5)]).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([k]) => k);
+    for (const k of [who, ...picks]) face[k] = vez(k) + 1;
     r.r = { ids, q, who, where, duo: shuffle([who, ...picks]), votes: {}, conf: {}, delta: {}, hits: [] };
     r.phase = 'quote';
   }
@@ -182,7 +187,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
     sketch(r, p, m) { if (mine(r, p, 'draw') && m.step === r.r.step && typeof m.d === 'string' && m.d.length <= MAX_INK && INK.test(m.d)) r.r.sketch[p.id] = m.d; },
     pics(r, ids) { const have = r.r?.pics || {}; return Object.fromEntries((Array.isArray(ids) ? ids.slice(0, 80) : []).filter((k) => typeof k === 'string' && Object.hasOwn(have, k)).map((k) => [k, have[k]])); },
     acts: {
-      quote(r, p, m) { if (!mine(r, p, 'quote') || r.r.votes[p.id] || !r.r.duo.includes(m.v)) return; r.r.votes[p.id] = m.v; if (m.conf) (r.r.conf ||= {})[p.id] = true; clock(r, p); done(r); },
+      quote(r, p, m) { if (!mine(r, p, 'quote') || r.r.votes[p.id] || !r.r.duo.includes(m.v)) return; r.r.votes[p.id] = m.v; if (m.conf && p.score > 0) (r.r.conf ||= {})[p.id] = true; clock(r, p); done(r); },
       confess(r, p, m) {
         if (!mine(r, p, 'confess') || r.r.says[p.id]) return;
         const t = clean(m.text, 60); if (!t) return 'Escreva a sua resposta.';

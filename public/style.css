@@ -987,7 +987,7 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .balanco p { padding: 10px 14px 0; font-weight: 700; } .balanco ul { padding: 8px 14px 0; display: grid; gap: 4px; } .balanco li { display: flex; justify-content: space-between; gap: 10px; } .balanco .certa { font-weight: 800; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
 
 .cartaz { display: grid; place-items: center; width: 92px; height: 92px; flex: none; margin: 0 auto; font-style: normal; } .cartaz .orn { width: 84px; } .cartaz.letra { border: 4px solid var(--ink); border-radius: 20px; color: var(--ink); font: 400 56px/1 Festa, sans-serif; width: 80px; height: 80px; }
-.duelo.filme { flex: none; } .duelo.filme button { min-height: 270px; } .duelo.filme .orn { width: 100px; } .duelo.filme b { line-height: 1.05; }
+.duelo.filme { flex: none; } .duelo.filme button { min-height: 270px; } .duelo.filme .cartaz { margin-bottom: 8px; } .duelo.filme .orn { width: 92px; } @media (max-height: 700px) { .duelo.filme .cartaz { height: 104px; width: 104px; } .duelo.filme .cartaz .orn { width: 78px; } } .duelo.filme b { line-height: 1.05; }
 .unmask .cartaz { width: 130px; height: 130px; } .unmask .cartaz .orn { width: 124px; } .unmask .cartaz.letra { width: 112px; height: 112px; font-size: 80px; }
 .chave8 { display: grid; margin-top: 16px; } .chave8 button { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; text-align: left; min-height: 62px; padding: 6px 14px 6px 8px; border-radius: 18px; background: #fff; color: var(--ink); border: 3px solid transparent; transition: transform 160ms var(--out), background-color 180ms ease; } .chave8 button:active { transform: scale(.98); }
 .chave8 [aria-pressed=true] { background: #ffc83d; border-color: var(--ink); } .chave8 b { display: block; font: 400 20px/1.1 Festa, sans-serif; overflow-wrap: anywhere; } .chave8 small { font-size: 14px; font-weight: 600; line-height: 1.2; display: block; }
@@ -1042,11 +1042,12 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .s:has(> .ceu)[data-tone=night] .tabs [aria-selected=true], .s:has(> .ceu)[data-tone=night] .body [aria-pressed=true]:not([data-a=cor]) { background: #ffc83d; color: var(--ink); }
 
 /* melhorias de diversão: 3 suspeitos, Cravei/Certeza, reações ao vivo, termômetro, frases completas, rascunho do chefe */
-.duelo.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.duelo.tres button { min-height: 170px; padding: 10px 6px; }
-.duelo.tres .orn { width: min(100%, 84px); }
-.duelo.tres b { font-size: 17px; }
-.duelo.tres small { font-size: 12px; }
+.duelo button > span { display: block; }
+.duelo.tres { flex: none; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.duelo.tres button { flex-direction: row; justify-content: flex-start; gap: 14px; height: auto; min-height: 92px; padding: 8px 14px; border-radius: 22px; text-align: left; } .duelo.tres button > span { min-width: 0; }
+.duelo.tres .orn { width: 92px; margin: -6px -10px -6px -10px; flex: none; }
+.duelo.tres b { display: block; font-size: 22px; margin: 0 0 3px; }
+.duelo.tres small { display: block; font-size: 15px; }
 .crava { display: block; width: 100%; margin: 12px 0 4px; padding: 10px 14px; border-radius: 16px; border: 3px solid var(--ink); background: #fff; color: var(--ink); font: 800 15px/1.2 Texto, sans-serif; transition: transform 140ms var(--out), background 140ms; }
 .crava[aria-pressed=true] { background: #ff5a4d; color: #fff; transform: scale(1.02); }
 .reac { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
@@ -1069,7 +1070,7 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .rack.topo small { display: block; font: 700 13px/1.2 Texto, sans-serif; opacity: .85; margin-top: 2px; }
 .chave8.veto { gap: 8px; }
 .chave8.veto button { grid-template-columns: 46px minmax(0, 1fr) auto; margin-bottom: 0; }
-.chave8.veto .vt { font: 800 13px/1 Texto, sans-serif; padding: 6px 10px; border-radius: 12px; background: var(--low); color: var(--ink); }
+.chave8.veto .vt { font: 800 14px/1 Texto, sans-serif; padding: 6px 10px; border-radius: 12px; background: var(--low); color: var(--ink); }
 .chave8.veto [aria-pressed=true] { background: #ff5a4d; color: #fff; }
 .chave8.veto [aria-pressed=true] .vt { background: #fff; color: #d3222a; }
 .chave8.veto .vitem, .chave8.veto .vrow { display: flex; align-items: stretch; gap: 6px; }
@@ -1143,3 +1144,11 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .admin-bar b { margin-right: auto; }
 .admin-bar button { padding: 5px 9px; border-radius: 10px; border: 2px solid #ffc83d; background: transparent; color: #fff; font: 800 12px/1 Texto, sans-serif; }
 .admin-bar button[aria-pressed=true] { background: #ffc83d; color: #1b2b20; }
+
+/* a seta "tem mais embaixo" mora no canto, longe do nome e dos botões do meio */
+#more { left: 12px; translate: 0 12px; } #more.on { translate: 0 0; }
+.sides.duel.par button { background: #fff; }
+.mesa16 button { font-size: 16px; }
+.quemm { gap: 8px !important; } .quemm li { align-items: center; padding: 6px 8px; border-radius: 12px; } .quemm li span { display: flex; align-items: center; gap: 8px; font-weight: 700; } .quemm li .orn { width: 30px; flex: none; } .quemm li b { text-align: right; } .quemm .fora { background: #ffc83d; }
+.balanco .quemm { padding: 10px 8px 0; }
+@media (max-height: 700px) { .talkers .orn { max-width: 64px; } }

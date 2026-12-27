@@ -188,7 +188,7 @@ module.exports = ({ pick, shuffle, clamp, get, tableOrder, pay, later }) => {
   function ghostAct(r, p, m) { // quem morreu continua jogando: aposta no lobo (+1 pt) e manda arrepio à noite
     const x = r.r;
     if (!x || alive(x, p.id) || !x.ids.includes(p.id) || r.phase === 'ended' || !alive(x, m.target)) return;
-    if (m.kind === 'bet') (x.ghostBet ||= {})[p.id] = m.target;
+    if (m.kind === 'bet' && side(x.role[p.id]) !== side('lobo')) (x.ghostBet ||= {})[p.id] = m.target;
     else if (m.kind === 'haunt' && r.phase === 'night') (x.haunt ||= {})[p.id] = m.target;
   }
   function end(r, win) {

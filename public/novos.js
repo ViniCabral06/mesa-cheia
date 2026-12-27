@@ -30,7 +30,7 @@ function newOptions(R) {
   }
   if (s.kind === 'ordem') return `<h2>Quem arruma a fila?</h2><div class="modes chips" role="group">${[['cada', 'Cada um faz a sua'], ['juntos', 'Todo mundo mexe']].map(([v, t]) => `<button data-key="om${v}" data-a="opta" data-k="ordemModo" data-v="${v}" aria-pressed="${(s.cfg.ordemModo || 'cada') === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div><ul class="cfg">${R}</ul><p class="note">Fica melhor com 5 pessoas ou mais. Ninguém pode falar o próprio número.</p>`;
   const dt = c.drawTempo ?? 60;
-  return `<h2>Tempo para desenhar</h2><div class="modes chips" role="group">${[[45, '45 s'], [60, '1 min'], [90, '1 min e meio'], [120, '2 min'], [0, 'Livre']].map(([v, t]) => `<button data-key="dt${v}" data-a="opta" data-k="drawTempo" data-v="${v}" aria-pressed="${dt === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div><p class="note">Estilo Gartic Phone: com relógio, o que você já desenhou segue automaticamente quando o tempo acabar. Com ${n < 3 ? 3 : n} pessoas, cada caderno passa por ${Math.min(n < 3 ? 3 : n % 2 ? n : n - 1, n > 10 ? 5 : 7)} mãos.</p>`;
+  return `<h2>Tempo para desenhar</h2><div class="modes chips" role="group">${[[45, '45 s'], [60, '1 min'], [90, '1 min e meio'], [120, '2 min'], [0, 'Livre']].map(([v, t]) => `<button data-key="dt${v}" data-a="opta" data-k="drawTempo" data-v="${v}" aria-pressed="${dt === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div><p class="note">Quando o tempo acaba, o desenho segue do jeito que estiver. Com ${n < 3 ? 3 : n} pessoas, cada caderno passa por ${Math.min(n < 3 ? 3 : n % 2 ? n : n - 1, n > 10 ? 5 : 7)} mãos.</p>`;
 }
 
 /* ---------- Quem Disse Isso? ---------- */
@@ -38,11 +38,11 @@ const says = (t, cls = '') => `<blockquote class="fala ${cls}" style="font-size:
 function quote() {
   const s = S.st, key = rkey('q');
   if (s.fora) return outside(key);
-  if (s.myVote) return main('yellow', key + 'ok', `<h1 class="big q">Você ${s.myConf ? 'cravou' : 'disse'}: ${esc(s.duo.find(([k]) => k === s.myVote)[1])}</h1>${says(s.q, 'min')}<p class="lead">${s.myConf ? '🔥 Apostou dobrado (+2 / −1). ' : ''}${missing()}</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
+  if (s.myVote) return main('yellow', key + 'ok', `<h1 class="big q">Você ${s.myConf ? 'cravou' : 'disse'}: ${esc(s.duo.find(([k]) => k === s.myVote)[1])}</h1>${says(s.q, 'min')}<p class="lead">${s.myConf ? 'Apostou dobrado. ' : ''}${missing()}</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
   const crava = S.crava === key;
   return main('yellow', key, `<h1 class="big q">Quem disse isso?</h1>${says(s.q)}
-    <button type="button" class="crava" data-a="crava" aria-pressed="${crava}">${crava ? '🔥 CRAVEI! (+2 se acertar, −1 se errar)' : '🔥 Tem certeza? Toque para Cravar (+2 / −1)'}</button>
-    <div class="duelo ${s.duo.length > 2 ? 'tres' : ''}">${s.duo.map(([k, n, what], i) => `<button data-a="quote" data-v="${k}" style="--i:${i}">${face(k)}<b>${esc(n)}</b><small>${esc(what)}</small></button>`).join(s.duo.length > 2 ? '' : '<em>ou</em>')}</div>`, force('Revelar sem esperar'));
+    ${P(s.me).score > 0 ? `<button type="button" class="crava" data-a="crava" aria-pressed="${crava}">${crava ? 'Cravado! Agora escolha quem foi' : 'Tem certeza? Toque aqui: acertou, 2 pontos; errou, perde 1'}</button>` : ''}
+    <div class="duelo ${s.duo.length > 2 ? 'tres' : ''}">${s.duo.map(([k, n, what], i) => `<button data-a="quote" data-v="${k}" style="--i:${i}">${face(k)}<span><b>${esc(n)}</b><small>${esc(what)}</small></span></button>`).join(s.duo.length > 2 ? '' : '<em>ou</em>')}</div>`, force('Revelar sem esperar'));
 }
 function quoted2() {
   const s = S.st, key = rkey('Q'), [, name, what] = s.duo.find(([k]) => k === s.who);
@@ -51,7 +51,7 @@ function quoted2() {
   return main(s.myVote && s.myVote !== s.who ? 'red' : 'green', key, `<div class="stage tight">${RAYS}<div class="unmask"><i style="--i:0">${face(s.who)}</i></div><h1 class="big pop" style="font-size:${fit(name, 330, 56)}px">${esc(name)}</h1><p class="lead">${mine ? mine + ' ' : ''}${ok.length ? `${ok.length} de ${Object.keys(s.votes).length} acertaram.`.replace(/^1 (de \d+) acertaram/, '1 $1 acertou') : 'Ninguém acertou.'}</p></div>
     ${says(s.q, 'min')}<p class="note mid">${esc(what[0].toUpperCase() + what.slice(1))}. ${esc(s.where)}.</p>
     ${prendaCard()}
-    <h2>Os palpites</h2><ul class="votes">${Object.keys(s.votes).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}${s.conf?.[i] ? '<small>🔥 Cravou!</small>' : ''}</span><b class="${s.votes[i] === s.who ? 'hit' : ''}">${esc(s.duo.find(([k]) => k === s.votes[i])[1])}</b></li>`).join('')}</ul>
+    <h2>Os palpites</h2><ul class="votes">${Object.keys(s.votes).map((i) => `<li data-key="o${i}"><span>${esc(P(i).name)}${s.conf?.[i] ? '<small>cravou</small>' : ''}</span><b class="${s.votes[i] === s.who ? 'hit' : ''}">${esc(s.duo.find(([k]) => k === s.votes[i])[1])}</b></li>`).join('')}</ul>
     <h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 function confess() {
@@ -195,7 +195,7 @@ function drawing() {
     <div class="pad ${full ? 'cheio' : ''}" data-pad data-key="pad">${sheetSvg(ink.l)}</div>
     <div class="tools" role="radiogroup" aria-label="Ferramenta" data-key="tools">${TOOLS.map(([k, n, svg]) => `<button role="radio" data-a="tool" data-v="${k}" aria-checked="${ink.tool === k}" aria-label="${n}" title="${n}"><svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg></button>`).join('')}${shapeMode ? `<button type="button" class="fill-tog" data-a="fillTog" aria-pressed="${!!ink.fill}" title="Preencher forma">${ink.fill ? 'Cheio' : 'Borda'}</button>` : ''}</div>
     <div class="cores gartic" role="radiogroup" aria-label="Cor" data-key="cores">${PENS.map(([c, n], i) => `<button role="radio" data-a="pen" data-v="${i}" aria-checked="${ink.c === i}" aria-label="${n}" style="--c:${c}">${i === 2 ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 20l-6-6L14 3l7 7-10 10zM8 9l7 7" fill="none" stroke="#0c2e25" stroke-width="2.500" stroke-linejoin="round"/></svg>' : ''}</button>`).join('')}<label class="cor-livre ${custom ? 'on' : ''}" title="Outra cor" style="--c:${custom ? ink.c : '#ff5a4d'}"><input type="color" data-c="custom" value="${colHex(ink.c)}" aria-label="Escolher outra cor"><span>+</span></label></div>
-    <div class="pontas" data-key="pontas"><div role="radiogroup" aria-label="Grossura">${NIBS.map((w, i) => `<button role="radio" data-a="nib" data-v="${i}" aria-checked="${ink.w === i}" aria-label="${['Fino', 'Médio', 'Grosso', 'Gigante'][i]}"><i style="--w:${[5, 10, 16, 22][i]}px"></i></button>`).join('')}</div><button data-a="undo" ${ink.l.length ? '' : 'disabled'}>↩</button><button data-a="redostroke" ${ink.r.length ? '' : 'disabled'}>↪</button><button data-a="wipe" ${ink.l.length ? '' : 'disabled'}>${S.arm === 'wipe' ? 'Limpar?' : '🗑'}</button></div>`,
+    <div class="pontas" data-key="pontas"><div role="radiogroup" aria-label="Grossura">${NIBS.map((w, i) => `<button role="radio" data-a="nib" data-v="${i}" aria-checked="${ink.w === i}" aria-label="${['Fino', 'Médio', 'Grosso', 'Gigante'][i]}"><i style="--w:${[5, 10, 16, 22][i]}px"></i></button>`).join('')}</div><button data-a="undo" ${ink.l.length ? '' : 'disabled'}>↩</button><button data-a="redostroke" ${ink.r.length ? '' : 'disabled'}>↪</button><button data-a="wipe" ${ink.l.length ? '' : 'disabled'}>${S.arm === 'wipe' ? 'Limpar?' : 'Limpar'}</button></div>`,
   `<button class="btn" data-a="hand" ${ink.l.length ? '' : 'disabled'}>${full ? 'Acabou a tinta: entregar' : 'Entregar'}</button>${force('Seguir sem esperar')}`, 'desenha');
 }
 function telling() {
@@ -338,7 +338,7 @@ const NEW_TUT = {
     ['green', 'Acertou, 1 ponto. Enganou a mesa, também.', `${tG('tgrow', 900, tDoll(c[1], 100, 40, 120))}${[0, 2, 3].map((k, i) => tDoll(c[k], [12, 124, 236][i], 218, 72)).join('')}${tPop(1500, tPts(236, 70, '+1'))}${tPop(1900, tPts(92, 222, '+1'))}`],
   ] : [
     ['yellow', 'Sai uma frase que alguém disse de verdade.', `${tPop(250, tBox(4, 12, 312, 118, '#fff', 18) + tText('“Eu tenho as', 160, 60, 32) + tText('melhores palavras”', 160, 102, 32))}${c.map((p, i) => tG('thop', 1500 + i * 180, tDoll(p, TX[i] - 36, 208, 72))).join('')}`],
-    ['sky', 'São dois suspeitos. Escolha um.', `${tFly(200, -170, 0, tBox(4, 8, 148, 190, '#ffc83d', 22) + tDoll({ skin: 'trump' }, 18, 28, 120))}${tFly(500, 170, 0, tBox(168, 8, 148, 190, '#ff9dba', 22) + tDoll({ skin: 'borat' }, 182, 28, 120))}${tPop(1100, `<circle cx="160" cy="104" r="26" fill="#fff" stroke="#0c2e25" stroke-width="4"/>${tText('ou', 160, 113)}`)}${tRow(c, 218)}`],
+    ['sky', 'São três suspeitos. Escolha um.', `${tFly(200, -170, 0, tBox(4, 8, 148, 190, '#ffc83d', 22) + tDoll({ skin: 'trump' }, 18, 28, 120))}${tFly(500, 170, 0, tBox(168, 8, 148, 190, '#ff9dba', 22) + tDoll({ skin: 'borat' }, 182, 28, 120))}${tPop(1100, `<circle cx="160" cy="104" r="26" fill="#fff" stroke="#0c2e25" stroke-width="4"/>${tText('ou', 160, 113)}`)}${tRow(c, 218)}`],
     ['green', 'Acertou quem falou? Um ponto.', `${tG('tgrow', 700, tDoll({ skin: 'trump' }, 96, 30, 128))}${tRow(c)}${[0, 2, 3].map((k, i) => tPop(1500 + i * 180, tPts(TX[k] + 22, 226, '+1'))).join('')}`],
   ],
   ordem: (c) => [

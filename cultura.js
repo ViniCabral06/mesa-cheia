@@ -189,6 +189,12 @@ Ventilador: vento, calor, girar, teto
 
 /* Infiltrado: temas de sintonia, com quatro opções parecidas em força */
 const SINTONIAS = junto('SINTONIAS', `
+Bebida do churrasco: Cerveja, Suco, Água, Vinho
+Dia mais odiado: Segunda, Terça, Quarta, Domingo
+Dupla do arroz: Feijão, Ovo, Batata frita, Farofa
+Bicho que faz gritar: Barata, Rato, Aranha, Sapo
+Rei do Natal: Papai Noel, Peru, Panetone, Tio do pavê
+Melhor cheiro da cozinha: Alho fritando, Bolo, Café, Pão
 Salgado de festa: Coxinha, Empada, Kibe, Bolinha de queijo
 Doce de festa: Brigadeiro, Beijinho, Cajuzinho, Olho de sogra
 Sabor de pizza: Calabresa, Portuguesa, Quatro queijos, Marguerita
@@ -211,7 +217,6 @@ Comida de praia: Milho, Queijo coalho, Camarão, Picolé
 Medo clássico: Altura, Escuro, Injeção, Palhaço
 Hora perfeita para dormir: 21h, 22h, 23h, Meia-noite
 Item essencial no churrasco: Pão de alho, Farofa, Vinagrete, Linguiça
-Cor de carro: Preto, Branco, Prata, Vermelho
 Ritmo de festa: Funk, Sertanejo, Pagode, Axé
 Tarefa mais chata: Lavar louça, Passar roupa, Limpar banheiro, Tirar o lixo
 Lugar para um primeiro encontro: Cinema, Bar, Pizzaria, Parque
@@ -220,7 +225,6 @@ Monstro mais forte: Vampiro, Lobisomem, Zumbi, Múmia
 Profissão de criança: Astronauta, Jogador, Médico, Professor
 Coisa de vó: Bolo, Crochê, Terço, Remédio caseiro
 Lanche da madrugada: Miojo, Pão com ovo, Resto do jantar, Biscoito
-Número da sorte: 7, 3, 13, 10
 Recheio de pastel: Carne, Queijo, Palmito, Frango
 Estação do ano: Verão, Outono, Inverno, Primavera
 Meio de transporte dos sonhos: Helicóptero, Iate, Trem, Moto

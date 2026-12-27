@@ -461,6 +461,11 @@ for (const p of Object.values(PACKS)) p.isso = p.isso.map((o) => join(...o));
 PACKS.adultos = { ...ACERVO.ADULTOS };
 for (const k in ACERVO.MAIS) for (const g in ACERVO.MAIS[k]) PACKS[k][g] = juntar(PACKS[k][g], ACERVO.MAIS[k][g]);
 
+// Quem Sou Eu?: nomes repetidos com outra grafia (duas pessoas recebiam o mesmo) e gente que só fã de série reconhece
+const FORA = { geral: ['Albert Einstein', 'Mario', 'Eleven', 'Walter White', 'Jon Snow', 'Professor, La Casa de Papel', 'Donkey Kong', 'Chewbacca', 'Casimiro', 'Scooby'], natal: ['Rodolfo, a rena'], familia: ['Lineu', 'Mortícia'], amigos: ['Sheldon', 'Chewbacca'], trabalho: ['Walter White'], casais: ['Homem-Aranha'] };
+for (const k in FORA) PACKS[k].quemsou = PACKS[k].quemsou.filter((w) => !FORA[k].includes(w));
+PACKS.geral.quemsou = juntar(PACKS.geral.quemsou, ['Roberto Carlos', 'Hebe Camargo', 'Ivete Sangalo', 'Zeca Pagodinho', 'Nazaré Tedesco', 'Ratinho', 'Cuca', 'Romário', 'Seu Madruga', 'Didi Mocó']);
+
 const NAMES = Object.entries(PACKS).map(([k, p]) => [k, p.name]);
 // só ids que existem, sem repetir; nada válido vira o pacote geral
 function valid(list) {

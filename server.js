@@ -361,8 +361,8 @@ const START = {
     }
     for (const p of list) if (!names[p.id]) names[p.id] = fromPacks(r, Object.values(names), p.words || []);
     for (const w of Object.values(names)) memo.played(r, w);
-    r.r = { ids, names, found: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0, streak: 0, boost: {}, hot: null, turnEnd: Date.now() + 25000 };
-    r.phase = 'play';
+    r.r = { ids, names, found: [], order: rotate(tableOrder(r, ids), rnd(ids.length)), turn: 0, streak: 0, boost: {}, hot: null, turnEnd: Date.now() + VEZ };
+    r.phase = 'play'; armTurn(r);
   },
   provavel(r, list, ids) {
     r.r = { ids, q: draw(r).w, votes: {}, delta: {} };
@@ -455,8 +455,14 @@ function closeRate(r) { // Nota Secreta: na mosca 3, a um ponto 2, a dois pontos
 }
 
 const unfound = (x) => x.order.filter((i) => !x.found.includes(i));
-function passTurn(x) {
-  x.streak = 0; x.hot = null; x.turnEnd = Date.now() + 25000;
+const VEZ = 45000; // Quem Sou Eu: cada vez; acabou o tempo, passa sozinho
+function armTurn(r) {
+  const x = r.r;
+  if (x.turnEnd - Date.now() < 3000) x.turnEnd = Date.now() + 3000;
+  later(r, x.turnEnd - Date.now() + 300, () => { if (r.r === x && r.phase === 'play' && r.kind === 'quemsou' && x.turnEnd <= Date.now() && r.players.some(online)) passTurn(r); }); // mesa vazia não gira sozinha: quem voltar rearma o relógio
+}
+function passTurn(r) {
+  const x = r.r; x.streak = 0; x.hot = null; x.turnEnd = Date.now() + VEZ; armTurn(r);
   for (let k = 0; k < x.order.length; k++) { x.turn++; if (!x.found.includes(x.order[x.turn % x.order.length])) return; }
 }
 
@@ -716,7 +722,7 @@ function view(r, me) {
     if (ph === 'rated') Object.assign(v, { rates: x.rates, delta: x.delta });
   } else if (r.kind === 'quemsou') {
     v.order = x.order; v.turn = x.turn; v.found = x.found; v.streak = x.streak || 0; v.hot = x.hot || null;
-    if (ph === 'play') { v.ms = Math.max(0, (x.turnEnd || Date.now()) - Date.now()); v.tempo = 25; }
+    if (ph === 'play') { v.ms = Math.max(0, (x.turnEnd || Date.now()) - Date.now()); v.tempo = VEZ / 1000; }
     const lap = Math.floor(x.turn / x.order.length), reta = unfound(x).length <= 2 && x.found.length >= 2;
     const lvl = lap + (x.boost?.[me.id] || 0) + (reta ? 1 : 0); // volta 2: 1ª letra; volta 3: tamanho; volta 4: última letra
     if (ph === 'play' && r.cfg.dica !== false && x.names[me.id] && !x.found.includes(me.id)) {
@@ -802,6 +808,8 @@ function attach(ws, r, p) {
   p.away = 0; p.back = Date.now();
   if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
   if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
+  if (r.kind === 'agentes' && r.phase === 'dica' && !nightT.has(r)) times.armHint(r);
+  if (r.kind === 'quemsou' && r.phase === 'play' && !nightT.has(r)) armTurn(r);
   if (r.kind === 'desenho' && ['phrase', 'draw', 'tell'].includes(r.phase) && !nightT.has(r)) antes.arm(r);
   if (zoeira.has(r.kind) && zoeira.TIMED.includes(r.phase) && !nightT.has(r)) zoeira.arm(r);
   if (festa.has(r.kind) && festa.TIMED.includes(r.phase) && !nightT.has(r)) festa.arm(r);
@@ -933,21 +941,21 @@ const acts = {
     }
     if (r.phase === 'play') {
       if (x.order[x.turn % x.order.length] !== p.id && !boss && !x.ids.includes(p.id)) return;
-      return passTurn(x);
+      return passTurn(r);
     }
     if (x.order[x.turn % x.order.length] !== p.id && !boss) return;
     if (m.text) { const e = postClue(r, p.id, x.order[x.turn % x.order.length], Math.floor(x.turn / x.order.length), m.text); if (e) return e; }
     x.turn++;
     if (x.turn % x.order.length === 0) lapEnd(r);
   },
-  sim(r, p, m) { // Quem Sou Eu: "Sim, continua!" (+15s, até 3 perguntas seguidas)
+  sim(r, p, m) { // Quem Sou Eu: "Sim, continua!" (pelo menos mais 20 s, até 5 perguntas seguidas)
     const x = r.r;
     if (r.phase !== 'play' || r.kind !== 'quemsou' || m.at !== x.turn || !x.ids.includes(p.id)) return;
     const cur = x.order[x.turn % x.order.length];
     if (cur === p.id) return;
     x.streak = (x.streak || 0) + 1;
-    if (x.streak >= 3) passTurn(x);
-    else { x.turnEnd = Date.now() + 15000; x.hot = { k: 'sim', by: p.id, n: (x.hot?.n || 0) + 1 }; }
+    if (x.streak >= 5) passTurn(r);
+    else { x.turnEnd = Math.max(x.turnEnd, Date.now() + 20000); armTurn(r); x.hot = { k: 'sim', by: p.id, n: (x.hot?.n || 0) + 1 }; }
   },
   pededica(r, p) { // Quem Sou Eu: adianta a próxima dica
     const x = r.r;
@@ -986,7 +994,7 @@ const acts = {
     x.found.push(cur);
     const q = get(r, cur);
     if (q) q.score += Math.max(1, 4 - x.found.length);
-    if (unfound(x).length <= 1) toFinal(r); else passTurn(x);
+    if (unfound(x).length <= 1) toFinal(r); else passTurn(r);
   },
   fala(r, p, m) { // o mais votado se explica: confessa (+1 ponto de coragem!) ou nega
     const x = r.r;
@@ -1010,7 +1018,7 @@ const acts = {
     if (r.phase !== 'choose' || !x.ids.includes(p.id) || x.votes[p.id] || !['a', 'b'].includes(m.v)) return;
     x.votes[p.id] = m.v;
     if (r.kind === 'nunca' && m.bet !== undefined) { const v = clamp(m.bet, 0, x.ids.length, -1); if (v >= 0) (x.bets ||= {})[p.id] = v; }
-    if (r.kind === 'isso' && m.conf && x.target && x.target !== p.id) (x.conf ||= {})[p.id] = true;
+    if (r.kind === 'isso' && m.conf && p.score > 0 && x.target && x.target !== p.id) (x.conf ||= {})[p.id] = true;
     clock(r, p); auto(r);
   },
   reage(r, p, m) { // reação rápida na tela de resultado do Eu Nunca e Isso ou Aquilo

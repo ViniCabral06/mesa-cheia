@@ -7,7 +7,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
   const KINDS = ['vaca', 'mentira', 'duvido', 'bomba', 'tribunal', 'querendo'];
   const RESULTS = ['tossiu', 'verdade', 'provou', 'bum', 'sentenca', 'perola'];
   const MIN = { tribunal: 4 }, NO = { tribunal: 'Tribunal da Mesa' };
-  const TIMED = ['prova', 'pavio', 'promotor', 'advogado', 'combina'];
+  const TIMED = ['sera', 'prova', 'pavio', 'promotor', 'advogado', 'combina'];
   const PROVA = 30, CADA = 25, COMBINA = 75, FALA = 60, MAO = 6, TOP = { vaca: 9999999, duvido: 60 };
   const kids = (r) => valid(r.cfg.packs).includes('criancas');
   function fresh(r, list, key) { // o que esta mesa já ouviu só volta quando a lista acabar
@@ -29,7 +29,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     if (x.end - Date.now() < 2000) x.end = Date.now() + 2000;
     later(r, x.end - Date.now(), () => { if (r.r === x && x.k === k && TIMED.includes(r.phase)) ring[r.phase](r); });
   }
-  const ring = { prova: (r) => closeProof(r, false), pavio: boom, promotor: atrapalha, advogado: evidence, combina: toAccuse };
+  const ring = { sera: closeSera, prova: (r) => closeProof(r, false), pavio: boom, promotor: atrapalha, advogado: evidence, combina: toAccuse };
 
   /* ---------- lances: Nem que a Vaca Tussa e Duvido! ---------- */
   function lances(r, ids, extra) {
@@ -45,8 +45,12 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
       const rest = x.ids.filter((i) => i !== x.who && i !== by); x.juiz = rest.length ? someone(r, rest) : by;
       x.bets = {}; x.conta = 0; r.phase = 'palco'; return;
     }
+    x.bets = {}; r.phase = 'sera'; due(r, 15); done(r); // quem não está na disputa palpita antes de a resposta sair
+  }
+  function closeSera(r) {
+    const x = r.r, by = x.by;
     x.ok = x.n <= x.q.n; x.mosca = x.n === x.q.n; x.quase = x.ok && !x.mosca && x.q.n >= 20 && x.n >= x.q.n * 0.95; x.perdeu = x.ok ? by : x.who;
-    for (const i of x.ids) x.delta[i] = i === x.perdeu ? 0 : i === (x.ok ? x.who : by) ? (x.mosca || x.quase ? 3 : 2) : 1;
+    for (const i of x.ids) x.delta[i] = i === x.perdeu ? 0 : i === (x.ok ? x.who : by) ? (x.mosca || x.quase ? 3 : 2) : x.bets[i] === (x.ok ? 'nao' : 'sim') ? 1 : 0;
     r.first = x.perdeu; pay(r); r.phase = 'tossiu';
   }
   function closeProof(r, ok) {
@@ -161,7 +165,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
   /* ---------- o que o servidor chama ---------- */
   const close = {
     lance: (r) => { const x = r.r, b = x.bids.at(-1); x.cur = after(r, x.cur, b ? [b.by] : []); }, // pular a vez de quem sumiu
-    palco: (r) => { r.phase = 'prova'; due(r, PROVA); }, prova: (r) => closeProof(r, false),
+    sera: closeSera, palco: (r) => { r.phase = 'prova'; due(r, PROVA); }, prova: (r) => closeProof(r, false),
     inventa: toPick, escolhe: closePick, acende: light, pavio: (r) => { pass(r); }, denuncia: abrir, combina: toAccuse, promotor: toDefense, advogado: endDefense, juri: closeTrial, completa: toBest, prefere: closeBest,
   };
   function pass(r) { const x = r.r; x.prev = x.cur; x.cur = after(r, x.cur); x.n++; }
@@ -170,6 +174,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     switch (r.phase) {
       case 'lance': case 'acende': case 'pavio': return i !== x.cur;
       case 'palco': return i === x.by || i === x.juiz || (i !== x.who && !!x.bets[i]);
+      case 'sera': return i === x.by || i === x.who || !!x.bets[i];
       case 'prova': return i !== x.who;
       case 'inventa': return !!x.says[i];
       case 'completa': return !!x.says[i];
@@ -181,7 +186,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     }
     return false;
   }
-  const done = (r) => { if (['inventa', 'escolhe', 'juri', 'combina', 'completa', 'prefere'].includes(r.phase) && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r); };
+  const done = (r) => { if (['sera', 'inventa', 'escolhe', 'juri', 'combina', 'completa', 'prefere'].includes(r.phase) && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r); };
   const mine = (r, p, ...ph) => KINDS.includes(r.kind) && ph.includes(r.phase) && r.r?.ids.includes(p.id);
   return {
     KINDS, RESULTS, MIN, TIMED, has: (k) => KINDS.includes(k), start: { vaca, mentira, duvido, bomba, tribunal, querendo }, settle() {}, done: isDone, next: () => false, arm, auto: done,
@@ -211,14 +216,16 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
       lance(r, p, m) { // sobe o número; "at" evita lance atrasado
         const x = r.r;
         if (!mine(r, p, 'lance') || x.cur !== p.id || m.at !== x.bids.length) return;
-        const n = Number(m.n), low = x.bids.at(-1)?.n || 0, top = TOP[r.kind];
+        const n = Number(m.n), low = x.bids.at(-1)?.n || 0, top = x.q?.u === 'por cento' ? 100 : TOP[r.kind];
         if (!Number.isInteger(n) || n < 1) return 'Diga um número inteiro.';
         if (n <= low) return `Tem que ser mais que ${low}.`;
+        const min = r.kind === 'vaca' && low ? Math.min(top, low + Math.max(1, Math.ceil(low / 10))) : low + 1; // subir de 1 em 1 travava a mesa
+        if (n < min) return `Suba mais: diga ${min.toLocaleString('pt-BR')} ou mais.`;
         if (n > top) return 'Calma! Esse número não vale.';
         x.bids.push({ by: p.id, n }); x.cur = after(r, p.id, [p.id]); clock(r, p);
       },
       naovai(r, p, m) { const x = r.r; if (mine(r, p, 'lance') && x.cur === p.id && x.bids.length && m.at === x.bids.length) doubt(r, p.id); },
-      palpita(r, p, m) { const x = r.r; if (!mine(r, p, 'palco') || [x.who, x.by, x.juiz].includes(p.id) || !['sim', 'nao'].includes(m.v)) return; x.bets[p.id] = m.v; },
+      palpita(r, p, m) { const x = r.r; if (mine(r, p, 'sera') && ![x.who, x.by].includes(p.id) && ['sim', 'nao'].includes(m.v)) { x.bets[p.id] = m.v; return done(r); } if (!mine(r, p, 'palco') || [x.who, x.by, x.juiz].includes(p.id) || !['sim', 'nao'].includes(m.v)) return; x.bets[p.id] = m.v; },
       subiu(r, p) { if (mine(r, p, 'palco') && r.r.who === p.id) close.palco(r); },
       conta(r, p, m) { // quem conta marca cada resposta; se sumir, quem comanda assume
         const x = r.r;
@@ -282,10 +289,11 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     },
     view(r, me) {
       const x = r.r, ph = r.phase, v = { delta: RESULTS.includes(ph) ? x.delta : undefined }, end = RESULTS.includes(ph);
+      if (ph === 'sera') Object.assign(v, { ms: Math.max(0, x.end - Date.now()), tempo: 15, alvo: x.n, myBet: x.bets[me.id] || null });
       if (['prova', 'promotor', 'advogado', 'combina'].includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()) + (x.eq ? 0 : ph === 'advogado' ? (teto(x, 'provas') - x.pi) * CADA * 1000 : ph === 'promotor' ? (teto(x, 'favor') - x.fi) * CADA * 1000 : 0), tempo: ph === 'prova' ? PROVA : ph === 'combina' ? COMBINA - (x.volta ? 20 : 0) : x.eq ? FALA : falas(x, ph === 'advogado' ? 'provas' : 'favor') * CADA });
       if (r.kind === 'vaca' || r.kind === 'duvido') {
         Object.assign(v, { cur: x.cur, bids: x.bids, who: x.who || null, by: x.by || null });
-        if (r.kind === 'vaca') { v.q = x.q.q; v.u = x.q.u; if (end) Object.assign(v, { certa: x.q.n, ok: x.ok, mosca: x.mosca, quase: !!x.quase, perdeu: x.perdeu }); } // a resposta só viaja no fim
+        if (r.kind === 'vaca') { v.q = x.q.q; v.u = x.q.u; if (end) Object.assign(v, { certa: x.q.n, ok: x.ok, mosca: x.mosca, quase: !!x.quase, perdeu: x.perdeu, bets: x.bets }); } // a resposta só viaja no fim
         else {
           v.tema = x.tema;
           if (ph !== 'lance') Object.assign(v, { alvo: x.n, juiz: x.juiz, conta: x.conta, myBet: x.bets[me.id] || null });

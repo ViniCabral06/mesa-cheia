@@ -130,7 +130,8 @@ function ghost(key, tone) { // morreu ou chegou depois: fantasma ativo (aposta n
       <h2>Ainda no jogo</h2>${crowd(living(), s.phase === 'trial' || s.phase === 'judge')}`, cityForce());
   }
   const nightNow = s.phase === 'night', picked = nightNow ? s.haunt : s.ghostBet;
-  return main(tone, key + 'x', `<h1 class="big">Modo Fantasma 👻</h1><p class="lead">${what}</p>
+  if (!nightNow && ['lobo', 'traidor'].includes(s.role)) return main(tone, key + 'xb', `<h1 class="big">Você virou fantasma</h1><p class="lead">${what} De noite você ainda pode assombrar alguém.</p>${s.phase === 'verdict' || s.phase === 'day' ? news(s.news) : ''}<h2>Ainda no jogo</h2>${crowd(living())}`, cityForce());
+  return main(tone, key + 'x', `<h1 class="big">Você virou fantasma</h1><p class="lead">${what}</p>
     ${s.phase === 'verdict' || s.phase === 'day' ? news(s.news) : ''}
     <div class="tag" data-key="gf${nightNow ? 1 : 0}"><p>${nightNow ? 'Arrepio da madrugada' : 'Aposta fantasma (+1 ponto)'}</p>
     <strong>${nightNow ? 'Toque em quem você quer assombrar hoje' : 'Quem você acha que é do bando?'}</strong>
@@ -184,13 +185,13 @@ function day() {
   s.until ||= Date.now() + s.left;
   const quiet = !s.news.length, talkers = living().filter((p) => p.id !== s.me).slice(0, 2);
   return main('sky', key, `${cycle()}<h1 class="big pop">Conversem agora!</h1>
-    <div class="talkers" aria-hidden="true">${talkers.map((p, i) => `<i style="--i:${i}">${orn(p)}<b>${['Foi você!', 'Eu não!'][i]}</b></i>`).join('')}</div>
     <h2>O que houve à noite</h2>
     ${quiet ? `<p class="lead">${s.saved ? 'O bando atacou, mas alguém foi protegido a tempo.' : 'Ninguém morreu esta noite.'}</p>` : news(s.news)}
-    ${s.arrepio ? `<div class="pena" data-key="arr"><small>👻 Arrepio da madrugada</small><b>Os fantasmas estão de olho em ${esc(P(s.arrepio).name)}…</b></div>` : ''}
+    <div class="talkers" aria-hidden="true">${talkers.map((p, i) => `<i style="--i:${i}">${orn(p)}<b>${['Foi você!', 'Eu não!'][i]}</b></i>`).join('')}</div>
+    ${s.arrepio ? `<div class="pena" data-key="arr"><small>Arrepio da madrugada</small><b>Os fantasmas estão de olho em ${esc(P(s.arrepio).name)}…</b></div>` : ''}
     <button class="btn alt hold clue" data-key="clue" data-hold>Segure para ver sua pista</button>
-    <ol class="steps"><li><b>Vejam a própria pista,</b> sem mostrar a tela.</li><li><b>Contem em voz alta o que viram.</b> Alguém vai mentir.</li><li><b>Prontos?</b> Toquem em “Quero votar”. Com mais da metade, a votação abre.</li></ol>
-    <div class="tag ideas"><p>Para puxar assunto</p>${TALKS[Math.min(2, s.day - 1)].map((t) => `<b>${t}</b>`).join('')}<p>Saem de casa: ${['lobo', 'medico', 'vidente', 'bruxa'].filter((k) => s.cast.includes(k)).map((k) => k === 'lobo' ? 'o bando' : roleName(k).toLowerCase()).join(', ')}. Sair não prova culpa!</p></div>
+    <ol class="steps"><li><b>Veja a sua pista,</b> sem mostrar a tela.</li><li><b>Conte em voz alta o que viu.</b> Alguém vai mentir.</li><li><b>Toque em “Quero votar”</b> quando estiver pronto.</li></ol>
+    ${S.ideiasC !== key ? '<button class="link" data-key="idb" data-a="ideiasC">Não sei o que falar</button>' : `<div class="tag ideas"><p>Para puxar assunto</p>${TALKS[Math.min(2, s.day - 1)].map((t) => `<b>${t}</b>`).join('')}<p>Saem de casa: ${['lobo', 'medico', 'vidente', 'bruxa'].filter((k) => s.cast.includes(k)).map((k) => k === 'lobo' ? 'o bando' : roleName(k).toLowerCase()).join(', ')}. Sair não prova culpa!</p></div>`}
     <div class="tag clock"><p>Tempo sugerido</p><strong data-until="${s.until}">${clockText(s.until - Date.now())}</strong></div>
     <h2>Ainda no jogo</h2>${crowd(living(), false)}${graves()}${castLine()}`, readyBtn('Quero votar') + `<div class="pair" data-key="pair">${peekRole()}${briefBtn()}</div>` + cityForce());
 }

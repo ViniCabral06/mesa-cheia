@@ -304,9 +304,13 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
         Object.assign(v, { cur: x.cur, n: x.n, prev: x.prev || null, tema: ph === 'acende' ? null : x.tema, ha: x.t0 ? Date.now() - x.t0 : 0, perdeu: x.perdeu || null }); // a hora da explosão nunca vai para o celular
       } else {
         const ve = ph === 'sentenca' || (x.ids.includes(me.id) && !jury(x).includes(me.id)); // o júri só sabe o que as equipes contam: os fatos aparecem para ele depois da sentença
+        // em equipes, o último fato de cada leva é segredo: o que é contra o réu só a acusação sabe, e o que é a favor, só a defesa
+        const lado = !x.eq || ph === 'sentenca' ? '' : [x.prom, x.prom2].includes(me.id) ? 'a' : 'd', seg = x.volta ? 4 : ATE - 1;
+        const meus = (k, n, outro) => ve ? (x[k] || []).slice(0, n || 0).filter((t, i) => !(lado === outro && i === seg)) : [];
         Object.assign(v, {
+          segredo: ve && lado ? (lado === 'a' ? x.provas : x.favor)?.[seg] || null : null,
           crime: x.crime, reu: x.reu, prom: x.prom, adv: x.adv, prom2: x.prom2 || null, eq: !!x.eq, on: quemFala(x, ph), jurado: jury(x).includes(me.id), jury: jury(x), my: x.votes[me.id] || null, volta: x.volta || 0,
-          provas: ve ? (x.provas || []).slice(0, x.pi) : [], nprovas: (x.provas || []).length, favor: ve ? (x.favor || []).slice(0, x.fi || 0) : [], nfavor: (x.favor || []).length, // os próximos fatos ficam em segredo
+          provas: meus('provas', x.pi, 'd'), nprovas: (x.provas || []).length, favor: meus('favor', x.fi, 'a'), nfavor: (x.favor || []).length, // os próximos fatos ficam em segredo
         });
         if (end) Object.assign(v, { culpa: x.culpa, placar: x.placar, pena: x.pena || null, votes: x.votes });
       }

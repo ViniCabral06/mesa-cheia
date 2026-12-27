@@ -1030,7 +1030,7 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .provas { display: grid; gap: 8px; margin-top: 8px; } .provas li { background: #fff; color: var(--ink); border-radius: 14px; padding: 10px 14px; font-weight: 700; line-height: 1.25; }
 .tourb { margin: 14px 0 6px; } .chips.cos { margin: 12px 0 20px; }
 .link.pula { display: block; margin: 18px auto 0; }
-.tourg > svg { width: 96px; display: block; } .tourg > h2 { margin-top: 8px; } .tourg .tsee { margin: 14px 0 18px; }.provas.curta { gap: 6px; } .provas.curta li { padding: 7px 12px; font-size: 16px; } .provas li.nova { background: #ffc83d; }
+.tourg > svg { width: 96px; display: block; } .tourg > h2 { margin-top: 8px; } .tourg .tsee { margin: 14px 0 18px; }.provas.curta { gap: 6px; } .provas.curta li { padding: 7px 12px; font-size: 16px; } .provas li.nova { background: #ffc83d; } .provas li.segr { background: var(--ink); color: #fff; } .provas li.segr small { display: block; color: #ffc83d; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .provat { animation: none; } }
 .fato:has(mark) { line-height: 1.28; } .fato mark { position: relative; z-index: -1; } .fato { isolation: isolate; }
 .mao { gap: 8px; } .mao button { min-height: 48px; padding: 6px 16px; border-radius: 16px; font-size: 19px; } .mao button[aria-pressed=true] { background: #ffc83d; }

@@ -249,6 +249,20 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
       },
       acende(r, p) { if (mine(r, p, 'acende') && r.r.cur === p.id) light(r); },
       passa(r, p, m) { const x = r.r; if (mine(r, p, 'pavio') && x.cur === p.id && m.at === x.n) pass(r); },
+      papel(r, p, m) { // quem comanda escolhe os papéis antes da acusação; se a pessoa já tem papel, os dois trocam
+        const x = r.r, ks = ['reu', 'prom', 'adv'], k = m.k, id = m.id;
+        if (r.kind !== 'tribunal' || r.phase !== 'denuncia' || boss(r) !== p.id || !ks.includes(k) || !x.ids.includes(id) || x[k] === id) return;
+        const era = { reu: x.reu, prom: x.prom, adv: x.adv }, so = x.adv === x.reu; // so: o réu se defende sozinho
+        const n = { ...era, [k]: id };
+        if (k === 'reu') { if (era.prom === id) n.prom = era.reu; if (so) n.adv = id; else if (era.adv === id) n.adv = era.reu; }
+        else if (k === 'prom') { if (era.reu === id) n.reu = era.prom; if (era.adv === id) n.adv = era.prom; }
+        else if (era.prom === id) n.prom = so ? someone(r, jury(x)) : era.adv;
+        for (const q of ks) { // a conta de quem já teve cada papel acompanha a troca
+          const conta = (o, d) => { const g = !(q === 'adv' && o.adv === o.reu) && get(r, o[q]); if (g) g[q] = Math.max(0, (g[q] || 0) + d); };
+          conta(era, -1); conta(n, 1);
+        }
+        Object.assign(x, n);
+      },
       sessao(r, p, m) { // quem fala abre e encerra a própria vez
         const x = r.r;
         if (!mine(r, p, 'denuncia', 'promotor', 'advogado') || m.at !== r.phase || p.id !== (r.phase === 'advogado' ? x.adv : x.prom)) return;

@@ -133,11 +133,17 @@ const ALEGA = [['Senhoras e senhores do júri…', 'Eu tenho uma testemunha!', '
 const crime = () => { const s = S.st; return `<div class="ficha"><div>${orn(P(s.reu))}</div><p><small>${s.reu === s.me ? 'Você' : esc(P(s.reu).name)} é acusado de</small><b style="font-size:${roomy(s.crime, 200, 120, 26)}px">${esc(s.crime)}</b></p></div>`.replace('é acusado', P(s.reu).g === 'f' ? 'é acusada' : 'é acusado'); };
 const reuG = () => P(S.st.reu).g === 'f' ? 'Culpada' : 'Culpado';
 const papeisT = () => { const s = S.st; return `<ul class="votes papeis" data-key="pap"><li><span>Acusação</span><b>${you(s.prom)}</b></li><li><span>Defesa</span><b>${you(s.adv)}</b></li><li><span>Júri</span><b>${s.jury.map(you).join(', ')}</b></li></ul>`; };
+const PAPEIS = [['reu', 'Quem é acusado'], ['prom', 'Quem acusa'], ['adv', 'Quem defende']];
+function castT() { // só quem comanda: escolhe quem faz cada papel
+  const s = S.st, vivos = s.players.filter((p) => p.playing !== false && [s.reu, s.prom, s.adv, ...s.jury].includes(p.id));
+  return main('yellow', rkey('cE'), `<h1 class="big q">Escolha os papéis</h1>${PAPEIS.map(([k, t]) => `<h2>${t}</h2><div class="modes chips" role="group">${vivos.map((p) => `<button data-key="${k}${p.id}" data-a="papel" data-k="${k}" data-id="${p.id}" aria-pressed="${s[k] === p.id}">${k === 'adv' && p.id === s.reu ? `${you(p.id)} (se defende)` : you(p.id)}</button>`).join('')}</div>`).join('')}<p class="note">O resto da mesa é o júri. Se a pessoa já tem um papel, os dois trocam.</p>`, btn('papeis', 'Pronto'));
+}
 function charge() {
+  if (isHost() && S.casting === rkey('cE')) return castT();
   const s = S.st, key = rkey('c'), me = s.prom === s.me, who = esc(P(s.prom).name);
-  if (s.fora) return outside(key);
+  if (s.fora && !isHost()) return outside(key);
   const role = me ? 'Você acusa' : s.adv === s.me ? (s.reu === s.me ? 'Você é o réu. Defenda-se!' : 'Você defende') : s.reu === s.me ? 'Você está no banco dos réus' : 'Você é do júri';
-  return main('yellow', key, `<h1 class="big q">${role.replace('o réu', P(s.reu).g === 'f' ? 'a ré' : 'o réu')}</h1>${crime()}${papeisT()}<p class="note">${me || s.adv === s.me ? 'A cada 18 segundos aparece um fato novo que atrapalha quem está falando. Dê um jeito e continue!' : 'Escutem os dois lados antes de votar.'}</p>`, me ? btn('sessao', 'Começar a acusação') : `<p class="waiting">Esperando ${who} começar</p>${force(`Começar por ${who}`)}`);
+  return main('yellow', key, `<h1 class="big q">${role.replace('o réu', P(s.reu).g === 'f' ? 'a ré' : 'o réu')}</h1>${crime()}${papeisT()}<p class="note">${me || s.adv === s.me ? 'A cada 18 segundos aparece um fato novo que atrapalha quem está falando. Dê um jeito e continue!' : 'Escutem os dois lados antes de votar.'}</p>`, (me ? btn('sessao', 'Começar a acusação') : `<p class="waiting">Esperando ${who} começar</p>${force(`Começar por ${who}`)}`) + (isHost() ? '<button class="link" data-key="cast" data-a="papeis">Escolher os papéis</button>' : ''));
 }
 const provaT = (t, n, pro) => pro ? `<div class="provat" data-key="fv${n}"><small>Atrapalha a acusação: ${n} de ${S.st.nfavor}</small><b style="font-size:${roomy(t, 290, 130, 32)}px">${esc(t)}</b></div>` : `<div class="provat" data-key="pv${n}"><small>${n > 1 ? 'E piora' : 'Descobriram'}: ${n} de ${S.st.nprovas}</small><b style="font-size:${roomy(t, 290, 130, 32)}px">${esc(t)}</b></div>`;
 function pleading() {
@@ -204,6 +210,8 @@ Object.assign(NEW_ACTS, {
   subiu() { buzz(30); tell({ t: 'subiu' }); },
   conta(d) { buzz(d.v === '1' ? 30 : 12); tell({ t: 'conta', v: Number(d.v) }); },
   escolhe(d) { buzz(12); tell({ t: 'escolhe', v: Number(d.v) }); },
+  papeis() { const k = rkey('cE'); buzz(10); S.casting = S.casting === k ? null : k; },
+  papel(d) { buzz(12); tell({ t: 'papel', k: d.k, id: d.id }); },
   cartaD(d) { buzz(12); S.carta = S.carta === d.v ? '' : d.v; render(); if (S.carta) $('.fato')?.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' }); },
   jogacarta() { if (S.carta) { buzz(20); tell({ t: 'completa', v: S.carta }); } },
   trocamao() { buzz(20); S.carta = ''; tell({ t: 'trocamao' }); },

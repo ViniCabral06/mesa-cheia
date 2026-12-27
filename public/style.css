@@ -897,8 +897,9 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .fila button:active { transform: scale(.98); } .fila [aria-pressed=true] { background: #ffc83d; }
 .fila .orn { width: 40px; } .fila b { display: block; font: 400 21px/1.1 Festa, sans-serif; overflow-wrap: anywhere; } .fila small { font-size: 14px; font-weight: 600; }
 .fila em { font: 400 20px/1 Festa, sans-serif; }
-.fila .vao { display: block; min-height: 44px; padding: 4px; text-align: center; background: transparent; border: 3px dashed var(--ink); font: 400 18px/1 Festa, sans-serif; } .fila .novo { box-shadow: 0 0 0 3px var(--ink); }
+.fila .novo { box-shadow: 0 0 0 3px var(--ink); }
 .vernum { margin-top: 16px; }
+.filas { display: grid; gap: 12px; } .filas p { font-size: 16px; } .filas div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .filas i { min-width: 38px; padding: 5px 4px; border-radius: 10px; background: #ff9dba; color: var(--ink); font: 400 19px/1 Festa, sans-serif; text-align: center; } .filas i.ok { background: #8fd8a8; }
 .fila.fim { margin-top: 20px; } .fila.fim em { min-width: 56px; padding: 8px 6px; border-radius: 14px; background: #ff9dba; font-size: 26px; text-align: center; animation: pop 420ms var(--back) both; animation-delay: calc(400ms + var(--i) * 160ms); }
 .fila.fim .ok em { background: #8fd8a8; }
 .numero .regua { flex: none; }

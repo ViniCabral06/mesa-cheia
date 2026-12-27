@@ -659,7 +659,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', ordemModo: 'cada', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -837,6 +837,7 @@ function setCfg(r, c = {}) {
     drawTempo: [0, 45, 60, 90, 120].includes(c.drawTempo) ? c.drawTempo : r.cfg.drawTempo ?? NEW_CFG.drawTempo,
     tamanho: [4, 8].includes(c.tamanho) ? c.tamanho : r.cfg.tamanho ?? NEW_CFG.tamanho,
     chave: c.chave === 'surpresa' || times.CHAVE_NOMES.some(([k]) => k === c.chave) ? c.chave : r.cfg.chave ?? NEW_CFG.chave,
+    ordemModo: ['cada', 'juntos'].includes(c.ordemModo) ? c.ordemModo : r.cfg.ordemModo || 'cada',
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
     mundo: ['br', 'todos'].includes(c.mundo) ? c.mundo : r.cfg.mundo || 'br',
     mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'som',

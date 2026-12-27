@@ -70,19 +70,19 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
   function toSort(r) {
     const x = r.r;
     for (const i of x.ids) x.says[i] ||= '…';
-    r.phase = 'sort';
-    const roda = tableOrder(r, x.ids), k = (roda.indexOf(r.orgFila) + 1) % roda.length; // a cada rodada, outra pessoa abre a fila
-    r.orgFila = roda[k]; x.fila = rotate(roda, k); x.list = [x.fila.shift()];
+    x.list = shuffle(x.ids); x.modo = r.cfg.ordemModo === 'juntos' ? 'juntos' : 'cada'; x.ord = {}; x.ready = []; r.phase = 'sort';
   }
-  function enter(r, at) { // a pessoa da vez entra na fila; com todos dentro, os números aparecem
-    const x = r.r, i = x.fila?.shift();
-    if (i) { x.list.splice(at, 0, i); x.novo = i; }
-    if (!x.fila?.length) closeSort(r);
-  }
+  const juntos = (x) => x.modo === 'juntos'; // todos mexem na mesma fila; no outro modo, cada um monta a sua em segredo
+  const filaDe = (x, i) => juntos(x) || !x.ids.includes(i) ? x.list : (x.ord ||= {})[i] ||= x.list.length === x.ids.length ? [...x.list] : [...x.ids];
   function closeSort(r) {
-    const x = r.r, right = [...x.list].sort((a, b) => x.num[a] - x.num[b]);
-    x.ok = x.list.filter((i, k) => right[k] === i); x.all = x.ok.length === x.list.length;
-    for (const i of x.ids) x.delta[i] = (x.ok.includes(i) ? 1 : 0) + (x.all ? 2 : 0);
+    const x = r.r, right = [...x.ids].sort((a, b) => x.num[a] - x.num[b]), certos = (l) => l.filter((i, k) => right[k] === i);
+    if (juntos(x)) {
+      x.ok = certos(x.list); x.all = x.ok.length === x.list.length;
+      for (const i of x.ids) x.delta[i] = (x.ok.includes(i) ? 1 : 0) + (x.all ? 2 : 0);
+    } else { // 1 ponto por cartão no lugar certo, e mais 2 pela fila perfeita
+      x.filas = Object.fromEntries(x.ids.map((i) => [i, filaDe(x, i)])); x.list = right; x.ok = [];
+      for (const i of x.ids) { const n = certos(x.filas[i]).length; x.delta[i] = n + (n === right.length ? 2 : 0); }
+    }
     pay(r); r.phase = 'sorted';
   }
 
@@ -136,14 +136,14 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
   }
 
   /* ---------- o que o servidor chama ---------- */
-  const close = { quote: closeQuote, confess: closeConfess, whose: closeWhose, hint: toSort, sort: (r) => enter(r, rnd(r.r.list.length + 1)), phrase: advance, draw: advance, tell: advance, album: toArt, art: closeArt };
+  const close = { quote: closeQuote, confess: closeConfess, whose: closeWhose, hint: toSort, sort: closeSort, phrase: advance, draw: advance, tell: advance, album: toArt, art: closeArt };
   const isDone = (r, i) => {
     const x = r.r;
     switch (r.phase) {
       case 'quote': case 'whose': return !!x.votes[i];
       case 'art': return !!x.votes[i] || !drawings(x).some((d) => d.by !== i);
       case 'confess': case 'hint': return !!x.says[i];
-      case 'sort': return x.fila?.[0] !== i;
+      case 'sort': return !juntos(x) && !!x.ready?.includes(i); // na fila da mesa, quem comanda fecha
       case 'phrase': case 'draw': case 'tell': return !!x.work[i];
     }
     return false;
@@ -151,7 +151,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
   const mine = (r, p, ...ph) => ph.includes(r.phase) && r.r?.ids.includes(p.id);
   return {
     KINDS, RESULTS, has: (k) => KINDS.includes(k), start: { disse, ordem, desenho }, settle, done: isDone, arm,
-    auto(r) { if (r.phase === 'sort') { if (!r.r.fila?.length) closeSort(r); return; } if (close[r.phase] && r.phase !== 'album' && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r); },
+    auto(r) { if (close[r.phase] && r.phase !== 'album' && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r); },
     force(r) { return close[r.phase]?.(r); },
     next(r) { // ainda há resposta da mesma pergunta para adivinhar
       const x = r.r;
@@ -165,7 +165,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
       for (const o of [x.votes, x.says, x.num, x.now, x.delta]) if (o) delete o[pid];
       if (r.phase === 'whose') for (const i in x.votes) if (x.votes[i] === pid) delete x.votes[i];
       if (x.hits) x.hits = x.hits.filter(([i]) => i !== pid);
-      if (r.kind === 'ordem') { x.list = x.list.filter((i) => i !== pid); if (x.fila) x.fila = x.fila.filter((i) => i !== pid); }
+      if (r.kind === 'ordem') { x.list = x.list.filter((i) => i !== pid); for (const o of [x.ord || {}, x.filas || {}]) { delete o[pid]; for (const i in o) o[i] = o[i].filter((j) => j !== pid); } }
       return true; // no Desenho sem Fio a cadeira fica vazia e os cadernos continuam andando
     },
     note(r, tried, count) {
@@ -176,7 +176,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
     },
     PAYS: {
       disse: (x) => x.mesa ? (() => { const low = Math.min(...x.ids.map((i) => x.delta[i] || 0)); return x.ids.filter((i) => (x.delta[i] || 0) === low); })() : x.ids.filter((i) => x.votes[i] && x.votes[i] !== x.who),
-      ordem: (x) => x.ids.filter((i) => !x.ok.includes(i)),
+      ordem: (x) => { if (juntos(x)) return x.ids.filter((i) => !x.ok.includes(i)); const low = Math.min(...x.ids.map((i) => x.delta[i])); return x.ids.filter((i) => x.delta[i] === low); },
       desenho: (x) => { const low = Math.min(...x.ids.map((i) => x.delta[i])); return x.ids.filter((i) => x.delta[i] === low); },
     },
     sketch(r, p, m) { if (mine(r, p, 'draw') && m.step === r.r.step && typeof m.d === 'string' && m.d.length <= MAX_INK && INK.test(m.d)) r.r.sketch[p.id] = m.d; },
@@ -195,10 +195,13 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
         if (/\d/.test(t)) return 'Sem números! Dê um exemplo do tema.';
         r.r.says[p.id] = t; clock(r, p); done(r);
       },
-      place(r, p, m) { // cada um entra na fila na sua vez, falando em voz alta onde fica
-        const x = r.r, at = clamp(m.to, 0, x.list.length, null);
-        if (mine(r, p, 'sort') && x.fila?.[0] === p.id && at !== null) enter(r, at);
+      place(r, p, m) {
+        const x = r.r; if (!mine(r, p, 'sort')) return;
+        const l = filaDe(x, p.id), a = l.indexOf(m.id), b = clamp(m.to, 0, l.length - 1, a);
+        if (a < 0 || a === b) return;
+        l.splice(b, 0, l.splice(a, 1)[0]); x.ready = (x.ready || []).filter((i) => i !== p.id); x.novo = m.id;
       },
+      agree(r, p) { const x = r.r; if (!mine(r, p, 'sort') || juntos(x)) return; x.ready ||= []; if (x.ready.includes(p.id)) x.ready = x.ready.filter((i) => i !== p.id); else { x.ready.push(p.id); clock(r, p); done(r); } },
       pass(r, p, m) { // entrega a frase ou o desenho desta etapa
         const x = r.r;
         if (!mine(r, p, 'phrase', 'draw', 'tell') || m.step !== x.step || x.work[p.id]) return;
@@ -226,9 +229,9 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, tabl
         }
       } else if (r.kind === 'ordem') {
         Object.assign(v, { tema: x.tema, lo: x.lo, hi: x.hi, num: x.num[me.id] || null, said: x.says[me.id] || null });
-        if (ph !== 'hint') Object.assign(v, { list: x.list, says: x.says });
-        if (ph === 'sort') Object.assign(v, { turno: x.fila?.[0] || null, faltam: x.fila?.length || 0, novo: x.novo || null });
-        if (ph === 'sorted') Object.assign(v, { nums: x.num, ok: x.ok, all: x.all, delta: x.delta });
+        if (ph !== 'hint') Object.assign(v, { list: ph === 'sort' ? filaDe(x, me.id) : x.list, says: x.says, juntos: juntos(x) });
+        if (ph === 'sort') Object.assign(v, { novo: juntos(x) ? x.novo || null : null });
+        if (ph === 'sorted') Object.assign(v, { nums: x.num, filas: x.filas || null, ok: x.ok, all: x.all, delta: x.delta });
       } else {
         Object.assign(v, { step: x.step, T: x.T });
         if (['phrase', 'draw', 'tell'].includes(ph) && x.end) { v.ms = Math.max(0, x.end - Date.now()); v.tempo = x.tempo || 60; }

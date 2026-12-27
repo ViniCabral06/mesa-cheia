@@ -91,11 +91,11 @@ const canSkip = (r, p) => runs(r, p) || (r.kind === 'impostor' && r.r?.fiscal ==
 const SKIP = {
   impostor: ['reveal', 'talk', 'more'], provavel: ['likely'], nunca: ['choose'], isso: ['choose'], quemsou: ['play'], disse: ['quote', 'confess'], ordem: ['hint'],
   agentes: ['dica'], chave: ['veto', 'aposta'], vaca: ['lance'], duvido: ['lance'], mentira: ['inventa'], bomba: ['pavio'], tribunal: ['denuncia'], querendo: ['completa'],
-  detetive: ['det_vez'], palestra: ['pal_prep'], especialista: ['esp_arm'], perolas: ['per_resp'], mimica: ['mim_cena'],
+  detetive: ['cas_anda'], palestra: ['pal_prep'], especialista: ['esp_arm'], perolas: ['per_resp'], mimica: ['mim_cena'],
 };
 function skippable(r) {
   const x = r.r;
-  return !!x && !!SKIP[r.kind]?.includes(r.phase) && !(r.kind === 'quemsou' && x.found.length) && !(r.kind === 'agentes' && x.o.some(Boolean)) && !(r.kind === 'bomba' && x.n > 1) && !(r.kind === 'detetive' && x.log?.length);
+  return !!x && !!SKIP[r.kind]?.includes(r.phase) && !(r.kind === 'quemsou' && x.found.length) && !(r.kind === 'agentes' && x.o.some(Boolean)) && !(r.kind === 'bomba' && x.n > 1) && !(r.kind === 'detetive' && x.vez > 1);
 }
 function skip(r, p) {
   const x = r.r;
@@ -655,7 +655,7 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
 };
 
 /* ---------- tutorial ---------- */
-const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3, vaca: 4, mentira: 3, duvido: 4, bomba: 3, tribunal: 4, querendo: 3, detetive: 4, palestra: 4, especialista: 4, perolas: 3, mimica: 4 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
+const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3, vaca: 4, mentira: 3, duvido: 4, bomba: 3, tribunal: 4, querendo: 3, detetive: 5, palestra: 4, especialista: 4, perolas: 3, mimica: 4 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
 const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
 function tutStep(r, i) {
   r.phase = 'tutorial';
@@ -1214,6 +1214,9 @@ const FILES = {
   '/zoeira.js': [pub('zoeira.js'), 'text/javascript; charset=utf-8'],
   '/desenhos.js': [pub('desenhos.js'), 'text/javascript; charset=utf-8'],
   '/festa.js': [pub('festa.js'), 'text/javascript; charset=utf-8'],
+  '/tabuleiro.js': [pub('tabuleiro.js'), 'text/javascript; charset=utf-8'],
+  '/elenco.js': [pub('elenco.js'), 'text/javascript; charset=utf-8'],
+  '/casarao.js': [pub('casarao.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

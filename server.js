@@ -90,7 +90,7 @@ const canSkip = (r, p) => runs(r, p) || (r.kind === 'impostor' && r.r?.fiscal ==
 // "essa já saiu": fases em que dá para trocar a rodada sem mexer em pontos já contados
 const SKIP = {
   impostor: ['reveal', 'talk', 'more'], provavel: ['likely'], nunca: ['choose'], isso: ['choose'], quemsou: ['play'], disse: ['quote', 'confess'], ordem: ['hint'],
-  agentes: ['dica'], chave: ['veto', 'aposta'], vaca: ['lance'], duvido: ['lance'], mentira: ['inventa'], bomba: ['pavio'], tribunal: ['denuncia'], querendo: ['completa'],
+  agentes: ['dica'], chave: ['veto', 'aposta'], vaca: ['lance'], duvido: ['lance'], mentira: ['inventa'], bomba: ['pavio'], tribunal: ['denuncia'], contatinho: ['ct_monta'], querendo: ['completa'],
   detetive: ['cas_anda'], palestra: ['pal_prep'], especialista: ['esp_arm'], perolas: ['per_resp'], mimica: ['mim_cena'],
 };
 function skippable(r) {
@@ -160,11 +160,12 @@ const antes = require('./novos')({ pick, shuffle, rnd, id, clean, same, get, cla
 const times = require('./times')({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, later, boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p), toFinal: (r) => toFinal(r) }); // jogos de times e o Mata-mata
 const zoeira = require('./zoeira')({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Vaca, Mentira, Duvido!, Bomba e Tribunal
 const festa = require('./festa')({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, online, later, tableOrder: (r, ids) => tableOrder(r, ids), rotate, boss: (r) => hostId(r), unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) }); // Detetive, Palestra, Especialista, Pérolas e Mímica
-// os quatro módulos têm a mesma forma: daqui para baixo são um só
-const modOf = (k) => times.has(k) ? times : zoeira.has(k) ? zoeira : festa.has(k) ? festa : antes;
+const contatinho = require('./contatinho')({ pick, shuffle, rnd, get, valid, online, later, unheard: memo.unheard, played: memo.played, pay: (r) => pay(r), clock: (r, p) => clock(r, p) });
+// os cinco módulos têm a mesma forma: daqui para baixo são um só
+const modOf = (k) => times.has(k) ? times : zoeira.has(k) ? zoeira : festa.has(k) ? festa : contatinho.has(k) ? contatinho : antes;
 const novos = {
-  RESULTS: [...antes.RESULTS, ...times.RESULTS, ...zoeira.RESULTS, ...festa.RESULTS], start: { ...antes.start, ...times.start, ...zoeira.start, ...festa.start }, PAYS: { ...antes.PAYS, ...times.PAYS, ...zoeira.PAYS, ...festa.PAYS }, acts: { ...antes.acts, ...times.acts, ...zoeira.acts, ...festa.acts },
-  has: (k) => antes.has(k) || times.has(k) || zoeira.has(k) || festa.has(k), sketch: antes.sketch, pics: antes.pics,
+  RESULTS: [...antes.RESULTS, ...times.RESULTS, ...zoeira.RESULTS, ...festa.RESULTS, ...contatinho.RESULTS], start: { ...antes.start, ...times.start, ...zoeira.start, ...festa.start, ...contatinho.start }, PAYS: { ...antes.PAYS, ...times.PAYS, ...zoeira.PAYS, ...festa.PAYS, ...contatinho.PAYS }, acts: { ...antes.acts, ...times.acts, ...zoeira.acts, ...festa.acts, ...contatinho.acts },
+  has: (k) => antes.has(k) || times.has(k) || zoeira.has(k) || festa.has(k) || contatinho.has(k), sketch: antes.sketch, pics: antes.pics,
   ...Object.fromEntries(['settle', 'done', 'auto', 'force', 'next', 'leave', 'note', 'view'].map((f) => [f, (r, ...a) => modOf(r.kind)[f](r, ...a)])),
 };
 const teamed = (r) => times.isTeamed(r);
@@ -655,7 +656,7 @@ const myPrenda = (r, p, m) => { // só quem paga ou quem comanda, e só na prend
 };
 
 /* ---------- tutorial ---------- */
-const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3, vaca: 4, mentira: 3, duvido: 4, bomba: 3, tribunal: 4, querendo: 3, detetive: 5, palestra: 4, especialista: 4, perolas: 3, mimica: 4 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
+const TUT = { cidade: 5, impostor: 4, nota: 4, quemsou: 3, provavel: 3, nunca: 3, isso: 3, disse: 3, ordem: 4, desenho: 4, agentes: 4, proibida: 3, tempos: 4, infiltrado: 4, chave: 3, vaca: 4, mentira: 3, duvido: 4, bomba: 3, tribunal: 4, querendo: 3, detetive: 5, palestra: 4, especialista: 4, perolas: 3, mimica: 4, contatinho: 4 }; // cenas de cada jogo em public/tutorial.js; com escrita há mais uma
 const learn = (r) => { r.known ||= []; if (!r.known.includes(r.kind)) r.known.push(r.kind); };
 function tutStep(r, i) {
   r.phase = 'tutorial';
@@ -811,6 +812,7 @@ function attach(ws, r, p) {
   if (r.kind === 'agentes' && r.phase === 'dica' && !nightT.has(r)) times.armHint(r);
   if (r.kind === 'quemsou' && r.phase === 'play' && !nightT.has(r)) armTurn(r);
   if (r.kind === 'desenho' && ['phrase', 'draw', 'tell'].includes(r.phase) && !nightT.has(r)) antes.arm(r);
+  if (contatinho.has(r.kind) && contatinho.TIMED.includes(r.phase) && !nightT.has(r)) contatinho.arm(r);
   if (zoeira.has(r.kind) && zoeira.TIMED.includes(r.phase) && !nightT.has(r)) zoeira.arm(r);
   if (festa.has(r.kind) && festa.TIMED.includes(r.phase) && !nightT.has(r)) festa.arm(r);
   if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
@@ -1217,6 +1219,7 @@ const FILES = {
   '/tabuleiro.js': [pub('tabuleiro.js'), 'text/javascript; charset=utf-8'],
   '/elenco.js': [pub('elenco.js'), 'text/javascript; charset=utf-8'],
   '/casarao.js': [pub('casarao.js'), 'text/javascript; charset=utf-8'],
+  '/contatinho.js': [pub('contatinho.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],

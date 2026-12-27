@@ -29,7 +29,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     if (x.end - Date.now() < 2000) x.end = Date.now() + 2000;
     later(r, x.end - Date.now(), () => { if (r.r === x && x.k === k && TIMED.includes(r.phase)) ring[r.phase](r); });
   }
-  const ring = { prova: (r) => closeProof(r, false), pavio: boom, promotor: doubt, advogado: evidence, combina: toAccuse };
+  const ring = { prova: (r) => closeProof(r, false), pavio: boom, promotor: atrapalha, advogado: evidence, combina: toAccuse };
 
   /* ---------- lances: Nem que a Vaca Tussa e Duvido! ---------- */
   function lances(r, ids, extra) {
@@ -108,8 +108,8 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     const x = r.r; x.fi = teto(x, 'favor'); x.pi = teto(x, 'provas'); x.ready = []; r.phase = 'combina'; due(r, x.volta ? COMBINA - 20 : COMBINA);
   }
   function abrir(r) { const x = r.r; x.volta = 0; x.pi = x.fi = 0; if (x.eq) combine(r); else toAccuse(r); }
-  function toAccuse(r) { const x = r.r; if (x.eq) { r.phase = 'promotor'; due(r, FALA); return; } x.fi = x.volta ? Math.min(ATE, caso(x, 'favor').length) : 0; r.phase = 'promotor'; doubt(r); }
-  function doubt(r) { const x = r.r; if (x.fi >= teto(x, 'favor')) return toDefense(r); x.fi++; due(r, CADA); } // fatos a favor do réu, que atrapalham a acusação
+  function toAccuse(r) { const x = r.r; if (x.eq) { r.phase = 'promotor'; due(r, FALA); return; } x.fi = x.volta ? Math.min(ATE, caso(x, 'favor').length) : 0; r.phase = 'promotor'; atrapalha(r); }
+  function atrapalha(r) { const x = r.r; if (x.fi >= teto(x, 'favor')) return toDefense(r); x.fi++; due(r, CADA); } // fatos a favor do réu, que atrapalham a acusação
   function toDefense(r) { const x = r.r; if (x.eq) { r.phase = 'advogado'; due(r, FALA); return; } x.pi = x.volta ? Math.min(ATE, caso(x, 'provas').length) : 0; r.phase = 'advogado'; evidence(r); }
   function evidence(r) { const x = r.r; if (x.pi >= teto(x, 'provas')) return endDefense(r); x.pi++; due(r, CADA); } // fatos contra o réu, que atrapalham a defesa
   function endDefense(r) { const x = r.r; if (x.volta) return toJury(r); x.volta = 1; if (x.eq) combine(r); else toAccuse(r); }

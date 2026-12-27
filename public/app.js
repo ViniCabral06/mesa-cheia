@@ -138,14 +138,14 @@ function changed(prev, m) {
   S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
   if (kept && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
-  S.lib = null; S.brief = S.tour = false; document.querySelectorAll('.splat').forEach((x) => x.remove());
+  S.jun = S.mostra = null; S.lib = null; S.brief = S.tour = false; document.querySelectorAll('.splat').forEach((x) => x.remove());
   if (prev && prev.phase !== 'lobby' && m.phase === 'lobby') S.tab = 'jogo'; // voltou de um jogo: já abre a escolha do próximo
   if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game) || [];
   if (!prev || calm.matches) return;
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
   if (startShow(prev, m)) return;
   if (m.phase === 'sorted') setTimeout(() => { if (S.st?.phase === 'sorted' && S.st.all) { buzz(200); confetti(); } }, 500 + m.list.length * 160);
-  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'mim_fim', 'ct_match', 'dz_fim'].includes(m.phase)) {
+  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'mim_fim', 'ct_match', 'dz_fim', ...TU_SUSP].includes(m.phase)) {
     if (prev.phase === 'guess') setTimeout(() => confetti(), 500);
     else {
       S.suspense = true;
@@ -370,6 +370,7 @@ const quoted = (w) => isImp(w) ? `“${w}”` : w;
 function secret() { // o que o papel do presente mostra para mim
   const s = S.st;
   if (s.kind === 'cidade') return citySecret();
+  if (TU_KINDS.includes(s.kind)) return turmaSecret();
   if (s.kind === 'infiltrado') return s.role && s.role !== 'fora' ? spySecret() : null;
   if (s.kind === 'ordem') return s.num ? ['Seu número é', String(s.num), `1: ${s.lo}. 100: ${s.hi}.`] : null;
   if (s.kind === 'nota') return s.note ? ['Sua nota é', String(s.note), 'numa escala de 1 a 10'] : null;
@@ -447,6 +448,7 @@ function options() {
   if (Z_KINDS.includes(s.kind)) return zoaOptions(R);
   if (F_KINDS.includes(s.kind)) return festaOptions(R);
   if (s.kind === 'contatinho') return ctOptions(R);
+  if (TU_KINDS.includes(s.kind)) return tuOptions(R);
   if (NEW_GAMES[s.kind]) return newOptions(R);
   const sw = (k, label) => `<li><span>${label}</span>${isHost() ? `<button class="sw" role="switch" data-a="flip" data-k="${k}" aria-checked="${c[k]}" aria-label="${label}"><i></i></button>` : `<b>${c[k] ? 'Sim' : 'Não'}</b>`}</li>`;
   if (s.kind === 'nota') return `<ul class="cfg">${sw('todos', 'Todo mundo recebe a nota uma vez')}${c.todos ? '' : R}${stepper('asks', 'Perguntas antes do chute', 1, 8)}</ul><p class="note">${c.todos ? `São ${n} rodadas, uma para cada pessoa.` : c.rounds >= n ? `Com ${c.rounds} rodadas, todo mundo recebe a nota pelo menos uma vez.` : `Para todo mundo receber a nota uma vez, use ${n} rodadas.`} Cada um inventa as próprias perguntas. Para quem ficar sem ideia, a dica sai dos temas marcados acima.</p>`;
@@ -813,7 +815,7 @@ const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, 
 function over() {
   const s = S.st;
   let h = '';
-  if (s && (['talk', 'more', 'vote', 'rate', 'missao', 'hint', 'sort'].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
+  if (s && (['talk', 'more', 'vote', 'rate', 'missao', 'hint', 'sort', ...TU_ESPIA].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
   if (s) {
     h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala"><div class="back" data-key="back"><button data-a="menu">Voltar</button></div>${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
@@ -1232,7 +1234,7 @@ function hold(v) {
   S.hold = v; clearTimeout(holdT);
   if (v) {
     buzz(15);
-    if (['reveal', 'ask'].includes(S.st.phase)) { const k = $('main:not(.bye)').dataset.key; holdT = setTimeout(() => { S.peeked = k; render(); }, 450); }
+    if (['reveal', 'ask', 'tra_ver', 'sur_vai'].includes(S.st.phase)) { const k = $('main:not(.bye)').dataset.key; holdT = setTimeout(() => { S.peeked = k; render(); }, 450); }
   }
   render();
 }

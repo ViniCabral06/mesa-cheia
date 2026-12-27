@@ -3,6 +3,7 @@
 // Fases do dez: dz_monta (três qualidades) > dz_mas (cada um escreve um defeito) > dz_vota (qual destrói mais, e a nota que sobrou) > dz_fim
 // Fases: ct_monta (duas qualidades) > ct_sabota (uma bandeira vermelha no par de outra) > ct_desfile (vender, depois defender) > ct_escolhe > ct_match
 const { BOAS, BANDEIRAS, DEPOIS, BIOS, NOMES } = require('./acervo/contatinho');
+const ANGULOS = ['a família', 'a higiene', 'o celular e a internet', 'o dinheiro', 'a comida', 'o ex-amor', 'o sono', 'as roupas', 'a mentira', 'as manias em público', 'o trabalho', 'o ciúme', 'os amigos', 'a casa onde mora', 'os gostos', 'os bichos', 'as festas', 'o jeito de falar', 'o passado', 'um hobby estranho']; // cada um ataca por um lado, para a mesa não repetir o mesmo defeito
 const CLIMA = ['Casar amanhã cedo', 'Só um beijo e tchau', 'Dividir o aluguel', 'Fazer ciúme em alguém', 'Companhia para o casamento da prima', 'Alguém que a minha mãe aprove', 'Uma história para contar', 'Viajar no feriado', 'Um colo e um brigadeiro', 'Dançar até o chão', 'Sossego e rede', 'Uma confusão das boas'];
 module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, played, pay, clock, later }) => {
   const KINDS = ['contatinho'], RESULTS = ['ct_match', 'dz_fim'], TIMED = ['ct_monta', 'ct_sabota', 'ct_desfile', 'ct_escolhe', 'dz_monta', 'dz_mas', 'dz_vota'], MAX = 5;
@@ -54,22 +55,24 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
   }
   /* ---------- É um 10, mas… ---------- */
   function dez(r, ids, sol) {
-    r.r = { dez: true, ids, sol, par: get(r, sol).ctPar || null, oito: cartas(r, BOAS, 8), boas: null, says: {}, minhas: {}, opts: [], aposta: {}, pior: null, nota: null, delta: {} };
+    r.r = { dez: true, ids, sol, par: get(r, sol).ctPar || null, oito: cartas(r, BOAS, 8), boas: null, says: {}, minhas: {}, lado: {}, opts: [], aposta: {}, pior: null, nota: null, delta: {} };
     r.phase = 'dz_monta'; due(r);
   }
   function dzMonta(r) {
     const x = r.r, usa = []; x.par ||= 'mix'; x.boas ||= shuffle(x.oito).slice(0, 3);
     const g = x.par === 'mix' ? pick(['m', 'f']) : x.par; x.crush = { nome: pick(NOMES[g]), g, idade: 22 + rnd(24), km: 1 + rnd(40), bio: pick(BIOS), s: rnd(1e6) };
+    const lados = shuffle(ANGULOS); x.ids.forEach((i, k) => { x.lado[i] = lados[k % lados.length]; });
     for (const i of x.ids) if (i !== x.sol) { x.minhas[i] = cartas(r, BANDEIRAS, 3, usa); usa.push(...x.minhas[i]); } // para quem travar
     r.phase = 'dz_mas'; due(r);
   }
   function dzMas(r) {
     const x = r.r; for (const i of shuffle(x.ids)) if (i !== x.sol && !x.says[i] && Object.keys(x.says).length < 2) x.says[i] = x.minhas[i][0]; // precisa de pelo menos dois para escolher
-    x.opts = shuffle(Object.keys(x.says)).map((i) => ({ t: x.says[i], by: i })); r.phase = 'dz_vota'; due(r);
+    x.opts = shuffle(Object.keys(x.says)).map((i) => ({ t: x.says[i], by: i, lado: x.lado[i] })); r.phase = 'dz_vota'; due(r);
   }
   function dzFim(r) {
     const x = r.r; x.pior ??= rnd(x.opts.length); x.nota ??= rnd(6); x.end = 0; const dono = x.opts[x.pior].by;
     for (const i of x.ids) x.delta[i] = (i === dono ? 3 : 0) + (i !== x.sol && x.aposta[i] === x.pior ? 1 : 0);
+    if (x.ids.some((i) => i !== x.sol && x.aposta[i] === x.pior)) x.delta[x.sol] = 1; // alguém conhece bem quem montou
     pay(r); r.phase = 'dz_fim';
   }
   const dzDone = (x, ph, i) => ph === 'dz_monta' ? i !== x.sol || (!!x.boas && !!x.par) : ph === 'dz_mas' ? i === x.sol || !!x.says[i] : i === x.sol ? x.pior !== null && x.nota !== null : x.aposta[i] !== undefined;
@@ -103,8 +106,9 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
       },
       dzMas(r, p, m) {
         const x = r.r; if (!mine(r, p, 'dz_mas') || p.id === x.sol || x.says[p.id]) return;
-        const t = m.v !== undefined ? x.minhas[p.id]?.[m.v] : clean(m.text, 70).replace(/^(é um 10,? )?mas[ ,.…]+/i, '').replace(/[\s.]+$/, ''); if (!t) return 'Escreva o defeito.';
-        x.says[p.id] = t; clock(r, p); done(r);
+        const t = m.v !== undefined ? x.minhas[p.id]?.[m.v] : clean(m.text, 90).replace(/^(é um 10,? )?mas[ ,.…]+/i, '').replace(/[\s.]+$/, ''); if (!t) return 'Escreva o defeito.';
+        x.says[p.id] = t[0].toUpperCase() + t.slice(1); // tudo com maiúscula, senão a letra entrega quem escreveu
+        if (m.v !== undefined) x.lado[p.id] = null; clock(r, p); done(r);
       },
       dzVota(r, p, m) { // a dona do crush diz o que destrói mais e a nota que sobrou; os outros tentam adivinhar
         const x = r.r; if (!mine(r, p, 'dz_vota')) return;
@@ -133,8 +137,8 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
         const x = r.r, ph = r.phase, eu = me.id, v = { dez: true, sol: x.sol, boas: ph === 'dz_monta' ? null : x.boas, crush: x.crush || null };
         if (TIMED.includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()), tempo: T[ph] * (Number(process.env.TEMPO_X) || 1) });
         if (ph === 'dz_monta' && eu === x.sol) Object.assign(v, { oito: x.oito, par: x.par });
-        if (ph === 'dz_mas') Object.assign(v, { said: x.says[eu] || null, minhas: x.minhas[eu] || [] });
-        if (ph === 'dz_vota') Object.assign(v, { opts: x.opts.map((o) => ({ t: o.t, own: o.by === eu })), my: x.aposta[eu] ?? null, pior: eu === x.sol ? x.pior : null }); // sem dono até o fim
+        if (ph === 'dz_mas') Object.assign(v, { said: x.says[eu] || null, minhas: x.minhas[eu] || [], lado: x.lado[eu] || null });
+        if (ph === 'dz_vota') Object.assign(v, { opts: x.opts.map((o) => ({ t: o.t, lado: o.lado, own: o.by === eu })), my: x.aposta[eu] ?? null, pior: eu === x.sol ? x.pior : null }); // sem dono até o fim
         if (ph === 'dz_fim') Object.assign(v, { opts: x.opts, pior: x.pior, nota: x.nota, apostas: x.aposta, delta: x.delta });
         return v;
       }

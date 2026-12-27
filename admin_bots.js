@@ -117,6 +117,17 @@ module.exports = ({ pick, rnd, id, get, online, acts, hostActs, push, socks, new
         const other = x.ids.find((i) => i !== b.id);
         if (other) return acts.perVote(r, b, { id: other });
       }
+      /* turma.js */
+      const W = ['Pastel', 'Bolo', 'Praia', 'Sol', 'Gato', 'Queijo', 'Mar', 'Areia'], w3 = (n) => { const i = rnd(W.length); return Array.from({ length: n }, (_, q) => W[(i + q) % W.length]); };
+      if (['mar_escreve', 'dup_escreve', 'quei_dica'].includes(ph) && !x.says[b.id] && b.id !== x.alvo) return acts.tu_diz(r, b, { l: w3(k === 'dupla' ? 3 : x.cada || 1) });
+      if (ph === 'mar_mesa' || ph === 'dup_mesa') return acts.tu_conta(r, b, {});
+      if (ph === 'quei_ver') return acts.quei_mostra(r, b, {});
+      if (ph === 'quei_chute' || ph === 'tra_chute') return acts.tu_chuta(r, b, rnd(2) ? { passa: true } : { text: pick(W) });
+      if (ph === 'quei_julga' || ph === 'tra_julga') return acts.tu_julga(r, b, { ok: false });
+      if (['tra_ver', 'cri_pista', 'sur_vai', 'sur_conversa', 'sur_troca'].includes(ph)) return acts.tu_pronto(r, b, { at: x.n });
+      if (ph === 'tra_vez' && x.fila[x.at] === b.id) return acts.tra_risca(r, b, { at: x.at, d: Array.from({ length: 12 }, () => rnd(256).toString(16).padStart(2, '0')).join('') });
+      if ((ph === 'tra_voto' || ph === 'cri_voto') && !x.votes[b.id]) return acts.tu_vota(r, b, { id: pick((x.susp || x.ids).filter((i) => i !== b.id)) });
+      if (ph === 'cri_ficha' && !x.says[b.id]) return acts.cri_resp(r, b, { v: x.qs.map((q) => rnd(q.ops.length)) });
       if (ph === 'mim_cena' && b.id === (x.actor || x.chain?.[0])) return acts.mimGo(r, b, {});
       if (ph === 'mim_passa' && b.id === x.chain?.[x.at]) return acts.mimGo(r, b, {});
       if (ph === 'mim_atua' && (b.id === x.chain?.[x.at] || (x.modo === 'radio' && b.id === x.actor))) return acts.mimGo(r, b, {});

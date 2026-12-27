@@ -3,6 +3,7 @@
 Jogos para jogar em volta da mesa, cada um no seu celular, em salas de 3 a 20 pessoas: Cidade Dorme (a partir de 4), Impostor, Nota Secreta, Quem Sou Eu?, Mais Provável, Eu Nunca, Isso ou Aquilo, Quem Disse Isso?, Ordem Secreta, Desenho sem Fio, Mata-mata, Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio, Tribunal da Mesa, Sem Querer Querendo (a partir de 4) e os jogos de times: Agentes na Mesa, Palavra Proibida e Três Tempos (a partir de 4) e Infiltrado (a partir de 6).
 
 Contatinho tem regras em `contatinho.js`, telas em `public/contatinho.js` e cartas em `acervo/contatinho.txt` (uma por linha; `+ ` fica fora do grupo Crianças). Tem dois modos: `cupido` e `dez` (“É um 10, mas…”), escolhidos em `cfg.ctModo`.
+Maria Vai com as Outras, Só Nós Dois, Dica Queimada, Traço Falso, Foi Alguém da Mesa e Festa Surpresa têm regras em `turma.js`, telas em `public/turma.js` e conteúdo em `acervo/turma.txt` (uma entrada por linha dentro de cada `## seção`; `+ ` fica fora do grupo Crianças). `TEMPO_X=4` estica os relógios desses jogos e do Contatinho para testes.
 
 Quem Matou o Mostarda? tem regras em `casarao.js`, mapa em `public/tabuleiro.js`, personagens, armas e vítima em `public/elenco.js` e telas em `public/casarao.js`. O elenco e o tabuleiro são nossos.
 

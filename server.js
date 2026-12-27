@@ -111,7 +111,7 @@ function skip(r, p) {
   if (['provavel', 'nunca', 'isso'].includes(r.kind)) drop(x.q);
   const back = (i, k) => { const q = get(r, i); if (q?.[k]) q[k]--; }; // a vez de quem ia fazer o papel não se perde
   if (x.target) back(x.target, 'hot');
-  if (r.kind === 'tribunal') { back(x.reu, 'reu'); back(x.prom, 'prom'); if (x.adv !== x.reu) back(x.adv, 'adv'); }
+  if (r.kind === 'tribunal') { back(x.reu, 'reu'); back(x.prom, 'prom'); if (x.adv !== x.reu) back(x.adv, 'adv'); if (x.prom2) back(x.prom2, 'prom'); }
   if (r.kind === 'agentes') for (const t in x.chief) back(x.chief[t], 'chief');
   if (r.kind === 'palestra') back(x.speaker, 'pal');
   if (r.kind === 'especialista') { back(x.spec, 'esp'); back(x.hostE, 'ent'); }
@@ -659,7 +659,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', ordemModo: 'cada', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', ordemModo: 'cada', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -840,6 +840,7 @@ function setCfg(r, c = {}) {
     ordemModo: ['cada', 'juntos'].includes(c.ordemModo) ? c.ordemModo : r.cfg.ordemModo || 'cada',
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
     mundo: ['br', 'todos'].includes(c.mundo) ? c.mundo : r.cfg.mundo || 'br',
+    juriModo: ['equipes', 'solo'].includes(c.juriModo) ? c.juriModo : r.cfg.juriModo || 'equipes',
     mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'som',
     palModo: ['pronto', 'edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'pronto',
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),

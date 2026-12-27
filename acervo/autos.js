@@ -1,4 +1,4 @@
-// Tribunal da Mesa: lê historias.txt. Cada crime ("# ") tem 3 fatos que atrapalham a acusação ("= ") e 5 revelações ("- ") que caem na ordem escrita, cada uma pior que a anterior. "+ " = fora do grupo Crianças.
+// Tribunal da Mesa: lê historias.txt. Cada crime ("# ") tem 5 fatos que atrapalham a acusação ("= "; os 2 últimos são da réplica) e 5 revelações ("- "; as 2 últimas são da tréplica) que caem na ordem escrita, cada uma pior que a anterior. "+ " = fora do grupo Crianças.
 const { readFileSync } = require('fs'), { join } = require('path');
 const CRIMES = [];
 for (const l of readFileSync(join(__dirname, 'historias.txt'), 'utf8').split(/\r?\n/)) {

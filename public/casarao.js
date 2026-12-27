@@ -27,7 +27,7 @@ function casaLugar(no, k, total, peao) {
   const s = TAB.salas[no];
   if (!s) { const [x, y] = no.split(',').map(Number); return [x * 100 + 50, y * 100 + 50]; }
   const passo = Math.min(52, 150 / Math.max(1, total));
-  return [s.x * 100 + 100 + (k - (total - 1) / 2) * passo, s.y * 100 + (peao ? 124 : 62)];
+  return [s.x * 100 + 100 + (k - (total - 1) / 2) * passo, s.y * 100 + (peao ? 152 : 82)];
 }
 function casaLugares() {
   const s = S.st, por = {}, out = {};
@@ -74,14 +74,14 @@ function casaLocal() {
   if (S.cas?.id !== id) { const g = store.get('caso2'); S.cas = { id, aba: 'casa', pega: {}, lac: {}, acusa: false, risco: g?.id === id ? g.risco : {} }; }
   return S.cas;
 }
-const casaSabe = (c) => { const v = S.st.seen?.[c]; return v === 'eu' ? 'na sua mão' : v === 'saiu' ? 'aberta' : v ? P(v) ? nomeF(v) : 'vista' : ''; };
+const casaSabe = (c) => { const v = S.st.seen?.[c]; return v === 'eu' ? 'na sua mão' : v === 'saiu' ? 'na mesa' : v ? P(v) ? nomeF(v) : 'vista' : ''; };
 function casaGrade(k, acao, sel) {
   const D = casaLocal();
   return `<div class="cgrade k-${k}" data-key="g${k}${acao}">${CASA_K[k].map((c) => { const w = casaSabe(c), q = D.risco[c]; return `<button data-a="${acao}" data-k="${k}" data-v="${c}" class="${w ? 'x' : q ? 'q' : ''}" ${sel === undefined ? '' : `aria-pressed="${sel === c}"`}>${casaIcon(c)}<b>${SUSPEITO[c]?.curto || ARMA[c]?.curto || casaNome(c)}</b>${w ? `<small>${w}</small>` : ''}</button>`; }).join('')}</div>`;
 }
 function casaCaderno() {
   const s = S.st, resta = (k) => CASA_K[k].filter((c) => !s.seen[c]).length;
-  const linha = (o, i) => `<li data-key="h${s.log.length - i}"><p>${nomeF(o.by)}: <b>${casaNome(o.s)}</b>, ${TAB.salas[o.c].nome}, <b>${casaNome(o.a)}</b>.</p><p><b>${o.who ? `${nomeF(o.who)} mostrou uma carta.` : 'Ninguém tinha nenhuma!'}</b></p></li>`;
+  const linha = (o, i) => `<li data-key="h${s.log.length - i}"><p>${nomeF(o.by)}: <b>${casaNome(o.s)}</b>, ${TAB.salas[o.c].nome}, <b>${casaNome(o.a)}</b>.</p><p><b>${o.who ? `${nomeF(o.who)} mostrou uma carta.` : 'Ninguém tinha nenhuma!'}</b>${o.who && o.pulou?.length ? ` Não ${o.pulou.length > 1 ? 'tinham' : 'tinha'}: ${o.pulou.map(nomeF).join(', ')}.` : ''}</p></li>`;
   return `<p class="note" data-key="cn">O que está riscado não é do crime. Toque para marcar uma suspeita.</p>${['s', 'c', 'a'].map((k) => `<h2>${CASA_T[k]}: ${resta(k) === 1 ? 'só sobrou uma!' : `restam ${resta(k)}`}</h2>${casaGrade(k, 'casRisca')}`).join('')}${s.log.length ? `<h2>O que já perguntaram</h2><ul class="lorotas dlog">${s.log.map(linha).join('')}</ul>` : ''}`;
 }
 const casaAbas = () => { const D = casaLocal(); return `<div class="tabs ctabs" data-key="abas" role="tablist" style="--n:2">${[['casa', 'Casarão'], ['cad', 'Caderno']].map(([k, t]) => `<button role="tab" data-a="casAba" data-k="${k}" aria-selected="${D.aba === k}">${t}</button>`).join('')}</div>`; };
@@ -96,17 +96,18 @@ function casaAcusa(voltar) {
 }
 function casaAnda() {
   const s = S.st, D = casaLocal(), eu = !s.fora && s.pos[s.me], key = rkey('cA');
-  if (D.aba === 'cad' && eu) return main('sky', key, `${casaTopo('')}${casaAbas()}${casaCaderno()}`, eu && !s.perg && !s.lacre ? '<button class="btn" data-a="casAba" data-k="casa">Voltar para jogar</button>' : '');
+  if (eu && D.acusa && !s.lacre) return casaAcusa(true);
+  if (D.aba === 'cad' && eu) return main('sky', key, `${casaTopo('')}${casaAbas()}${casaCaderno()}`, eu && !s.perg && !s.lacre ? `<button class="btn" data-a="casAba" data-k="casa">Voltar para jogar</button>${casaLink()}` : s.lacre ? '' : casaLink());
   if (!eu) return main('sky', key, `${casaTopo('')}${casaTab()}`, force('Fechar a rodada'));
   if (s.lacre) return main('sky', key, `${casaTopo('Acusação lacrada')}${casaAbas()}${casaTab()}`, `<p class="waiting">${missing()}</p>${force('Fechar a rodada')}`);
-  if (s.perg) return main('sky', key, `${casaTopo(s.achou ? s.achou === 'nada' ? 'A lupa não achou nada' : 'Você achou uma pista!' : 'Pergunta feita!')}${casaAbas()}${s.achou && s.achou !== 'nada' ? `<div class="cachou" data-key="ach">${casaIcon(s.achou)}<p><b>${casaNome(s.achou)}</b> é inocente. Já risquei no caderno.</p></div>` : ''}${casaTab()}`, `<p class="waiting">${missing()}</p>${force('Fechar a rodada')}`);
+  if (s.perg) return main('sky', key, `${casaTopo(s.achou ? s.achou === 'nada' ? 'A lupa não achou nada' : 'Você achou uma pista!' : 'Pergunta feita!')}${casaAbas()}${s.achou && s.achou !== 'nada' ? `<div class="cachou" data-key="ach">${casaIcon(s.achou)}<p><b>${casaNome(s.achou)}</b> é inocente. Já risquei no caderno.</p></div>` : ''}${casaTab()}`, `<p class="waiting">${missing()}</p>${casaLink()}${force('Fechar a rodada')}`);
   const sala = TAB.salas[s.pos[s.me]];
   if (s.foi && sala && !(S.casEspera > performance.now())) {
     const p = D.pega, ok = p.s && p.a;
     return main('yellow', key, `${casaTopo(`Quem foi, e com o quê?`)}${casaAbas()}${s.tombo ? `<p class="ctombo" data-key="tb">${casaBanana}<span>Você escorregou na casca de ${nomeF(s.tombo.dono)}, que viu uma carta sua!</span></p>` : ''}<p class="note conde" data-key="onde">O lugar da pergunta é onde você está: <b>${sala.nome}</b>.</p><div class="cperg" data-key="cpg">${casaGrade('s', 'casPega', p.s || '')}${casaGrade('a', 'casPega', p.a || '')}</div>`,
-      btn('casPerg', ok ? 'Perguntar' : !p.s ? 'Escolha quem' : 'Escolha a arma', ok ? '' : 'disabled') + (s.temCasca ? `<button class="link" data-key="bn" data-a="casCasca">Deixar uma casca de banana aqui</button>` : ''));
+      btn('casPerg', ok ? 'Perguntar' : !p.s ? 'Escolha quem' : 'Escolha a arma', ok ? '' : 'disabled') + (s.temCasca ? `<button class="link" data-key="bn" data-a="casCasca">Armar uma casca de banana aqui</button>` : ''));
   }
-  const alvos = s.dado && !s.foi ? TAB.alcance(s.pos[s.me], s.dado) : null;
+  const alvos = s.dado && !s.foi ? { ...TAB.alcance(s.pos[s.me], s.dado), [s.pos[s.me]]: null } : null;
   const t = !s.dado ? 'Role o dado para andar' : !s.foi ? 'Toque aonde quer ir' : 'Andando…';
   return main('sky', key, `${casaTopo(t)}${casaAbas()}${casaTab(alvos)}`, !s.dado ? `<button class="btn cdado" data-key="dd" data-a="casDado">${casaDado(0)}<span>Rolar o dado</span></button>` : `<div class="cdado saiu" data-key="ds${s.vez}">${casaDado(s.dado)}<p><b>${s.dado} passos.</b> ${s.foi ? '' : 'Cômodo: pergunte. Lupa: pista na hora.'}</p></div>`);
 }
@@ -117,7 +118,7 @@ function casaMostra() {
 }
 const casaCarta = (c, t) => `<div class="cflip" data-key="cf${c}"><div class="cf-in"><div class="cf-v">?</div><div class="cf-f">${casaIcon(c)}<b>${casaNome(c)}</b></div></div></div><p class="lead mid depoisf">${t}</p>`;
 function casaPista() {
-  const s = S.st, D = casaLocal(), key = rkey('cP') + s.vez, q = s.minha, pr = P(s.me).done, T = { s: 'era quem', c: 'era o lugar', a: 'era a arma' };
+  const s = S.st, D = casaLocal(), key = rkey('cP') + s.vez, q = s.minha, pr = P(s.me).done, T = { s: 'era um suspeito', c: 'era um lugar', a: 'era uma arma' };
   if (s.fora) return outside(key);
   if (D.acusa && !s.lacre) return casaAcusa(true);
   if (D.aba === 'cad') return main('sky', key + 'c', `${casaTopo('')}${casaAbas()}${casaCaderno()}`, casaPronta(pr));
@@ -125,11 +126,21 @@ function casaPista() {
   const nada = q && !q.who ? [q.s, q.c, q.a].every((c) => !s.seen[c]) : false;
   const res = !q ? s.achou && s.achou !== 'nada' ? casaCarta(s.achou, 'A lupa provou: é inocente!') : '<p class="lead">Você não perguntou nesta rodada.</p>'
     : q.card ? casaCarta(q.card, `${nomeF(q.who)} mostrou para você: não é do crime.`) : `<div class="cquente" data-key="cq"><b>Ninguém tem essas cartas!</b><p>${nada ? 'Pista quente: pode ser exatamente isso!' : 'Mas você já conhecia uma delas.'}</p></div>`;
-  const extra = [...s.pegos.map((p) => `<li class="nova">${nomeF(p.i)} escorregou na sua casca, e você viu: <b>${casaNome(p.card)}</b>.</li>`), ...s.escuta.map((e) => `<li class="nova">Você escutou atrás da porta: a carta que ${nomeF(e.who)} mostrou para ${nomeF(e.by)} ${T[e.tipo]}.</li>`), ...s.mostrei.map((m) => `<li>Você mostrou <b>${casaNome(m.card)}</b> para ${nomeF(m.by)}.</li>`), ...s.caidos.filter((i) => i !== s.me && !s.pegos.some((p) => p.i === i)).map((i) => `<li>${nomeF(i)} escorregou numa casca de banana!</li>`)];
+  const nova = [...(s.tombo ? [`<li class="nova">Você escorregou, e ${nomeF(s.tombo.dono)} viu <b>${casaNome(s.tombo.card)}</b>.</li>`] : []), ...s.pegos.map((p) => `<li class="nova">${nomeF(p.i)} escorregou na sua casca, e você viu: <b>${casaNome(p.card)}</b>.</li>`), ...s.escuta.map((e) => `<li class="nova">Você escutou atrás da porta: a carta que ${nomeF(e.who)} mostrou para ${nomeF(e.by)} ${T[e.tipo]}.</li>`)];
+  const extra = [...s.mostrei.map((m) => `<li>Você mostrou <b>${casaNome(m.card)}</b> para ${nomeF(m.by)}.</li>`), ...s.caidos.filter((i) => i !== s.me && !s.pegos.some((p) => p.i === i)).map((i) => `<li>${nomeF(i)} escorregou numa casca de banana!</li>`)];
   const outros = s.qs.filter((o) => o.by !== s.me);
-  return main('yellow', key, `${casaTopo('')}${casaAbas()}${cena}${res}${casaLacres()}${extra.length ? `<ul class="provas curta" data-key="ex">${extra.join('')}</ul>` : ''}${outros.length ? `<h2>O resto da casa</h2><ul class="provas curta" data-key="ot">${outros.map((o) => `<li>${nomeF(o.by)}: ${SUSPEITO[o.s].curto}, ${TAB.salas[o.c].nome}, ${casaNome(o.a)}. <b>${o.who ? `${nomeF(o.who)} mostrou.` : 'Ninguém tinha!'}</b></li>`).join('')}</ul>` : ''}`, casaPronta(pr));
+  return main('yellow', key, `${casaTopo('')}${casaAbas()}${nova.length ? `<ul class="provas curta" data-key="nv">${nova.join('')}</ul>` : ''}${cena}${res}${casaLacres()}${extra.length ? `<ul class="provas curta" data-key="ex">${extra.join('')}</ul>` : ''}${outros.length ? `<h2>O resto da casa</h2><ul class="provas curta" data-key="ot">${outros.map((o) => `<li>${nomeF(o.by)}: ${SUSPEITO[o.s].curto}, ${TAB.salas[o.c].nome}, ${casaNome(o.a)}. <b>${o.who ? `${nomeF(o.who)} mostrou.` : 'Ninguém tinha!'}</b></li>`).join('')}</ul>` : ''}`, casaPronta(pr));
 }
-const casaPronta = (pr) => (pr ? `<p class="waiting">${missing()}</p>${force('Seguir sem esperar')}` : btn('casPronto', 'Próxima rodada')) + (S.st.lacre ? '' : '<button class="link" data-key="lac" data-a="casAcusa">Já sei quem foi! Acusar</button>');
+const casaPronta = (pr) => (pr ? `<p class="waiting">${missing()}</p>${force('Seguir sem esperar')}` : btn('casPronto', 'Próxima rodada')) + casaLink();
+function casaLink() { return S.st.lacre ? '' : '<button class="link" data-key="lac" data-a="casAcusa">Já sei quem foi! Acusar</button>'; }
+function casaVoz() { // interrogatório: a pessoa responde em voz alta, no papel do suspeito
+  const s = S.st, z = s.voz, eu = z.by === s.me, key = rkey('cZ') + s.vez, B = SUSPEITO[z.s], fim = s.phase === 'cas_vozr';
+  const cara = `<div class="cvoz ${fim ? '' : 'papo'}" data-key="cv">${suspeito(z.s, fim ? z.ok ? '' : 'culpa' : 'desc')}<div class="cdupla">${orn(P(z.by))}</div></div>`;
+  if (fim) return main(z.ok ? 'green' : 'red', key + 'r', `<div class="stage tight">${cara}<h1 class="big pop">${z.ok ? 'A mesa acreditou!' : 'Ninguém engoliu essa!'}</h1><p class="lead">${z.ok ? eu ? z.card ? `Prêmio: <b>${casaNome(z.card)}</b> é inocente. Já risquei no caderno.` : 'Você já conhece todas as cartas da mesa!' : `${nomeF(z.by)} ganhou uma pista secreta.` : `${B.nome} continua na lista.`}</p></div>`, force('Seguir'));
+  const q = `<div class="balao cperga" data-key="cq"><small>O delegado pergunta:</small><b>“${z.p}”</b></div>`;
+  if (eu) return main('yellow', key, `${cron()}<h1 class="big q">Você é ${B.nome}!</h1>${cara}${q}<p class="lead">Responda em voz alta, com a voz ${B.g === 'f' ? 'dela' : 'dele'}. Se a mesa acreditar, você ganha uma pista.</p>`, `<p class="waiting">${z.n ? `${z.n} já votaram` : 'A mesa vota depois de ouvir'}</p>${force('Fechar a votação')}`);
+  return main('pink', key, `${cron()}<h1 class="big q">${nomeF(z.by)} é ${B.nome}!</h1>${cara}${q}${s.fora ? '' : `<div class="sides duel par" role="group" aria-label="Seu voto">${[['s', 'Acredito'], ['n', 'Mentira!']].map(([v, t]) => `<button data-a="casVoz" data-v="${v}" aria-pressed="${z.meu === v}">${t}</button>`).join('')}</div>`}`, force('Fechar a votação'));
+}
 function casaFinal() {
   const s = S.st;
   if (s.fora) return outside(rkey('cF'));
@@ -144,28 +155,29 @@ function casaFim() {
     <div class="cpolicia">${S_IDS.map((k, i) => `<i class="${k === c.s ? 'foi' : ''}" style="--i:${i}">${suspeito(k, 'susto', 'antes')}${k === c.s ? suspeito(k, 'culpa', 'pego') : ''}</i>`).join('')}</div><p class="lead mid cculp">Foi ${S1.nome}!</p></div>`);
   const ids = Object.keys(s.palpites).sort((a, b) => s.ok[b] - s.ok[a]);
   return main('green', key, `<div class="stage tight">${RAYS}<div class="cculpado">${suspeito(c.s, 'culpa')}</div><h1 class="big pop" style="font-size:${fit(S1.nome, 330, 52)}px">${S1.nome}</h1><p class="lead">${TAB.salas[c.c].nome}, com ${ARMA[c.a].nome}. ${s.win ? `${nomeF(s.win)} ${s.win === s.me ? 'resolveu' : 'resolveu'} o caso!` : 'Ninguém acertou tudo.'}</p></div>
-    <h2>As acusações</h2><ul class="cpalp">${ids.map((i) => `<li>${orn(P(i))}<span>${['s', 'c', 'a'].map((k) => `<b class="${s.palpites[i][k] === c[k] ? 'ok' : ''}">${SUSPEITO[s.palpites[i][k]]?.curto || casaNome(s.palpites[i][k])}</b>`).join('')}</span></li>`).join('')}</ul>${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
+    <h2>As acusações</h2><ul class="cpalp">${ids.map((i) => `<li>${orn(P(i))}<em>${nomeF(i)}</em><span>${['s', 'c', 'a'].map((k) => `<b class="${s.palpites[i][k] === c[k] ? 'ok' : ''}">${s.palpites[i][k] ? SUSPEITO[s.palpites[i][k]]?.curto || ARMA[s.palpites[i][k]]?.curto || casaNome(s.palpites[i][k]) : '?'}</b>`).join('')}</span></li>`).join('')}</ul>${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 const casaVelho = () => main('sky', rkey('cV'), '<h1 class="big q">O caso mudou de casa</h1><p class="lead">Este jogo ganhou um tabuleiro novo. Quem comanda a sala começa o caso de novo.</p>', force('Começar o caso'));
 
-Object.assign(NEW_SCREENS, { cas_anda: casaAnda, cas_mostra: casaMostra, cas_pista: casaPista, cas_final: casaFinal, det_fim: casaFim, det_vez: casaVelho, det_refuta: casaVelho, det_mostra: casaVelho, det_final: casaVelho });
+Object.assign(NEW_SCREENS, { cas_anda: casaAnda, cas_mostra: casaMostra, cas_pista: casaPista, cas_final: casaFinal, cas_voz: casaVoz, cas_vozr: casaVoz, det_fim: casaFim, det_vez: casaVelho, det_refuta: casaVelho, det_mostra: casaVelho, det_final: casaVelho });
 Object.assign(NEW_ACTS, {
   casAba(d) { buzz(8); casaLocal().aba = d.k; scrollTo(0, 0); },
   casDado() { buzz([20, 40, 20, 40, 40]); casaLocal().pega = {}; tell({ t: 'casDado' }); },
   casVai(d) { const s = S.st, c = TAB.alcance(s.pos[s.me], s.dado || 0)[d.v]; if (!c || s.foi) return; buzz(16); const ms = c.length > 1 ? Math.min(1500, c.length * 210) + 350 : 0; S.casEspera = performance.now() + ms; setTimeout(render, ms + 40); tell({ t: 'casVai', to: d.v, lupa: !TAB.salas[d.v] }); },
   casPega(d) { buzz(10); casaLocal().pega[d.k] = d.v; },
   casPerg() { const p = casaLocal().pega; buzz(20); tell({ t: 'casPerg', s: p.s, a: p.a }); },
-  casCasca() { buzz([15, 30, 15]); tell({ t: 'casCasca' }); },
+  casCasca() { buzz([15, 30, 15]); tell({ t: 'casCasca' }); toast('Casca armada! Quem escorregar mostra uma carta para você.'); },
   casMostra(d) { buzz(16); tell({ t: 'casMostra', by: d.by, card: d.v }); },
   casPronto() { buzz(12); casaLocal().aba = 'casa'; tell({ t: 'casPronto' }); },
   casAcusa() { const D = casaLocal(); buzz(12); S.arm = null; D.acusa = !D.acusa; scrollTo(0, 0); },
-  casLac(d) { buzz(10); S.arm = null; casaLocal().lac[d.k] = d.v; },
+  casLac(d) { buzz(10); S.arm = null; const D = casaLocal(); D.lac[d.k] = d.v; if (S.st.phase === 'cas_final') tell({ t: 'casRasc', ...D.lac }); },
+  casVoz(d) { buzz(14); tell({ t: 'casVoz', v: d.v }); },
   casLacra() { if (!armed('casLacra')) return; const D = casaLocal(); buzz([30, 40, 60]); tell({ t: 'casLacra', ...D.lac }); D.acusa = false; },
   casRisca(d) { if (S.st.seen?.[d.v]) return; buzz(8); const D = casaLocal(); D.risco[d.v] = !D.risco[d.v]; store.set('caso2', { id: D.id, risco: D.risco }); },
 });
 Object.assign(NEW_GAMES.detetive, {
   line: 'Ande pelo Casarão, pergunte e descubra o culpado.', art: artF(`<g transform="translate(14 4) scale(1.42)">${SUSPEITO.cebola.d('')}</g>`),
-  how: ['Mataram o Mostarda. O jogo esconde três cartas: quem foi, onde e com que arma. As outras são inocentes, e cada um recebe algumas.', 'Todos jogam ao mesmo tempo. Role o dado e ande: num cômodo, você pergunta sobre um suspeito e uma arma naquele lugar. Se alguém tiver uma dessas cartas, mostra só para você.', 'Parar numa lupa risca uma carta inocente na hora, mas você fica sem perguntar. Quem está no mesmo cômodo escuta parte da resposta. E cada um tem uma casca de banana: quem escorregar nela mostra uma carta a você.', 'Quando souber, lacre a acusação. São até 7 rodadas, e tudo acaba antes se metade da mesa lacrar.'],
+  how: ['Mataram o Mostarda. O jogo esconde três cartas: quem foi, onde e com que arma. As outras são inocentes, e cada um recebe algumas.', 'Todos jogam ao mesmo tempo. Role o dado e ande: num cômodo, você pergunta sobre um suspeito e uma arma naquele lugar. Se alguém tiver uma dessas cartas, mostra só para você.', 'Parar numa lupa risca uma carta inocente na hora, mas você fica sem perguntar. Quem está no mesmo cômodo escuta parte da resposta. E cada um tem uma casca de banana: quem escorregar nela mostra uma carta a você.', 'Duas vezes por partida tem interrogatório: alguém vira um suspeito e responde em voz alta. Se a mesa acreditar, ganha uma pista.', 'Quando souber, lacre a acusação. São até 6 rodadas, e tudo acaba antes se metade da mesa lacrar.'],
   pts: 'Cada acerto da acusação vale 2: quem, onde e arma. Os três certos valem mais 3, e o primeiro a lacrar certo ganha mais 2.',
 });
 NEW_PAYS.detetive = 'quem errou mais na acusação.';

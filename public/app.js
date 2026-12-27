@@ -927,7 +927,7 @@ const scroller = () => $('.sheet.open section') || document.documentElement;
 function hintMore() {
   const el = scroller(), sheet = el !== document.documentElement, foot = $(sheet ? '.sheet.open .dock' : 'main:not(.bye) .cta'), solo = S.solo || S.ask || $('.tsolo');
   const left = el.scrollHeight - (sheet ? el.clientHeight : innerHeight) - (sheet ? el.scrollTop : scrollY);
-  const quiet = S.show || S.hold || S.st?.rew || solo || vez.el || grave.on || lost || parked || document.activeElement?.matches?.('input, textarea');
+  const quiet = S.show || $('main:not(.bye) .casa, main:not(.bye) .cperg') || S.hold || S.st?.rew || solo || vez.el || grave.on || lost || parked || document.activeElement?.matches?.('input, textarea');
   const at = sheet ? el.closest('.sheet').dataset.key : $('main:not(.bye)')?.dataset.key + (S.tab || ''), y = sheet ? el.scrollTop : scrollY;
   if (y > 90) seenMore = at; // já rolou nesta tela: não precisa mais avisar
   if (moreEl.at !== at) { moreEl.at = at; moreEl.desde = Date.now(); }

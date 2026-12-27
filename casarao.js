@@ -2,7 +2,12 @@
 // Fases: cas_anda (dados, andar, perguntar) > cas_mostra (quem tem mais de uma carta escolhe) > cas_pista (o que cada um descobriu) > ... > cas_final > det_fim
 const TAB = require('./public/tabuleiro');
 const S = ['ketchup', 'maionese', 'picles', 'cebola', 'queijo', 'sal'], A = ['frigideira', 'rolo', 'ralador', 'garfo', 'canudo', 'peixe'], C = Object.keys(TAB.salas);
-const VOLTAS = 7;
+const VOLTAS = 6, VOZ = [2, 4]; // depois destas rodadas tem interrogatório
+const INTERROGA = [ // {s} é o suspeito; a pessoa sorteada responde em voz alta, no papel dele
+  'Por que tem mostarda na sua roupa?', 'Onde você estava quando a luz apagou?', 'Por que você riu no velório?', 'O que tinha na mala que você jogou no lago?', 'Quem é a pessoa da foto no seu bolso?', 'Por que você comprou duas passagens só de ida?',
+  'Você devia dinheiro para o Mostarda?', 'Por que o seu relógio parou na hora do crime?', 'O que você cochichou para a vítima no jantar?', 'Por que você já estava de luto ontem?', 'De quem é este bilhete de amor?', 'Por que você tentou ir embora pela janela?',
+  'Que barulho foi aquele no seu quarto?', 'Por que o testamento tem o seu nome escrito a lápis?', 'O que você estava enterrando na horta?', 'Por que o cachorro da casa late só para você?',
+];
 module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }) => {
   const vazias = (x) => TAB.corredor.filter((c) => !x.lupas.includes(c) && !Object.values(x.pos).includes(c) && !Object.values(TAB.salas).some((s) => s.portas.includes(c)));
   function comeca(r, list, ids) {
@@ -17,7 +22,7 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
     r.r = {
       ids, order: shuffle(ids), crime, abertas, hands, vez: 0, delta: {}, lacre: {}, casca: {}, usouCasca: {}, lupas: [], log: [], qs: [], ready: [], trilha: {}, seq: 0, tombos: {},
       seen: Object.fromEntries(ids.map((i) => [i, Object.fromEntries([...abertas.map((c) => [c, 'saiu']), ...hands[i].map((c) => [c, 'eu'])])])),
-      pos: Object.fromEntries(ids.map((i, k) => [i, salas[k % 6]])), npc: Object.fromEntries(S.map((s, k) => [s, nova[k]])),
+      pos: Object.fromEntries(ids.map((i, k) => [i, salas[k % 6]])), npc: Object.fromEntries(S.map((s, k) => [s, nova[k]])), rasc: {}, vozes: [], perguntas: shuffle(INTERROGA),
     };
     rodada(r);
   }
@@ -38,17 +43,29 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
     for (const q of x.qs) {
       if (q.opts && !q.card) q.card = pick(q.opts); // demorou: o jogo mostra uma
       if (q.card) x.seen[q.by][q.card] ||= q.who;
-      x.log.unshift({ v: x.vez, by: q.by, s: q.s, c: q.c, a: q.a, who: q.who || null });
+      x.log.unshift({ v: x.vez, by: q.by, s: q.s, c: q.c, a: q.a, who: q.who || null, pulou: q.pulou });
     }
     r.phase = 'cas_pista'; due(r, 30);
   }
   function fechaPista(r) {
     const x = r.r, n = Object.keys(x.lacre).length;
+    if (VOZ.includes(x.vez) && x.vozV !== x.vez && n * 2 < x.ids.length) return interroga(r);
     if (x.vez >= VOLTAS || n * 2 >= x.ids.length) { if (n >= x.ids.length) return fim(r); r.phase = 'cas_final'; due(r, 60); return; }
     rodada(r);
   }
+  function interroga(r) { // alguém vira o suspeito mais citado da rodada e se defende; se a mesa acreditar, espia uma carta
+    const x = r.r, conta = (s) => x.qs.filter((q) => q.s === s).length, m = Math.max(...S.map(conta)), antes = x.ids.filter((i) => !x.vozes.includes(i));
+    const by = pick(antes.length ? antes : x.ids); x.vozes.push(by); x.vozV = x.vez;
+    x.voz = { by, s: pick(S.filter((s) => conta(s) === m)), p: x.perguntas.pop() || INTERROGA[0], v: {} }; r.phase = 'cas_voz'; due(r, 45);
+  }
+  function fechaVoz(r) {
+    const x = r.r, l = Object.values(x.voz.v), sim = l.filter((v) => v === 's').length;
+    if (sim > 0 && sim * 2 >= l.length) { const n = pistaNova(x, x.voz.by); if (n) x.seen[x.voz.by][n[0]] = n[1]; x.voz.card = n ? n[0] : null; x.voz.ok = true; }
+    r.phase = 'cas_vozr'; due(r, 7);
+  }
   function fim(r) {
     const x = r.r, ok = {}; x.end = 0;
+    for (const i of x.ids) if (!x.lacre[i] && x.rasc[i]) x.lacre[i] = { ...x.rasc[i], v: 99, n: 99 }; // escolheu e não lacrou a tempo: vale o que marcou
     for (const i of x.ids) ok[i] = ['s', 'c', 'a'].filter((k) => x.lacre[i]?.[k] === x.crime[k]).length;
     const certos = x.ids.filter((i) => ok[i] === 3).sort((a, b) => x.lacre[a].n - x.lacre[b].n);
     for (const i of x.ids) x.delta[i] = ok[i] * 2 + (ok[i] === 3 ? 3 : 0) + (i === certos[0] ? 2 : 0); // o primeiro a lacrar certo ganha mais 2
@@ -56,15 +73,17 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
   }
   const lacra = (r, p, m) => {
     const x = r.r;
-    if (!mine(r, p, 'cas_anda', 'cas_pista', 'cas_final') || x.lacre[p.id] || !S.includes(m.s) || !C.includes(m.c) || !A.includes(m.a)) return;
+    if (!mine(r, p, 'cas_anda', 'cas_mostra', 'cas_pista', 'cas_final') || x.lacre[p.id] || !S.includes(m.s) || !C.includes(m.c) || !A.includes(m.a)) return;
     x.lacre[p.id] = { s: m.s, c: m.c, a: m.a, v: x.vez, n: Object.keys(x.lacre).length + 1 }; clock(r, p); done(r);
   };
   return {
-    comeca, close: { cas_anda: fechaAnda, cas_mostra: pista, cas_pista: fechaPista, cas_final: fim }, fases: ['cas_anda', 'cas_mostra', 'cas_pista', 'cas_final'],
+    comeca, close: { cas_anda: fechaAnda, cas_mostra: pista, cas_pista: fechaPista, cas_voz: fechaVoz, cas_vozr: fechaPista, cas_final: fim }, fases: ['cas_anda', 'cas_mostra', 'cas_pista', 'cas_voz', 'cas_vozr', 'cas_final'],
     pronto(x, ph, i) {
       if (ph === 'cas_anda') return !!x.perg[i] || !!x.lacre[i];
       if (ph === 'cas_mostra') return !x.qs.some((q) => q.who === i && !q.card);
       if (ph === 'cas_pista') return x.ready.includes(i);
+      if (ph === 'cas_voz') return i !== x.voz.by && !!x.voz.v[i];
+      if (ph === 'cas_vozr') return false;
       return !!x.lacre[i];
     },
     sai(r, pid) { // as cartas de quem saiu viram cartas abertas
@@ -72,7 +91,9 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
       for (const q of x.qs) if (q.who === pid && !q.card) q.card = pick(q.opts);
       for (const i of x.ids) if (i !== pid) for (const c of x.hands[pid] || []) x.seen[i][c] ||= 'saiu';
       x.ids = x.ids.filter((i) => i !== pid); x.order = x.order.filter((i) => i !== pid); x.qs = x.qs.filter((q) => q.by !== pid);
-      for (const o of [x.pos, x.hands, x.lacre, x.perg, x.foi, x.dado, x.trilha]) delete o[pid];
+      for (const c in x.casca) if (x.casca[c] === pid) delete x.casca[c];
+      if (x.voz?.by === pid && r.phase === 'cas_voz') { x.voz.v = {}; fechaVoz(r); }
+      for (const o of [x.rasc, x.pos, x.hands, x.lacre, x.perg, x.foi, x.dado, x.trilha]) delete o[pid];
       return x.ids.length >= 3;
     },
     acts: {
@@ -85,6 +106,7 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
         if (!mine(r, p, 'cas_anda') || !d || x.foi[p.id]) return;
         const c = TAB.alcance(x.pos[p.id], d)[to], sala = !!TAB.salas[to], lupa = x.lupas.includes(to);
         if (!c) return;
+        if (c.length < 2) return 'Vá para outro lugar da casa!';
         if (!sala && !lupa) return TAB.corredor.includes(to) && !m.lupa ? undefined : 'Alguém pegou a lupa antes!';
         x.pos[p.id] = to; x.foi[p.id] = true; x.trilha[p.id] = { c, n: ++x.seq };
         if (lupa) {
@@ -113,6 +135,8 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
       casMostra(r, p, m) { const q = r.r?.qs?.find((o) => o.by === m.by && o.who === p.id && !o.card); if (!mine(r, p, 'cas_mostra') || !q || !q.opts.includes(m.card)) return; q.card = m.card; clock(r, p); done(r); },
       casPronto(r, p) { const x = r.r; if (mine(r, p, 'cas_pista') && !x.ready.includes(p.id)) { x.ready.push(p.id); done(r); } },
       casLacra: lacra,
+      casRasc(r, p, m) { const x = r.r; if (mine(r, p, 'cas_final') && !x.lacre[p.id]) x.rasc[p.id] = { s: S.includes(m.s) ? m.s : null, c: C.includes(m.c) ? m.c : null, a: A.includes(m.a) ? m.a : null }; },
+      casVoz(r, p, m) { const x = r.r; if (!mine(r, p, 'cas_voz') || p.id === x.voz.by || !['s', 'n'].includes(m.v)) return; x.voz.v[p.id] = m.v; if (x.ids.every((i) => i === x.voz.by || x.voz.v[i])) fechaVoz(r); },
     },
     view(r, me, v) {
       const x = r.r, ph = r.phase, eu = me.id, minha = x.qs.find((q) => q.by === eu);
@@ -129,6 +153,7 @@ module.exports = ({ pick, shuffle, rnd, due, done, mine, pay, clock = () => {} }
         v.mostrei = x.qs.filter((q) => q.who === eu).map((q) => ({ by: q.by, card: q.card }));
         v.qs = x.qs.map((q) => ({ by: q.by, s: q.s, c: q.c, a: q.a, who: q.who }));
       }
+      if (ph === 'cas_voz' || ph === 'cas_vozr') v.voz = { by: x.voz.by, s: x.voz.s, p: x.voz.p, meu: x.voz.v[eu] || null, n: Object.keys(x.voz.v).length, ok: !!x.voz.ok, card: eu === x.voz.by ? x.voz.card || null : null };
       if (ph === 'det_fim') Object.assign(v, { crime: x.crime, win: x.win, palpites: x.lacre, ok: x.ok });
     },
   };

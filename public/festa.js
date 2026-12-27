@@ -1,5 +1,5 @@
 'use strict';
-/* Os 5 jogos de festa: Quem Matou o Mostarda?, Apresentação no Escuro, Falso Especialista, Duelo de Pérolas e Mímica do Caos.
+/* Os jogos de festa: Apresentação no Escuro, Falso Especialista, Duelo de Pérolas e Mímica do Caos.
    Regras em festa.js, conteúdo em acervo/festa.js, desenhos em public/desenhos.js. */
 const F_KINDS = ['detetive', 'palestra', 'especialista', 'perolas', 'mimica'];
 T_MIN.mimica = 4;

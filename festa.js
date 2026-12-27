@@ -12,7 +12,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   const RESULTS = ['det_fim', 'pal_fim', 'esp_fim', 'per_fim', 'mim_fim'];
   const MIN = { mimica: 4 }, NO = { mimica: 'Mímica do Caos' };
   const TIMED = [
-    'det_vez', 'det_refuta', 'det_mostra', 'det_final', 'cas_anda', 'cas_mostra', 'cas_pista', 'cas_final',
+    'det_vez', 'det_refuta', 'det_mostra', 'det_final', 'cas_anda', 'cas_mostra', 'cas_pista', 'cas_voz', 'cas_vozr', 'cas_final',
     'pal_prep', 'pal_show', 'pal_vota',
     'esp_arm', 'esp_live', 'esp_check', 'esp_pesca',
     'per_resp', 'per_duelo', 'per_res', 'per_ouro_vota',
@@ -57,7 +57,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   }
   const ring = {
     det_vez: (r) => denovo(r), det_refuta: (r) => denovo(r), det_mostra: (r) => denovo(r), det_final: (r) => denovo(r),
-    cas_anda: (r) => cas.close.cas_anda(r), cas_mostra: (r) => cas.close.cas_mostra(r), cas_pista: (r) => cas.close.cas_pista(r), cas_final: (r) => cas.close.cas_final(r),
+    cas_anda: (r) => cas.close.cas_anda(r), cas_mostra: (r) => cas.close.cas_mostra(r), cas_pista: (r) => cas.close.cas_pista(r), cas_final: (r) => cas.close.cas_final(r), cas_voz: (r) => cas.close.cas_voz(r), cas_vozr: (r) => cas.close.cas_vozr(r),
     pal_prep: startShow,
     pal_show: nextSlide,
     pal_vota: closePal,
@@ -361,7 +361,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   function isDone(r, i) {
     const x = r.r;
     switch (r.phase) {
-      case 'cas_anda': case 'cas_mostra': case 'cas_pista': case 'cas_final': return cas.pronto(x, r.phase, i);
+      case 'cas_anda': case 'cas_mostra': case 'cas_pista': case 'cas_voz': case 'cas_vozr': case 'cas_final': return cas.pronto(x, r.phase, i);
       case 'pal_prep': return i === x.speaker ? !!x.style : !!x.subs[i] || (x.modo === 'pronto' && !x.opts[i]);
       case 'pal_vota': return i === x.speaker || (x.rates[i] !== undefined && x.best[i] !== undefined);
       case 'esp_arm': return i === x.spec || i === x.hostE || x.votes[i] !== undefined;

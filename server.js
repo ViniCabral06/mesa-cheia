@@ -111,7 +111,7 @@ function skip(r, p) {
   if (['provavel', 'nunca', 'isso'].includes(r.kind)) drop(x.q);
   const back = (i, k) => { const q = get(r, i); if (q?.[k]) q[k]--; }; // a vez de quem ia fazer o papel não se perde
   if (x.target) back(x.target, 'hot');
-  if (r.kind === 'tribunal') { back(x.reu, 'reu'); back(x.prom, 'prom'); if (x.adv !== x.reu) back(x.adv, 'adv'); }
+  if (r.kind === 'tribunal') { back(x.reu, 'reu'); back(x.prom, 'prom'); if (x.adv !== x.reu) back(x.adv, 'adv'); if (x.prom2) back(x.prom2, 'prom'); }
   if (r.kind === 'agentes') for (const t in x.chief) back(x.chief[t], 'chief');
   if (r.kind === 'palestra') back(x.speaker, 'pal');
   if (r.kind === 'especialista') { back(x.spec, 'esp'); back(x.hostE, 'ent'); }
@@ -183,10 +183,11 @@ const WRITE = {
   nunca: { max: 70, trim: /^(eu )?(nunca|já|ja) /i, low: true },
   isso: { max: 50, pair: true },
   chave: { max: 36 },
+  tempos: { max: 40 },
 };
 // no Isso ou Aquilo e no Mata-mata o normal é sair pronto; a escolha fica à parte para não mudar os outros jogos
 const twin = (r) => r.kind === 'impostor' && !!r.cfg.twin; // palavra parecida: o impostor não sabe que é ele, e ninguém escreve nada
-const writes = (r) => WRITE[r.kind] && !twin(r) && (r.kind === 'isso' ? r.cfg.own : r.kind === 'chave' ? r.cfg.chaveOwn : r.cfg.write);
+const writes = (r) => WRITE[r.kind] && !twin(r) && (r.kind === 'isso' ? r.cfg.own : r.kind === 'chave' ? r.cfg.chaveOwn : r.kind === 'tempos' ? r.cfg.temposOwn ?? times.DEF.temposOwn : r.cfg.write);
 function tidy(kind, raw) {
   const W = WRITE[kind];
   if (W.pair) { // duas opções separadas; vazio se faltar alguma
@@ -658,7 +659,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'mimica', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', ordemModo: 'cada', ...times.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -685,7 +686,7 @@ function view(r, me) {
       v.ideas = times.ideas(r, me.av * 7 + r.game * 3);
     } else {
       const mine = LIB_KINDS.includes(r.kind) ? shelf(r, me).filter((x) => valid(r.cfg.packs).includes(x.k)).flatMap((x) => x.list) : [];
-      v.ideas = [...new Set([...mine, ...mix(r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 80).filter((w) => !memo.heard(r, w))])].slice(0, 16); // ideias diferentes para cada pessoa
+      v.ideas = [...new Set([...mine, ...mix(r.kind === 'tempos' ? 'quemsou' : r.kind, valid(r.cfg.packs), me.av * 7 + r.game * 3, 80).filter((w) => !memo.heard(r, w))])].slice(0, 16); // ideias diferentes para cada pessoa
     }
   }
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
@@ -830,16 +831,18 @@ function setCfg(r, c = {}) {
     own: typeof c.own === 'boolean' ? c.own : !!r.cfg.own,
     ...city.setCfg(r.cfg, c),
     guess: typeof c.guess === 'boolean' ? c.guess : r.cfg.guess,
-    ...Object.fromEntries(['todos', 'twin', 'alvo', 'dica', 'times2', 'chaveOwn'].map((k) => [k, typeof c[k] === 'boolean' ? c[k] : r.cfg[k] ?? NEW_CFG[k]])),
+    ...Object.fromEntries(['todos', 'twin', 'alvo', 'dica', 'times2', 'chaveOwn', 'temposOwn'].map((k) => [k, typeof c[k] === 'boolean' ? c[k] : r.cfg[k] ?? NEW_CFG[k]])),
     voltas: clamp(c.voltas, 1, 5, r.cfg.voltas ?? NEW_CFG.voltas), vez: clamp(c.vez, 1, 3, r.cfg.vez ?? NEW_CFG.vez), tempo: [30, 45, 60, 90].includes(c.tempo) ? c.tempo : r.cfg.tempo ?? NEW_CFG.tempo,
     dicaTempo: [0, 45, 60, 90].includes(c.dicaTempo) ? c.dicaTempo : r.cfg.dicaTempo ?? NEW_CFG.dicaTempo,
     drawTempo: [0, 45, 60, 90, 120].includes(c.drawTempo) ? c.drawTempo : r.cfg.drawTempo ?? NEW_CFG.drawTempo,
     tamanho: [4, 8].includes(c.tamanho) ? c.tamanho : r.cfg.tamanho ?? NEW_CFG.tamanho,
     chave: c.chave === 'surpresa' || times.CHAVE_NOMES.some(([k]) => k === c.chave) ? c.chave : r.cfg.chave ?? NEW_CFG.chave,
+    ordemModo: ['cada', 'juntos'].includes(c.ordemModo) ? c.ordemModo : r.cfg.ordemModo || 'cada',
     fonte: ['famosos', 'mesa'].includes(c.fonte) ? c.fonte : r.cfg.fonte || 'famosos',
     mundo: ['br', 'todos'].includes(c.mundo) ? c.mundo : r.cfg.mundo || 'br',
-    mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'mimica',
-    palModo: ['edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'edit',
+    juriModo: ['equipes', 'solo'].includes(c.juriModo) ? c.juriModo : r.cfg.juriModo || 'equipes',
+    mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'som',
+    palModo: ['pronto', 'edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'pronto',
     packs: valid(c.packs === undefined ? r.cfg.packs : c.packs),
     dir: c.dir === 1 || c.dir === -1 ? c.dir : r.cfg.dir,
   };

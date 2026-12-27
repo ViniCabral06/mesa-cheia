@@ -10,7 +10,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   const MIN = { agentes: 4, proibida: 4, tempos: 4, infiltrado: 6 };
   const NO = { agentes: 'Agentes na Mesa', proibida: 'Palavra Proibida', tempos: 'Três Tempos', infiltrado: 'Infiltrado' };
   const COLORS = ['vermelho', 'azul', 'verde', 'amarelo', 'rosa', 'laranja'], SIDES = ['a', 'b'];
-  const DEF = { voltas: 2, vez: 1, tempo: 60, dicaTempo: 60, chave: 'filmes', chaveOwn: false, times2: false, tamanho: 8 };
+  const DEF = { voltas: 2, vez: 1, tempo: 60, dicaTempo: 60, chave: 'filmes', chaveOwn: false, temposOwn: true, times2: false, tamanho: 8 };
   const isTeamed = (r) => WHOLE.includes(r.kind) || (r.kind === 'infiltrado' && !!r.cfg.times2);
   const cfg = (r, k) => r.cfg[k] ?? DEF[k];
   const other = (t) => t === 'a' ? 'b' : 'a';
@@ -80,7 +80,10 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   }
   function tempos(r, list, ids) {
     even(r, ids, 2);
-    const words = [...new Set(valid(r.cfg.packs).flatMap((k) => PACKS[k].quemsou))], deck = many(r, words, clamp(ids.length * 3, 15, 30), (w) => w);
+    const words = [...new Set(valid(r.cfg.packs).flatMap((k) => PACKS[k].quemsou))], own = cfg(r, 'temposOwn') ? (r.pool || []).map((c) => c.w).slice(0, 40) : [];
+    for (const w of own) played(r, w);
+    const falta = own.length ? 15 - own.length : clamp(ids.length * 3, 15, 30); // cartas da mesa; os temas só completam até 15
+    const deck = [...own, ...(falta > 0 ? many(r, words.filter((w) => !own.some((o) => same(o, w))), falta, (w) => w) : [])];
     r.r = { ids, all: deck, deck: shuffle(deck), stage: 0, turn: 0, first: rnd(2), at: { a: 0, b: 0 }, n: 0, prev: null, best: {}, delta: {} };
     toGo(r);
   }
@@ -100,10 +103,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
     if (x.end - Date.now() < 3000) x.end = Date.now() + 3000;
     later(r, x.end - Date.now(), () => { if (r.phase === 'fala' && r.r === x && x.turn === turn) stop(r); });
   }
+  const querem = (r) => Math.max(1, Math.min(2, r.r.ids.filter((i) => tmOf(r, i) !== r.r.t && online(get(r, i))).length));
   function stop(r) { // acabou o tempo ou acabaram as cartas
     const x = r.r, pts = x.log.reduce((s, l) => s + (l.ok === 'sim' ? 1 : l.ok === 'falta' ? -1 : 0), 0);
     const left = r.kind === 'proibida' ? x.deck.shift()?.w : x.deck[0];
-    x.prev = { t: x.t, who: x.who, log: x.log, pts, left: left || null, stage: x.stage };
+    x.prev = { t: x.t, who: x.who, log: x.log, pts, left: left || null, stage: x.stage, queima: !!x.queima }; x.queima = false; x.qv = [];
     const got = x.log.filter((l) => l.ok === 'sim').length; if (got) x.best[x.who] = (x.best[x.who] || 0) + got;
     x.at[x.t]++; x.turn++;
     if (r.kind === 'tempos') {
@@ -124,7 +128,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
     const solo = !cfg(r, 'times2');
     if (!solo) even(r, ids, 3);
     const s = solo ? { a: ids } : split(r, ids), sides = solo ? ['a'] : SIDES, spy = {};
-    const plan = shuffle(['sintonia', 'debate', 'cofre', 'termo']);
+    const plan = shuffle(['sintonia', 'debate', 'termo']);
     let spies = [];
     if (solo) {
       const here = ids.filter((i) => online(get(r, i))), nSpies = ids.length >= 8 ? 2 : 1;
@@ -142,7 +146,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
       const bank = k === 'debate' ? DEBATES : SINTONIAS, got = many(r, bank, sides.length, (q) => q.q);
       return Object.fromEntries(sides.map((t, i) => [t, { k, q: got[i].q, op: got[i].op }]));
     });
-    r.r = { ids, solo, spy, spies, meta: 5, mis, m: 0, ans: {}, pts: { a: 0, b: 0 }, res: [], votes: {}, seen: [], delta: {} };
+    r.r = { ids, solo, spy, spies, meta: 4, mis, m: 0, ans: {}, pts: { a: 0, b: 0 }, res: [], votes: {}, seen: [], delta: {} };
     r.phase = 'reveal';
   }
   const groupOf = (r, x, t) => x.solo ? x.ids : team(r, t, x.ids);
@@ -275,7 +279,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
       const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
       if (top === undefined || +top < 0) turnOver(r); else openWord(r, +top);
     },
-    mfim: (r) => { next(r); }, dfim: (r) => { next(r); },
+    conversa: (r) => { r.phase = 'acusa'; }, mfim: (r) => { next(r); }, dfim: (r) => { next(r); },
   };
   const WAITS = ['reveal', 'missao', 'acusa', 'veto', 'aposta', 'duelo', 'desempate', 'repesca'];
   const needsRepesca = (x, i) => x.sz === 8 && x.bets[i] !== undefined && !x.w.slice(0, 4).includes(x.bets[i]);
@@ -301,7 +305,9 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   const mine = (r, p, ...ph) => KINDS.includes(r.kind) && ph.includes(r.phase) && r.r?.ids.includes(p.id);
   function next(r) {
     const x = r.r;
-    if (r.phase === 'mfim') { x.ids = x.ids.filter((i) => get(r, i)); x.ans = {}; if (++x.m < x.mis.length) r.phase = 'missao'; else r.phase = 'acusa'; return true; }
+    if (r.phase === 'mfim') { x.ids = x.ids.filter((i) => get(r, i)); x.ans = {}; if (++x.m < x.mis.length) r.phase = 'missao'; else { // um minuto de conversa antes da acusação
+      r.phase = 'conversa'; x.end = Date.now() + 60000; later(r, 60000, () => { if (r.phase === 'conversa' && r.r === x) r.phase = 'acusa'; }); } return true; }
+    if (r.phase === 'conversa') { r.phase = 'acusa'; return true; }
     if (r.phase === 'dfim') {
       x.m++; x.votes = {};
       if (x.sz === 8 && x.m === 4 && x.ids.some((i) => needsRepesca(x, i))) { r.phase = 'repesca'; return true; }
@@ -379,13 +385,23 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         if (x.pt[p.id] === i) delete x.pt[p.id]; else { x.pt[p.id] = i; pointed(r); }
       },
       valendo(r, p) { if (mine(r, p, 'vai') && r.r.who === p.id) go(r); },
+      queimou(r, p, m) { // falou o nome, duas palavras ou fez som: acaba a vez, e a carta volta para o monte
+        const x = r.r;
+        if (r.kind !== 'tempos' || r.phase !== 'fala' || m.turno !== x.turn || x.who === p.id) return;
+        if (boss(r) !== p.id) { // dois do outro time precisam concordar; o voto de quem comanda basta
+          if (!x.ids.includes(p.id) || tmOf(r, p.id) === x.t) return;
+          const q = x.qv ||= []; if (q.includes(p.id)) q.splice(q.indexOf(p.id), 1); else q.push(p.id);
+          if (q.length < querem(r)) return;
+        }
+        x.queima = true; stop(r);
+      },
       carta(r, p, m) { // quem explica marca acerto ou pula
         const x = r.r;
         if (!mine(r, p, 'fala') || x.who !== p.id || m.at !== x.n) return;
         const c = card(r), w = c.w || c;
         if (m.v === 'sim') { x.deck.shift(); r.tp[x.t]++; x.log.push({ w, ok: 'sim' }); }
         else if (r.kind === 'proibida') { if (x.skips >= 3) return 'Só dá para pular 3 por vez.'; x.skips++; x.deck.shift(); x.log.push({ w, ok: 'pulou' }); }
-        else { if (x.deck.length < 2) return 'É a última carta!'; x.deck.push(x.deck.shift()); }
+        else return 'No Três Tempos não dá para pular carta.';
         x.n++;
         if (r.kind === 'tempos' && !x.deck.length) return stop(r);
         card(r);
@@ -450,6 +466,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         Object.assign(v, { vez: x.t, who: x.who, turno: x.turn, turnos: x.turns || 0, stage: x.stage ?? null, prev: x.prev, n: x.n, resta: r.kind === 'tempos' ? x.deck.length : null, tempo: cfg(r, 'tempo') });
         if (ph === 'fala') {
           Object.assign(v, { ms: Math.max(0, x.end - Date.now()), ok: x.log.filter((l) => l.ok === 'sim').length, skips: 3 - x.skips, foul: x.foul || null });
+          if (r.kind === 'tempos') Object.assign(v, { qv: (x.qv || []).length, qn: querem(r), meuQ: (x.qv || []).includes(me.id) });
           if (x.who === me.id || (r.kind === 'proibida' && me.tm !== x.t && x.ids.includes(me.id))) { const c = x.deck[0]; v.card = c.w ? { w: c.w, no: c.no } : { w: c }; } // o time que adivinha não recebe a carta
         }
       } else if (r.kind === 'infiltrado') {
@@ -459,6 +476,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         const q = x.mis[Math.min(x.m, x.mis.length - 1)];
         if (ph === 'missao' && inn) { v.q = q[t]; v.my = x.ans[me.id] ?? null; }
         if (ph === 'mfim') { v.qs = q; v.res = x.res.at(-1); }
+        if (ph === 'conversa') v.ms = Math.max(0, x.end - Date.now());
         if (ph === 'acusa') v.myVote = x.votes[me.id] || null;
         if (ph === 'exposto') Object.assign(v, { spy: x.spy, spies: x.spies || [], caught: x.caught, votes: x.votes, win: x.win, mpts: x.mpts, delta: x.delta });
       } else {

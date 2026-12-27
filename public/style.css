@@ -897,6 +897,9 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .fila button:active { transform: scale(.98); } .fila [aria-pressed=true] { background: #ffc83d; }
 .fila .orn { width: 40px; } .fila b { display: block; font: 400 21px/1.1 Festa, sans-serif; overflow-wrap: anywhere; } .fila small { font-size: 14px; font-weight: 600; }
 .fila em { font: 400 20px/1 Festa, sans-serif; }
+.fila .novo { box-shadow: 0 0 0 3px var(--ink); }
+.vernum { margin-top: 16px; }
+.filas { display: grid; gap: 12px; } .filas p { font-size: 16px; } .filas div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .filas i { min-width: 38px; padding: 5px 4px; border-radius: 10px; background: #ff9dba; color: var(--ink); font: 400 19px/1 Festa, sans-serif; text-align: center; } .filas i.ok { background: #8fd8a8; }
 .fila.fim { margin-top: 20px; } .fila.fim em { min-width: 56px; padding: 8px 6px; border-radius: 14px; background: #ff9dba; font-size: 26px; text-align: center; animation: pop 420ms var(--back) both; animation-delay: calc(400ms + var(--i) * 160ms); }
 .fila.fim .ok em { background: #8fd8a8; }
 .numero .regua { flex: none; }
@@ -1027,7 +1030,7 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .provas { display: grid; gap: 8px; margin-top: 8px; } .provas li { background: #fff; color: var(--ink); border-radius: 14px; padding: 10px 14px; font-weight: 700; line-height: 1.25; }
 .tourb { margin: 14px 0 6px; } .chips.cos { margin: 12px 0 20px; }
 .link.pula { display: block; margin: 18px auto 0; }
-.tourg > svg { width: 96px; display: block; } .tourg > h2 { margin-top: 8px; } .tourg .tsee { margin: 14px 0 18px; }
+.tourg > svg { width: 96px; display: block; } .tourg > h2 { margin-top: 8px; } .tourg .tsee { margin: 14px 0 18px; }.provas.curta { gap: 6px; } .provas.curta li { padding: 7px 12px; font-size: 16px; } .provas li.nova { background: #ffc83d; } .provas li.segr { background: var(--ink); color: #fff; } .provas li.segr small { display: block; color: #ffc83d; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .provat { animation: none; } }
 .fato:has(mark) { line-height: 1.28; } .fato mark { position: relative; z-index: -1; } .fato { isolation: isolate; }
 .mao { gap: 8px; } .mao button { min-height: 48px; padding: 6px 16px; border-radius: 16px; font-size: 19px; } .mao button[aria-pressed=true] { background: #ffc83d; }
@@ -1107,6 +1110,7 @@ body:has(#more.on) #lane { bottom: calc(var(--foot, 14px) + 58px); }
 .cartona.verso { width: 116px; margin: 16px auto 0; background: #d3222a; } .cartona.verso b { font-size: 64px; color: #ffc83d; margin: 0; }
 .acredito { display: block; width: 100%; min-height: 64px; margin-top: 12px; padding: 10px 16px; border-radius: 20px; border: 3px solid var(--ink); background: #ffc83d; color: var(--ink); text-align: center; transition: transform 160ms var(--out); } .acredito b { display: block; font: 400 22px/1.1 Festa, sans-serif; } .acredito small { font-size: 15px; } .acredito:disabled { background: #fff; opacity: 1; }
 .telao { margin-top: 12px; border: 4px solid var(--ink); border-top-width: 14px; border-radius: 10px; background: #fff; color: var(--ink); overflow: hidden; } .tela { animation: f_slidecai 480ms var(--out) both; } @keyframes f_slidecai { from { opacity: 0; transform: translateY(-60px); } }
+.prontos { display: grid; gap: 10px; margin-top: 12px; } .prontos button { background: #fff; color: var(--ink); border: 4px solid var(--ink); border-radius: 18px; overflow: hidden; padding: 0; } .prontos button:active { transform: scale(.98); } .prontos .slide { padding: 10px; } .prontos .slide > svg { height: 96px; }
 .slide { padding: 14px; text-align: center; } .slide b { display: block; font: 400 26px/1.12 Festa, sans-serif; text-wrap: balance; overflow-wrap: anywhere; } .slide p { margin: 6px 0 0; font-size: 18px; font-weight: 600; } .slide.capa { background: #ffc83d; padding: 44px 16px; } .slide.capa b { font-size: 34px; } .slide.depo { background: #ffe0ea; padding: 22px 16px; } .slide .sart { margin-bottom: 10px; }
 .sart { display: block; width: 100%; height: auto; border-radius: 10px; }
 .barras { margin-top: 12px; display: grid; gap: 10px; text-align: left; } .barras li { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; } .barras span { grid-column: 1 / -1; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; } .barras i { height: 30px; border-radius: 8px; border: 3px solid var(--ink); background: var(--c); width: calc(var(--w) * 100%); transform-origin: 0 50%; animation: f_cresce 700ms var(--out) both; animation-delay: calc(var(--i) * 450ms + 500ms); } .barras em { font: 400 20px/30px Festa, sans-serif; } @keyframes f_cresce { from { opacity: 0; transform: scaleX(.04); } }

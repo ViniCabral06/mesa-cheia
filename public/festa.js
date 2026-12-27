@@ -9,18 +9,18 @@ const artF = (g) => artZ('-6 -6 212 212', g);
 Object.assign(NEW_GAMES, {
   detetive: {
     name: 'Quem Matou o Mostarda?', line: 'Quem foi, com o quê e em que lugar?', art: artF(lupaG),
-    how: ['O jogo esconde três cartas: quem matou, onde e com que arma. As outras são divididas entre vocês. Carta que está na sua mão não é a resposta.', 'Na sua vez, dê um palpite com os três. A primeira pessoa da roda que tiver uma dessas cartas mostra uma só para você, e inventa um álibi em voz alta.', 'O caderno risca sozinho o que você viu. A cada volta, a perícia descarta uma carta para todo mundo.', 'Já sabe a resposta? Acuse na sua vez. Se errar, perde só uma vez.'],
+    how: ['O jogo esconde três cartas: quem matou, onde e com que arma. Duas inocentes ficam abertas e as outras são divididas entre vocês. Depois de 10 turnos, todos acusam em segredo. Carta que está na sua mão não é a resposta.', 'Na sua vez, dê um palpite com os três. A primeira pessoa da roda que tiver uma dessas cartas mostra uma só para você, e inventa um álibi em voz alta.', 'O caderno risca sozinho o que você viu. A cada volta, a perícia descarta uma carta para todo mundo.', 'Já sabe a resposta? Acuse na sua vez. Se errar, perde só uma vez.'],
     pts: 'Quem resolve o caso ganha 4 pontos. Álibi aprovado por metade da mesa vale 1.',
   },
   palestra: {
     name: 'Apresentação no Escuro', line: 'Uma palestra séria com slides que a mesa sabotou.', art: artF(palcoG),
-    how: ['Uma pessoa é o palestrante e escolhe um estilo secreto. As outras montam os slides, cada uma uma parte: capa, gráfico, antes e depois, depoimento ou prova.', 'Os slides aparecem um a um, sem o palestrante ter visto nada. Ele explica tudo como se fosse sério.', 'No fim, a mesa dá de 1 a 5 estrelas e escolhe o melhor slide.'],
+    how: ['Uma pessoa é o palestrante e escolhe um estilo secreto. As outras escolhem os slides prontos daquele tema, um para cada parte. Nos ajustes, dá para a mesa escrever os slides.', 'Os slides aparecem um a um, sem o palestrante ter visto nada. Ele explica tudo como se fosse sério.', 'No fim, a mesa dá de 1 a 5 estrelas e escolhe o melhor slide.'],
     pts: 'O palestrante ganha a média das estrelas. Cada slide que apareceu vale 1, e o melhor ganha mais 2.',
   },
   especialista: {
-    name: 'Falso Especialista', line: 'Encaixe a palavra secreta na entrevista sem dar na cara.', art: artF(micG),
-    how: ['Uma pessoa vira especialista em um assunto absurdo e outra faz as perguntas. A plateia escolhe uma palavra-armadilha.', 'O especialista precisa encaixar a palavra na conversa sem ninguém perceber. A plateia aposta em quem vence e pode mandar uma pergunta bomba.', 'No fim, o entrevistador procura a palavra entre 8 opções.'],
-    pts: 'Achou a palavra, ou ela não foi dita: 3 para o entrevistador. Passou batida: 3 para o especialista. Aposta certa vale 2.',
+    name: 'Falso Especialista', line: 'Encaixe 3 palavras secretas na entrevista sem dar na cara.', art: artF(micG),
+    how: ['Uma pessoa vira especialista em um assunto absurdo e outra faz as perguntas. A plateia escolhe 3 palavras-armadilha.', 'O especialista tem 10 segundos para decorar e 75 para encaixar pelo menos 2. A plateia pode mandar uma pergunta bomba.', 'A plateia diz quantas saíram e o entrevistador escolhe 3 entre 8 opções.'],
+    pts: 'Falou 2 ou mais e o entrevistador achou menos de 2: 3 para o especialista. Cada acerto vale 1 para o entrevistador.',
   },
   perolas: {
     name: 'Duelo de Pérolas', line: 'Duas respostas absurdas, um voto. Vence a pior.', art: artF(perolasG),
@@ -30,7 +30,7 @@ Object.assign(NEW_GAMES, {
   mimica: {
     name: 'Mímica do Caos', line: 'Telefone sem fio de mímica, ou só com barulhos.', art: artF(mimicoG),
     how: ['Só a primeira pessoa vê a cena. Ela faz a mímica para a segunda, a segunda passa para a terceira, e assim por diante. Quem espera fica de costas.', 'A última pessoa da fila chuta o que era, e a mesa vê no que a cena virou.', 'No Rádio Caos não tem fila: uma pessoa faz só barulhos, todos de olhos fechados, e cada um escreve o que ouviu.'],
-    pts: 'Chegou perto: 2 para cada um da fila. Melhor ator ganha 2, e quem julga ganha 1. No Rádio Caos, o melhor chute ganha 3 e o ator, 2.',
+    pts: 'Melhor ator ganha 3, e quem está fora da fila ganha 1 por votar. No Rádio Caos, o melhor chute ganha 3 e o ator, 2.',
   },
 });
 
@@ -47,7 +47,7 @@ function festaOptions(R) {
   const adult = kids ? ' Com Crianças marcado, o conteúdo adulto fica de fora.' : ' Se houver criança na mesa, marque Crianças.';
   const chips = (t, key, items, cur) => `<h2>${t}</h2><div class="modes chips" role="group">${items.map(([v, l]) => `<button data-key="o${v}" data-a="opta" data-k="${key}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
   let extra = '';
-  if (k === 'palestra') extra = chips('Como montar os slides', 'palModo', [['edit', 'Cada um faz uma parte'], ['rapido', 'Só desenho e legenda']], c.palModo === 'rapido' ? 'rapido' : 'edit');
+  if (k === 'palestra') extra = chips('Como montar os slides', 'palModo', [['pronto', 'Slides prontos'], ['edit', 'Cada um escreve uma parte'], ['rapido', 'Só desenho e legenda']], ['edit', 'rapido'].includes(c.palModo) ? c.palModo : 'pronto');
   if (k === 'mimica') extra = chips('Modo', 'mimModo', [['mimica', 'Mímica'], ['som', 'Rádio Caos (só barulhos)']], c.mimModo === 'som' ? 'som' : 'mimica');
   const tip = { detetive: 'Cada partida é um caso novo, com outros suspeitos, armas e lugares.', palestra: 'O papel de palestrante passa por todo mundo.', especialista: 'Especialista e entrevistador mudam a cada rodada.', perolas: 'São 3 rodadas. A última é a Pérola de Ouro.', mimica: 'Precisa de 4 pessoas.' }[k];
   return `${extra}${k === 'detetive' || k === 'perolas' ? '' : `<ul class="cfg">${R}</ul>`}<p class="note">${tip}${adult}</p>`;
@@ -85,15 +85,21 @@ function dLog() {
   const l = S.st.log || []; if (!l.length) return '';
   return `<h2 data-key="lh">O que já perguntaram</h2><ul class="lorotas dlog" data-key="ll">${l.map((o, i) => `<li data-key="g${l.length - i}"><p>${nomeF(o.by)}${o.fail ? ' acusou' : ''}: ${trioT(o.trio)}.</p><p><b>${o.fail ? 'Errou e perde uma vez.' : o.ref ? `${nomeF(o.ref)} mostrou uma carta.` : 'Ninguém tinha nenhuma!'}</b>${!o.fail && o.ref && o.skipped?.length ? ` Não ${o.skipped.length > 1 ? 'tinham' : 'tinha'}: ${o.skipped.map(nomeF).join(', ')}.` : ''}</p></li>`).join('')}</ul>`;
 }
-const evento = () => { const [t, ...r] = (S.st.evento || '').split(': '); return r.length ? `<div class="fatoz" data-key="ev${esc(t)}"><b>${esc(t[0] + t.slice(1).toLowerCase())}</b><p>${esc(r.join(': ').replace(/^./, (x) => x.toUpperCase()))}</p></div>` : ''; };
-const laudo = () => S.st.laudo ? `<div class="laudo" data-key="la${esc(S.st.laudo)}"><small>A perícia descartou para todos</small><b>${esc(S.st.laudo)}</b></div>` : '';
 function detVez() {
   const s = S.st, key = rkey('dv'), D = dLocal(), n = s.log.length;
+  if (D.modo === 2) { D.modo = 0; D.pega = {}; }
   if (s.fora) return outside(key);
-  if (s.cur !== s.me) return main('sky', key, `${cron()}<h1 class="big q">${nomeF(s.cur)} investiga</h1>${laudo()}${evento()}${caderno()}${dLog()}`, force('Passar a vez'));
+  if (s.cur !== s.me) return main('sky', key, `${cron()}<h1 class="big q">${nomeF(s.cur)} investiga</h1>${caderno()}${dLog()}`, force('Passar a vez'));
   const cheio = dKeys.every((k) => D.pega[k]), arm = S.arm === 'dacusa';
-  return main(D.modo ? 'red' : 'yellow', key + 'm' + n + D.modo, `${cron()}<h1 class="big q">${D.modo ? 'Acusação final' : 'Dê o seu palpite'}</h1>${D.modo ? '<p class="lead">Se errar, você perde a próxima vez.</p>' : laudo() + evento()}${fichas(true)}<button class="link" data-key="dmodo" data-a="dmodo">${D.modo ? 'Voltar ao palpite' : 'Já sei quem foi! Quero acusar'}</button>${dLog()}`,
+  return main(D.modo ? 'red' : 'yellow', key + 'm' + n + D.modo, `${cron()}<h1 class="big q">${D.modo ? 'Acusação final' : 'Dê o seu palpite'}</h1>${D.modo ? '<p class="lead">Se errar, você perde a próxima vez.</p>' : ''}${fichas(true)}<button class="link" data-key="dmodo" data-a="dmodo">${D.modo ? 'Voltar ao palpite' : 'Já sei quem foi! Quero acusar'}</button>${dLog()}`,
     btn(D.modo ? 'dacusa' : 'detAsk', !cheio ? `Falta escolher: ${dKeys.filter((k) => !D.pega[k]).map((k) => DT[k].toLowerCase()).join(', ')}` : D.modo ? arm ? 'Toque de novo para acusar' : 'Acusar' : 'Perguntar à mesa', cheio ? '' : 'disabled'));
+}
+function detFinal() {
+  const s = S.st, key = rkey('dz'), D = dLocal(), cheio = dKeys.every((k) => D.pega[k]);
+  if (D.modo === 2) D.modo = 0;
+  if (s.fora) return outside(key);
+  if (s.enviou) return main('night', key + 'ok', `${cron()}<h1 class="big q">Acusação lacrada</h1><p class="lead">Esperando o resto da mesa.</p>`, force('Abrir o envelope'));
+  return main('red', key, `${cron()}<h1 class="big q">Todos acusam agora</h1><p class="lead">Em segredo. Quem acertar tudo pontua.</p>${fichas(true)}`, btn('dsecreta', cheio ? 'Acusar' : 'Escolha suspeito, onde e arma', cheio ? '' : 'disabled') + force('Abrir o envelope'));
 }
 function detRefuta() {
   const s = S.st, key = rkey('dr') + s.log.length, eu = s.ask.by === s.me;
@@ -102,17 +108,19 @@ function detRefuta() {
   return main('sky', key, `${cron()}<h1 class="big q">${nomeF(s.refuter)} tem uma dessas</h1>${trioC(s.ask.trio)}${eu ? '<p class="lead">A carta vai aparecer só para você.</p>' : caderno()}`, force('Mostrar uma sem esperar'));
 }
 function detMostra() {
-  const s = S.st, key = rkey('dm') + s.log.length, eu = s.ask.by === s.me, livre = !s.refuter && !s.ask.trio.some((c) => s.seen[c]), fora = s.ask.trio.some((c) => s.seen[c] === 'saiu');
+  const s = S.st, key = rkey('dm') + s.log.length, eu = s.ask.by === s.me, livre = !s.refuter && !s.ask.trio.some((c) => s.seen[c]), fora = s.ask.trio.some((c) => s.seen[c] === 'saiu'), D = dLocal();
   if (s.fora) return outside(key);
+  if (D.modo === 2 && !s.used) return main('red', key + 'sec', `${cron()}<h1 class="big q">Acusação secreta</h1><p class="lead">Só uma por partida. Ninguém fica sabendo se errar.</p>${fichas(true)}<button class="link" data-key="dsv" data-a="dsecmodo">Voltar</button>`, btn('dsecreta', dKeys.every((k) => D.pega[k]) ? 'Acusar em segredo' : 'Escolha suspeito, onde e arma', dKeys.every((k) => D.pega[k]) ? '' : 'disabled'));
+  const secreta = s.used ? '<p class="note mid" data-key="su">Sua acusação secreta já foi usada.</p>' : '<button class="link" data-key="dsm" data-a="dsecmodo">Já sei! Acusar em segredo</button>';
   if (!s.refuter) {
     const arm = S.arm === 'dacusaja';
-    return main('green', key, `${cron()}${palco(lupaG, 'Ninguém tem essas cartas!', fora ? 'Só que uma delas já tinha sido descartada.' : eu && !livre ? 'Mas você já tinha riscado uma delas.' : 'Pista quente. Alguém está perto da resposta.', 'treme2 menor')}${trioC(s.ask.trio)}`,
+    return main('green', key, `${cron()}${palco(lupaG, 'Ninguém tem essas cartas!', fora ? 'Só que uma delas já tinha sido descartada.' : eu && !livre ? 'Mas você já tinha riscado uma delas.' : 'Pista quente. Alguém está perto da resposta.', 'treme2 menor')}${trioC(s.ask.trio)}${secreta}`,
       eu ? (livre ? btn('dacusaja', arm ? 'Toque de novo para acusar' : 'Acusar esses três') + '<button class="btn alt" data-a="detNext">Passar a vez</button>' : btn('detNext', 'Passar a vez')) : force('Passar a vez'));
   }
   const alibi = `<div class="pena alibi" data-key="al"><small>${s.refuter === s.me ? 'Seu álibi' : `Álibi de ${nomeF(s.refuter)}`}</small><b>${esc(s.alibiPrompt || '')}</b></div>`;
   const voto = s.refuter === s.me ? `<p class="lead mid">${s.alibiVotes ? `${s.alibiVotes} ${s.alibiVotes === 1 ? 'pessoa acreditou' : 'pessoas acreditaram'}.` : 'Convença a mesa!'}</p>` : `<button class="acredito" data-key="acr" data-a="detAlibi" ${s.myAlibi ? 'disabled' : ''}><b>${s.myAlibi ? 'Você acreditou' : 'Acreditei no álibi'}</b><small>Metade da mesa vale 1 ponto.</small></button>`;
   return main(s.shown ? 'yellow' : 'pink', key, `${cron()}<h1 class="big q">${s.shown ? eu ? `${nomeF(s.shown.by)} mostrou para você` : 'Você mostrou em segredo' : `${nomeF(s.refuter)} mostrou uma carta`}</h1>
-    ${s.shown ? `<div class="cartona" data-key="ct"><small>${eu ? 'Já riscada no caderno' : `Só ${nomeF(s.ask.by)} viu`}</small><div class="cicon">${dIcon(s.shown.card)}</div><b>${esc(s.shown.card)}</b></div>` : `<div class="cartona verso" data-key="cv"><b>?</b></div>`}${alibi}${voto}`, eu ? btn('detNext', 'Passar a vez') : force('Passar a vez'));
+    ${s.shown ? `<div class="cartona" data-key="ct"><small>${eu ? 'Já riscada no caderno' : `Só ${nomeF(s.ask.by)} viu`}</small><div class="cicon">${dIcon(s.shown.card)}</div><b>${esc(s.shown.card)}</b></div>` : `<div class="cartona verso" data-key="cv"><b>?</b></div>`}${alibi}${voto}${secreta}`, eu ? btn('detNext', 'Passar a vez') : force('Passar a vez'));
 }
 function detFim() {
   const s = S.st, key = rkey('df');
@@ -142,6 +150,10 @@ function palPrep() {
   if (s.speaker === s.me) return main('yellow', key + 'sp', `${cron()}<p class="lead tag6">Você é o palestrante. O tema:</p><h1 class="big q">${esc(s.tema)}</h1><p class="lead">A mesa está montando os seus slides. Escolha como você vai falar:</p>
     <div class="opcoes">${(s.styleOpts || []).map((st) => `<button data-a="palStyle" data-v="${esc(st)}" aria-pressed="${s.style === st}">${esc(st)}</button>`).join('')}</div>`, force('Começar sem esperar'));
   if (s.mySub) return main('green', key + 'ok', `${cron()}<h1 class="big q">Seu slide está pronto</h1>${telao(s.mySub, 'meu')}<p class="lead">${missing()}</p>`, force('Começar sem esperar'));
+  if (s.modo === 'pronto') {
+    if (!s.opts.length) return main('sky', key + 'w', `${cron()}${espera('A mesa está escolhendo os slides', missing())}`, force('Começar sem esperar'));
+    return main('sky', key, `${cron()}<h1 class="big q">Escolha um slide</h1><p class="lead">${nomeF(s.speaker)} vai falar sobre: <b>${esc(s.tema)}</b>.</p><div class="prontos">${s.opts.map((sl, i) => `<button data-a="palPronto" data-v="${i}">${renderSlide(sl)}</button>`).join('')}</div>`, force('Começar sem esperar'));
+  }
   const role = s.role || 'prova', [h, sub] = PAL_ROLE[role] || PAL_ROLE.prova;
   const art = S.palArt?.k === key ? S.palArt.a : s.opts[0] || 'pato_terno', art2 = S.palArt2?.k === key ? S.palArt2.a : s.opts[1] || s.opts[0] || 'boleto';
   const grade = (a, cur) => `<div class="sgrid">${(s.opts || []).map((o) => `<button type="button" data-a="${a}" data-v="${o}" aria-label="Desenho ${o.replace(/_/g, ' ')}" aria-pressed="${cur === o}">${slideSvg(o)}</button>`).join('')}</div>`;
@@ -188,41 +200,41 @@ const duplaE = () => { const s = S.st; return `<div class="mesa2" data-key="dup"
 function espArm() {
   const s = S.st, key = rkey('ea');
   if (s.fora) return outside(key);
-  if (s.me === s.spec) return main('yellow', key + 'sp', `${cron()}${palco(micG, 'Você é especialista!', `Assunto: <b>${esc(s.tema)}</b>. A plateia está escolhendo a palavra que você vai ter que encaixar.`)}`, force('Começar a entrevista'));
+  if (s.me === s.spec) return main('yellow', key + 'sp', `${cron()}${palco(micG, 'Você é especialista!', `Assunto: <b>${esc(s.tema)}</b>. A plateia está escolhendo as 3 palavras que você vai ter que encaixar.`)}`, force('Começar a entrevista'));
   if (s.me === s.hostE) return main('yellow', key + 'ho', `${cron()}${palco(micG, `Você entrevista ${nomeF(s.spec)}`, `Assunto: <b>${esc(s.tema)}</b>. Fique de ouvido em qualquer palavra fora do lugar.`)}`, force('Começar a entrevista'));
-  return main('pink', key, `${cron()}<h1 class="big q">Escolha a palavra-armadilha</h1><p class="lead">${nomeF(s.spec)} vai ter que encaixar essa palavra falando sobre: <b>${esc(s.tema)}</b>.</p>
+  return main('pink', key, `${cron()}<h1 class="big q">Vote numa palavra-armadilha</h1><p class="lead">${nomeF(s.spec)} vai ter que encaixar as 3 mais votadas falando sobre: <b>${esc(s.tema)}</b>.</p>
     <div class="opcoes">${s.trapOpts.map((w, i) => `<button data-a="espArm" data-v="${i}" aria-pressed="${s.myVote === i}" ${s.myVote !== null ? 'disabled' : ''}>${esc(w)}</button>`).join('')}</div>${s.myVote !== null ? `<p class="lead mid">${missing()}</p>` : ''}`, force('Começar a entrevista'));
 }
 function espLive() {
-  const s = S.st, key = rkey('el'), spec = s.me === s.spec, ent = s.me === s.hostE, foi = s.tempo * 1000 - restaMs();
+  const s = S.st, key = rkey('el'), spec = s.me === s.spec, ent = s.me === s.hostE, foi = s.tempo * 1000 - restaMs(), antes = foi < 10000;
   if (s.fora) return outside(key);
-  const desc = s.susCount ? `<p class="note mid" data-key="sus${s.susCount}">${s.susCount === 1 ? '1 pessoa desconfiou' : `${s.susCount} pessoas desconfiaram`}.</p>` : '';
   const bomba = s.bombQ ? `<div class="pena bombaq" data-key="bq"><small>Pergunta bomba de ${nomeF(s.bombQ.by)}</small><b>${esc(s.bombQ.q)}</b></div>` : '';
   const acao = (a, b, small, on, off, x = '') => `<button class="acao" data-a="${a}" ${x} aria-pressed="${!!on}" ${off ? 'disabled' : ''}><b>${b}</b><small>${small}</small></button>`;
-  const body = spec ? `<div class="cartona" data-key="ct"><small>Encaixe na conversa, sem dar na cara</small><b>${esc(s.trap)}</b></div>${bomba}${desc}`
-    : ent ? `${bomba}${desc}<h2>Perguntas para ajudar</h2><ul class="provas">${(s.prompts || []).map((q) => `<li>${esc(q)}</li>`).join('')}</ul>`
-      : `<div class="cartona mini" data-key="ct"><small>A armadilha (segredo da plateia)</small><b>${esc(s.trap)}</b></div>
-        <h2>Quem vai ganhar?</h2><div class="acoes">${acao('espBet', nomeF(s.hostE), 'vai achar a palavra', s.myBet === 'pesca', s.myBet, 'data-v="pesca"')}${acao('espBet', nomeF(s.spec), 'vai passar batido', s.myBet === 'escapa', s.myBet, 'data-v="escapa"')}</div>
-        ${!s.myBet ? '<p class="note">Aposte para poder atrapalhar.</p>' : `<h2>Atrapalhe</h2><div class="acoes">${acao('espSus', 'Desconfiei!', 'deixa o especialista nervoso', s.mySus, s.mySus)}${acao('espBomb', 'Pergunta bomba', s.bombQ ? 'já foi mandada' : 'manda uma pergunta difícil', s.bombQ, s.bombQ)}</div>`}${bomba}${desc}`;
-  return main('yellow', key, `${cron()}${spec || ent ? duplaE() : ''}<p class="lead mid"><b>${esc(s.tema)}</b></p>${body}`, ent || isHost() ? btn('espDone', foi < 30000 ? `Dá para encerrar em ${Math.ceil((30000 - foi) / 1000)}` : 'Encerrar a entrevista', foi < 30000 ? 'disabled' : '') : '');
+  const body = spec ? `<div class="cartona" data-key="ct"><small>${antes ? 'Decore! A entrevista já vai começar' : 'Encaixe pelo menos 2, sem dar na cara'}</small><b>${esc(s.trap)}</b></div>${bomba}`
+    : ent ? `${antes ? '<p class="lead mid">Espere: o especialista está decorando as palavras.</p>' : bomba}<h2>Perguntas para ajudar</h2><ul class="provas">${(s.prompts || []).map((q) => `<li>${esc(q)}</li>`).join('')}</ul>`
+      : `<div class="cartona mini" data-key="ct"><small>As armadilhas (segredo da plateia)</small><b>${esc(s.trap)}</b></div><p class="note">Contem quantas saem.</p>
+        <h2>Atrapalhe</h2><div class="acoes">${acao('espBomb', 'Pergunta bomba', s.bombQ ? 'já foi mandada' : 'manda uma pergunta difícil', s.bombQ, s.bombQ)}</div>${bomba}`;
+  return main('yellow', key, `${cron()}${spec || ent ? duplaE() : ''}<p class="lead mid"><b>${esc(s.tema)}</b></p>${body}`, ent || isHost() ? btn('espDone', foi < 40000 ? `Dá para encerrar em ${Math.ceil((40000 - foi) / 1000)}` : 'Encerrar a entrevista', foi < 40000 ? 'disabled' : '') : '');
 }
 function espCheck() {
   const s = S.st, key = rkey('ec');
   if (s.fora) return outside(key);
   if (s.me === s.hostE) return main('sky', key + 'w', `${cron()}${espera('A mesa está conferindo', 'A palavra-armadilha foi dita ou não?')}`, force('Seguir sem esperar'));
-  return main('yellow', key, `${cron()}<h1 class="big q">${s.me === s.spec ? 'Você' : nomeF(s.spec)} falou “${esc(s.trap)}”?</h1><div class="sides duel par"><button data-a="espCheck" data-v="s" aria-pressed="${s.myCheck === 's'}" ${s.myCheck ? 'disabled' : ''}>Falou</button><button data-a="espCheck" data-v="n" aria-pressed="${s.myCheck === 'n'}" ${s.myCheck ? 'disabled' : ''}>Não falou</button></div>${s.myCheck ? `<p class="lead mid">${missing()}</p>` : ''}`, force('Seguir sem esperar'));
+  return main('yellow', key, `${cron()}<h1 class="big q">Quantas palavras ${s.me === s.spec ? 'você' : nomeF(s.spec)} falou?</h1><p class="lead"><b>${esc(s.trap)}</b></p><div class="opcoes">${['0', '1', '2', '3'].map((n) => `<button data-a="espCheck" data-v="${n}" aria-pressed="${s.myCheck === n}" ${s.myCheck ? 'disabled' : ''}>${n}</button>`).join('')}</div>${s.myCheck ? `<p class="lead mid">${missing()}</p>` : ''}`, force('Seguir sem esperar'));
 }
 function espPesca() {
   const s = S.st, key = rkey('ep');
   if (s.fora) return outside(key);
-  if (s.me !== s.hostE) return main('sky', key + 'w', `${cron()}${palco(anzolG, `${nomeF(s.hostE)} está procurando`, `A palavra era <b>${esc(s.trap)}</b>. Ninguém fala nada!`, 'pesca')}`, force('Encerrar a procura'));
-  return main('sky', key, `${cron()}<h1 class="big q">Qual era a palavra-armadilha?</h1><div class="oito">${s.fishOpts.map((w) => `<button data-a="espFish" data-v="${esc(w)}">${esc(w)}</button>`).join('')}</div>`, force('Encerrar a procura'));
+  if (s.me !== s.hostE) return main('sky', key + 'w', `${cron()}${palco(anzolG, `${nomeF(s.hostE)} está procurando`, `As palavras eram <b>${esc(s.trap)}</b>. Ninguém fala nada!`, 'pesca')}`, force('Encerrar a procura'));
+  if (S.espK !== key) { S.espK = key; S.espP = []; }
+  const n = S.espP.length;
+  return main('sky', key, `${cron()}<h1 class="big q">Quais eram as 3 palavras?</h1><div class="oito">${s.fishOpts.map((w) => `<button data-a="espPick" data-v="${esc(w)}" aria-pressed="${S.espP.includes(w)}">${esc(w)}</button>`).join('')}</div>`, btn('espFish', n < 3 ? `Escolha mais ${3 - n}` : 'Confirmar', n < 3 ? 'disabled' : '') + force('Encerrar a procura'));
 }
 function espFim() {
   const s = S.st, key = rkey('ef');
-  if (S.suspense) return main('night', key + 's', palco(anzolG, !s.spoke ? 'A plateia não ouviu a palavra…' : s.fish ? `${nomeF(s.hostE)} disse “${esc(s.fish)}”` : `${nomeF(s.hostE)} não chutou nada`, s.spoke ? 'Será?' : '', 'pesca'));
+  if (S.suspense) return main('night', key + 's', palco(anzolG, !s.spoke ? 'A plateia não ouviu o bastante…' : 'Conferindo os chutes…', '', 'pesca'));
   const quem = s.caught ? s.hostE : s.spec;
-  return main(s.caught ? 'pink' : 'green', key, `<div class="stage tight">${RAYS}<div class="culpado">${orn(P(quem))}</div><p class="lead tag6">A palavra era</p><h1 class="big pop">${esc(s.trap)}</h1><p class="lead">${!s.spoke ? `${nomeF(s.spec)} não conseguiu falar. Ponto de ${nomeF(s.hostE)}!` : s.caught ? `${nomeF(s.hostE)} achou!` : `Passou batido. ${nomeF(s.spec)} enganou todo mundo!`}</p></div>${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
+  return main(s.caught ? 'pink' : 'green', key, `<div class="stage tight">${RAYS}<div class="culpado">${orn(P(quem))}</div><p class="lead tag6">As palavras eram</p><h1 class="big pop">${esc(s.trap)}</h1><p class="lead">${!s.spoke ? `${nomeF(s.spec)} só falou ${s.said}. Ponto de ${nomeF(s.hostE)}!` : `Saíram ${s.said}. ${nomeF(s.hostE)} achou ${s.hits}. ${s.caught ? 'Pegou!' : `${nomeF(s.spec)} enganou!`}`}</p></div>${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 
 /* ---------- 4. Duelo de Pérolas ---------- */
@@ -297,26 +309,24 @@ function mimVota() {
     if (s.actor === s.me || s.myStar) return main('pink', key + 'ok', `${cron()}${espera(s.actor === s.me ? 'A mesa está votando' : 'Voto enviado', missing())}`, force('Revelar o resultado'));
     return main('pink', key, `${cron()}<div class="cartona mini" data-key="ct"><small>A cena era</small><b>${esc(s.cena)}</b></div><h2>Qual chute foi o melhor?</h2><div class="opcoes">${(s.guessList || []).map((g) => `<button data-a="mimRadioVote" data-v="${g.id}" ${g.id === s.me ? 'disabled' : ''}>${esc(g.text)}${g.id === s.me ? ' (seu)' : ''}</button>`).join('')}<button data-a="mimRadioVote" data-v="ninguem">Ninguém chegou perto</button></div>`, force('Revelar o resultado'));
   }
-  const judges = s.judges || [], juiz = !judges.length || judges.includes(s.me);
-  if ((!juiz || !!s.myHit) && !!s.myStar) return main('pink', key + 'ok', `${cron()}${espera('Voto enviado', missing())}`, force('Revelar o resultado'));
-  if (!S.mimDraft || S.mimDraft.k !== key) S.mimDraft = { k: key, hit: s.myHit, star: s.myStar };
-  const d = S.mimDraft, falta = juiz && !d.hit ? 'Diga se chegou perto' : !d.star ? 'Falta o melhor ator' : '';
+  if (s.myStar) return main('pink', key + 'ok', `${cron()}${espera('Voto enviado', missing())}`, force('Revelar o resultado'));
+  if (!S.mimDraft || S.mimDraft.k !== key) S.mimDraft = { k: key, star: s.myStar };
+  const d = S.mimDraft, falta = !d.star ? 'Escolha o melhor ator' : '';
   return main('pink', key, `${cron()}<div class="virou"><div><small>Começou assim</small><b>${esc(s.cena)}</b></div><i></i><div class="fimv"><small>E virou</small><b>${esc(s.guess)}</b></div></div>
-    ${juiz ? `<h2>Chegou perto?</h2><div class="acoes dois">${[['s', 'Chegou'], ['n', 'Viajou']].map(([v, t]) => `<button class="acao" data-a="mimDraftHit" data-v="${v}" aria-pressed="${d.hit === v}"><b>${t}</b></button>`).join('')}</div>` : '<p class="lead mid">A plateia julga se chegou perto.</p>'}
     <h2>Quem foi o melhor ator?</h2><ul class="crowd vote ${d.star ? 'has' : ''}">${s.chain.filter((i) => i !== s.me && P(i)).map((i, k) => `<li data-key="v${i}" style="--i:${k}"><button data-a="mimDraftStar" data-v="${i}" aria-pressed="${d.star === i}">${orn(P(i))}<span>${nomeF(i)}</span></button></li>`).join('')}</ul>`,
     btn('mimConfirm', falta || 'Votar', falta ? 'disabled' : '') + force('Revelar o resultado'));
 }
 function mimFim() {
   const s = S.st, key = rkey('mx'), radio = s.modo === 'radio';
-  if (S.suspense) return main('night', key + 's', palco(radio ? radioG : mimico('duvida'), radio ? 'O melhor chute foi…' : 'A mesa julgou…', '', 'treme2'));
+  if (S.suspense) return main('night', key + 's', palco(radio ? radioG : mimico('duvida'), radio ? 'O melhor chute foi…' : 'O melhor ator foi…', '', 'treme2'));
   const b = s.best[0], g = radio && s.guessList.find((x) => x.id === b);
-  return main(s.hit ? 'green' : 'red', key, `<div class="stage tight">${s.hit ? RAYS : ''}${b && P(b) ? `<div class="culpado">${orn(P(b))}</div>` : ''}<h1 class="big pop">${radio ? g ? esc(g.text) : 'Ninguém acertou' : s.hit ? 'Chegou perto!' : 'Perdeu tudo no caminho'}</h1>${s.best.length ? `<p class="lead">${s.best.map(nomeF).join(' e ')}: ${radio ? 'o melhor chute' : 'melhor ator'}</p>` : ''}</div>
+  return main(s.hit ? 'green' : 'red', key, `<div class="stage tight">${s.hit ? RAYS : ''}${b && P(b) ? `<div class="culpado">${orn(P(b))}</div>` : ''}<h1 class="big pop">${radio ? g ? esc(g.text) : 'Ninguém acertou' : s.hit ? 'Melhor atuação' : 'Ninguém votou'}</h1>${s.best.length ? `<p class="lead">${s.best.map(nomeF).join(' e ')}: ${radio ? 'o melhor chute' : 'melhor ator'}</p>` : ''}</div>
     ${radio ? `<div class="cartona mini"><small>A cena era</small><b>${esc(s.cena)}</b></div>` : `<div class="virou"><div><small>Começou assim</small><b>${esc(s.cena)}</b></div><i></i><div class="fimv"><small>E virou</small><b>${esc(s.guess)}</b></div></div>`}${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 
 /* ---------- registro de telas, toques e formulários ---------- */
 Object.assign(NEW_SCREENS, {
-  det_vez: detVez, det_refuta: detRefuta, det_mostra: detMostra, det_fim: detFim,
+  det_vez: detVez, det_refuta: detRefuta, det_mostra: detMostra, det_final: detFinal, det_fim: detFim,
   pal_prep: palPrep, pal_show: palShow, pal_vota: palVota, pal_fim: palFim,
   esp_arm: espArm, esp_live: espLive, esp_check: espCheck, esp_pesca: espPesca, esp_fim: espFim,
   per_resp: perResp, per_duelo: perDuelo, per_ouro_vota: perOuroVota, per_res: perRes, per_fim: perFim,
@@ -347,10 +357,13 @@ Object.assign(NEW_ACTS, {
   dmodo() { buzz(12); S.arm = null; const D = dLocal(); D.modo = D.modo ? 0 : 1; },
   detAsk() { const D = dLocal(), p = D.pega; buzz(16); tell({ t: 'detAsk', s: p.s, c: p.c, a: p.a }); D.pega = {}; D.tab = 's'; },
   dacusa() { if (!armed('dacusa')) return; const D = dLocal(), p = D.pega; buzz(24); tell({ t: 'detAccuse', s: p.s, c: p.c, a: p.a }); D.modo = 0; D.pega = {}; },
+  dsecmodo() { buzz(12); const D = dLocal(); D.modo = D.modo === 2 ? 0 : 2; D.pega = {}; D.tab = 's'; },
+  dsecreta() { const D = dLocal(), p = D.pega; buzz(24); tell({ t: 'detSecreta', s: p.s, c: p.c, a: p.a }); D.modo = 0; D.pega = {}; },
   dacusaja() { if (!armed('dacusaja')) return; const [s, c, a] = S.st.ask?.trio || []; buzz(24); tell({ t: 'detAccuse', s, c, a }); },
   detShow(d) { buzz(16); tell({ t: 'detShow', card: d.v }); },
   detAlibi() { buzz(12); tell({ t: 'detAlibi' }); },
   detNext() { buzz(12); tell({ t: 'detNext' }); },
+  palPronto(d) { buzz(14); tell({ t: 'palSlide', v: Number(d.v) }); },
   palStyle(d) { buzz(12); tell({ t: 'palStyle', style: d.v }); },
   palArt(d) { buzz(10); S.palArt = { k: rkey('pp'), a: d.v }; },
   palArt2(d) { buzz(10); S.palArt2 = { k: rkey('pp'), a: d.v }; },
@@ -366,11 +379,11 @@ Object.assign(NEW_ACTS, {
   palConfirm() { const d = S.palDraft; if (d && d.rate !== null && d.best !== null) { buzz(16); tell({ t: 'palVote', rate: d.rate, best: d.best }); } },
   espArm(d) { buzz(14); tell({ t: 'espArm', v: Number(d.v) }); },
   espBet(d) { buzz(14); tell({ t: 'espBet', bet: d.v }); },
-  espSus() { buzz(18); tell({ t: 'espBet', sus: true }); },
+  espPick(d) { buzz(10); const l = S.espP ||= [], i = l.indexOf(d.v); if (i >= 0) l.splice(i, 1); else if (l.length < 3) l.push(d.v); },
   espBomb() { buzz(20); tell({ t: 'espBet', bomb: true }); },
   espDone() { buzz(16); tell({ t: 'espDone' }); },
   espCheck(d) { buzz(14); tell({ t: 'espCheck', v: d.v }); },
-  espFish(d) { buzz(18); tell({ t: 'espFish', w: d.v }); },
+  espFish() { buzz(18); tell({ t: 'espFish', w: S.espP }); },
   perIdea() { buzz(10); poe('pt', ideia('perIdea', S.st.ideas || [], 'Foi o cachorro')); },
   perVote(d) { buzz(14); tell({ t: 'perVote', v: Number(d.v) }); },
   perOuroVote(d) { buzz(14); tell({ t: 'perVote', id: d.v }); },

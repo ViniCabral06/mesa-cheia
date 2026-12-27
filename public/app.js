@@ -130,6 +130,7 @@ function changed(prev, m) {
   const key = (x) => `${x.game}:${x.phase}:${x.round}:${x.notice?.id || ''}`;
   if (S.adminKey && !m.isAdmin) { const k = S.adminKey; S.adminKey = ''; tell({ t: 'adminAuth', key: k }); }
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
+  if (m.phase === 'promotor' && !m.eq && m.prom === m.me && m.favor?.length > (prev?.favor?.length || 0)) buzz(60);
   if (m.phase === 'advogado' && m.adv === m.me && m.provas?.length > (prev?.provas?.length || 0)) buzz(60); // caiu mais uma prova
   if (prev && key(prev) === key(m)) return;
   clearPops(); // o boneco saiu dali
@@ -370,6 +371,7 @@ function secret() { // o que o papel do presente mostra para mim
   const s = S.st;
   if (s.kind === 'cidade') return citySecret();
   if (s.kind === 'infiltrado') return s.role && s.role !== 'fora' ? spySecret() : null;
+  if (s.kind === 'ordem') return s.num ? ['Seu número é', String(s.num), `1: ${s.lo}. 100: ${s.hi}.`] : null;
   if (s.kind === 'nota') return s.note ? ['Sua nota é', String(s.note), 'numa escala de 1 a 10'] : null;
   if (s.role === 'impostor') return ['Você é o', 'Impostor', 'Finja que sabe.'];
   if (s.word && s.twin) return ['Sua palavra é', s.word, 'Alguém recebeu outra. Pode ser você!'];
@@ -495,6 +497,7 @@ const WRITING = {
   nunca: { one: 'Eu nunca…', many: 'Eu nunca…', lead: 'Complete a frase. Ninguém sabe quem escreveu.', max: 70 },
   isso: { one: 'Isso ou aquilo?', many: 'Isso ou aquilo?', max: 50 },
   chave: { one: 'Escreva um competidor', many: 'Escreva # competidores', lead: 'Filmes, séries, comidas, músicas ou o que a mesa quiser no Mata-mata!', max: 36 },
+  tempos: { one: 'Escreva uma carta', many: 'Escreva # cartas', lead: 'Pessoas, coisas, frases ou piadas da turma. Tudo vai para o monte e volta nos três tempos.', max: 40 },
 };
 /* Isso ou Aquilo: duas opções separadas e a pergunta. Circula como "A ¦ B" ou "pior ¦ A ¦ B" */
 const asks = (worse) => worse ? 'O que é pior?' : 'O que você prefere?', askOf = (name, worse) => worse ? `O que é pior para ${esc(name)}?` : `O que ${esc(name)} prefere?`;
@@ -788,7 +791,7 @@ const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, 
 function over() {
   const s = S.st;
   let h = '';
-  if (s && (['talk', 'more', 'vote', 'rate', 'missao'].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
+  if (s && (['talk', 'more', 'vote', 'rate', 'missao', 'hint', 'sort'].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
   if (s) {
     h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala"><div class="back" data-key="back"><button data-a="menu">Voltar</button></div>${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>

@@ -5,13 +5,14 @@ const {
   ESPECIALIDADES, ARMADILHAS, ARMADILHAS_CATS, ESP_PERGUNTAS,
   PEROLAS_Q, PEROLAS_OURO, PEROLAS_IDEIAS, MIMICAS, RADIO_CAOS,
 } = require('./acervo/festa');
+const { PRONTAS } = require('./acervo/palestras');
 
 module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, online, tableOrder, rotate, unheard, played, pay, clock, boss, later }) => {
   const KINDS = ['detetive', 'palestra', 'especialista', 'perolas', 'mimica'];
   const RESULTS = ['det_fim', 'pal_fim', 'esp_fim', 'per_fim', 'mim_fim'];
   const MIN = { mimica: 4 }, NO = { mimica: 'Mímica do Caos' };
   const TIMED = [
-    'det_vez', 'det_refuta', 'det_mostra',
+    'det_vez', 'det_refuta', 'det_mostra', 'det_final',
     'pal_prep', 'pal_show', 'pal_vota',
     'esp_arm', 'esp_live', 'esp_check', 'esp_pesca',
     'per_resp', 'per_duelo', 'per_res', 'per_ouro_vota',
@@ -57,14 +58,14 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   const ring = {
     det_vez: nextDet,
     det_refuta: autoRefute,
-    det_mostra: nextDet,
+    det_mostra: nextDet, det_final: closeFinal,
     pal_prep: startShow,
     pal_show: nextSlide,
     pal_vota: closePal,
     esp_arm: startInterview,
     esp_live: toCheck,
     esp_check: resolveCheck,
-    esp_pesca: (r) => closeEsp(r, ''),
+    esp_pesca: (r) => closeEsp(r, []),
     per_resp: startDuels,
     per_duelo: closePerDuel,
     per_res: advancePerDuel,
@@ -85,18 +86,19 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     'Jogue a culpa em outra pessoa da sala enquanto se defende!',
   ];
   function detetive(r, list, ids) {
-    const S = freshMany(r, DETETIVE.suspeitos, 6).map((x) => x.t);
-    const C = freshMany(r, DETETIVE.comodos, 6).map((x) => x.t);
-    const A = freshMany(r, DETETIVE.armas, 6).map((x) => x.t);
+    const n = ids.length > 5 ? 5 : 4;
+    const S = freshMany(r, DETETIVE.suspeitos, n).map((x) => x.t);
+    const C = freshMany(r, DETETIVE.comodos, n).map((x) => x.t);
+    const A = freshMany(r, DETETIVE.armas, n).map((x) => x.t);
     const crime = [S[0], C[0], A[0]];
-    const deck = shuffle([...S.slice(1), ...C.slice(1), ...A.slice(1)]); // 15 cartas
+    const deck = shuffle([...S.slice(1), ...C.slice(1), ...A.slice(1)]);
+    const abertas = deck.splice(0, 2); // duas inocentes viradas para todos
     const hands = Object.fromEntries(ids.map((i) => [i, []]));
     deck.forEach((card, k) => hands[ids[k % ids.length]].push(card));
-    const seen = Object.fromEntries(ids.map((i) => [i, Object.fromEntries(hands[i].map((c) => [c, 'eu']))]));
+    const seen = Object.fromEntries(ids.map((i) => [i, Object.fromEntries([...abertas.map((c) => [c, 'saiu']), ...hands[i].map((c) => [c, 'eu'])])]));
     const order = rotate(tableOrder(r, ids), rnd(ids.length));
-    const evento = fresh(r, DETETIVE.eventos).t;
     r.r = {
-      ids, order, turn: 0, turnsPlayed: 0, evento,
+      ids, order, turn: 0, turnsPlayed: 0, used: {}, final: {}, pub: abertas,
       cards: { s: shuffle(S), c: shuffle(C), a: shuffle(A) },
       crime, hands, seen, skip: {}, wrong: [], ask: null, refuter: null, shown: null,
       alibiPrompt: null, alibiVotes: [], alibiPts: {},
@@ -105,7 +107,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     r.phase = 'det_vez';
     due(r, detSec(r.r) + 15); // a primeira vez tem tempo de ler as próprias cartas
   }
-  const detSec = (x) => x.evento?.includes('FUGA PELA LAJE') ? 15 : x.evento?.includes('FOFOCA NA PORTARIA') ? 65 : 55;
+  const detSec = () => 55;
+  function closeFinal(r) {
+    const x = r.r, certos = x.ids.filter((i) => x.final[i]?.every((v, k) => v === x.crime[k]));
+    x.winners = certos; endDet(r, certos[0] || null);
+  }
   function autoRefute(r) {
     const x = r.r;
     if (!x.refuter || !x.ask) return nextDet(r);
@@ -122,12 +128,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     const x = r.r;
     if (!x.order.length) return endDet(r, null);
     x.turnsPlayed++;
-    x.laudo = null;
-    if (x.turnsPlayed % Math.min(5, Math.max(3, x.order.length)) === 0) { // a cada volta: fato novo, e a perícia descarta uma carta para todos (a partida não se arrasta)
-      x.evento = fresh(r, DETETIVE.eventos).t;
-      const fora = x.pub ||= [], cartas = Object.values(x.cards).flat().filter((c) => !x.crime.includes(c) && !fora.includes(c));
-      if (cartas.length) { x.laudo = pick(cartas); fora.push(x.laudo); for (const i of x.ids) (x.seen[i] ||= {})[x.laudo] ||= 'saiu'; }
-    }
+    if (x.turnsPlayed >= 10) { r.phase = 'det_final'; due(r, 60); return; }
     for (let k = 0; k < x.order.length * 2; k++) {
       x.turn++;
       const cur = x.order[x.turn % x.order.length];
@@ -139,8 +140,8 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   }
   function endDet(r, winner) {
     const x = r.r; x.win = winner; x.end = 0;
-    const bonus = x.evento && x.evento.includes('LUPA DOURADA') ? 2 : 0;
-    for (const i of x.ids) x.delta[i] = (i === winner ? 4 + bonus : 0) + Math.min(2, x.alibiPts[i] || 0); // álibi soma no máximo 2: quem resolve o caso sempre vence
+    const certos = x.winners || [winner];
+    for (const i of x.ids) x.delta[i] = (certos.includes(i) ? 4 : 0) + Math.min(2, x.alibiPts[i] || 0); // álibi soma no máximo 2: quem resolve o caso sempre vence
     pay(r); r.phase = 'det_fim';
   }
 
@@ -148,6 +149,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   const SLIDE_PARTS = ['capa', 'grafico', 'antes_depois', 'prova', 'depoimento', 'passos'];
   function palestra(r, list, ids) {
     const speaker = least(r, ids, 'pal');
+    if (!['edit', 'rapido'].includes(r.cfg.palModo)) return prontos(r, ids, speaker);
     const tema = fresh(r, PALESTRA_TEMAS).t;
     const writers = shuffle(ids.filter((i) => i !== speaker));
     const modo = r.cfg.palModo === 'rapido' ? 'rapido' : 'edit';
@@ -167,9 +169,22 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
     };
     r.phase = 'pal_prep'; due(r, modo === 'edit' ? 85 : 50);
   }
+  function prontos(r, ids, speaker) { // apresentação pronta: cada um escolhe entre duas versões da sua parte, e tudo combina com o tema
+    const p = fresh(r, PRONTAS), writers = shuffle(ids.filter((i) => i !== speaker)).slice(0, 12), vagas = shuffle([0, 1, 2, 3, 4, 5]);
+    const slot = Object.fromEntries(writers.map((w, k) => [w, vagas[k % 6]]));
+    r.r = {
+      ids, speaker, tema: p.t, modo: 'pronto', partes: p.partes, slot, opts: Object.fromEntries(writers.map((w) => [w, p.partes[slot[w]]])), roles: {},
+      styleOpts: freshMany(r, PALESTRA_ESTILOS, 3, (s) => s), style: null, ideasBy: {}, subs: {}, slides: [], si: 0, rates: {}, best: {}, delta: {},
+    };
+    r.phase = 'pal_prep'; due(r, 30);
+  }
   function startShow(r) {
     const x = r.r;
     if (!x.style) x.style = x.styleOpts[0];
+    if (x.modo === 'pronto') { // na ordem da história; parte que ninguém escolheu é sorteada
+      x.slides = x.partes.flatMap((l, k) => { const e = Object.entries(x.subs).filter(([i]) => x.slot[i] === k).map(([by, s]) => ({ by, ...s })); return e.length ? e : [{ by: null, ...pick(l) }]; });
+      x.si = 0; x.perSlide = x.slides.length > 8 ? 15 : 20; r.phase = 'pal_show'; due(r, x.perSlide); return;
+    }
     // Ordena os slides pela ordem lógica de uma palestra real (Capa -> Gráfico -> Antes/Depois -> Prova -> Depoimento -> 3 Passos)
     const list = Object.entries(x.subs)
       .map(([by, s]) => ({ by, ...s }))
@@ -218,43 +233,31 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
   function startInterview(r) {
     const x = r.r, n = x.trapOpts.length, cnt = Array(n).fill(0);
     for (const v of Object.values(x.votes)) if (v >= 0 && v < n) cnt[v]++;
-    const top = Math.max(...cnt), win = cnt.flatMap((c, i) => c === top ? [i] : []);
-    const chosen = x.trapObjs[pick(win)] || x.trapObjs[0];
-    x.trap = chosen.t; x.trapCat = chosen.cat;
-    // 8 opções na pesca: a armadilha, 2 da mesma categoria e 5 de outras, para o grupo não entregar a resposta
-    const sameCat = shuffle(poolOf(r, ARMADILHAS_CATS[x.trapCat] || ARMADILHAS).filter((o) => o.t !== x.trap)).slice(0, 2).map((o) => o.t);
-    const otherCat = shuffle(poolOf(r, ARMADILHAS).filter((o) => o.t !== x.trap && !sameCat.includes(o.t))).slice(0, 7 - sameCat.length).map((o) => o.t);
-    x.fishOpts = shuffle([x.trap, ...sameCat, ...otherCat]);
-    r.phase = 'esp_live'; due(r, 70);
+    const top = shuffle(x.trapObjs.map((o, i) => i)).sort((a, b) => cnt[b] - cnt[a]).slice(0, 3);
+    x.traps = top.map((i) => x.trapObjs[i].t); x.trap = x.traps.join(' · ');
+    const outras = shuffle(poolOf(r, ARMADILHAS).map((o) => o.t).filter((t) => !x.traps.includes(t))).slice(0, 8 - x.traps.length);
+    x.fishOpts = shuffle([...x.traps, ...outras]);
+    r.phase = 'esp_live'; due(r, 85); // 10 s para decorar + 75 s de entrevista
   }
   function toCheck(r) {
     const x = r.r;
     const aud = x.ids.filter((i) => i !== x.spec && i !== x.hostE);
-    if (!aud.length) { x.spoke = true; r.phase = 'esp_pesca'; due(r, 18); return; }
+    if (!aud.length) { x.said = 3; r.phase = 'esp_pesca'; due(r, 18); return; }
     x.spokeVotes = {}; r.phase = 'esp_check'; due(r, 15);
   }
-  function resolveCheck(r) {
-    const x = r.r, { [x.spec]: eu, ...resto } = x.spokeVotes, vs = Object.values(resto);
-    const noCount = vs.filter((v) => v === 'n').length;
-    if (eu === 'n' || (vs.length > 0 && noCount > vs.length / 2)) { // o próprio especialista também confirma
-      x.spoke = false;
-      return closeEsp(r, '__nao_falou__');
-    }
-    x.spoke = true;
-    r.phase = 'esp_pesca'; due(r, 25);
+  function resolveCheck(r) { // a plateia decide quantas palavras saíram (mediana dos votos)
+    const x = r.r, v = Object.values(x.spokeVotes).map(Number).sort((a, b) => a - b);
+    x.said = v.length ? v[(v.length - 1) >> 1] : 2;
+    if (x.said < 2) return closeEsp(r, []);
+    r.phase = 'esp_pesca'; due(r, 30);
   }
-  function closeEsp(r, pickWord) {
-    const x = r.r;
-    x.fish = pickWord === '__nao_falou__' ? null : pickWord;
-    x.caught = !x.spoke || pickWord === x.trap;
+  function closeEsp(r, picks) {
+    const x = r.r, hits = picks.filter((w) => x.traps.includes(w)).length;
+    x.fish = picks; x.hits = hits; x.spoke = x.said >= 2; x.caught = !x.spoke || hits >= 2;
     for (const i of x.ids) {
-      if (i === x.hostE) x.delta[i] = x.caught ? 3 : 0;
-      else if (i === x.spec) x.delta[i] = x.caught ? 0 : 3;
-      else {
-        const bet = x.bets[i]; // 'pesca' ou 'escapa'
-        const ok = (bet === 'pesca' && x.caught) || (bet === 'escapa' && !x.caught);
-        x.delta[i] = ok && x.spoke ? 2 : 0; // quem confere não ganha aposta dizendo que a palavra não saiu
-      }
+      if (i === x.hostE) x.delta[i] = x.spoke ? hits : 2;
+      else if (i === x.spec) x.delta[i] = !x.spoke ? 0 : hits < 2 ? 3 : 1;
+      else x.delta[i] = Number(x.spokeVotes[i]) === x.said ? 1 : 0;
     }
     x.end = 0; pay(r); r.phase = 'esp_fim';
   }
@@ -336,7 +339,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
 
   /* ---------- 5. Mímica do Caos (+ Rádio Caos reformulado para presencial!) ---------- */
   function mimica(r, list, ids) {
-    const modo = r.cfg.mimModo === 'som' ? 'radio' : 'mimica';
+    const modo = r.cfg.mimModo === 'mimica' ? 'mimica' : 'radio';
     if (modo === 'radio') {
       const actor = least(r, ids, 'mim');
       r.r = {
@@ -398,14 +401,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       return;
     }
     const judges = x.ids.filter((i) => !x.chain.includes(i));
-    const voterIds = judges.length ? judges : x.ids;
-    const vs = voterIds.map((i) => x.votes[i]).filter(Boolean);
-    const sim = vs.filter((v) => v === 's').length;
-    x.hit = vs.length ? sim >= vs.length / 2 : false;
     const sc = {}; for (const who of Object.values(x.star)) sc[who] = (sc[who] || 0) + 1;
     const topS = Math.max(0, ...Object.values(sc));
     x.best = topS ? Object.keys(sc).filter((k) => sc[k] === topS) : [];
-    for (const i of x.ids) x.delta[i] = (x.hit && x.chain.includes(i) ? 2 : 0) + (x.best.includes(i) ? 2 : 0) + (judges.includes(i) && x.votes[i] ? 1 : 0);
+    x.hit = x.best.length > 0;
+    for (const i of x.ids) x.delta[i] = (x.best.includes(i) ? 3 : 0) + (judges.includes(i) && x.star[i] ? 1 : 0);
     x.end = 0; pay(r); r.phase = 'mim_fim';
   }
 
@@ -417,9 +417,9 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
 
   /* ---------- interface comum ---------- */
   const close = {
-    det_vez: nextDet, det_refuta: autoRefute, det_mostra: nextDet,
+    det_vez: nextDet, det_refuta: autoRefute, det_mostra: nextDet, det_final: closeFinal,
     pal_prep: startShow, pal_show: nextSlide, pal_vota: closePal,
-    esp_arm: startInterview, esp_live: toCheck, esp_check: resolveCheck, esp_pesca: (r) => closeEsp(r, ''),
+    esp_arm: startInterview, esp_live: toCheck, esp_check: resolveCheck, esp_pesca: (r) => closeEsp(r, []),
     per_resp: startDuels, per_duelo: closePerDuel, per_res: advancePerDuel, per_ouro_vota: closeOuro,
     mim_cena: startMimPass, mim_passa: startMimAct, mim_atua: nextMimic, mim_chute: toMimVote, mim_vota: closeMim,
   };
@@ -429,7 +429,8 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       case 'det_vez': return x.order[x.turn % x.order.length] !== i;
       case 'det_refuta': return x.refuter !== i;
       case 'det_mostra': return x.order[x.turn % x.order.length] !== i;
-      case 'pal_prep': return i === x.speaker ? !!x.style : !!x.subs[i];
+      case 'det_final': return x.final[i] !== undefined;
+      case 'pal_prep': return i === x.speaker ? !!x.style : !!x.subs[i] || (x.modo === 'pronto' && !x.opts[i]);
       case 'pal_vota': return i === x.speaker || (x.rates[i] !== undefined && x.best[i] !== undefined);
       case 'esp_arm': return i === x.spec || i === x.hostE || x.votes[i] !== undefined;
       case 'esp_check': return i === x.hostE || x.spokeVotes[i] !== undefined;
@@ -442,14 +443,12 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       case 'mim_chute': return x.modo === 'radio' ? (i === x.actor || !!x.guesses[i]) : i !== x.chain.at(-1);
       case 'mim_vota': {
         if (x.modo === 'radio') return i === x.actor || !!x.star[i];
-        const judges = x.ids.filter((id) => !x.chain.includes(id));
-        const needHit = judges.length ? judges.includes(i) : true;
-        return (!needHit || !!x.votes[i]) && !!x.star[i];
+        return !!x.star[i];
       }
     }
     return false;
   }
-  const WAITS = ['pal_prep', 'pal_vota', 'esp_arm', 'esp_check', 'per_resp', 'per_duelo', 'per_ouro_vota', 'mim_chute', 'mim_vota'];
+  const WAITS = ['pal_prep', 'pal_vota', 'esp_arm', 'esp_check', 'per_resp', 'per_duelo', 'per_ouro_vota', 'mim_chute', 'mim_vota', 'det_final'];
   const done = (r) => {
     if (r.phase === 'mim_chute' && r.r.modo !== 'radio') return; // só espera todos no modo Rádio Caos
     if (WAITS.includes(r.phase) && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r);
@@ -549,6 +548,14 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
         const need = Math.max(1, Math.ceil((x.ids.length - 1) / 2));
         if (x.alibiVotes.length === need) x.alibiPts[x.refuter] = (x.alibiPts[x.refuter] || 0) + 1;
       },
+      detSecreta(r, p, m) {
+        const x = r.r, trio = [m.s, m.c, m.a];
+        if (!mine(r, p, 'det_mostra', 'det_final') || !x.ids.includes(p.id) || !trio.every((v, k) => [x.cards.s, x.cards.c, x.cards.a][k].includes(v))) return;
+        if (r.phase === 'det_final') { if (!x.final[p.id]) { x.final[p.id] = trio; done(r); } return; }
+        if (x.used[p.id]) return 'Você já usou a acusação secreta.';
+        x.used[p.id] = true;
+        if (trio.every((v, k) => v === x.crime[k])) endDet(r, p.id);
+      },
       detNext(r, p) { const x = r.r; if (mine(r, p, 'det_mostra') && (x.ask.by === p.id || boss(r) === p.id)) nextDet(r); },
       detAccuse(r, p, m) {
         const x = r.r;
@@ -569,6 +576,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       palSlide(r, p, m) {
         const x = r.r;
         if (!mine(r, p, 'pal_prep') || p.id === x.speaker || x.subs[p.id]) return;
+        if (x.modo === 'pronto') {
+          const s = x.opts[p.id]?.[clamp(m.v, 0, 1, -1)]; if (!s) return;
+          if (Object.values(x.subs).some((o) => o.cap === s.cap)) return 'Já escolheram esse. Pegue o outro.';
+          x.subs[p.id] = s; clock(r, p); done(r); return;
+        }
         const kind = x.roles?.[p.id] || 'prova';
         const art = SLIDE_ARTES.includes(m.art) ? m.art : pick(x.opts[p.id] || SLIDE_ARTES);
         const art2 = SLIDE_ARTES.includes(m.art2) ? m.art2 : pick(SLIDE_ARTES.filter((a) => a !== art));
@@ -620,21 +632,19 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
       espBet(r, p, m) {
         const x = r.r;
         if (!mine(r, p, 'esp_live') || [x.spec, x.hostE].includes(p.id)) return;
-        // trava a aposta (não pode trocar depois de apostar nem nos últimos 8s)
-        if (['pesca', 'escapa'].includes(m.bet) && !x.bets[p.id] && (!x.end || x.end - Date.now() > 8000)) x.bets[p.id] = m.bet;
-        if (m.sus) x.suspect[p.id] = true;
         if (m.bomb && !x.bombQ && x.bombPool?.length) x.bombQ = { q: pick(x.bombPool), by: p.id };
       },
-      espDone(r, p) { if (mine(r, p, 'esp_live') && (p.id === r.r.hostE || boss(r) === p.id)) { if (r.r.end - Date.now() > 40000) return 'A entrevista precisa durar pelo menos 30 segundos.'; toCheck(r); } },
+      espDone(r, p) { if (mine(r, p, 'esp_live') && (p.id === r.r.hostE || boss(r) === p.id)) { if (r.r.end - Date.now() > 45000) return 'A entrevista precisa durar pelo menos 30 segundos.'; toCheck(r); } },
       espCheck(r, p, m) {
         const x = r.r;
-        if (!mine(r, p, 'esp_check') || p.id === x.hostE || !['s', 'n'].includes(m.v) || x.spokeVotes[p.id]) return;
+        if (!mine(r, p, 'esp_check') || p.id === x.hostE || !['0', '1', '2', '3'].includes(m.v) || x.spokeVotes[p.id]) return;
         x.spokeVotes[p.id] = m.v; clock(r, p); done(r);
       },
       espFish(r, p, m) {
         const x = r.r;
-        if (!mine(r, p, 'esp_pesca') || p.id !== x.hostE || !x.fishOpts.includes(m.w)) return;
-        closeEsp(r, m.w);
+        const w = [...new Set(Array.isArray(m.w) ? m.w : [])].filter((o) => x.fishOpts.includes(o));
+        if (!mine(r, p, 'esp_pesca') || p.id !== x.hostE || w.length !== 3) return;
+        closeEsp(r, w);
       },
       /* Duelo de Pérolas */
       perAns(r, p, m) {
@@ -707,7 +717,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
         Object.assign(v, {
           cur: x.order[x.turn % x.order.length], order: x.order, evento: x.evento,
           cards: x.cards, hand: x.hands[me.id] || [], seen: x.seen[me.id] || {},
-          skip: x.skip, laudo: x.laudo || null, ask: x.ask, refuter: x.refuter, log: x.log.slice(0, 24),
+          skip: x.skip, used: !!x.used[me.id], enviou: !!x.final[me.id], winners: x.winners || [], ask: x.ask, refuter: x.refuter, log: x.log.slice(0, 24),
           alibiPrompt: x.alibiPrompt, alibiVotes: (x.alibiVotes || []).length, myAlibi: (x.alibiVotes || []).includes(me.id), alibiPts: x.alibiPts || {},
         });
         if (ph === 'det_mostra' && x.shown && (x.ask.by === me.id || x.shown.by === me.id)) v.shown = x.shown;
@@ -725,14 +735,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, same, get, clamp, valid, onli
             trap: me.id !== x.hostE ? x.trap : null,
             prompts: me.id === x.hostE ? x.prompts : [],
             bombQ: x.bombQ || null,
-            myBet: x.bets[me.id] || null,
-            mySus: !!x.suspect[me.id],
-            susCount: me.id === x.hostE ? 0 : Object.keys(x.suspect).length, // quem entrevista não recebe dica da plateia
           });
         }
         if (ph === 'esp_check') Object.assign(v, { trap: me.id !== x.hostE ? x.trap : null, myCheck: x.spokeVotes[me.id] || null });
         if (ph === 'esp_pesca') Object.assign(v, { fishOpts: x.fishOpts, trap: me.id !== x.hostE ? x.trap : null });
-        if (ph === 'esp_fim') Object.assign(v, { trap: x.trap, fish: x.fish, caught: x.caught, spoke: x.spoke });
+        if (ph === 'esp_fim') Object.assign(v, { trap: x.trap, fish: x.fish, caught: x.caught, spoke: x.spoke, traps: x.traps, said: x.said, hits: x.hits });
       } else if (r.kind === 'perolas') {
         v.ouro = !!x.ouro;
         if (ph === 'per_resp') {

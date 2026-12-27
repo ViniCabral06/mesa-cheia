@@ -317,7 +317,7 @@ const GAMES = {
   nota: { name: 'Nota Secreta', line: 'Um carro nota 3? Descubra a nota pelas respostas.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M32 48L4 48A28 28 0 0 1 18 24z" fill="#ff5a4d"/><path d="M32 48L18 24a28 28 0 0 1 28 0z" fill="#ffc83d"/><path d="M32 48L46 24a28 28 0 0 1 14 24z" fill="#4fbf86"/><path d="M29 48l14-20-7 23z" fill="${INK}"/><circle cx="32" cy="48" r="6" fill="#fff"/></g></svg>`,
     how: ['Uma pessoa recebe uma nota de 1 a 10 e guarda segredo.', 'Cada um inventa a sua pergunta: um carro com essa nota, um filme, alguém da mesa. Sem ideia? Peça uma dica, que sai dos temas marcados.', 'Ela responde com algo que, na opinião dela, vale aquela nota.', 'Depois cada um aponta no mostrador a nota que acha que é.'], pts: 'Na mosca vale 3 pontos, errar por um vale 2 e por dois vale 1. Quem deu as pistas ganha 1 por pessoa que chegou perto, até 3.' },
   quemsou: { name: 'Quem Sou Eu?', line: 'A mesa toda sabe quem você é. Você, não.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="32" cy="38" r="21" fill="#e0a878"/><rect x="13" y="5" width="38" height="24" rx="5" fill="#fff"/><path d="M27 49q5 4 10 0" fill="none"/></g><text x="32" y="25" text-anchor="middle" font-size="22" fill="${INK}">?</text><circle cx="24" cy="40" r="3" fill="${INK}"/><circle cx="40" cy="40" r="3" fill="${INK}"/></svg>`,
-    how: ['O jogo sorteia um personagem para cada pessoa, escrito pela mesa ou tirado dos temas marcados. Nunca um que ela mesma escreveu.', 'Você vê o personagem de todo mundo, menos o seu.', 'Na sua vez (45 segundos), faça uma pergunta de sim ou não. Se a resposta for sim, você continua, até 5 perguntas seguidas.', 'Dicas aparecem cedo: 1ª letra na 2ª volta, tamanho na 3ª, última letra na 4ª. Dá para pedir antes.', 'Quem já acertou ajuda os outros: avisa se a pergunta esquentou ou esfriou.'], pts: 'O primeiro a descobrir ganha 3 pontos, o segundo 2, e os outros 1.' },
+    how: ['O jogo sorteia um personagem para cada pessoa, escrito pela mesa ou tirado dos temas marcados. Nunca um que ela mesma escreveu.', 'Você vê o personagem de todo mundo, menos o seu.', 'Na sua vez (45 segundos), faça uma pergunta de sim ou não. Se a resposta for sim, você continua, até 5 perguntas seguidas.', 'Dicas aparecem cedo: 1ª letra na 2ª volta, tamanho na 3ª, última letra na 4ª. Dá para pedir antes.', 'Quem já acertou ajuda os outros: avisa se a pergunta esquentou ou esfriou.', 'Na aba Minhas dicas, cada um pode anotar o que já descobriu. Só a própria pessoa vê.'], pts: 'O primeiro a descobrir ganha 3 pontos, o segundo 2, e os outros 1.' },
   provavel: { name: 'Mais Provável', line: 'Quem daqui faria isso? A mesa decide.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><rect x="4" y="34" width="17" height="24" rx="3" fill="#8fd0f0"/><rect x="23" y="12" width="18" height="46" rx="3" fill="#ffc83d"/><rect x="43" y="24" width="17" height="34" rx="3" fill="#ff9dba"/></g><circle cx="28.500" cy="24" r="2.500" fill="${INK}"/><circle cx="36" cy="24" r="2.500" fill="${INK}"/></svg>`,
     how: ['O jogo sorteia uma situação, como dormir no meio do filme. Ela vem do que a mesa escreveu ou dos temas marcados.', 'Todos votam em segredo em quem da mesa mais combina. Vale votar em si.', 'O resultado aparece de uma vez, e o mais votado pode confessar (+1 ponto de coragem!) ou gritar que é calúnia.', 'Quem for eleito sem empate leva o título, que volta no fim da partida.'], pts: 'Quem votou com a maioria ganha 1 ponto. O mais votado ganha +1 se confessar!' },
   nunca: { name: 'Eu Nunca', line: 'Já fez ou nunca fez? A mesa descobre.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M12 12h34l-4 46H16z" fill="#8fd0f0"/><path d="M14 30h30l-2.500 28H16z" fill="#ff5a4d"/><path d="M36 26L50 4" fill="none" stroke-width="5" stroke-linecap="round"/></g></svg>`,
@@ -683,6 +683,25 @@ function rated() {
 }
 
 /* ---------- Quem Sou Eu? ---------- */
+// caderninho: só neste celular, nada vai para o servidor. Um por partida, e continua depois de recarregar
+function notas() {
+  const id = `${S.st.code}.${S.st.game}`;
+  if (S.notas?.id !== id) { const g = store.get('dicas'); S.notas = g?.id === id ? g : { id, l: [] }; S.notaTxt = ''; }
+  return S.notas;
+}
+function salvaNota(v) {
+  const el = $('main:not(.bye) #nota'), t = (el?.value || '').trim().slice(0, 40), N = notas();
+  if (!t) { el?.focus(); return toast('Escreva a dica primeiro.'); }
+  N.l = N.l.filter((o) => o.t.toLowerCase() !== t.toLowerCase()); N.l.push({ t, v }); if (N.l.length > 60) N.l.shift();
+  store.set('dicas', N); S.notaTxt = ''; el.value = ''; el.focus(); buzz(12);
+}
+const abasNota = (on) => `<div class="tabs qtabs" role="tablist" data-key="tabs" style="--n:2">${[['', 'Mesa'], ['1', `Minhas dicas${notas().l.length ? ` (${notas().l.length})` : ''}`]].map(([k, t]) => `<button role="tab" data-a="notaAba" data-k="${k}" aria-selected="${on === !!k}">${t}</button>`).join('')}</div>`;
+function caderninho(cur, mine, dica, foot) {
+  const l = notas().l, lista = (v, t) => { const q = l.map((o, i) => [o, i]).filter(([o]) => o.v === v); return `<h2>${t}</h2>${q.length ? `<ul class="cadn ${v}">${q.map(([o]) => `<li data-key="${esc(o.t)}"><button data-a="notaVira" data-t="${esc(o.t)}">${esc(o.t)}</button><button data-a="notaTira" data-t="${esc(o.t)}" aria-label="Apagar ${esc(o.t)}">×</button></li>`).join('')}</ul>` : '<p class="note">Nada ainda.</p>'}`; };
+  return main(mine ? 'yellow' : 'sky', `y${S.st.game}nota`, `${S.st.ms !== undefined ? cron() : ''}${abasNota(true)}<p class="lead" data-key="qv"><b>${mine ? 'Sua vez! Faça uma pergunta.' : `Vez de ${esc(cur.name)}.`}</b> Só você vê estas anotações.</p>${dica}
+    <form data-f="nota" class="form fnota" data-key="nf"><input id="nota" maxlength="40" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="Nova dica" placeholder="Ex.: brasileiro, cantor, vivo" value="${esc(S.notaTxt || '')}"><div class="two2"><button type="submit" class="btn">Sou</button><button type="button" class="btn alt" data-a="notaNao">Não sou</button></div></form>
+    ${lista('s', 'Eu sou')}${lista('n', 'Eu não sou')}${l.length ? '<p class="note">Toque numa dica para trocar de lado.</p>' : ''}`, mine ? foot : '');
+}
 function play() {
   const s = S.st, cur = P(s.order[s.turn % s.order.length]), mine = cur.id === s.me, key = `y${s.game}`, mestre = s.found.includes(s.me);
   const card = (i) => i === s.me && !s.found.includes(i) ? '?' : s.names[i];
@@ -692,7 +711,9 @@ function play() {
   const foot = mine
     ? btn('turn', 'Passar a vez') + (s.canBoost ? '<button class="link" data-a="pededica">Pedir a próxima dica</button>' : '')
     : (s.fora ? '' : `<div class="duo3"><button class="btn" data-a="sim">Sim, continua</button><button class="btn alt" data-key="passa" data-a="passa">${S.arm === 'passa' + s.turn ? 'Toque de novo para passar' : 'Não, passa a vez'}</button></div><button class="btn alt" data-key="found" data-a="found">${S.arm === 'found' + s.turn ? 'Toque de novo: acertou mesmo' : `${esc(cur.name)} acertou!`}</button>`) + force('Encerrar o jogo');
-  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `${s.ms !== undefined ? cron() : ''}<div class="stage" data-key="stage"><div class="brow vivo ${mine ? 'dono' : ''}" data-key="b${s.turn}" data-vez>${mine ? RAYS : ''}<strong style="font-size:${name === '?' ? 60 : fit(name, 190, 34)}px">${esc(name)}</strong>${orn(cur)}</div>
+  const anota = !s.fora && !mestre && s.order.includes(s.me); // quem já descobriu não precisa mais do caderninho
+  if (anota && S.notaOn) return caderninho(cur, mine, dica, foot);
+  return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `${s.ms !== undefined ? cron() : ''}${anota ? abasNota(false) : ''}<div class="stage" data-key="stage"><div class="brow vivo ${mine ? 'dono' : ''}" data-key="b${s.turn}" data-vez>${mine ? RAYS : ''}<strong style="font-size:${name === '?' ? 60 : fit(name, 190, 34)}px">${esc(name)}</strong>${orn(cur)}</div>
       <h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(mine ? 'Sua vez!' : cur.name, 340, 60)}px">${mine ? 'Sua vez!' : esc(cur.name)}</h1>
       <p class="lead" data-key="l">${mine ? (s.streak ? `A resposta foi sim! Faça outra pergunta ou arrisque.` : 'Faça uma pergunta de sim ou não, ou arrisque quem você é.') : 'Respondam em voz alta, só sim ou não.'}</p>${hot}${dica}</div>
       ${mestre && !mine ? '<div class="pena" data-key="mst"><small>Você já acertou. Ajude quem falta</small><div class="reac"><button data-a="temp" data-k="quente">Esquentou</button><button data-a="temp" data-k="frio">Esfriou</button></div></div>' : ''}
@@ -982,6 +1003,10 @@ const A = {
   found() { const at = S.st.turn; if (armed('found' + at)) tell({ t: 'found', at }); },
   lobby() { tell({ t: 'lobby' }); },
   skip() { stopRoll(); render(); },
+  notaAba(d) { S.notaOn = !!d.k; buzz(8); scrollTo(0, 0); },
+  notaNao() { salvaNota('n'); },
+  notaVira(d) { const N = notas(), o = N.l.find((q) => q.t === d.t); if (o) { o.v = o.v === 's' ? 'n' : 's'; store.set('dicas', N); buzz(10); } },
+  notaTira(d) { const N = notas(); N.l = N.l.filter((q) => q.t !== d.t); store.set('dicas', N); buzz(10); },
   tab(d) { S.tab = d.k; S.how = false; scrollTo(0, 0); },
   shelf() { S.shelf = !S.shelf; S.arm = null; },
   tour() { S.tour = S.tour ? false : 'lista'; S.menu = false; },
@@ -1137,7 +1162,8 @@ const F = {
   clue(f) { const c = $('input', f); if (!c.value.trim()) return need(c, 'Escreva a palavra falada.'); c.blur(); tell({ t: 'clue', id: f.dataset.id, text: c.value }); },
   guess() { const g = $('#g'); if (!g.value.trim()) return need(g, 'Escreva um chute.'); g.blur(); tell({ t: 'guess', text: g.value }); },
 };
-document.addEventListener('submit', (e) => { e.preventDefault(); F[e.target.dataset.f]?.(e.target); render(); });
+document.addEventListener('input', (e) => { if (e.target.id === 'nota') S.notaTxt = e.target.value; });
+document.addEventListener('submit', (e) => { e.preventDefault(); if (e.target.dataset.f === 'nota') salvaNota('s'); F[e.target.dataset.f]?.(e.target); render(); });
 function need(q, text) {
   const el = typeof q === 'string' ? $(q) : q;
   toast(text); el.focus(); shake(el);

@@ -183,7 +183,7 @@ const WRITE = {
   nunca: { max: 70, trim: /^(eu )?(nunca|já|ja) /i, low: true },
   isso: { max: 50, pair: true },
   chave: { max: 36 },
-  tempos: { max: 28 },
+  tempos: { max: 40 },
 };
 // no Isso ou Aquilo e no Mata-mata o normal é sair pronto; a escolha fica à parte para não mudar os outros jogos
 const twin = (r) => r.kind === 'impostor' && !!r.cfg.twin; // palavra parecida: o impostor não sabe que é ele, e ninguém escreve nada

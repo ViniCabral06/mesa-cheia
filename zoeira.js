@@ -8,7 +8,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
   const RESULTS = ['tossiu', 'verdade', 'provou', 'bum', 'sentenca', 'perola'];
   const MIN = { tribunal: 4 }, NO = { tribunal: 'Tribunal da Mesa' };
   const TIMED = ['prova', 'pavio', 'promotor', 'advogado'];
-  const PROVA = 30, FALA = 45, CADA = 18, MAO = 6, TOP = { vaca: 9999999, duvido: 60 };
+  const PROVA = 30, CADA = 18, MAO = 6, TOP = { vaca: 9999999, duvido: 60 };
   const kids = (r) => valid(r.cfg.packs).includes('criancas');
   function fresh(r, list, key) { // o que esta mesa já ouviu só volta quando a lista acabar
     const got = pick(unheard(r, list.filter((x) => !(x.adult && kids(r))), key));
@@ -29,7 +29,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     if (x.end - Date.now() < 2000) x.end = Date.now() + 2000;
     later(r, x.end - Date.now(), () => { if (r.r === x && x.k === k && TIMED.includes(r.phase)) ring[r.phase](r); });
   }
-  const ring = { prova: (r) => closeProof(r, false), pavio: boom, promotor: toDefense, advogado: evidence };
+  const ring = { prova: (r) => closeProof(r, false), pavio: boom, promotor: doubt, advogado: evidence };
 
   /* ---------- lances: Nem que a Vaca Tussa e Duvido! ---------- */
   function lances(r, ids, extra) {
@@ -99,7 +99,8 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     r.phase = 'denuncia';
   }
   const jury = (x) => x.ids.filter((i) => i !== x.reu && i !== x.prom && i !== x.adv);
-  function toAccuse(r) { r.phase = 'promotor'; due(r, FALA); }
+  function toAccuse(r) { const x = r.r; x.favor = CRIMES.find((c) => c.t === x.crime)?.favor || []; x.fi = 0; r.phase = 'promotor'; doubt(r); }
+  function doubt(r) { const x = r.r; if (x.fi >= (x.favor?.length || 0)) return toDefense(r); x.fi++; due(r, CADA); } // fatos a favor do réu, que atrapalham a acusação
   function toDefense(r) { // a história é linear: cada revelação vem na ordem escrita e piora a anterior
     const x = r.r; x.provas = CRIMES.find((c) => c.t === x.crime)?.provas || []; x.pi = 0;
     r.phase = 'advogado'; evidence(r);
@@ -257,7 +258,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
     },
     view(r, me) {
       const x = r.r, ph = r.phase, v = { delta: RESULTS.includes(ph) ? x.delta : undefined }, end = RESULTS.includes(ph);
-      if (['prova', 'promotor', 'advogado'].includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()) + (ph === 'advogado' ? (x.provas.length - x.pi) * CADA * 1000 : 0), tempo: ph === 'prova' ? PROVA : ph === 'advogado' ? (x.provas.length || 1) * CADA : FALA });
+      if (['prova', 'promotor', 'advogado'].includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()) + (ph === 'advogado' ? (x.provas.length - x.pi) * CADA * 1000 : ph === 'promotor' ? ((x.favor || []).length - (x.fi || 0)) * CADA * 1000 : 0), tempo: ph === 'prova' ? PROVA : ph === 'advogado' ? (x.provas.length || 1) * CADA : ((x.favor || []).length || 1) * CADA });
       if (r.kind === 'vaca' || r.kind === 'duvido') {
         Object.assign(v, { cur: x.cur, bids: x.bids, who: x.who || null, by: x.by || null });
         if (r.kind === 'vaca') { v.q = x.q.q; v.u = x.q.u; if (end) Object.assign(v, { certa: x.q.n, ok: x.ok, mosca: x.mosca, quase: !!x.quase, perdeu: x.perdeu }); } // a resposta só viaja no fim
@@ -278,7 +279,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
       } else if (r.kind === 'bomba') {
         Object.assign(v, { cur: x.cur, n: x.n, prev: x.prev || null, tema: ph === 'acende' ? null : x.tema, ha: x.t0 ? Date.now() - x.t0 : 0, perdeu: x.perdeu || null }); // a hora da explosão nunca vai para o celular
       } else {
-        Object.assign(v, { crime: x.crime, reu: x.reu, prom: x.prom, adv: x.adv, jurado: jury(x).includes(me.id), jury: jury(x), my: x.votes[me.id] || null, provas: (x.provas || []).slice(0, x.pi), nprovas: (x.provas || []).length }); // as próximas provas ficam em segredo
+        Object.assign(v, { crime: x.crime, reu: x.reu, prom: x.prom, adv: x.adv, jurado: jury(x).includes(me.id), jury: jury(x), my: x.votes[me.id] || null, provas: (x.provas || []).slice(0, x.pi), nprovas: (x.provas || []).length, favor: (x.favor || []).slice(0, x.fi || 0), nfavor: (x.favor || []).length }); // as próximas provas ficam em segredo
         if (end) Object.assign(v, { culpa: x.culpa, placar: x.placar, pena: x.pena || null, votes: x.votes });
       }
       return v;

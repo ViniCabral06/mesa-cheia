@@ -130,6 +130,7 @@ function changed(prev, m) {
   const key = (x) => `${x.game}:${x.phase}:${x.round}:${x.notice?.id || ''}`;
   if (S.adminKey && !m.isAdmin) { const k = S.adminKey; S.adminKey = ''; tell({ t: 'adminAuth', key: k }); }
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
+  if (m.phase === 'promotor' && m.prom === m.me && m.favor?.length > (prev?.favor?.length || 0)) buzz(60);
   if (m.phase === 'advogado' && m.adv === m.me && m.provas?.length > (prev?.provas?.length || 0)) buzz(60); // caiu mais uma prova
   if (prev && key(prev) === key(m)) return;
   clearPops(); // o boneco saiu dali

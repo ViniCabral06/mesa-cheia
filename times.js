@@ -103,10 +103,11 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
     if (x.end - Date.now() < 3000) x.end = Date.now() + 3000;
     later(r, x.end - Date.now(), () => { if (r.phase === 'fala' && r.r === x && x.turn === turn) stop(r); });
   }
+  const querem = (r) => Math.max(1, Math.min(2, r.r.ids.filter((i) => tmOf(r, i) !== r.r.t && online(get(r, i))).length));
   function stop(r) { // acabou o tempo ou acabaram as cartas
     const x = r.r, pts = x.log.reduce((s, l) => s + (l.ok === 'sim' ? 1 : l.ok === 'falta' ? -1 : 0), 0);
     const left = r.kind === 'proibida' ? x.deck.shift()?.w : x.deck[0];
-    x.prev = { t: x.t, who: x.who, log: x.log, pts, left: left || null, stage: x.stage };
+    x.prev = { t: x.t, who: x.who, log: x.log, pts, left: left || null, stage: x.stage, queima: !!x.queima }; x.queima = false; x.qv = [];
     const got = x.log.filter((l) => l.ok === 'sim').length; if (got) x.best[x.who] = (x.best[x.who] || 0) + got;
     x.at[x.t]++; x.turn++;
     if (r.kind === 'tempos') {
@@ -384,13 +385,23 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         if (x.pt[p.id] === i) delete x.pt[p.id]; else { x.pt[p.id] = i; pointed(r); }
       },
       valendo(r, p) { if (mine(r, p, 'vai') && r.r.who === p.id) go(r); },
+      queimou(r, p, m) { // falou o nome, duas palavras ou fez som: acaba a vez, e a carta volta para o monte
+        const x = r.r;
+        if (r.kind !== 'tempos' || r.phase !== 'fala' || m.turno !== x.turn || x.who === p.id) return;
+        if (boss(r) !== p.id) { // dois do outro time precisam concordar; o voto de quem comanda basta
+          if (!x.ids.includes(p.id) || tmOf(r, p.id) === x.t) return;
+          const q = x.qv ||= []; if (q.includes(p.id)) q.splice(q.indexOf(p.id), 1); else q.push(p.id);
+          if (q.length < querem(r)) return;
+        }
+        x.queima = true; stop(r);
+      },
       carta(r, p, m) { // quem explica marca acerto ou pula
         const x = r.r;
         if (!mine(r, p, 'fala') || x.who !== p.id || m.at !== x.n) return;
         const c = card(r), w = c.w || c;
         if (m.v === 'sim') { x.deck.shift(); r.tp[x.t]++; x.log.push({ w, ok: 'sim' }); }
         else if (r.kind === 'proibida') { if (x.skips >= 3) return 'Só dá para pular 3 por vez.'; x.skips++; x.deck.shift(); x.log.push({ w, ok: 'pulou' }); }
-        else { if (x.deck.length < 2) return 'É a última carta!'; x.deck.push(x.deck.shift()); }
+        else return 'No Três Tempos não dá para pular carta.';
         x.n++;
         if (r.kind === 'tempos' && !x.deck.length) return stop(r);
         card(r);
@@ -455,6 +466,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
         Object.assign(v, { vez: x.t, who: x.who, turno: x.turn, turnos: x.turns || 0, stage: x.stage ?? null, prev: x.prev, n: x.n, resta: r.kind === 'tempos' ? x.deck.length : null, tempo: cfg(r, 'tempo') });
         if (ph === 'fala') {
           Object.assign(v, { ms: Math.max(0, x.end - Date.now()), ok: x.log.filter((l) => l.ok === 'sim').length, skips: 3 - x.skips, foul: x.foul || null });
+          if (r.kind === 'tempos') Object.assign(v, { qv: (x.qv || []).length, qn: querem(r), meuQ: (x.qv || []).includes(me.id) });
           if (x.who === me.id || (r.kind === 'proibida' && me.tm !== x.t && x.ids.includes(me.id))) { const c = x.deck[0]; v.card = c.w ? { w: c.w, no: c.no } : { w: c }; } // o time que adivinha não recebe a carta
         }
       } else if (r.kind === 'infiltrado') {

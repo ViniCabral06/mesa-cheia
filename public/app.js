@@ -346,7 +346,7 @@ function crowd(list, mark = true) {
 }
 const chosenOne = (id) => S.pick === id || !!S.picks?.includes(id);
 const ballot = (list) => `<ul class="crowd vote ${S.pick || S.picks?.length ? 'has' : ''}">${list.map((p, i) => `<li data-key="v${p.id}" style="--i:${i}"><button data-a="pick" data-id="${p.id}" aria-pressed="${chosenOne(p.id)}">${orn(p)}<span>${you(p.id)}</span></button></li>`).join('')}</ul>`;
-const scores = (delay = 0) => S.st.whole ? versus() : `<ul class="score">${[...S.st.players].sort((a, b) => b.score - a.score).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + delay}">${orn(p)}<span>${esc(p.name)}</span><em>${S.st.delta?.[p.id] ? `+${S.st.delta[p.id]}` : ''}</em><b>${p.score}</b></li>`).join('')}</ul>`;
+const scores = (delay = 0) => S.st.whole ? versus() : `<ul class="score">${[...S.st.players].sort((a, b) => b.score - a.score).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + delay}">${orn(p)}<span>${esc(p.name)}</span><em>${S.st.delta?.[p.id] ? (S.st.delta[p.id] > 0 ? '+' : '−') + Math.abs(S.st.delta[p.id]) : ''}</em><b>${p.score}</b></li>`).join('')}</ul>`;
 function onward() { // rodapé dos resultados
   const s = S.st, last = s.round >= s.rounds;
   if (!isHost()) return `<p class="waiting">Esperando ${esc(P(s.host).name)} seguir</p>`;

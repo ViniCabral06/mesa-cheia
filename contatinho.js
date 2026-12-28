@@ -6,7 +6,7 @@ const { BOAS, BANDEIRAS, BOAS55, BANDEIRAS55, DEPOIS, BIOS, NOMES } = require('.
 const ANGULOS = ['a família', 'a higiene', 'o celular e a internet', 'o dinheiro', 'a comida', 'o ex-amor', 'o sono', 'as roupas', 'a mentira', 'as manias em público', 'o trabalho', 'o ciúme', 'os amigos', 'a casa onde mora', 'os gostos', 'os bichos', 'as festas', 'o jeito de falar', 'o passado', 'um hobby estranho']; // cada um ataca por um lado, para a mesa não repetir o mesmo defeito
 const CLIMA = ['Casar amanhã cedo', 'Só um beijo e tchau', 'Dividir o aluguel', 'Fazer ciúme em alguém', 'Companhia para o casamento da prima', 'Alguém que a minha mãe aprove', 'Uma história para contar', 'Viajar no feriado', 'Um colo e um brigadeiro', 'Dançar até o chão', 'Sossego e rede', 'Uma confusão das boas'];
 module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, played, pay, clock, later }) => {
-  const KINDS = ['contatinho'], RESULTS = ['ct_match', 'dz_fim'], TIMED = ['ct_idade', 'ct_monta', 'ct_sabota', 'ct_desfile', 'ct_escolhe', 'dz_monta', 'dz_mas', 'dz_vota'], MAX = 5, QUER = 4, MAO = 8, SUJA = 2, MAO_R = 6, QUER10 = 4; // cada par leva QUER qualidades (de MAO cartas) e SUJA defeitos (de MAO_R)
+  const KINDS = ['contatinho'], RESULTS = ['ct_match', 'dz_fim'], TIMED = ['ct_idade', 'ct_monta', 'ct_sabota', 'ct_desfile', 'ct_escolhe', 'dz_monta', 'dz_mas', 'dz_vota'], MAX = 5, QUER = 4, MAO = 8, SUJA = 2, EXTRA = 2, MAO_R = 7, QUER10 = 4; // cada par leva QUER qualidades (de MAO cartas) e SUJA defeitos (de MAO_R); até EXTRA defeitos a mais custam 1 ponto cada para quem sabota
   const fala = (r, t) => t.replace(/\{([^|}]*)\|([^}]*)\}/g, (_, m, f) => get(r, r.r.sol)?.g === 'm' ? m : f);
   const T = { ct_idade: 60, ct_monta: 80, ct_sabota: 60, ct_desfile: 45, ct_escolhe: 75, dz_monta: 70, dz_mas: 90, dz_vota: 90 };
   const mine = (r, p, ...ph) => r.kind === 'contatinho' && ph.includes(r.phase) && r.r.ids.includes(p.id);
@@ -73,6 +73,8 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
     }
     r.phase = 'ct_sabota'; due(r);
   }
+  const deve = (r, i) => { const d = get(r, i)?.ctDeve; return d && d.g === r.game ? d.n : 0; }; // quem doa sem ter ponto fica devendo, só nesta partida
+  const saldo = (r, i) => (get(r, i)?.score || 0) - deve(r, i) - (r.r.pago?.[i] || 0);
   function fechaSabota(r) { const x = r.r; for (const f of x.faz) x.flag[f] ||= shuffle(x.ruins[f]).slice(0, SUJA); x.di = 0; x.passo = 0; r.phase = 'ct_desfile'; due(r); }
   function anda(r) { // vender o par, depois explicar a bandeira vermelha
     const x = r.r;
@@ -81,7 +83,12 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
   }
   function fim(r) {
     const x = r.r; x.match ||= pick(x.faz); x.bloq ||= pick(x.faz.filter((f) => f !== x.match)); x.end = 0;
-    for (const i of x.ids) x.delta[i] = (i === x.match ? 3 : 0) + (x.sab[x.bloq] === i ? 2 : 0) + (x.aposta[i] === x.match ? 1 : 0) + (i !== x.sol && x.apostaB?.[i] === x.bloq ? 1 : 0);
+    for (const i of x.ids) x.delta[i] = (i === x.match ? 3 : 0) + (x.sab[x.bloq] === i ? 2 : 0) + (x.aposta[i] === x.match ? 1 : 0) + (i !== x.sol && x.apostaB?.[i] === x.bloq ? 1 : 0) - (x.pago?.[i] || 0);
+    x.deve = {};
+    for (const i of x.ids) { // o placar não desce de zero: o que faltar vira dívida e sai do próximo ganho
+      const p = get(r, i); if (!p) continue; const t = p.score - deve(r, i) + x.delta[i], n = Math.max(0, -t);
+      x.delta[i] = t + n - p.score; p.ctDeve = n ? { g: r.game, n } : null; if (n) x.deve[i] = n;
+    }
     x.depois = cartas(r, DEPOIS, 1)[0]; pay(r); r.phase = 'ct_match';
   }
   /* ---------- É um 10, mas… ---------- */
@@ -164,7 +171,9 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
       },
       ctTroca(r, p) { const x = r.r; if (!mine(r, p, 'ct_monta') || !x.mao[p.id] || x.escolha[p.id] || x.trocou[p.id]) return; x.trocou[p.id] = true; x.mao[p.id] = mistura(r, MAO, 4, BOAS, boasDe(x.ser[p.id], x.anos[p.id]), Object.values(x.mao).flat()); },
       ctSabota(r, p, m) { const x = r.r, f = m.f; if (!mine(r, p, 'ct_sabota') || x.sab[f] !== p.id || x.flag[f]) return;
-        const l = [...new Set(Array.isArray(m.l) ? m.l : [])].filter((c) => x.ruins[f].includes(c)); if (l.length !== SUJA) return; x.flag[f] = l; clock(r, p); done(r); },
+        const l = [...new Set(Array.isArray(m.l) ? m.l : [])].filter((c) => x.ruins[f].includes(c)); const custa = l.length - SUJA; if (custa < 0 || custa > EXTRA) return;
+        if (custa !== (Number(m.paga) || 0)) return; // só cobra o que a pessoa viu e confirmou
+        if (custa) { (x.pago ||= {})[p.id] = (x.pago[p.id] || 0) + custa; } x.flag[f] = l; clock(r, p); done(r); },
       ctAnda(r, p, m) { const x = r.r; if (mine(r, p, 'ct_desfile') && x.ordem[x.di] === p.id && m.at === x.di * 2 + x.passo) anda(r); },
       ctReac(r, p, m) { const x = r.r, c = x.ordem?.[x.di]; if (!mine(r, p, 'ct_desfile') || c === p.id || !['a', 'f'].includes(m.v)) return; (x.reac[c] ||= {})[p.id] = m.v; },
       ctEscolhe(r, p, m) {
@@ -193,11 +202,11 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
       if (TIMED.includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()), tempo: T[ph] * (Number(process.env.TEMPO_X) || 1) });
       if (ph === 'ct_monta') Object.assign(v, { mao: x.mao[eu] || null, escolhi: x.escolha[eu] || null, trocou: !!x.trocou[eu], raro: aviso(x.ser[eu], x.anos[eu]) });
       const ficha = (f, flag) => ({ f, ...x.cand[f], boas: x.escolha[f], flag: flag ? [].concat(x.flag[f]) : null, sab: flag ? x.sab[f] : null });
-      if (ph === 'ct_sabota') { v.meus = x.faz.filter((f) => x.sab[f] === eu && !x.flag[f]).map((f) => ({ ...ficha(f), ruins: x.ruins[f] })); v.meu = x.faz.includes(eu) ? ficha(eu) : null; }
+      if (ph === 'ct_sabota') { v.meus = x.faz.filter((f) => x.sab[f] === eu && !x.flag[f]).map((f) => ({ ...ficha(f), ruins: x.ruins[f] })); v.meu = x.faz.includes(eu) ? ficha(eu) : null; v.pode = EXTRA; v.pts = saldo(r, eu); }
       if (ph === 'ct_desfile') { const f = x.ordem[x.di]; Object.assign(v, { on: f, di: x.di, passo: x.passo, total: x.ordem.length, ficha: ficha(f, !!x.passo), reac: x.reac[f] || {} }); }
       if (ph === 'ct_escolhe' || ph === 'ct_match') v.fichas = x.ordem.map((f) => ficha(f, true));
       if (ph === 'ct_escolhe') Object.assign(v, { aposta: x.aposta[eu] || null, apostaB: x.apostaB?.[eu] || null, match: eu === x.sol ? x.match || null : null, bloq: eu === x.sol ? x.bloq || null : null });
-      if (ph === 'ct_match') Object.assign(v, { match: x.match, bloq: x.bloq, apostas: x.aposta, apostasB: x.apostaB || {}, depois: x.depois, delta: x.delta });
+      if (ph === 'ct_match') Object.assign(v, { match: x.match, bloq: x.bloq, apostas: x.aposta, apostasB: x.apostaB || {}, pago: x.pago || {}, deve: x.deve || {}, depois: x.depois, delta: x.delta });
       return v;
     },
   };

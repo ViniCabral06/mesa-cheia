@@ -36,7 +36,7 @@ function ctFicha(p, o = {}) {
   return `<article class="ctfi ${p.flag ? 'cheia' : ''} ${o.cls || ''}" data-key="fi${p.f}${o.k || ''}">${p.raro ? `<span class="ctraro">${esc(p.raro)}</span>` : ''}<div class="fcapa" style="--c:${['#ffc83d', '#8fd3f5', '#a9dd7c', '#ff9dba', '#c7a8ee'][p.s % 5]}">${pret(p, o.h || '')}<div class="fnome"><b>${esc(p.nome)}, ${ctAnos(p.idade)}</b><small>a ${p.km} km de você. ${esc(p.bio)}</small></div></div>
     ${p.flag ? `<p class="fresumo">${ctCora()}<span>${p.boas.map(esc).join(". ")}.</span></p>` : `<ul class="fboas">${p.boas.map((t, i) => `<li style="--i:${i}"><i>${ctCora()}</i>${esc(t)}</li>`).join('')}</ul>`}${p.flag ? `<div class="fflag" data-key="ff${p.f}">${p.flag.map((t, i) => `<p style="--i:${i}">${ctBand()}<b>${esc(t)}</b></p>`).join('')}</div>` : ''}</article>`;
 }
-const ctMini = (p, a, d = '') => `<button class="fmini ${d}" data-key="m${p.f}" data-a="${a}" data-v="${p.f}" ${/fora/.test(d) ? 'disabled' : ''}>${pret(p, d.includes('sim') ? 'amor' : '')}<span><b>${esc(p.nome)}, ${ctAnos(p.idade)}</b><small class="b">${p.boas.map(esc).join('. ')}.</small>${p.flag.map((t) => `<small class="r">${ctBand()}${esc(t)}</small>`).join('')}</span></button>`;
+const ctMini = (p, a, d = '') => `<button class="fmini ${d}" data-key="m${p.f}" data-a="${a}" data-v="${p.f}" ${/fora/.test(d) ? 'disabled' : ''}>${pret(p, d.includes('sim') ? 'amor' : '')}<span><b>${esc(p.nome)}, ${ctAnos(p.idade)}${p.f === S.st.me ? ' (o seu)' : ''}</b><small class="b">${p.boas.map(esc).join('. ')}.</small>${p.flag.map((t) => `<small class="r">${ctBand()}${esc(t)}</small>`).join('')}</span></button>`;
 const ctQuer = () => S.st.quer ? `<p class="ctquer" data-key="qr">${ctCora()}<span>Hoje ${S.st.sol === S.st.me ? 'você' : nomeF(S.st.sol)} quer: <b>${esc(S.st.quer.toLowerCase())}</b></span></p>` : '';
 
 function ctIdade() {
@@ -47,7 +47,7 @@ function ctIdade() {
   return main('pink', key, `${cron()}<h1 class="big q">Você tem 18 anos ou mais?</h1><div class="cvoo">${ctCupido}</div><p class="lead mid">Só pergunto uma vez, e a mesa não vê a resposta.</p>`, `<button class="btn" data-a="ctIdade" data-v="s">Tenho 18 ou mais</button><button class="btn alt" data-a="ctIdade" data-v="n">Sou menor de 18</button>${force('Seguir sem esperar')}`);
 }
 const ctRaro = (o) => o ? `<p class="ctavisa" data-key="rr"><b>${o.ser ? esc(o.ser) : 'Par raro'}: ${ctAnos(o.anos)} anos!</b> Você ganhou qualidades especiais.</p>` : '';
-const CT_QUER = 3, DZ_QUER = 4; // iguais aos de contatinho.js
+const CT_QUER = 4, CT_SUJA = 2, DZ_QUER = 4; // iguais aos de contatinho.js
 function ctMonta() {
   const s = S.st, key = rkey('kM'), sol = s.sol === s.me;
   if (s.fora) return outside(key);
@@ -55,7 +55,7 @@ function ctMonta() {
     if (s.quer && s.par) return main('pink', key + 'e', `${cron()}<h1 class="big q">Os cupidos estão trabalhando</h1><div class="cvoo">${ctCupido}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div>${ctQuer()}<p class="lead mid">${missing()}</p>`, force('Seguir sem esperar'));
     return main('pink', key, `${cron()}<h1 class="big q">Hoje você está ${solt(s.me)}!</h1><h2>O que você quer?</h2><div class="modes chips ctl">${s.climaS.map((t) => `<button data-a="ctQuero" data-k="quer" data-v="${esc(t)}" aria-pressed="${s.quer === t}">${esc(t)}</button>`).join('')}</div><h2>Quem você quer conhecer?</h2><div class="modes chips">${[['m', 'Homens'], ['f', 'Mulheres'], ['mix', 'Tanto faz']].map(([v, t]) => `<button data-a="ctQuero" data-k="par" data-v="${v}" aria-pressed="${s.par === v}">${t}</button>`).join('')}</div>`, `<p class="waiting">${s.quer ? 'Agora escolha quem quer conhecer' : 'Escolha para os cupidos saberem'}</p>`);
   }
-  if (!s.mao || s.escolhi) return main('yellow', key + 'ok', `${cron()}<h1 class="big q">${s.mao ? 'Par enviado!' : 'Você vai sabotar!'}</h1><div class="cvoo">${ctCupido}${[0, 1, 2].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">${s.mao ? missing() : 'Espere os pares ficarem prontos. Aí você escolhe três defeitos terríveis.'}</p>${ctQuer()}`, force('Seguir sem esperar'));
+  if (!s.mao || s.escolhi) return main('yellow', key + 'ok', `${cron()}<h1 class="big q">${s.mao ? 'Par enviado!' : 'Você vai sabotar!'}</h1><div class="cvoo">${ctCupido}${[0, 1, 2].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">${s.mao ? missing() : 'Espere os pares ficarem prontos. Aí você escolhe dois defeitos terríveis.'}</p>${ctQuer()}`, force('Seguir sem esperar'));
   if (S.ctK !== key + s.trocou) { S.ctK = key + s.trocou; S.ctP = []; }
   const n = S.ctP.length, F = CT_QUER - n;
   return main('yellow', key, `${cron()}<h1 class="big q">Monte o par de ${nomeF(s.sol)}</h1>${ctQuer()}${ctRaro(s.raro)}<p class="note" data-key="nt">Escolha ${CT_QUER} qualidades.</p><div class="ctmao">${s.mao.map((t, i) => `<button data-key="c${esc(t)}" data-a="ctPega" data-v="${i}" aria-pressed="${S.ctP.includes(t)}" style="--i:${i}">${ctCora()}<b>${esc(t)}</b></button>`).join('')}</div>`, btn('ctMonta', F > 0 ? `Escolha mais ${F}` : 'Mandar o par', F > 0 ? 'disabled' : '') + (s.trocou ? '' : '<button class="link" data-key="tr" data-a="ctTroca">Trocar as cartas (só uma vez)</button>'));
@@ -65,8 +65,8 @@ function ctSabota() {
   if (s.fora) return outside(key);
   if (!p) return main('red', key + 'ok', `${cron()}<h1 class="big q">${s.meu ? 'Conheça o seu par' : 'Tem sabotagem no ar…'}</h1>${s.meu ? ctFicha(s.meu, { cls: 'baixa' }) + '<p class="lead mid">Daqui a pouco você vende este partidão. Mas alguém está escolhendo os defeitos…</p>' : `<div class="cvoo">${ctBand('grande')}</div><p class="lead mid">${s.sol === s.me ? 'Não olhe o celular das outras pessoas!' : missing()}</p>`}`, force('Seguir sem esperar'));
   if (S.ctRK !== key + p.f) { S.ctRK = key + p.f; S.ctR = []; }
-  const F = CT_QUER - S.ctR.length;
-  return main('red', key + p.f, `${cron()}<h1 class="big q">Estrague este par!</h1><div class="ctalvo" data-key="al">${pret(p)}<p><b>${esc(p.nome)}</b>, o par de ${nomeF(p.f)}.<small>${p.boas.map(esc).join('. ')}.</small></p></div><p class="note" data-key="nr">Escolha ${CT_QUER} defeitos.</p><div class="ctmao ruim">${p.ruins.map((t, i) => `<button data-key="r${esc(t)}" data-a="ctSuja" data-v="${i}" aria-pressed="${S.ctR.includes(t)}" style="--i:${i}">${ctBand()}<b>${esc(t)}</b></button>`).join('')}</div>`, btn('ctSabota', F > 0 ? `Escolha mais ${F}` : 'Colar os defeitos', F > 0 ? 'disabled' : '') + force('Seguir sem esperar'));
+  const F = CT_SUJA - S.ctR.length;
+  return main('red', key + p.f, `${cron()}<h1 class="big q">Estrague este par!</h1><div class="ctalvo" data-key="al">${pret(p)}<p><b>${esc(p.nome)}</b>, o par de ${nomeF(p.f)}.<small>${p.boas.map(esc).join('. ')}.</small></p></div><p class="note" data-key="nr">Escolha ${CT_SUJA} defeitos.</p><div class="ctmao ruim">${p.ruins.map((t, i) => `<button data-key="r${esc(t)}" data-a="ctSuja" data-v="${i}" aria-pressed="${S.ctR.includes(t)}" style="--i:${i}">${ctBand()}<b>${esc(t)}</b></button>`).join('')}</div>`, btn('ctSabota', F > 0 ? `Escolha mais ${F}` : 'Colar os defeitos', F > 0 ? 'disabled' : '') + force('Seguir sem esperar'));
 }
 function ctDesfile() {
   const s = S.st, eu = s.on === s.me, sol = s.sol === s.me, key = rkey('kD') + s.di, p = s.ficha, q = Object.values(s.reac), am = q.filter((v) => v === 'a').length, fl = q.length - am, meu = s.reac[s.me];
@@ -78,17 +78,17 @@ function ctEscolhe() {
   const s = S.st, key = rkey('kE'), sol = s.sol === s.me;
   if (s.fora) return outside(key);
   if (sol && s.bloq) return main('green', key + 'fim', `${cron()}<h1 class="big q">Match e block feitos!</h1><div class="cvoo">${pret(s.fichas.find((f) => f.f === s.match), 'amor')}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">Faça mistério. A mesa está terminando de apostar.</p>`, force('Revelar agora'));
-  if (!sol && s.aposta) return main('sky', key + 'ok', `${cron()}<h1 class="big q">${nomeF(s.sol)} está pensando…</h1><div class="cvoo">${orn(P(s.sol))}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">Você acha que vai dar ${esc(s.fichas.find((f) => f.f === s.aposta).nome)}.</p>`, force('Revelar sem esperar'));
-  const t = !sol ? `Quem ${nomeF(s.sol)} vai escolher?` : s.match ? 'Agora bloqueie um!' : 'Quem leva o seu coração?';
-  return main(sol && s.match ? 'red' : 'pink', key + (s.match ? 'b' : ''), `${cron()}<h1 class="big q">${t}</h1>${sol ? '' : '<p class="note">Acertar vale 1. Não vale apostar no seu.</p>'}<div class="ctlista">${s.fichas.map((p) => ctMini(p, 'ctEscolhe', s.match === p.f ? 'sim fora' : !sol && p.f === s.me ? 'fora' : '')).join('')}</div>`, sol ? '' : force('Revelar sem esperar'));
+  if (!sol && s.apostaB) return main('sky', key + 'ok', `${cron()}<h1 class="big q">${nomeF(s.sol)} está pensando…</h1><div class="cvoo">${orn(P(s.sol))}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">Seu palpite: match com <b>${esc(s.fichas.find((f) => f.f === s.aposta).nome)}</b> e block em <b>${esc(s.fichas.find((f) => f.f === s.apostaB).nome)}</b>.</p>`, force('Revelar sem esperar'));
+  const m1 = sol ? s.match : s.aposta, t = !sol ? m1 ? 'E quem leva block?' : `Quem ${nomeF(s.sol)} vai escolher?` : s.match ? 'Agora bloqueie um!' : 'Quem leva o seu coração?';
+  return main(m1 ? 'red' : 'pink', key + (m1 ? 'b' : ''), `${cron()}<h1 class="big q">${t}</h1>${sol ? '' : '<p class="note">Acertar vale 1. Pode apostar no seu.</p>'}<div class="ctlista">${s.fichas.map((p) => ctMini(p, 'ctEscolhe', m1 === p.f ? 'sim fora' : '')).join('')}</div>`, sol ? '' : force('Revelar sem esperar'));
 }
 function ctMatch() {
-  const s = S.st, key = rkey('kX'), p = s.fichas.find((f) => f.f === s.match), b = s.fichas.find((f) => f.f === s.bloq), certos = Object.keys(s.apostas).filter((i) => s.apostas[i] === s.match);
+  const s = S.st, key = rkey('kX'), p = s.fichas.find((f) => f.f === s.match), b = s.fichas.find((f) => f.f === s.bloq), certos = Object.keys(s.apostas).filter((i) => s.apostas[i] === s.match), certosB = Object.keys(s.apostasB).filter((i) => s.apostasB[i] === s.bloq);
   if (S.suspense) return main('night', key + 's', `<div class="ctgira"><h1 class="big">Será que…</h1><div class="roleta" style="--n:${s.fichas.length}">${s.fichas.map((f, i) => `<i style="--i:${i}">${pret(f, 'pisca')}</i>`).join('')}</div>${ctCora('bate2')}</div>`);
   const chuva = Array.from({ length: 12 }, (_, i) => ctCora('cai', `--i:${i};left:${(i * 37) % 96}%;width:${18 + (i * 7) % 20}px`)).join('');
   return main('pink', key, `<div class="ctchuva" aria-hidden="true">${chuva}</div><div class="stage tight"><h1 class="big pop ctdeu">Deu match!</h1><div class="ctcasal"><i class="cte">${orn(P(s.sol))}</i>${ctCora('bate2')}<i class="ctd">${pret(p, 'amor')}</i></div><p class="lead"><b>${nomeF(s.sol)} e ${esc(p.nome)}</b>, mesmo sabendo de tudo isto:</p><ul class="ctsabia">${p.flag.map((t) => `<li>${ctBand()}${esc(t)}</li>`).join('')}</ul><p class="note mid">${nomeF(s.match)} é o cupido da rodada: +3.</p></div>
     <div class="ctdepois" data-key="dp"><small>Um mês depois…</small><b>${esc(s.depois)}</b></div>
-    ${b ? `<div class="ctbloq" data-key="bq">${pret(b, 'susto')}<p><b>${esc(b.nome)} levou block!</b> A culpa é de ${nomeF(b.sab)}: +2 pela sabotagem.</p></div>` : ''}${certos.length ? `<p class="note mid">Acertaram a escolha: ${certos.map(you).join(', ')}.</p>` : ''}${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
+    ${b ? `<div class="ctbloq" data-key="bq">${pret(b, 'susto')}<p><b>${esc(b.nome)} levou block!</b> A culpa é de ${nomeF(b.sab)}: +2 pela sabotagem.</p></div>` : ''}${certos.length ? `<p class="note mid">Acertaram o match (+1): ${certos.map(you).join(', ')}.</p>` : ''}${certosB.length ? `<p class="note mid">Acertaram o block (+1): ${certosB.map(you).join(', ')}.</p>` : ''}${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 function ctOptions(R) {
   const dez = S.st.cfg.ctModo === 'dez'; if (dez) R = '';
@@ -138,7 +138,7 @@ Object.assign(NEW_ACTS, {
   ctIdade(d) { buzz(14); tell({ t: 'ctIdade', v: d.v }); },
   ctQuero(d) { buzz(12); tell({ t: 'ctQuero', [d.k]: d.v }); },
   ctPega(d) { buzz(10); const t = S.st.mao[d.v], l = S.ctP ||= [], i = l.indexOf(t); if (i >= 0) l.splice(i, 1); else { if (l.length >= CT_QUER) l.shift(); l.push(t); } },
-  ctSuja(d) { buzz(10); const t = S.st.meus?.[0]?.ruins[d.v], l = S.ctR ||= [], i = l.indexOf(t); if (!t) return; if (i >= 0) l.splice(i, 1); else { if (l.length >= CT_QUER) l.shift(); l.push(t); } },
+  ctSuja(d) { buzz(10); const t = S.st.meus?.[0]?.ruins[d.v], l = S.ctR ||= [], i = l.indexOf(t); if (!t) return; if (i >= 0) l.splice(i, 1); else { if (l.length >= CT_SUJA) l.shift(); l.push(t); } },
   dzBasta() { buzz(14); tell({ t: 'dzMas', fim: 1 }); },
   ctMonta() { buzz(20); tell({ t: 'ctMonta', l: S.ctP }); },
   ctTroca() { buzz(14); tell({ t: 'ctTroca' }); },
@@ -156,8 +156,8 @@ Object.assign(NEW_ACTS, {
 Object.assign(NEW_GAMES, {
   contatinho: {
     name: 'Contatinho', line: 'Arrume um par para a sua amiga. E estrague o das outras.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(2 6) scale(.52)">${pretG({ s: 34 + 210 * 2, g: 'f' }, 'amor')}</g><g transform="translate(34 30) scale(.5)"><path d="M12 6v54" ${cs(8)}/><path d="M14 8q11-7 21 0t19 0v25q-9 7-19 0t-21 0z" fill="#d3202a" ${cs(5)}/></g></svg>`,
-    how: ['No começo, cada um diz se tem 18 anos ou mais. Só quem tem fica solteiro; os outros são cupidos.', 'A cada rodada, uma pessoa está solteira e diz o que quer hoje. O resto da mesa vira cupido.', 'Cada cupido escolhe 3 qualidades para montar o par dos sonhos dela. Depois, outra pessoa cola três bandeiras vermelhas nesse par: defeitos terríveis.', 'No desfile, cada cupido vende o seu par em voz alta. Aí os defeitos aparecem, e é preciso explicar na hora.', 'A pessoa solteira escolhe um match e bloqueia outro. No fim, descubra o que aconteceu um mês depois. Com 7 pessoas ou mais, alguns só sabotam.', 'De vez em quando sai um par raro: alguém com mais de 55 anos, um vampiro, uma múmia... Ele tem qualidades e defeitos que ninguém mais tem.', 'No modo “É um 10, mas…”, uma pessoa monta o crush perfeito e cada um escreve em segredo até dois defeitos (um só, com mais de 6 pessoas). Ela diz qual destrói mais, e a mesa tenta adivinhar.'],
-    pts: 'O cupido do match ganha 3. Quem colou os defeitos no par bloqueado ganha 2. Quem adivinhou a escolha ganha 1. No “É um 10, mas…”, o pior defeito vale 3 e o palpite certo vale 1. Se alguém acertar o palpite, quem montou o crush também ganha 1.',
+    how: ['No começo, cada um diz se tem 18 anos ou mais. Só quem tem fica solteiro; os outros são cupidos.', 'A cada rodada, uma pessoa está solteira e diz o que quer hoje. O resto da mesa vira cupido.', 'Cada cupido escolhe 4 qualidades para montar o par dos sonhos dela. Depois, outra pessoa cola duas bandeiras vermelhas nesse par: defeitos terríveis.', 'No desfile, cada cupido vende o seu par em voz alta. Aí os defeitos aparecem, e é preciso explicar na hora.', 'A pessoa solteira escolhe um match e bloqueia outro. Os cupidos apostam nos dois, e podem apostar no próprio par. No fim, descubra o que aconteceu um mês depois. Com 7 pessoas ou mais, alguns só sabotam.', 'De vez em quando sai um par raro: alguém com mais de 55 anos, um vampiro, uma múmia... Ele tem qualidades e defeitos que ninguém mais tem.', 'No modo “É um 10, mas…”, uma pessoa monta o crush perfeito e cada um escreve em segredo até dois defeitos (um só, com mais de 6 pessoas). Ela diz qual destrói mais, e a mesa tenta adivinhar.'],
+    pts: 'O cupido do match ganha 3. Quem colou os defeitos no par bloqueado ganha 2. Quem adivinha o match ganha 1, e quem adivinha o block ganha mais 1. No “É um 10, mas…”, o pior defeito vale 3 e o palpite certo vale 1. Se alguém acertar o palpite, quem montou o crush também ganha 1.',
   },
 });
 NEW_PAYS.contatinho = 'o cupido do par que levou block. No “É um 10, mas…”, alguém que não pontuou.';
@@ -169,7 +169,7 @@ NEW_TUT.contatinho = (c, cfg) => cfg.ctModo === 'dez' ? [
   ['green', 'O pior defeito vale 3. Palpite certo, 1.', `${tG('thop', 400, tDoll(c[1], 30, 90, 130))}${tPop(900, tPts(166, 90, '+3'))}${tDoll(c[2], 200, 130, 96)}${tPop(1400, tPts(292, 130, '+1'))}`],
 ] : [
   ['pink', 'Alguém está solteiro. Os outros são cupidos.', `${tDoll(c[0], 95, 6, 130)}${tPop(500, tCor(212, 0, 60))}${tPop(800, tCor(48, 24, 46))}${tRow(c)}`],
-  ['yellow', 'Escolha 3 qualidades para o par dos sonhos.', `${tPret(1241, 'm', 104, 0, 112, 'pisca')}${['Cozinha bem', 'Tem barquinho'].map((t, i) => tPop(500 + i * 400, tBox(30, 142 + i * 66, 260, 54, '#fff', 14) + tCor(42, 152 + i * 66, 34) + tText(t, 180, 178 + i * 66, 25))).join('')}`],
-  ['red', 'Outra pessoa cola 3 defeitos terríveis nele.', `${tPret(1241, 'm', 104, 0, 112, 'susto')}${tPop(700, tBox(20, 150, 280, 84, '#fff', 14) + tBan(30, 162, 56) + tText('Mora com', 190, 184, 27) + tText('três ex', 190, 218, 27))}`],
+  ['yellow', 'Escolha 4 qualidades para o par dos sonhos.', `${tPret(1241, 'm', 104, 0, 112, 'pisca')}${['Cozinha bem', 'Tem barquinho'].map((t, i) => tPop(500 + i * 400, tBox(30, 142 + i * 66, 260, 54, '#fff', 14) + tCor(42, 152 + i * 66, 34) + tText(t, 180, 178 + i * 66, 25))).join('')}`],
+  ['red', 'Outra pessoa cola 2 defeitos terríveis nele.', `${tPret(1241, 'm', 104, 0, 112, 'susto')}${tPop(700, tBox(20, 150, 280, 84, '#fff', 14) + tBan(30, 162, 56) + tText('Mora com', 190, 184, 27) + tText('três ex', 190, 218, 27))}`],
   ['green', 'Defenda o seu par. O match vale 3!', `${tG('thop', 400, tDoll(c[1], 6, 110, 124))}${tPop(300, tSay(160, 8, 300, 'Os três são legais!', 70).replace('font-size="28"', 'font-size="26"'))}${tPret(1241, 'm', 176, 120, 110, 'amor')}${tPop(1300, tPts(150, 260, '+3'))}`],
 ];

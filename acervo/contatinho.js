@@ -1,4 +1,4 @@
-// Contatinho: lê contatinho.txt. "+ " = fora do grupo Crianças. As seções terminadas em 55 só saem para pretendentes raros, com mais de 55 anos.
+// Contatinho: lê contatinho.txt. "+ " = fora do grupo Crianças. {o ex|a ex} = o texto muda com quem está solteiro (homem|mulher): quem quer uma mulher solteira já namorou mulheres. As seções terminadas em 55 só saem para pretendentes raros, com mais de 55 anos.
 const { readFileSync } = require('fs'), { join } = require('path');
 const SEC = {}; let k = '';
 for (const l of readFileSync(join(__dirname, 'contatinho.txt'), 'utf8').split(/\r?\n/)) {

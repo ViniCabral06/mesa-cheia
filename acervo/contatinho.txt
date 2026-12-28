@@ -33,7 +33,7 @@ Dá o casaco sem você pedir
 Ganhou na loteria e não contou para ninguém, só para você
 Faz brigadeiro no ponto certo
 Assiste reality e comenta com raiva
-Aguenta a sua TPM com chocolate e silêncio
+Aguenta {o seu mau humor|a sua TPM} com chocolate e silêncio
 Defende você até quando a culpa é sua
 Tem um abraço que estala as costas
 Não ronca
@@ -50,7 +50,7 @@ Usa protetor solar todo dia
 Tem um sorriso que faz o garçom errar o pedido
 Mata barata sem gritar
 É gente boa com garçom, porteiro e criança
-Faz as suas amigas rirem
+Faz {os seus amigos|as suas amigas} rirem
 Tem lábios de novela das nove
 Deixa você esquentar o pé gelado na perna quentinha
 Planta tempero na varanda
@@ -68,7 +68,7 @@ Tem um barquinho com o seu nome
 Conhece o dono da melhor padaria
 Chora em comercial de margarina
 Leva vinho e abridor
-Sabe o nome de todas as suas amigas
+Sabe o nome de {todos os seus amigos|todas as suas amigas}
 Adota gato de rua
 Escreve cartas à mão
 Tem voz de rádio de madrugada
@@ -96,7 +96,7 @@ Avisa quando tem alface no seu dente
 Dá a última coxinha e fala que não queria
 Entende o seu áudio de nove minutos e responde por tópicos
 Pega o bebê chorando no colo e ele dorme
-Tem amigos bonitos para as suas amigas
+Tem gente linda para apresentar {aos seus amigos|às suas amigas}
 Passa o cartão antes de você achar o seu
 Cancela o rolê com você e fica feliz também
 Sabe a letra inteira do pagode e a segunda voz
@@ -140,7 +140,7 @@ Encara a fila do banheiro para guardar o seu lugar
 Leu o manual da máquina de lavar por prazer
 Tem um sofá que abraça
 ## bandeiras
-Chama a ex de “o amor da minha vida”
+Chama {o ex|a ex} de “o amor da minha vida”
 Tem a mãe na chamada de vídeo durante o encontro
 Corta a unha do pé na mesa
 Bate palma quando o avião pousa e quando o ônibus para
@@ -154,7 +154,7 @@ Usa a mesma roupa de baixo da sorte desde 2014
 Responde tudo com figurinha
 Jura que já foi para outro planeta e sente saudade
 Lambe a tampa do iogurte dos outros
-Mora com três ex
+Mora com três {ex-namorados|ex-namoradas}
 Tem uma tatuagem do próprio rosto
 Chora se você ganha no videogame
 Explica a sua própria profissão para você
@@ -162,14 +162,14 @@ Põe ketchup no estrogonofe, na pizza e no bolo
 Mandou currículo para a sua empresa. Para a sua vaga
 Chama garçom assobiando
 Narra tudo o que faz em terceira pessoa
-Tem 42 anos e “está se descobrindo” no quarto da mãe
+Ainda “está se descobrindo” no quarto da mãe
 Guarda os dentes de leite num colar
 Só fala de criptomoeda, até na cama
 Dá nome para cada espinha
 Late de volta para cachorro
 Ouve áudio no viva-voz dentro do elevador
 Acha que lavar a mão é opinião
-Ainda administra o grupo da família do ex
+Ainda administra o grupo da família {do ex|da ex}
 Come amendoim do chão do cinema
 Vende curso de como conquistar você
 Usa chinelo com meia em enterro
@@ -178,7 +178,7 @@ Solta pum e agradece à plateia
 Faz a conta no rodízio: “você comeu quatro fatias a mais”
 Leva o travesseiro da infância, sem lavar, para todo lugar
 Imita bebê para pedir comida
-Tem um altar da ex, com vela
+Tem um altar {do ex-noivo|da ex-noiva}, com vela
 Sua mais que copo gelado
 Pega o telefone da sua melhor amiga “por segurança”
 Só assovia uma música. Sempre a mesma
@@ -221,7 +221,7 @@ Fala “psiu” com você na frente dos seus pais
 Come a sua batata depois de dizer “não quero nada”
 Tem um fã-clube com um membro: a própria pessoa
 + Dá nota para o beijo, em voz alta
-+ Tem uma planilha de todos os ex, com comentários
++ Tem uma planilha de {todos os ex|todas as ex}, com comentários
 + Grita o próprio nome na hora H
 + Faz pausa para o lanche no meio da pegação
 + Usa a pochete até sem roupa
@@ -236,7 +236,7 @@ Escova os dentes no sofá e engole
 Aplaude a própria piada de pé
 Leva marmita de peixe para o cinema
 Guarda o cabelo do ralo “para fazer uma peruca”
-Marcou encontro com você e com mais duas, na mesma mesa
+Marcou encontro com você e com mais {dois|duas}, na mesma mesa
 Tem um podcast sobre o próprio umbigo
 Passa manteiga com o dedo
 Pergunta quanto você pesa para calcular a gasolina
@@ -263,7 +263,7 @@ Imita galinha quando está perdendo a discussão
 Tirou a sobrancelha com fita adesiva
 Pede desculpa em inglês para não valer
 Mastiga gelo olhando nos seus olhos
-Leva o ex para dar opinião no seu look
+Leva {o ex|a ex} para dar opinião no seu look
 Chora no espelho para se admirar
 Coloca feijão por cima do bolo
 Beija de boca cheia
@@ -294,13 +294,13 @@ Batizou o próprio bigode de Cláudio
 Tem um pijama social e vai de pijama social ao casamento
 Se esconde atrás da cortina quando a conta chega
 Pede para o seu pai fazer massagem no pé
-Toca campainha e corre. Aos 38 anos
+Toca campainha e corre. Com essa idade
 Anda com um tijolo na mochila e não explica
 Aprendeu violão há dez anos. Sabe meia música
 Morde o picolé e grita
 Coloca você no viva-voz para a família votar
-Diz que é primo do Papai Noel e fica bravo se você ri
-Faz um minuto de silêncio pelo ex, todo dia
+Diz que é parente do Papai Noel e briga se você ri
+Faz um minuto de silêncio {pelo ex-marido|pela ex-mulher}, todo dia
 Tira a meia no encontro e pendura na cadeira
 Convidou você para jantar no estacionamento do mercado
 Jura que o pombo da praça é espião
@@ -310,6 +310,11 @@ Leva a própria cadeira para o restaurante
 + Pede avaliação de cinco estrelas depois de cada noite
 + Conta para a mãe tudo o que o casal fez no sábado
 + Para no meio do amasso para ver o gol
+Tomou caldo de cana demais e ligou para {o ex|a ex}
+Ainda paga a academia {do ex|da ex}
+Tem a senha do banco {do ex-sogro|da ex-sogra} e consulta por saudade
+Apresentou você como “amizade do trabalho” para {o ex|a ex}
+Faz aniversário de namoro com {o ex-noivo|a ex-noiva} e leva você
 ## depois
 Descobriram que são primos. A festa de família ficou ótima.
 Abriram uma pousada para calopsitas e estão ricos.
@@ -325,11 +330,11 @@ Foram morar juntos e descobriram: ninguém ali sabe fazer arroz.
 Terminaram por áudio de onze minutos. Ninguém ouviu até o fim.
 Compraram um trailer. Ele está parado na garagem da mãe.
 Ganharam um concurso de casais imitando outro casal.
-O cachorro preferiu ficar com o ex, e com razão.
+O cachorro preferiu ficar com {o ex|a ex}, e com razão.
 Casaram três vezes. Entre si. Por causa do buffet.
 Brigaram montando um guarda-roupa. O guarda-roupa ganhou.
 Foram expulsos de um cruzeiro por excesso de karaokê.
-Estão felizes. As amigas ainda não se conformam.
+Estão felizes. {Os amigos|As amigas} ainda não se conformam.
 Tiveram gêmeos e não sabem mais qual é qual.
 Viraram sócios de uma carrocinha de coxinha. Hoje são 14 lojas.
 Terminaram, mas dividem a senha do streaming até hoje.
@@ -349,7 +354,7 @@ Procurando algo sério ou uma carona
 Aqui a trabalho. Mentira
 Só passando para dizer oi
 Signo: fome
-Meu ex diz que sou incrível
+{Meu ex|Minha ex} diz que sou incrível
 Muito papo, pouco horário
 Aceito indicações
 Moro perto. De tudo
@@ -375,17 +380,27 @@ Jogou truco com meio Brasil e ganhou
 Acorda às 5h e já deixa o almoço pronto
 Tem disco de vinil e quintal com jabuticabeira
 Conheceu a sua bisavó e tem fotos
-Cochila sentado e não atrapalha ninguém
+Cochila em qualquer cadeira e não atrapalha ninguém
 Paga tudo em dinheiro, com nota lisinha
 Sobreviveu a nove planos econômicos e a três sogras
-Tem uma receita para cada doença e um chá para cada ex
+Tem uma receita para cada doença e um chá para cada {ex-marido|ex-mulher}
 Faz um crochê que deixa você sem palavras
+Tem um baú com a moda que voltou agora
+Chama você de “broto” e funciona
+Já pagou todos os micos da vida, sobrou só charme
+Ganha todas no dominó da praça
+Conserta com fita isolante o que a loja não conserta
+Tem cadeira de balanço para dois
+Dá conselho bom e só cobra um café
+Lembra o preço do pão em cada década
+Sabe a hora pelo sol e a chuva pelo joelho
+Tem três afilhados médicos e um mecânico
 ## bandeiras55
 Atende o celular com ele na testa
 Manda “bom dia” com flor às 4h40
 Chama você pelo nome dos sete netos antes de acertar
 Guarda feijão em pote de sorvete e mente quando você pergunta
-Tem um ex no museu
+Tem {um ex|uma ex} no museu
 Chama o seu trabalho de “aquele negócio de computador”
 Já escolheu a roupa do próprio enterro e usa no encontro
 Assiste à televisão no volume 98
@@ -403,3 +418,13 @@ Tem um caderninho com as dívidas da sua família desde 1975
 Paquera a sua avó na sua frente
 Dirige a 20 por hora na faixa da esquerda
 Pede senha na padaria mesmo com a padaria vazia
+Chama todo mundo de “meu filho”, até você
+Cobra uma aposta que fez com o seu bisavô
+Imprime os memes para mostrar no jantar
+Leva radiografia do joelho para o primeiro encontro
+Fala com a assistente do celular como se fosse telefonista
+Guarda o troco em meia, e a meia no pé
+Assina cheque para pagar bala
+Briga com a novela e exige resposta
+Pede para você “botar o zap na tomada”
+Tem opinião forte sobre a vista do prédio de 1974

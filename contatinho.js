@@ -6,8 +6,8 @@ const { BOAS, BANDEIRAS, DEPOIS, BIOS, NOMES } = require('./acervo/contatinho');
 const ANGULOS = ['a família', 'a higiene', 'o celular e a internet', 'o dinheiro', 'a comida', 'o ex-amor', 'o sono', 'as roupas', 'a mentira', 'as manias em público', 'o trabalho', 'o ciúme', 'os amigos', 'a casa onde mora', 'os gostos', 'os bichos', 'as festas', 'o jeito de falar', 'o passado', 'um hobby estranho']; // cada um ataca por um lado, para a mesa não repetir o mesmo defeito
 const CLIMA = ['Casar amanhã cedo', 'Só um beijo e tchau', 'Dividir o aluguel', 'Fazer ciúme em alguém', 'Companhia para o casamento da prima', 'Alguém que a minha mãe aprove', 'Uma história para contar', 'Viajar no feriado', 'Um colo e um brigadeiro', 'Dançar até o chão', 'Sossego e rede', 'Uma confusão das boas'];
 module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, played, pay, clock, later }) => {
-  const KINDS = ['contatinho'], RESULTS = ['ct_match', 'dz_fim'], TIMED = ['ct_monta', 'ct_sabota', 'ct_desfile', 'ct_escolhe', 'dz_monta', 'dz_mas', 'dz_vota'], MAX = 5;
-  const T = { ct_monta: 70, ct_sabota: 45, ct_desfile: 35, ct_escolhe: 60, dz_monta: 60, dz_mas: 75, dz_vota: 90 };
+  const KINDS = ['contatinho'], RESULTS = ['ct_match', 'dz_fim'], TIMED = ['ct_idade', 'ct_monta', 'ct_sabota', 'ct_desfile', 'ct_escolhe', 'dz_monta', 'dz_mas', 'dz_vota'], MAX = 5;
+  const T = { ct_idade: 60, ct_monta: 70, ct_sabota: 45, ct_desfile: 35, ct_escolhe: 60, dz_monta: 60, dz_mas: 75, dz_vota: 90 };
   const mine = (r, p, ...ph) => r.kind === 'contatinho' && ph.includes(r.phase) && r.r.ids.includes(p.id);
   function arm(r) {
     const x = r.r, k = x.k; if (x.end - Date.now() < 2000) x.end = Date.now() + 2000;
@@ -15,12 +15,21 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
   }
   function due(r) { const x = r.r; x.end = Date.now() + T[r.phase] * 1000 * (Number(process.env.TEMPO_X) || 1); x.k = (x.k || 0) + 1; arm(r); }
   function cartas(r, list, n, not = []) { // o que a mesa já viu volta por último
-    const ok = list.filter((c) => !(c.adult && valid(r.cfg.packs).includes('criancas'))), out = [];
+    const ok = list.filter((c) => !(c.adult && (valid(r.cfg.packs).includes('criancas') || !r.r.ids?.every(maior(r))))), out = [];
     while (out.length < n) { const c = pick(unheard(r, ok.filter((o) => !out.includes(o.t) && !not.includes(o.t)), (o) => o.t)).t; out.push(c); }
     for (const c of out) played(r, c); return out;
   }
-  function contatinho(r, list, ids) {
-    const vez = (i) => get(r, i).solta || 0, m = Math.min(...ids.map(vez)), sol = pick(ids.filter((i) => vez(i) === m)); get(r, sol).solta = vez(sol) + 1;
+  const maior = (r) => (i) => get(r, i)?.ctMaior === 's';
+  function contatinho(r, list, ids) { // primeiro cada um diz se tem 18 anos; a mesa não vê a resposta
+    if (ids.every((i) => get(r, i).ctMaior)) return comeca(r, ids);
+    r.r = { ids, faz: [], sab: {}, delta: {} }; r.phase = 'ct_idade'; due(r);
+  }
+  function fechaIdade(r) { const x = r.r; if (x.ids.some(maior(r))) return comeca(r, x.ids); x.sem = true; x.k = (x.k || 0) + 1; x.end = 0; }
+  function comeca(r, ids) {
+    const podem = ids.filter(maior(r)); // só quem tem 18 ou mais fica na berlinda; os outros são cupidos
+    if (!podem.length) { r.r = { ids, faz: [], sab: {}, delta: {}, sem: true, end: 0 }; r.phase = 'ct_idade'; return; }
+    r.r = { ids }; // as cartas consultam quem está na mesa
+    const vez = (i) => get(r, i).solta || 0, m = Math.min(...podem.map(vez)), sol = pick(podem.filter((i) => vez(i) === m)); get(r, sol).solta = vez(sol) + 1;
     if (r.cfg.ctModo === 'dez') return dez(r, ids, sol);
     const cup = shuffle(ids.filter((i) => i !== sol)), faz = cup.slice(0, MAX), resto = cup.slice(MAX); // mesa grande: quem não monta um par sabota
     const usa = []; r.r = {
@@ -32,12 +41,16 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
     for (const f of faz) { x.mao[f] = cartas(r, BOAS, 5, usa); usa.push(...x.mao[f]); }
     r.phase = 'ct_monta'; due(r);
   }
+  function pessoa(r, g, usados = []) { // todos entre 20 e 29 anos; nome só repete quando a lista acabar
+    const nome = pick(unheard(r, NOMES[g].filter((n) => !usados.includes(n)), (n) => n)); played(r, nome);
+    return { nome, g, idade: 20 + rnd(10), km: 1 + rnd(40), bio: pick(BIOS), s: rnd(1e6) };
+  }
+  function pressa(r) { const x = r.r; if (x.end - Date.now() > 10000) { x.end = Date.now() + 10000; x.k++; arm(r); } } // quem decide já decidiu: quem falta apostar tem 10 segundos
   function fechaMonta(r) {
     const x = r.r, us = []; x.quer ||= pick(x.clima); x.par ||= 'mix';
     for (const f of x.faz) {
       x.escolha[f] ||= shuffle(x.mao[f]).slice(0, 2);
-      const g = x.par === 'mix' ? pick(['m', 'f']) : x.par, nome = pick(NOMES[g].filter((n) => !us.includes(n))); us.push(nome);
-      x.cand[f] = { nome, g, idade: 22 + rnd(24), km: 1 + rnd(40), bio: pick(BIOS), s: rnd(1e6) };
+      const g = x.par === 'mix' ? pick(['m', 'f']) : x.par, c = pessoa(r, g, us); us.push(c.nome); x.cand[f] = c;
       x.ruins[f] = cartas(r, BANDEIRAS, 4, Object.values(x.ruins).flat());
     }
     r.phase = 'ct_sabota'; due(r);
@@ -60,7 +73,7 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
   }
   function dzMonta(r) {
     const x = r.r, usa = []; x.par ||= 'mix'; x.boas ||= shuffle(x.oito).slice(0, 3);
-    const g = x.par === 'mix' ? pick(['m', 'f']) : x.par; x.crush = { nome: pick(NOMES[g]), g, idade: 22 + rnd(24), km: 1 + rnd(40), bio: pick(BIOS), s: rnd(1e6) };
+    const g = x.par === 'mix' ? pick(['m', 'f']) : x.par; x.crush = pessoa(r, g);
     const lados = shuffle(ANGULOS); x.ids.forEach((i, k) => { x.lado[i] = lados[k % lados.length]; });
     for (const i of x.ids) if (i !== x.sol) { x.minhas[i] = cartas(r, BANDEIRAS, 3, usa); usa.push(...x.minhas[i]); } // para quem travar
     r.phase = 'dz_mas'; due(r);
@@ -77,22 +90,24 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
   }
   const dzDone = (x, ph, i) => ph === 'dz_monta' ? i !== x.sol || (!!x.boas && !!x.par) : ph === 'dz_mas' ? i === x.sol || !!x.says[i] : i === x.sol ? x.pior !== null && x.nota !== null : x.aposta[i] !== undefined;
 
-  const close = { dz_monta: dzMonta, dz_mas: dzMas, dz_vota: dzFim, ct_monta: fechaMonta, ct_sabota: fechaSabota, ct_desfile: anda, ct_escolhe: fim };
+  const close = { ct_idade: fechaIdade, dz_monta: dzMonta, dz_mas: dzMas, dz_vota: dzFim, ct_monta: fechaMonta, ct_sabota: fechaSabota, ct_desfile: anda, ct_escolhe: fim };
   function isDone(r, i) {
     const x = r.r; if (!x || !x.ids.includes(i)) return true;
     if (x.dez) return r.phase === 'dz_fim' ? false : dzDone(x, r.phase, i);
+    if (r.phase === 'ct_idade') return !x.sem && !!get(r, i)?.ctMaior;
     if (r.phase === 'ct_monta') return i === x.sol ? !!x.quer && !!x.par : !x.faz.includes(i) || !!x.escolha[i];
     if (r.phase === 'ct_sabota') return x.faz.every((f) => x.sab[f] !== i || x.flag[f]);
     if (r.phase === 'ct_desfile') return i !== x.ordem[x.di];
     if (r.phase === 'ct_escolhe') return i === x.sol ? !!x.match && !!x.bloq : !!x.aposta[i];
     return false;
   }
-  function done(r) { if (['ct_monta', 'ct_sabota', 'ct_escolhe', 'dz_monta', 'dz_mas', 'dz_vota'].includes(r.phase) && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r); }
+  function done(r) { if (['ct_idade', 'ct_monta', 'ct_sabota', 'ct_escolhe', 'dz_monta', 'dz_mas', 'dz_vota'].includes(r.phase) && r.r.ids.every((i) => isDone(r, i))) close[r.phase](r); }
   return {
     KINDS, RESULTS, TIMED, has: (k) => k === 'contatinho', start: { contatinho }, settle() {}, done: isDone, next: () => false, arm, auto: done, few: () => '',
     force: (r) => close[r.phase]?.(r),
     leave(r, pid) {
       const x = r.r; if (x.dez) { if (pid === x.sol || x.ids.length <= 3 || x.opts.some((o) => o.by === pid)) return false; x.ids = x.ids.filter((i) => i !== pid); delete x.says[pid]; delete x.aposta[pid]; return true; }
+      if (r.phase === 'ct_idade') { if (x.ids.length <= 3) return false; x.ids = x.ids.filter((i) => i !== pid); return true; }
       if (pid === x.sol || x.faz.includes(pid) || x.ids.length <= 3) return false;
       x.ids = x.ids.filter((i) => i !== pid); for (const f of x.faz) if (x.sab[f] === pid) x.sab[f] = pick(x.faz.filter((o) => o !== f)); delete x.aposta[pid]; return true;
     },
@@ -112,9 +127,13 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
       },
       dzVota(r, p, m) { // a dona do crush diz o que destrói mais e a nota que sobrou; os outros tentam adivinhar
         const x = r.r; if (!mine(r, p, 'dz_vota')) return;
-        if (p.id === x.sol) { if (x.pior === null && x.opts[m.v]) x.pior = m.v; else if (x.pior !== null && Number.isInteger(m.nota) && m.nota >= 0 && m.nota <= 9) x.nota = m.nota; else return; }
+        if (p.id === x.sol) { if (x.pior === null && x.opts[m.v]) x.pior = m.v; else if (x.pior !== null && Number.isInteger(m.nota) && m.nota >= 0 && m.nota <= 9) { x.nota = m.nota; pressa(r); } else return; }
         else { if (!x.opts[m.v] || x.opts[m.v].by === p.id || x.aposta[p.id] !== undefined) return; x.aposta[p.id] = m.v; clock(r, p); }
         done(r);
+      },
+      ctIdade(r, p, m) {
+        const x = r.r; if (!mine(r, p, 'ct_idade') || !['s', 'n'].includes(m.v)) return;
+        p.ctMaior = m.v; if (x.sem && m.v === 's') { x.sem = false; return comeca(r, x.ids); } done(r);
       },
       ctQuero(r, p, m) { const x = r.r; if (!mine(r, p, 'ct_monta') || p.id !== x.sol) return; if (x.clima.includes(m.quer)) x.quer = m.quer; if (['mix', 'm', 'f'].includes(m.par)) { x.par = m.par; p.ctPar = m.par; } done(r); },
       ctMonta(r, p, m) {
@@ -129,16 +148,18 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
         const x = r.r; if (!mine(r, p, 'ct_escolhe') || !x.faz.includes(m.f)) return;
         if (p.id !== x.sol) { if (m.f !== p.id && !x.aposta[p.id]) { x.aposta[p.id] = m.f; done(r); } return; }
         if (!x.match) { x.match = m.f; if (x.faz.length === 2) x.bloq = x.faz.find((f) => f !== m.f); } else if (!x.bloq && m.f !== x.match) x.bloq = m.f;
+        if (x.bloq) pressa(r);
         done(r);
       },
     },
     view(r, me) {
+      if (r.phase === 'ct_idade') return { sol: null, faz: [], idade: me.ctMaior || null, sem: !!r.r.sem, ...(r.r.sem ? {} : { ms: Math.max(0, r.r.end - Date.now()), tempo: T.ct_idade }) };
       if (r.r.dez) {
         const x = r.r, ph = r.phase, eu = me.id, v = { dez: true, sol: x.sol, boas: ph === 'dz_monta' ? null : x.boas, crush: x.crush || null };
         if (TIMED.includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()), tempo: T[ph] * (Number(process.env.TEMPO_X) || 1) });
         if (ph === 'dz_monta' && eu === x.sol) Object.assign(v, { oito: x.oito, par: x.par });
         if (ph === 'dz_mas') Object.assign(v, { said: x.says[eu] || null, minhas: x.minhas[eu] || [], lado: x.lado[eu] || null });
-        if (ph === 'dz_vota') Object.assign(v, { opts: x.opts.map((o) => ({ t: o.t, lado: o.lado, own: o.by === eu })), my: x.aposta[eu] ?? null, pior: eu === x.sol ? x.pior : null }); // sem dono até o fim
+        if (ph === 'dz_vota') Object.assign(v, { opts: x.opts.map((o) => ({ t: o.t, lado: o.lado, own: o.by === eu })), my: x.aposta[eu] ?? null, pior: eu === x.sol ? x.pior : null, nota: eu === x.sol ? x.nota : null }); // sem dono até o fim
         if (ph === 'dz_fim') Object.assign(v, { opts: x.opts, pior: x.pior, nota: x.nota, apostas: x.aposta, delta: x.delta });
         return v;
       }
@@ -149,7 +170,7 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
       if (ph === 'ct_sabota') { v.meus = x.faz.filter((f) => x.sab[f] === eu && !x.flag[f]).map((f) => ({ ...ficha(f), ruins: x.ruins[f] })); v.meu = x.faz.includes(eu) ? ficha(eu) : null; }
       if (ph === 'ct_desfile') { const f = x.ordem[x.di]; Object.assign(v, { on: f, di: x.di, passo: x.passo, total: x.ordem.length, ficha: ficha(f, !!x.passo), reac: x.reac[f] || {} }); }
       if (ph === 'ct_escolhe' || ph === 'ct_match') v.fichas = x.ordem.map((f) => ficha(f, true));
-      if (ph === 'ct_escolhe') Object.assign(v, { aposta: x.aposta[eu] || null, match: eu === x.sol ? x.match || null : null });
+      if (ph === 'ct_escolhe') Object.assign(v, { aposta: x.aposta[eu] || null, match: eu === x.sol ? x.match || null : null, bloq: eu === x.sol ? x.bloq || null : null });
       if (ph === 'ct_match') Object.assign(v, { match: x.match, bloq: x.bloq, apostas: x.aposta, depois: x.depois, delta: x.delta });
       return v;
     },

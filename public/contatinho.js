@@ -27,6 +27,13 @@ function ctFicha(p, o = {}) {
 const ctMini = (p, a, d = '') => `<button class="fmini ${d}" data-key="m${p.f}" data-a="${a}" data-v="${p.f}" ${/fora/.test(d) ? 'disabled' : ''}>${pret(p, d.includes('sim') ? 'amor' : '')}<span><b>${esc(p.nome)}</b><small class="b">${p.boas.map(esc).join('. ')}.</small><small class="r">${ctBand()}${esc(p.flag)}</small></span></button>`;
 const ctQuer = () => S.st.quer ? `<p class="ctquer" data-key="qr">${ctCora()}<span>Hoje ${S.st.sol === S.st.me ? 'você' : nomeF(S.st.sol)} quer: <b>${esc(S.st.quer.toLowerCase())}</b></span></p>` : '';
 
+function ctIdade() {
+  const s = S.st, key = rkey('kI');
+  if (s.fora) return outside(key);
+  if (s.sem) return main('pink', key + 's', '<h1 class="big q">Falta gente grande!</h1><p class="lead">Só quem tem 18 anos ou mais pode ficar solteiro neste jogo. Escolham outro jogo na lista.</p>');
+  if (s.idade) return main('pink', key + 'ok', `${cron()}<h1 class="big q">Anotado!</h1><div class="cvoo">${ctCupido}${[0, 1, 2].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">${missing()}</p>`, force('Seguir sem esperar'));
+  return main('pink', key, `${cron()}<h1 class="big q">Você tem 18 anos ou mais?</h1><div class="cvoo">${ctCupido}</div><p class="lead mid">Só pergunto uma vez, e a mesa não vê a resposta.</p>`, `<button class="btn" data-a="ctIdade" data-v="s">Tenho 18 ou mais</button><button class="btn alt" data-a="ctIdade" data-v="n">Sou menor de 18</button>${force('Seguir sem esperar')}`);
+}
 function ctMonta() {
   const s = S.st, key = rkey('kM'), sol = s.sol === s.me;
   if (s.fora) return outside(key);
@@ -54,6 +61,7 @@ function ctDesfile() {
 function ctEscolhe() {
   const s = S.st, key = rkey('kE'), sol = s.sol === s.me;
   if (s.fora) return outside(key);
+  if (sol && s.bloq) return main('green', key + 'fim', `${cron()}<h1 class="big q">Match e block feitos!</h1><div class="cvoo">${pret(s.fichas.find((f) => f.f === s.match), 'amor')}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">Faça mistério. A mesa está terminando de apostar.</p>`, force('Revelar agora'));
   if (!sol && s.aposta) return main('sky', key + 'ok', `${cron()}<h1 class="big q">${nomeF(s.sol)} está pensando…</h1><div class="cvoo">${orn(P(s.sol))}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">Você acha que vai dar ${esc(s.fichas.find((f) => f.f === s.aposta).nome)}.</p>`, force('Revelar sem esperar'));
   const t = !sol ? `Quem ${nomeF(s.sol)} vai escolher?` : s.match ? 'Agora bloqueie um!' : 'Quem leva o seu coração?';
   return main(sol && s.match ? 'red' : 'pink', key + (s.match ? 'b' : ''), `${cron()}<h1 class="big q">${t}</h1>${sol ? '' : '<p class="note">Acertar vale 1. Não vale apostar no seu.</p>'}<div class="ctlista">${s.fichas.map((p) => ctMini(p, 'ctEscolhe', s.match === p.f ? 'sim fora' : !sol && p.f === s.me ? 'fora' : '')).join('')}</div>`, sol ? '' : force('Revelar sem esperar'));
@@ -94,6 +102,7 @@ function dzMas() {
 function dzVota() {
   const s = S.st, key = rkey('zV'), sol = s.sol === s.me;
   if (s.fora) return outside(key);
+  if (sol && s.nota !== null && s.nota !== undefined) return main('green', key + 'fim', `${cron()}<h1 class="big q">Nota dada!</h1>${dzFicha(s, { nota: s.nota, h: 'susto' })}<p class="lead mid">Faça mistério. A mesa está terminando de apostar.</p>`, force('Revelar agora'));
   if (sol && s.pior !== null) return main('red', key + 'n', `${cron()}<h1 class="big q">Era um 10. Virou quanto?</h1><blockquote class="fala">Mas ${esc(dzMin(s.opts[s.pior].t))}</blockquote><div class="quantos onze dez">${Array.from({ length: 10 }, (_, i) => `<button data-a="dzNota" data-v="${i}">${i}</button>`).join('')}</div>`);
   if (!sol && s.my !== null) return main('sky', key + 'ok', `${cron()}<h1 class="big q">Seu palpite</h1><blockquote class="fala">${esc(s.opts[s.my].t)}</blockquote><p class="lead">${nomeF(s.sol)} está decidindo o que destrói mais.</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
   return main(sol ? 'red' : 'sky', key, `${cron()}<h1 class="big q">${sol ? 'O que destrói mais?' : `O que destrói mais para ${nomeF(s.sol)}?`}</h1><p class="note">${sol ? 'Leia todos em voz alta, com “é um 10, mas…”. Não conte qual você escolheu: a mesa está apostando.' : 'Acertou, 1 ponto. No seu não vale.'}</p><div class="ctmao ruim">${s.opts.map((o, i) => `<button data-key="o${i}" data-a="dzVota" data-v="${i}" style="--i:${i}" ${o.own ? 'disabled' : ''}>${ctBand()}<b>${o.lado ? `<small>${esc(primeiraL(o.lado))}</small>` : ''}${esc(o.t)}${o.own ? ' (o seu)' : ''}</b></button>`).join('')}</div>`, force('Revelar sem esperar'));
@@ -106,8 +115,9 @@ function dzFim() {
 }
 NEW_FORMS.dzMas = (f) => { const el = $('#zt', f), text = el.value.trim(); if (!text) return need(el, 'Escreva o defeito.'); el.blur(); tell({ t: 'dzMas', text }); };
 
-Object.assign(NEW_SCREENS, { ct_monta: ctMonta, ct_sabota: ctSabota, ct_desfile: ctDesfile, ct_escolhe: ctEscolhe, ct_match: ctMatch, dz_monta: dzMonta, dz_mas: dzMas, dz_vota: dzVota, dz_fim: dzFim });
+Object.assign(NEW_SCREENS, { ct_idade: ctIdade, ct_monta: ctMonta, ct_sabota: ctSabota, ct_desfile: ctDesfile, ct_escolhe: ctEscolhe, ct_match: ctMatch, dz_monta: dzMonta, dz_mas: dzMas, dz_vota: dzVota, dz_fim: dzFim });
 Object.assign(NEW_ACTS, {
+  ctIdade(d) { buzz(14); tell({ t: 'ctIdade', v: d.v }); },
   ctQuero(d) { buzz(12); tell({ t: 'ctQuero', [d.k]: d.v }); },
   ctPega(d) { buzz(10); const t = S.st.mao[d.v], l = S.ctP ||= [], i = l.indexOf(t); if (i >= 0) l.splice(i, 1); else { if (l.length > 1) l.shift(); l.push(t); } },
   ctMonta() { buzz(20); tell({ t: 'ctMonta', l: S.ctP }); },
@@ -126,7 +136,7 @@ Object.assign(NEW_ACTS, {
 Object.assign(NEW_GAMES, {
   contatinho: {
     name: 'Contatinho', line: 'Arrume um par para a sua amiga. E estrague o das outras.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(2 6) scale(.52)">${pretG({ s: 34 + 210 * 2, g: 'f' }, 'amor')}</g><g transform="translate(34 30) scale(.5)"><path d="M12 6v54" ${cs(8)}/><path d="M14 8q11-7 21 0t19 0v25q-9 7-19 0t-21 0z" fill="#d3202a" ${cs(5)}/></g></svg>`,
-    how: ['A cada rodada, uma pessoa está solteira e diz o que quer hoje. O resto da mesa vira cupido.', 'Cada cupido escolhe 2 qualidades para montar o par dos sonhos dela. Depois, outra pessoa cola uma bandeira vermelha nesse par: um defeito terrível.', 'No desfile, cada cupido vende o seu par em voz alta. Aí o defeito aparece, e é preciso explicar na hora.', 'A pessoa solteira escolhe um match e bloqueia outro. No fim, descubra o que aconteceu um mês depois. Com 7 pessoas ou mais, alguns só sabotam.', 'No modo “É um 10, mas…”, uma pessoa monta o crush perfeito e cada um escreve em segredo um defeito. Ela diz qual destrói mais, e a mesa tenta adivinhar.'],
+    how: ['No começo, cada um diz se tem 18 anos ou mais. Só quem tem fica solteiro; os outros são cupidos.', 'A cada rodada, uma pessoa está solteira e diz o que quer hoje. O resto da mesa vira cupido.', 'Cada cupido escolhe 2 qualidades para montar o par dos sonhos dela. Depois, outra pessoa cola uma bandeira vermelha nesse par: um defeito terrível.', 'No desfile, cada cupido vende o seu par em voz alta. Aí o defeito aparece, e é preciso explicar na hora.', 'A pessoa solteira escolhe um match e bloqueia outro. No fim, descubra o que aconteceu um mês depois. Com 7 pessoas ou mais, alguns só sabotam.', 'No modo “É um 10, mas…”, uma pessoa monta o crush perfeito e cada um escreve em segredo um defeito. Ela diz qual destrói mais, e a mesa tenta adivinhar.'],
     pts: 'O cupido do match ganha 3. Quem colou o defeito no par bloqueado ganha 2. Quem adivinhou a escolha ganha 1. No “É um 10, mas…”, o pior defeito vale 3 e o palpite certo vale 1. Se alguém acertar o palpite, quem montou o crush também ganha 1.',
   },
 });

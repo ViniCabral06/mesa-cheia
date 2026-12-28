@@ -816,7 +816,7 @@ function attach(ws, r, p) {
   if (r.kind === 'agentes' && r.phase === 'dica' && !nightT.has(r)) times.armHint(r);
   if (r.kind === 'quemsou' && r.phase === 'play' && !nightT.has(r)) armTurn(r);
   if (r.kind === 'desenho' && ['phrase', 'draw', 'tell'].includes(r.phase) && !nightT.has(r)) antes.arm(r);
-  if (contatinho.has(r.kind) && contatinho.TIMED.includes(r.phase) && !nightT.has(r)) contatinho.arm(r);
+  if (contatinho.has(r.kind) && contatinho.TIMED.includes(r.phase) && !r.r?.sem && !nightT.has(r)) contatinho.arm(r);
   if (turma.has(r.kind) && turma.TIMED.includes(r.phase) && !nightT.has(r)) turma.arm(r);
   if (zoeira.has(r.kind) && zoeira.TIMED.includes(r.phase) && !nightT.has(r)) zoeira.arm(r);
   if (festa.has(r.kind) && festa.TIMED.includes(r.phase) && !nightT.has(r)) festa.arm(r);

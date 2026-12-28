@@ -2,7 +2,7 @@
 // Dois modos (cfg.ctModo): 'cupido' e 'dez' ("É um 10, mas…": uma pessoa monta o crush perfeito e os outros tentam destruir).
 // Fases do dez: dz_monta (três qualidades) > dz_mas (cada um escreve um defeito) > dz_vota (qual destrói mais, e a nota que sobrou) > dz_fim
 // Fases: ct_monta (duas qualidades) > ct_sabota (uma bandeira vermelha no par de outra) > ct_desfile (vender, depois defender) > ct_escolhe > ct_match
-const { BOAS, BANDEIRAS, DEPOIS, BIOS, NOMES } = require('./acervo/contatinho');
+const { BOAS, BANDEIRAS, BOAS55, BANDEIRAS55, DEPOIS, BIOS, NOMES } = require('./acervo/contatinho'), SERES = require('./acervo/seres');
 const ANGULOS = ['a família', 'a higiene', 'o celular e a internet', 'o dinheiro', 'a comida', 'o ex-amor', 'o sono', 'as roupas', 'a mentira', 'as manias em público', 'o trabalho', 'o ciúme', 'os amigos', 'a casa onde mora', 'os gostos', 'os bichos', 'as festas', 'o jeito de falar', 'o passado', 'um hobby estranho']; // cada um ataca por um lado, para a mesa não repetir o mesmo defeito
 const CLIMA = ['Casar amanhã cedo', 'Só um beijo e tchau', 'Dividir o aluguel', 'Fazer ciúme em alguém', 'Companhia para o casamento da prima', 'Alguém que a minha mãe aprove', 'Uma história para contar', 'Viajar no feriado', 'Um colo e um brigadeiro', 'Dançar até o chão', 'Sossego e rede', 'Uma confusão das boas'];
 module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, played, pay, clock, later }) => {
@@ -38,20 +38,37 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
     // cada par é sabotado por exatamente uma pessoa, que nunca é a dona dele
     const x = r.r; faz.forEach((f, k) => { x.sab[f] = resto[k] || faz[(k + 1) % faz.length]; });
     if (resto.length && resto.length < faz.length) { const sobra = faz.slice(resto.length); if (sobra.length > 1) sobra.forEach((f, k) => { x.sab[f] = sobra[(k + 1) % sobra.length]; }); else x.sab[sobra[0]] = faz[0]; }
-    for (const f of faz) { x.mao[f] = cartas(r, BOAS, 5, usa); usa.push(...x.mao[f]); }
+    x.anos = {}; x.ser = {}; for (const f of faz) { const o = sorteia(Object.values(x.ser)); x.anos[f] = o.anos; x.ser[f] = o.ser; } // já sai no começo, porque muda as cartas
+    for (const f of faz) { x.mao[f] = mistura(r, 5, 3, BOAS, boasDe(x.ser[f], x.anos[f]), usa); usa.push(...x.mao[f]); }
     r.phase = 'ct_monta'; due(r);
   }
-  function pessoa(r, g, usados = []) { // todos entre 20 e 29 anos; nome só repete quando a lista acabar
-    const nome = pick(unheard(r, NOMES[g].filter((n) => !usados.includes(n)), (n) => n)); played(r, nome);
-    return { nome, g, idade: 20 + rnd(10), km: 1 + rnd(40), bio: pick(BIOS), s: rnd(1e6) };
+  // idade: quase sempre 20 a 32; às vezes até 55; e raramente de 56 a 100, que libera cartas especiais
+  const RARO = Number(process.env.CT_RARO) || 0.08;
+  function idade() { const s = rnd(1000) / 1000; return s < RARO ? 56 + rnd(45) : s < RARO + 0.17 ? 33 + rnd(23) : 20 + rnd(13); }
+  const raro = (n) => n > 55;
+  // seres raríssimos (vampiro, múmia...), sempre adultos, com cartas próprias; numa rodada, cada ser sai no máximo uma vez
+  const SER = Number(process.env.CT_SER) || 0.06;
+  function sorteia(usados = []) {
+    const l = Object.keys(SERES).filter((k) => !usados.includes(k)); if (!l.length || rnd(1000) / 1000 >= SER) return { ser: null, anos: idade() };
+    const ser = pick(l), [a, b] = SERES[ser].anos; return { ser, anos: a + rnd(b - a + 1) };
+  }
+  const T0 = (l) => l.map((t) => ({ t }));
+  const boasDe = (ser, anos) => ser ? T0(SERES[ser].boas) : raro(anos) ? BOAS55 : [], ruinsDe = (ser, anos) => ser ? T0(SERES[ser].ruins) : raro(anos) ? BANDEIRAS55 : [];
+  const mistura = (r, n, k, comuns, raras, not) => { // k cartas raras, se ainda houver tantas sem uso
+    k = Math.min(k, raras.filter((c) => !not.includes(c.t)).length); return k ? shuffle([...cartas(r, raras, k, not), ...cartas(r, comuns, n - k, not)]) : cartas(r, comuns, n, not);
+  };
+  const aviso = (ser, anos) => ser ? { anos, ser: SERES[ser].nome } : raro(anos) ? { anos } : null;
+  function pessoa(r, g, anos, ser, usados = []) { // nome só repete quando a lista acabar
+    const nome = pick(unheard(r, (ser ? SERES[ser][g] : NOMES[g]).filter((n) => !usados.includes(n)), (n) => n)); played(r, nome);
+    return { nome, g, idade: anos, ser, raro: ser ? SERES[ser].nome : raro(anos) ? 'Raro' : '', km: 1 + rnd(40), bio: pick(BIOS), s: rnd(1e6) };
   }
   function pressa(r) { const x = r.r; if (x.end - Date.now() > 10000) { x.end = Date.now() + 10000; x.k++; arm(r); } } // quem decide já decidiu: quem falta apostar tem 10 segundos
   function fechaMonta(r) {
     const x = r.r, us = []; x.quer ||= pick(x.clima); x.par ||= 'mix';
     for (const f of x.faz) {
       x.escolha[f] ||= shuffle(x.mao[f]).slice(0, 2);
-      const g = x.par === 'mix' ? pick(['m', 'f']) : x.par, c = pessoa(r, g, us); us.push(c.nome); x.cand[f] = c;
-      x.ruins[f] = cartas(r, BANDEIRAS, 4, Object.values(x.ruins).flat());
+      const g = x.par === 'mix' ? pick(['m', 'f']) : x.par, c = pessoa(r, g, x.anos[f], x.ser[f], us); us.push(c.nome); x.cand[f] = c;
+      x.ruins[f] = mistura(r, 4, 3, BANDEIRAS, ruinsDe(x.ser[f], x.anos[f]), Object.values(x.ruins).flat());
     }
     r.phase = 'ct_sabota'; due(r);
   }
@@ -68,14 +85,14 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
   }
   /* ---------- É um 10, mas… ---------- */
   function dez(r, ids, sol) {
-    r.r = { dez: true, ids, sol, par: get(r, sol).ctPar || null, oito: cartas(r, BOAS, 8), boas: null, says: {}, minhas: {}, lado: {}, opts: [], aposta: {}, pior: null, nota: null, delta: {} };
+    const { anos, ser } = sorteia(); r.r = { dez: true, ids, sol, anos, ser, par: get(r, sol).ctPar || null, oito: mistura(r, 8, 4, BOAS, boasDe(ser, anos), []), boas: null, says: {}, minhas: {}, lado: {}, opts: [], aposta: {}, pior: null, nota: null, delta: {} };
     r.phase = 'dz_monta'; due(r);
   }
   function dzMonta(r) {
     const x = r.r, usa = []; x.par ||= 'mix'; x.boas ||= shuffle(x.oito).slice(0, 3);
-    const g = x.par === 'mix' ? pick(['m', 'f']) : x.par; x.crush = pessoa(r, g);
+    const g = x.par === 'mix' ? pick(['m', 'f']) : x.par; x.crush = pessoa(r, g, x.anos, x.ser);
     const lados = shuffle(ANGULOS); x.ids.forEach((i, k) => { x.lado[i] = lados[k % lados.length]; });
-    for (const i of x.ids) if (i !== x.sol) { x.minhas[i] = cartas(r, BANDEIRAS, 3, usa); usa.push(...x.minhas[i]); } // para quem travar
+    for (const i of x.ids) if (i !== x.sol) { x.minhas[i] = mistura(r, 3, 1, BANDEIRAS, ruinsDe(x.ser, x.anos), usa); usa.push(...x.minhas[i]); } // para quem travar
     r.phase = 'dz_mas'; due(r);
   }
   function dzMas(r) {
@@ -140,7 +157,7 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
         const x = r.r, l = [...new Set(Array.isArray(m.l) ? m.l : [])].filter((c) => x.mao?.[p.id]?.includes(c));
         if (!mine(r, p, 'ct_monta') || !x.faz.includes(p.id) || x.escolha[p.id] || l.length !== 2) return; x.escolha[p.id] = l; clock(r, p); done(r);
       },
-      ctTroca(r, p) { const x = r.r; if (!mine(r, p, 'ct_monta') || !x.mao[p.id] || x.escolha[p.id] || x.trocou[p.id]) return; x.trocou[p.id] = true; x.mao[p.id] = cartas(r, BOAS, 5, Object.values(x.mao).flat()); },
+      ctTroca(r, p) { const x = r.r; if (!mine(r, p, 'ct_monta') || !x.mao[p.id] || x.escolha[p.id] || x.trocou[p.id]) return; x.trocou[p.id] = true; x.mao[p.id] = mistura(r, 5, 3, BOAS, boasDe(x.ser[p.id], x.anos[p.id]), Object.values(x.mao).flat()); },
       ctSabota(r, p, m) { const x = r.r, f = m.f; if (!mine(r, p, 'ct_sabota') || x.sab[f] !== p.id || x.flag[f] || !x.ruins[f].includes(m.c)) return; x.flag[f] = m.c; clock(r, p); done(r); },
       ctAnda(r, p, m) { const x = r.r; if (mine(r, p, 'ct_desfile') && x.ordem[x.di] === p.id && m.at === x.di * 2 + x.passo) anda(r); },
       ctReac(r, p, m) { const x = r.r, c = x.ordem?.[x.di]; if (!mine(r, p, 'ct_desfile') || c === p.id || !['a', 'f'].includes(m.v)) return; (x.reac[c] ||= {})[p.id] = m.v; },
@@ -157,7 +174,7 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
       if (r.r.dez) {
         const x = r.r, ph = r.phase, eu = me.id, v = { dez: true, sol: x.sol, boas: ph === 'dz_monta' ? null : x.boas, crush: x.crush || null };
         if (TIMED.includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()), tempo: T[ph] * (Number(process.env.TEMPO_X) || 1) });
-        if (ph === 'dz_monta' && eu === x.sol) Object.assign(v, { oito: x.oito, par: x.par });
+        if (ph === 'dz_monta' && eu === x.sol) Object.assign(v, { oito: x.oito, par: x.par, raro: aviso(x.ser, x.anos) });
         if (ph === 'dz_mas') Object.assign(v, { said: x.says[eu] || null, minhas: x.minhas[eu] || [], lado: x.lado[eu] || null });
         if (ph === 'dz_vota') Object.assign(v, { opts: x.opts.map((o) => ({ t: o.t, lado: o.lado, own: o.by === eu })), my: x.aposta[eu] ?? null, pior: eu === x.sol ? x.pior : null, nota: eu === x.sol ? x.nota : null }); // sem dono até o fim
         if (ph === 'dz_fim') Object.assign(v, { opts: x.opts, pior: x.pior, nota: x.nota, apostas: x.aposta, delta: x.delta });
@@ -165,7 +182,7 @@ module.exports = ({ pick, shuffle, rnd, clean, get, valid, online, unheard, play
       }
       const x = r.r, ph = r.phase, eu = me.id, v = { sol: x.sol, faz: x.faz, quer: x.quer, climaS: x.clima, par: eu === x.sol ? x.par : null };
       if (TIMED.includes(ph)) Object.assign(v, { ms: Math.max(0, x.end - Date.now()), tempo: T[ph] * (Number(process.env.TEMPO_X) || 1) });
-      if (ph === 'ct_monta') Object.assign(v, { mao: x.mao[eu] || null, escolhi: x.escolha[eu] || null, trocou: !!x.trocou[eu] });
+      if (ph === 'ct_monta') Object.assign(v, { mao: x.mao[eu] || null, escolhi: x.escolha[eu] || null, trocou: !!x.trocou[eu], raro: aviso(x.ser[eu], x.anos[eu]) });
       const ficha = (f, flag) => ({ f, ...x.cand[f], boas: x.escolha[f], flag: flag ? x.flag[f] : null, sab: flag ? x.sab[f] : null });
       if (ph === 'ct_sabota') { v.meus = x.faz.filter((f) => x.sab[f] === eu && !x.flag[f]).map((f) => ({ ...ficha(f), ruins: x.ruins[f] })); v.meu = x.faz.includes(eu) ? ficha(eu) : null; }
       if (ph === 'ct_desfile') { const f = x.ordem[x.di]; Object.assign(v, { on: f, di: x.di, passo: x.passo, total: x.ordem.length, ficha: ficha(f, !!x.passo), reac: x.reac[f] || {} }); }

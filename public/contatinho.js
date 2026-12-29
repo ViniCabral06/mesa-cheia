@@ -39,12 +39,15 @@ function ctFicha(p, o = {}) {
 const ctMini = (p, a, d = '') => `<button class="fmini ${d}" data-key="m${p.f}" data-a="${a}" data-v="${p.f}" ${/fora/.test(d) ? 'disabled' : ''}>${pret(p, d.includes('sim') ? 'amor' : '')}<span><b>${esc(p.nome)}, ${ctAnos(p.idade)}${p.f === S.st.me ? ' (o seu)' : ''}</b><small class="b">${p.boas.map(esc).join('. ')}.</small>${p.flag.map((t) => `<small class="r">${ctBand()}${esc(t)}</small>`).join('')}</span></button>`;
 const ctQuer = () => S.st.quer ? `<p class="ctquer" data-key="qr">${ctCora()}<span>Hoje ${S.st.sol === S.st.me ? 'você' : nomeF(S.st.sol)} quer: <b>${esc(S.st.quer.toLowerCase())}</b></span></p>` : '';
 
+const CT_GOSTA = [['m', 'Homens'], ['f', 'Mulheres'], ['mix', 'Homens e mulheres']];
+const ctMuda = () => `<div class="ctmuda" data-key="mu"><button class="link" data-a="ctMuda" aria-expanded="${!!S.ctM}">Quer conhecer: ${CT_GOSTA.find(([v]) => v === S.st.par)?.[1].toLowerCase() || ''}. Mudar</button>${S.ctM ? `<div class="modes chips">${CT_GOSTA.map(([v, t]) => `<button data-a="ctPar" data-v="${v}" aria-pressed="${S.st.par === v}">${t}</button>`).join('')}</div>` : ''}</div>`;
 function ctIdade() {
   const s = S.st, key = rkey('kI');
   if (s.fora) return outside(key);
   if (s.sem) return main('pink', key + 's', '<h1 class="big q">Falta gente grande!</h1><p class="lead">Só quem tem 18 anos ou mais pode ficar solteiro neste jogo. Escolham outro jogo na lista.</p>');
+  if (s.idade === 's' && !s.gosta) return main('pink', key + 'g', `${cron()}<h1 class="big q">Quem você quer conhecer?</h1><p class="lead mid">Quando for a sua vez de ficar ${solt(s.me)}, os pares vão ser assim. Dá para mudar depois.</p>`, `${CT_GOSTA.map(([v, t]) => `<button class="btn" data-a="ctGosta" data-v="${v}">${t}</button>`).join('')}${force('Seguir sem esperar')}`);
   if (s.idade) return main('pink', key + 'ok', `${cron()}<h1 class="big q">Anotado!</h1><div class="cvoo">${ctCupido}${[0, 1, 2].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">${missing()}</p>`, force('Seguir sem esperar'));
-  return main('pink', key, `${cron()}<h1 class="big q">Você tem 18 anos ou mais?</h1><div class="cvoo">${ctCupido}</div><p class="lead mid">Só pergunto uma vez, e a mesa não vê a resposta.</p>`, `<button class="btn" data-a="ctIdade" data-v="s">Tenho 18 ou mais</button><button class="btn alt" data-a="ctIdade" data-v="n">Sou menor de 18</button>${force('Seguir sem esperar')}`);
+  return main('pink', key, `${cron()}<h1 class="big q">Você tem 18 anos ou mais?</h1><div class="cvoo">${ctCupido}</div><p class="lead mid">São duas perguntas, só na primeira vez. A mesa não vê as respostas.</p>`, `<button class="btn" data-a="ctIdade" data-v="s">Tenho 18 ou mais</button><button class="btn alt" data-a="ctIdade" data-v="n">Sou menor de 18</button>${force('Seguir sem esperar')}`);
 }
 const ctRaro = (o) => o ? `<p class="ctavisa" data-key="rr"><b>${o.ser ? esc(o.ser) : 'Par raro'}: ${ctAnos(o.anos)} anos!</b> Você ganhou qualidades especiais.</p>` : '';
 const CT_QUER = 4, CT_SUJA = 2, DZ_QUER = 4; // iguais aos de contatinho.js
@@ -52,13 +55,13 @@ function ctMonta() {
   const s = S.st, key = rkey('kM'), sol = s.sol === s.me;
   if (s.fora) return outside(key);
   if (sol) {
-    if (s.quer && s.par) return main('pink', key + 'e', `${cron()}<h1 class="big q">Os cupidos estão trabalhando</h1><div class="cvoo">${ctCupido}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div>${ctQuer()}<p class="lead mid">${missing()}</p>`, force('Seguir sem esperar'));
-    return main('pink', key, `${cron()}<h1 class="big q">Hoje você está ${solt(s.me)}!</h1><h2>O que você quer?</h2><div class="modes chips ctl">${s.climaS.map((t) => `<button data-a="ctQuero" data-k="quer" data-v="${esc(t)}" aria-pressed="${s.quer === t}">${esc(t)}</button>`).join('')}</div><h2>Quem você quer conhecer?</h2><div class="modes chips">${[['m', 'Homens'], ['f', 'Mulheres'], ['mix', 'Tanto faz']].map(([v, t]) => `<button data-a="ctQuero" data-k="par" data-v="${v}" aria-pressed="${s.par === v}">${t}</button>`).join('')}</div>`, `<p class="waiting">${s.quer ? 'Agora escolha quem quer conhecer' : 'Escolha para os cupidos saberem'}</p>`);
+    if (s.quer) return main('pink', key + 'e', `${cron()}<h1 class="big q">Os cupidos estão trabalhando</h1><div class="cvoo">${ctCupido}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div>${ctQuer()}<p class="lead mid">${missing()}</p>`, force('Seguir sem esperar'));
+    return main('pink', key, `${cron()}<h1 class="big q">Hoje você está ${solt(s.me)}!</h1><h2>O que você quer?</h2><div class="modes chips ctl">${s.climaS.map((t) => `<button data-a="ctQuero" data-k="quer" data-v="${esc(t)}" aria-pressed="${s.quer === t}">${esc(t)}</button>`).join('')}</div>${ctMuda()}`, `<p class="waiting">Escolha para os cupidos saberem</p>`);
   }
   if (!s.mao || s.escolhi) return main('yellow', key + 'ok', `${cron()}<h1 class="big q">${s.mao ? 'Par enviado!' : 'Você vai sabotar!'}</h1><div class="cvoo">${ctCupido}${[0, 1, 2].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">${s.mao ? missing() : 'Espere os pares ficarem prontos. Aí você escolhe dois defeitos terríveis.'}</p>${ctQuer()}`, force('Seguir sem esperar'));
   if (S.ctK !== key + s.trocou) { S.ctK = key + s.trocou; S.ctP = []; }
   const n = S.ctP.length, F = CT_QUER - n;
-  return main('yellow', key, `${cron()}<h1 class="big q">Monte o par de ${nomeF(s.sol)}</h1>${ctQuer()}${ctRaro(s.raro)}<p class="note" data-key="nt">Escolha ${CT_QUER} qualidades.</p><div class="ctmao">${s.mao.map((t, i) => `<button data-key="c${esc(t)}" data-a="ctPega" data-v="${i}" aria-pressed="${S.ctP.includes(t)}" style="--i:${i}">${ctCora()}<b>${esc(t)}</b></button>`).join('')}</div>`, btn('ctMonta', F > 0 ? `Escolha mais ${F}` : 'Mandar o par', F > 0 ? 'disabled' : '') + (s.trocou ? '' : '<button class="link" data-key="tr" data-a="ctTroca">Trocar as cartas (só uma vez)</button>'));
+  return main('yellow', key, `${cron()}<h1 class="big q">Monte ${s.gen === 'f' ? 'a mulher' : s.gen === 'm' ? 'o homem' : 'o par'} dos sonhos de ${nomeF(s.sol)}</h1>${ctQuer()}${ctRaro(s.raro)}<p class="note" data-key="nt">Escolha ${CT_QUER} qualidades.</p><div class="ctmao">${s.mao.map((t, i) => `<button data-key="c${esc(t)}" data-a="ctPega" data-v="${i}" aria-pressed="${S.ctP.includes(t)}" style="--i:${i}">${ctCora()}<b>${esc(t)}</b></button>`).join('')}</div>`, btn('ctMonta', F > 0 ? `Escolha mais ${F}` : 'Mandar o par', F > 0 ? 'disabled' : '') + (s.trocou ? '' : '<button class="link" data-key="tr" data-a="ctTroca">Trocar as cartas (só uma vez)</button>'));
 }
 function ctSabota() {
   const s = S.st, key = rkey('kS'), p = s.meus?.[0];
@@ -106,9 +109,9 @@ function dzMonta() {
   const s = S.st, key = rkey('zM');
   if (s.fora) return outside(key);
   if (s.sol !== s.me) return main('yellow', key + 'e', `${cron()}<h1 class="big q">${nomeF(s.sol)} está montando o crush perfeito</h1><div class="cvoo">${orn(P(s.sol))}${[0, 1, 2, 3].map((i) => ctCora('sobe', `--i:${i}`)).join('')}</div><p class="lead mid">Vai ser um 10. Já pense no que acaba com tudo.</p>`, force('Seguir sem esperar'));
-  if (S.dzK !== key) { S.dzK = key; S.dzP = []; S.dzG = s.par || 'mix'; }
+  if (S.dzK !== key) { S.dzK = key; S.dzP = []; }
   const n = S.dzP.length;
-  return main('pink', key, `${cron()}<h1 class="big q">Monte o seu 10</h1>${ctRaro(s.raro)}<div class="modes chips dzpar">${[['m', 'Homem'], ['f', 'Mulher'], ['mix', 'Tanto faz']].map(([v, t]) => `<button data-a="dzPar" data-v="${v}" aria-pressed="${S.dzG === v}">${t}</button>`).join('')}</div><p class="note">Escolha ${DZ_QUER} qualidades.</p><div class="ctmao">${s.oito.map((t, i) => `<button data-key="c${esc(t)}" data-a="dzPega" data-v="${i}" aria-pressed="${S.dzP.includes(t)}" style="--i:${i}">${ctCora()}<b>${esc(t)}</b></button>`).join('')}</div>`, btn('dzMonta', n < DZ_QUER ? `Escolha mais ${DZ_QUER - n}` : 'Este é o meu 10', n < DZ_QUER ? 'disabled' : ''));
+  return main('pink', key, `${cron()}<h1 class="big q">Monte ${s.gen === 'f' ? 'a sua mulher 10' : s.gen === 'm' ? 'o seu homem 10' : 'o seu 10'}</h1>${ctRaro(s.raro)}${ctMuda()}<p class="note">Escolha ${DZ_QUER} qualidades.</p><div class="ctmao">${s.oito.map((t, i) => `<button data-key="c${esc(t)}" data-a="dzPega" data-v="${i}" aria-pressed="${S.dzP.includes(t)}" style="--i:${i}">${ctCora()}<b>${esc(t)}</b></button>`).join('')}</div>`, btn('dzMonta', n < DZ_QUER ? `Escolha mais ${DZ_QUER - n}` : 'Este é o meu 10', n < DZ_QUER ? 'disabled' : ''));
 }
 function dzMas() {
   const s = S.st, key = rkey('zS');
@@ -137,6 +140,9 @@ NEW_FORMS.dzMas = (f) => { const el = $('#zt', f), text = el.value.trim(); if (!
 
 Object.assign(NEW_SCREENS, { ct_idade: ctIdade, ct_monta: ctMonta, ct_sabota: ctSabota, ct_desfile: ctDesfile, ct_escolhe: ctEscolhe, ct_match: ctMatch, dz_monta: dzMonta, dz_mas: dzMas, dz_vota: dzVota, dz_fim: dzFim });
 Object.assign(NEW_ACTS, {
+  ctGosta(d) { buzz(14); tell({ t: 'ctIdade', par: d.v }); },
+  ctMuda() { S.ctM = !S.ctM; },
+  ctPar(d) { buzz(14); S.ctM = false; S.dzP = []; S.ctP = []; tell({ t: 'ctPar', par: d.v }); },
   ctIdade(d) { buzz(14); tell({ t: 'ctIdade', v: d.v }); },
   ctQuero(d) { buzz(12); tell({ t: 'ctQuero', [d.k]: d.v }); },
   ctPega(d) { buzz(10); const t = S.st.mao[d.v], l = S.ctP ||= [], i = l.indexOf(t); if (i >= 0) l.splice(i, 1); else { if (l.length >= CT_QUER) l.shift(); l.push(t); } },
@@ -146,9 +152,8 @@ Object.assign(NEW_ACTS, {
   ctMonta() { buzz(20); tell({ t: 'ctMonta', l: S.ctP }); },
   ctTroca() { buzz(14); tell({ t: 'ctTroca' }); },
   ctSabota(d) { buzz([30, 30, 60]); const p = S.st.meus?.[0]; if (p) tell({ t: 'ctSabota', f: p.f, l: S.ctR, paga: S.ctX }); },
-  dzPar(d) { buzz(10); S.dzG = d.v; },
   dzPega(d) { buzz(10); const t = S.st.oito[d.v], l = S.dzP, i = l.indexOf(t); if (i >= 0) l.splice(i, 1); else { if (l.length >= DZ_QUER) l.shift(); l.push(t); } },
-  dzMonta() { buzz(20); tell({ t: 'dzMonta', l: S.dzP, par: S.dzG }); },
+  dzMonta() { buzz(20); tell({ t: 'dzMonta', l: S.dzP.filter((t) => S.st.oito.includes(t)) }); },
   dzPronto(d) { buzz([30, 30, 60]); tell({ t: 'dzMas', v: Number(d.v) }); },
   dzVota(d) { buzz([20, 40, 20]); tell({ t: 'dzVota', v: Number(d.v) }); },
   dzNota(d) { buzz([30, 30, 60]); tell({ t: 'dzVota', nota: Number(d.v) }); },
@@ -159,7 +164,7 @@ Object.assign(NEW_ACTS, {
 Object.assign(NEW_GAMES, {
   contatinho: {
     name: 'Contatinho', line: 'Arrume um par para a sua amiga. E estrague o das outras.', art: `<svg viewBox="0 0 64 64" aria-hidden="true"><g transform="translate(2 6) scale(.52)">${pretG({ s: 34 + 210 * 2, g: 'f' }, 'amor')}</g><g transform="translate(34 30) scale(.5)"><path d="M12 6v54" ${cs(8)}/><path d="M14 8q11-7 21 0t19 0v25q-9 7-19 0t-21 0z" fill="#d3202a" ${cs(5)}/></g></svg>`,
-    how: ['No começo, cada um diz se tem 18 anos ou mais. Só quem tem fica solteiro; os outros são cupidos.', 'A cada rodada, uma pessoa está solteira e diz o que quer hoje. O resto da mesa vira cupido.', 'Cada cupido escolhe 4 qualidades para montar o par dos sonhos dela. Depois, outra pessoa cola duas bandeiras vermelhas nesse par: defeitos terríveis. Dá para colar até 2 a mais, mas cada um custa 1 ponto. Quem está com zero fica devendo, e sai do próximo ganho.', 'No desfile, cada cupido vende o seu par em voz alta. Aí os defeitos aparecem, e é preciso explicar na hora.', 'A pessoa solteira escolhe um match e bloqueia outro. Os cupidos apostam nos dois, e podem apostar no próprio par. No fim, descubra o que aconteceu um mês depois. Com 7 pessoas ou mais, alguns só sabotam.', 'De vez em quando sai um par raro: alguém com mais de 55 anos, um vampiro, uma múmia... Ele tem qualidades e defeitos que ninguém mais tem.', 'No modo “É um 10, mas…”, uma pessoa monta o crush perfeito e cada um escreve em segredo até dois defeitos (um só, com mais de 6 pessoas). Ela diz qual destrói mais, e a mesa tenta adivinhar.'],
+    how: ['No começo, cada um diz se tem 18 anos ou mais e quem quer conhecer: homens, mulheres ou os dois. Só quem tem 18 fica solteiro; os outros são cupidos.', 'Homens e mulheres jogam juntos. Quando a pessoa solteira quer conhecer mulheres, só saem mulheres, com qualidades e defeitos de mulher. Com homens é igual.', 'A cada rodada, uma pessoa está solteira e diz o que quer hoje. O resto da mesa vira cupido.', 'Cada cupido escolhe 4 qualidades para montar o par dos sonhos dela. Depois, outra pessoa cola duas bandeiras vermelhas nesse par: defeitos terríveis. Dá para colar até 2 a mais, mas cada um custa 1 ponto. Quem está com zero fica devendo, e sai do próximo ganho.', 'No desfile, cada cupido vende o seu par em voz alta. Aí os defeitos aparecem, e é preciso explicar na hora.', 'A pessoa solteira escolhe um match e bloqueia outro. Os cupidos apostam nos dois, e podem apostar no próprio par. No fim, descubra o que aconteceu um mês depois. Com 7 pessoas ou mais, alguns só sabotam.', 'De vez em quando sai um par raro: alguém com mais de 55 anos, um vampiro, uma múmia... Ele tem qualidades e defeitos que ninguém mais tem.', 'No modo “É um 10, mas…”, uma pessoa monta o crush perfeito e cada um escreve em segredo até dois defeitos (um só, com mais de 6 pessoas). Ela diz qual destrói mais, e a mesa tenta adivinhar.'],
     pts: 'O cupido do match ganha 3. Quem colou os defeitos no par bloqueado ganha 2. Quem adivinha o match ganha 1, e quem adivinha o block ganha mais 1. Cada defeito a mais custa 1 ponto de quem colou. No “É um 10, mas…”, o pior defeito vale 3 e o palpite certo vale 1. Se alguém acertar o palpite, quem montou o crush também ganha 1.',
   },
 });

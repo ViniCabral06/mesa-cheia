@@ -9,7 +9,6 @@ Ouve a fofoca inteira e pede os detalhes
 Elogia o seu cabelo antes de você perguntar
 Sabe trocar chuveiro, pneu e fralda
 Tem cheiro de roupa recém-lavada
-Carrega todas as sacolas numa viagem só
 Dança forró muito bem
 Divide a sobremesa e deixa a maior parte para você
 A sua mãe já ama
@@ -22,18 +21,15 @@ Faz café e leva na cama
 Tem terapia em dia
 Fala quatro línguas e escuta em todas
 Tira foto sua até você gostar
-Sabe a diferença entre nude e bege
 Nunca deixou ninguém no visualizado
 Guarda o último pedaço para você
 Passa a tarde no provador e ainda opina bem
 Tem plano de saúde e inclui você
-Sabe fazer trança embutida
 Monta móvel sem brigar com o manual
 Dá o casaco sem você pedir
 Ganhou na loteria e não contou para ninguém, só para você
 Faz brigadeiro no ponto certo
 Assiste reality e comenta com raiva
-Aguenta {o seu mau humor|a sua TPM} com chocolate e silêncio
 Defende você até quando a culpa é sua
 Tem um abraço que estala as costas
 Não ronca
@@ -62,7 +58,7 @@ Tem uma rede enorme na varanda
 Aprendeu a dança do seu clipe favorito
 Topa viagem sem saber para onde
 Não liga quando você muda de ideia no restaurante
-Faz a sua unha melhor que o salão
+{Corta o seu cabelo|Faz a sua unha} melhor que o salão
 Acorda de bom humor
 Tem um barquinho com o seu nome
 Conhece o dono da melhor padaria
@@ -79,14 +75,12 @@ Ri das suas piadas ruins
 Faz pão em casa e o pão cresce
 Tem milhas para o casal
 Limpa o ralo do banheiro sem drama
-Sabe onde está tudo na sua bolsa
 Tem uma tia que faz bolo toda sexta
 Descasca a laranja numa tira só e dá o primeiro gomo a você
 Já vem com senha do Wi-Fi e cadeira de praia
 Coloca o seu prato no micro-ondas e mexe no meio
 Encontra vaga na sombra
 Devolve o pote. Com comida dentro
-Segura a sua bolsa sem fazer cara de poste
 Lembra o nome da sua professora do pré
 Chega na hora e ainda traz gelo
 Sabe dobrar lençol de elástico
@@ -135,7 +129,6 @@ Vira a noite montando o seu trabalho da faculdade
 Fala bem de você quando você não está
 Tem uma sobrinha que já ama você
 Dança na cozinha enquanto a água ferve
-Sabe fazer escova e não queima a orelha
 Encara a fila do banheiro para guardar o seu lugar
 Leu o manual da máquina de lavar por prazer
 Tem um sofá que abraça
@@ -148,7 +141,6 @@ Só toma banho em feriado
 Quando diz “a gente”, está falando do violão
 Leva o próprio pote para casamento dos outros
 Tem um perfil no aplicativo com foto de casamento
-Conversa com os próprios músculos no espelho
 Pediu dinheiro emprestado para o seu pai
 Usa a mesma roupa de baixo da sorte desde 2014
 Responde tudo com figurinha
@@ -157,14 +149,11 @@ Lambe a tampa do iogurte dos outros
 Mora com três {ex-namorados|ex-namoradas}
 Tem uma tatuagem do próprio rosto
 Chora se você ganha no videogame
-Explica a sua própria profissão para você
 Põe ketchup no estrogonofe, na pizza e no bolo
 Mandou currículo para a sua empresa. Para a sua vaga
-Chama garçom assobiando
 Narra tudo o que faz em terceira pessoa
 Ainda “está se descobrindo” no quarto da mãe
 Guarda os dentes de leite num colar
-Só fala de criptomoeda, até na cama
 Dá nome para cada espinha
 Late de volta para cachorro
 Ouve áudio no viva-voz dentro do elevador
@@ -177,10 +166,9 @@ Já marcou a data do casamento. Hoje é o primeiro encontro
 Solta pum e agradece à plateia
 Faz a conta no rodízio: “você comeu quatro fatias a mais”
 Leva o travesseiro da infância, sem lavar, para todo lugar
-Imita bebê para pedir comida
 Tem um altar {do ex-noivo|da ex-noiva}, com vela
 Sua mais que copo gelado
-Pega o telefone da sua melhor amiga “por segurança”
+Pega o telefone {do seu melhor amigo|da sua melhor amiga} “por segurança”
 Só assovia uma música. Sempre a mesma
 Cospe quando fala a letra P
 Está fugindo da Interpol, mas com carinho
@@ -189,7 +177,6 @@ Tem um boneco de você. Vocês se conheceram ontem
 Deixa toalha molhada na cama de propósito
 Pergunta “está com fome ou é tristeza?”
 Já terminou por carta registrada
-Chama a própria mãe de “gatinha”
 Palita o dente com a chave do carro
 Tem nove celulares, e todos tocam agora
 Não gosta de música. De nenhuma
@@ -198,7 +185,6 @@ Se veste igual a você no dia seguinte
 Posta indireta para você com você do lado
 Tem alergia a trabalho, com atestado
 Guarda unha cortada num potinho com data
-Manda “oi sumida” para a própria irmã
 Dança coreografia no meio da discussão
 Jura que a Terra é um cubo
 Não sabe o que é um cesto de roupa suja
@@ -290,7 +276,6 @@ Só pede informação para estátua
 Conta o final do filme no trailer
 Come milho e depois sorri para você de propósito
 Põe a culpa do pum no seu cachorro. Você não tem cachorro
-Batizou o próprio bigode de Cláudio
 Tem um pijama social e vai de pijama social ao casamento
 Se esconde atrás da cortina quando a conta chega
 Pede para o seu pai fazer massagem no pé
@@ -306,15 +291,257 @@ Convidou você para jantar no estacionamento do mercado
 Jura que o pombo da praça é espião
 Escreveu o seu nome errado na tatuagem
 Leva a própria cadeira para o restaurante
-+ Coloca o hino do time para tocar na hora do beijo
 + Pede avaliação de cinco estrelas depois de cada noite
 + Conta para a mãe tudo o que o casal fez no sábado
-+ Para no meio do amasso para ver o gol
 Tomou caldo de cana demais e ligou para {o ex|a ex}
 Ainda paga a academia {do ex|da ex}
 Tem a senha do banco {do ex-sogro|da ex-sogra} e consulta por saudade
 Apresentou você como “amizade do trabalho” para {o ex|a ex}
 Faz aniversário de namoro com {o ex-noivo|a ex-noiva} e leva você
+## boasm
+Aguenta {o seu mau humor|a sua TPM} com chocolate e silêncio
+Segura {a sua mochila|a sua bolsa} sem fazer cara de poste
+Sabe a diferença entre nude e bege
+Sabe onde está tudo {na sua mochila|na sua bolsa}
+Carrega todas as sacolas numa viagem só
+Sabe fazer escova e não queima a orelha
+Sabe fazer trança embutida
+Abaixa a tampa do vaso
+Pergunta o caminho quando se perde
+Acha as coisas sem gritar “amor, cadê?”
+Chora em formatura e não culpa a cebola
+Conserta a pia e limpa o que sujou
+Faz a barba, e a pia continua limpa
+Fala com a mãe todo dia, mas não durante o beijo
+Nota quando você corta dois dedos do cabelo
+Espera você se arrumar sem buzinar
+Leva a sua mãe à feira e carrega a melancia
+Troca a lâmpada antes de a casa virar caverna
+Tem quatro toalhas, e todas são macias
+Fica resfriado e não faz testamento
+Deixa você dirigir sem frear com o pé imaginário
+Joga bola no sábado e volta na hora que falou
+Perde no truco e não vira filósofo
+Separa a roupa branca da colorida
+Usa hidratante e admite
+Comanda a churrasqueira e lembra do pão de alho
+Vai ao médico sem ninguém obrigar
+Deixa a sobrinha pintar a unha dele e sai assim
+Guarda a cueca na gaveta, e não no lustre
+Aprendeu a fazer rabo de cavalo na internet
+Pede ajuda para escolher camisa e aceita a ajuda
+Chora no filme do cachorro, antes de o cachorro aparecer
+Tem pijama de verdade, com calça e tudo
+Sabe o dia do lixo sem ninguém lembrar
+Fala do que sente sem usar o futebol
+Vai ao mercado com lista e volta com tudo da lista
+Tem barba macia e cheirosa, sem farofa dentro
+Dobra a camiseta em vez de jogar na cadeira
+Dança a noite toda, até a música lenta
+Sobe a serra de bicicleta e traz pão de queijo
+Segura bebê, sacola e guarda-chuva ao mesmo tempo
+## boasf
+Tira da bolsa remédio, lanche, carregador e guarda-chuva
+Descobre qualquer coisa na internet em quatro minutos
+Fica pronta em dez minutos. Dez de verdade
+Já contou para a mãe dela que você é gente boa
+Dança até o chão e volta sem ajuda
+Fala “tanto faz”, e é tanto faz mesmo
+Abre o pote de palmito e entrega na sua mão
+Tem seis amigas, e todas aprovaram você
+Dirige melhor que o GPS
+Empresta o creme caro
+Lembra o nome do seu chefe, da mulher dele e do cachorro
+Joga videogame com você e ganha com educação
+Cheira tão bem que o elevador agradece
+Fala “a próxima é minha” e paga mesmo
+Resolve briga de família com um bolo de cenoura
+Troca o botijão de gás de salto alto
+Ri alto e contagia o restaurante inteiro
+Salva você na hora do presente da sua mãe
+Faz delineado perfeito dentro do ônibus
+Tem um vestido com bolso e está muito feliz com isso
+Leva sapatilha na bolsa e dança até as cinco
+Faz skincare em você durante o futebol
+Grita no jogo mais que a torcida inteira
+Acha o que você perdeu. Estava na sua frente
+Conta fofoca com começo, meio, fim e vozes
+Tem grampo, elástico e alfinete para qualquer emergência
+Não deixa ninguém falar mal de você no banheiro da festa
+Chega ao churrasco com farofa própria
+Lê o cardápio inteiro e já sabe o que você quer
+É a madrinha preferida de sete crianças
+Toma cerveja no copo americano e serve o seu primeiro
+Tem playlist para faxina, estrada e beijo
+Pintou a sala num sábado, e ficou linda
+Faz baliza de primeira, com plateia
+Fala com planta, e a planta cresce
+Explica impedimento com o saleiro e o paliteiro
+Foi comprar uma blusa e voltou com três para você
+Ficou amiga da sua avó, e as duas têm um grupo
+Deixa bilhete com beijo de batom na geladeira
+É a última a sair da pista e a primeira a fazer café
+Quando diz “estou chegando”, está chegando
+Tem uma necessaire que salvaria um navio
+Devolve o seu moletom. Lavado
+Consegue desconto até em loja de um real
+Conserta a torneira e ainda grava para ensinar
+Elogia uma desconhecida no banheiro e sai com uma amiga
+Faz três coisas ao mesmo tempo, e uma delas é cafuné
+Canta sofrência com a escova de cabelo e arrasa
+Guarda lugar na fila para você e para a sua tia
+Manda foto do almoço e guarda um prato para você
+Mata a barata e ainda acalma você
+Faz a própria sobrancelha e as duas saem iguais
+Divide o pastel sem dizer “só um pedacinho”
+Montou o guarda-roupa sozinha e não sobrou parafuso
+Tem um molho secreto e contou só para você
+Leva casaco extra porque sabe que você vai esquecer o seu
+## bandeirasm
+Chama a própria mãe de “gatinha”
+Manda “oi sumida” para a própria irmã
+Explica a sua própria profissão para você
+Conversa com os próprios músculos no espelho
+Batizou o próprio bigode de Cláudio
+Só fala de criptomoeda, até na cama
+Chama garçom assobiando
++ Coloca o hino do time para tocar na hora do beijo
++ Para no meio do amasso para ver o gol
+Imita bebê para pedir comida
+Tem uma toalha só. Ela fica em pé sozinha
+Lava o cabelo, o corpo e o carro com o mesmo sabonete
+Dorme num colchão no chão “por filosofia”
+Pega um resfriado e se despede da família
+Diz “conheço um atalho”. Vocês estão em outro estado
+Grita “amor, cadê?” com a coisa na mão
+Tem foto de perfil com um peixe. O peixe é mais bonito
+Explica futebol para a sua avó, que foi artilheira
+Usa a mesma cueca desde a Copa de 2002
+Montou o armário sem manual. Sobraram 19 parafusos
+Faz churrasco só de sunga e avental
+Pergunta “cadê a janta?” na casa dos outros
+Dorme em cama de carro de corrida
+Coça a barba, e cai farofa
+Passa só a frente da camisa
+Mandou foto do tanquinho. De lavar roupa
+Chamou a turma do futebol para a lua de mel
+Diz que não está perdido. É a sexta vez no mesmo posto
+Foi de camisa do time ao casamento da irmã
+Levanta peso e grita para o bairro ouvir
+Deixa a barba na pia, como decoração
+Fala “relaxa”, e a cozinha pega fogo
+Tem um grupo chamado “Os Crias” e leva muito a sério
+Leva a marmita da mãe e diz que cozinhou
+Perdeu no videogame e pôs a culpa no sofá
+Chama todo mundo de “campeão”, até a sua mãe
+Passa meio frasco de perfume e derruba o motorista
+Disputa queda de braço com o seu pai no almoço
+Joga bola com o seu sobrinho de cinco anos e dá carrinho
+Manda “kkk” para tudo, até para os pêsames
+Tem um som no carro que vale mais que o carro
+Bate no capô e diz “é só a rebimboca”
+Estaciona em três vagas e acha bonito
+Usa sunga com pochete o ano inteiro
+Cortou o cabelo com a máquina do cachorro
+Só tem na geladeira água, gelo e um limão de 2019
+Fala que está pensando em nada. E está mesmo
+Arrota o alfabeto e trava no M
+Acha que o ralo se limpa sozinho
+Trouxe a mãe para escolher o seu prato
+Coça as costas com a colher da panela
+Faz a barba só de um lado “para economizar”
+Guarda a bicicleta, a moto e o motor da moto na sala
+Aposta corrida com desconhecidos no sinal. A pé
+Dá aula de churrasco para o churrasqueiro
+Diz “eu ajudo em casa” porque levantou os pés para a vassoura
+Assiste ao jogo gravado e torce para mudar o resultado
+Pinta o cabelo com caneta permanente
++ Faz flexão antes de tirar a camisa
++ Mexe o peito e pergunta se você viu
++ Fica de meia. Sempre de meia
+## bandeirasf
+Diz “não é nada”. É
+Fala “faz o que você quiser” e anota a data
+Está pronta em cinco minutos desde ontem
+Investigou a sua vida até o jardim de infância
+Levou 14 malas para um fim de semana
+Sonhou que você aprontou e está sem falar com você
+Pegou o seu moletom e registrou no cartório
+Tem 43 batons vermelhos e jura que nenhum é igual
+Já escolheu o nome dos quatro filhos. Um é Wandercleison
+Mandou o seu mapa astral antes do “oi”
+Terminou o último namoro porque Mercúrio mandou
+Pergunta “notou alguma coisa diferente?” de hora em hora
+Levou cinco amigas ao primeiro encontro. Elas votam
+Fez slides com os prints da conversa de vocês
+Pede “só uma batatinha” e come o balde
+Deixa no ralo cabelo suficiente para um poodle
+Testa a cera quente em você
+Colou cílio postiço no cachorro
+Chama {o ex-sogro de “pai”|a ex-sogra de “mãe”} e almoça lá todo domingo
+Fez chá de bebê para a bolsa nova
+Dorme de máscara verde e acorda você para conversar
+Manda “precisamos conversar” e vai dormir
+Chora alto em casamento de quem não conhece
+Corta queijo com a unha postiça
+Perdeu uma unha postiça na lasanha e avisou no fim
+Aluga vestido de noiva “só para testar” toda sexta
+Jogou o buquê para ela mesma em três casamentos
+Levou o secador para o acampamento
+Consulta o tarô para decidir se responde você
+Posta foto de mão dada e corta você
+Tira 200 fotos do prato, e ninguém come antes
+Briga por uma coisa de 2017. Vocês se conheceram em março
+Põe despertador às 5h, 5h05, 5h10 e 5h15. Acorda às 9h
+Esqueceu o bronzeador e usou óleo de soja
+Diz que não quer sobremesa e come a sua
+Tem ciúme da moça do GPS
+Fala “eu não sou de barraco” e já tira o brinco
+Chama carro de aplicativo para atravessar a rua de salto
+Fez luzes em casa e virou zebra
+Dorme com doze almofadas, e você no tapete
+Anda com o carro na reserva porque gosta de emoção
+Passa rímel no quebra-molas e xinga o quebra-molas
+Avisou a família inteira do noivado. Você ainda não sabe
+Já trocou o sobrenome no perfil. É o seu
+Fala mal da noiva durante o discurso da noiva
+Mandou áudio chorando. Era de rir. Você já estava no táxi
+Tem um grupo com as amigas chamado “Operação”, com o seu nome
+Quer que você e o cachorro usem roupa igual
+Tira a maquiagem na sua toalha branca
+Levou a cartomante para o jantar
+Provou 31 roupas e saiu com a primeira
+Vende perfume, panela e maquiagem no meio do beijo
+Pergunta se você a amaria se ela fosse uma minhoca. Existe resposta errada
+Põe a mão gelada nas suas costas e dá risada
+Foi de branco e véu ao casamento da melhor amiga
+Tem uma gata que manda na casa, nela e agora em você
+Entrou no provador em maio. Ainda não saiu
+Comemora aniversário uma vez por mês, com vaquinha
+Curtiu sem querer uma foto do seu primo de 2012, às 3h da manhã
+Quebrou o salto, a pista e o DJ
+Bloqueia e desbloqueia você como quem pisca
+Leu a sua mão e saiu correndo
+Passou autobronzeador e virou cenoura
+Leva três horas para escolher o restaurante e janta pipoca
+Trouxe contrato de namoro com firma reconhecida
+Guarda a rolha, o guardanapo e o garçom de cada encontro
+Cortou a própria franja às duas da manhã e culpou você
+Dá apelido para os pretendentes. O seu é “Plano C”
+Usa o seu barbeador, o seu travesseiro e a sua senha
+Responde “kkkk” sem mexer um músculo do rosto
+Treina a briga no chuveiro e chega com os argumentos prontos
+Tem 96 abas abertas, e todas são de sapato
+Comprou mais uma planta. A sala agora tem onça
+Fala “vamos embora” e conversa mais duas horas no portão
+Leva a própria marmita para a festa e julga o buffet
+Perdeu a chave dentro da bolsa em 2021. Ainda procura
+Pendurou calcinha no box, na torneira e no seu violão
+Chama a depiladora para contar como foi o encontro
++ Põe as amigas no viva-voz no meio do beijo
++ Deu nota para você no grupo. Com casas decimais
++ Pausa a pegação para tirar os cílios
++ Narra o amasso como se fosse locutora de rodeio
 ## depois
 Descobriram que são primos. A festa de família ficou ótima.
 Abriram uma pousada para calopsitas e estão ricos.
@@ -347,8 +574,8 @@ Foram vistos pela última vez entrando numa loja de colchões.
 Trocaram alianças de cebola frita. Comeram as duas.
 Montaram uma banda de forró chamada “Red Flag”.
 ## nomes
-m Juninho do Paredão|Tavinho Drone|Beto Farol|Caíque Marombinha|Gustavão da Van|Dudu do Pagode|Enzo Gabriel Pai|Marcelinho Coxinha|Rodolfo Meia Sola|Pedrão da Laje|Cléber Airfryer|Vando Sanfona|Thiaguinho do Gol|Romeu da Kombi|Zeca Motinha|Danilo Bigode|Igor Whey|Téo Cochilo|Biel do Gelo|Nando Berrante|Jorginho Wi-Fi|Leozinho do Truco|Robertão Karaokê|Fabinho Paçoca|Digão do Açaí|Wesley Safári|Kaique Chinelo|Mauro Churrasqueira|Luquinha Planilha|Ricardinho do Pix|Vitão Panetone|Neto Pamonha|Guga Carregador|Serginho Capivara|Caio Só um Minutinho|Alemão do Pastel|Xande Pochete|Binho Tapioca|Murilo Sem Freio|Tonho da Rede|Edu Vai na Fé|Lipe Milhas|Rafa do Violão Desafinado|Denis Cupom|Chico Boia|Paulinho Cinco da Manhã|Breno Barraca|Hugo Rodízio|Vini Patinete|Samuca do Bombom|Otávio Áudio Longo|Cadu Pé de Valsa|Júlio Marmita|Ivan Meio Termo|Ramon Repelente|Dedé da Quermesse|Gilson Pisca-Alerta|Nico Guarda-Sol|Tito Soneca|Jean Garagem|Léo Quase Lá|Alan Lanterna|Bruno Tupperware|Heitor Pão na Chapa|Kiko do Bingo|Tuca Ventania|Joca Bicicleta|Zé Playlist|Matheus Última Fatia|Adriano Extensão
-f Jéssica Raio|Duda Farofa|Tati Forró|Valquíria do Bingo|Bruninha Megafone|Natasha Delivery|Rê Motinha|Carlota Cupom|Lu Capoeira|Soraia Sem Freio|Penélope Pix|Mirela da Rede|Cacau Glitter|Dani Trilha|Yasmin Áudio Longo|Rosana Karaokê|Bia Violão|Kelly Paredão|Fabíola Planilha|Gigi Soneca|Paty do Truco|Sheila Churrasco|Lili Pamonha|Nanda Milhas|Vivi Patinete|Raíssa Rodízio|Mel Brigadeiro|Tábata Purpurina|Jô da Quermesse|Carolzinha Wi-Fi|Suelen Chapinha|Pri Quase Pronta|Drica Coxinha|Mari Só um Minutinho|Fê do Pagode|Lorena Extensão|Aninha Berrante|Thaís Carregador|Bel da Kombi|Kátia Airfryer|Isa Tapioca|Camila Cinco da Manhã|Leca Guarda-Sol|Flavinha do Gol|Malu Marmita|Rayane Pisca-Alerta|Dora Panetone|Nat Capivara|Vanessa Última Fatia|Ju Açaí|Regininha Piseiro|Teca Bombom|Lara Promoção|Sandrinha Van|Gabi Pochete|Clara Quase Lá|Morgana do Tarô|Ester Tupperware|Luana Ventania|Dai Pão na Chapa|Nina Paçoca|Amanda Repelente|Pam Bicicleta|Zuleica Batidão|Rita Playlist|Bárbara Barraca|Lena Garagem|Telma Turbo|Mônica Meia-Noite|Iara Pé de Valsa
+m Juninho do Paredão|Tavinho Drone|Beto Farol|Caíque Marombinha|Gustavão da Van|Dudu do Pagode|Enzo Gabriel Pai|Marcelinho Coxinha|Rodolfo Meia Sola|Pedrão da Laje|Cléber Airfryer|Vando Sanfona|Thiaguinho do Gol|Romeu da Kombi|Zeca Motinha|Danilo Bigode|Igor Whey|Téo Cochilo|Biel do Gelo|Nando Berrante|Jorginho Wi-Fi|Leozinho do Truco|Robertão Karaokê|Fabinho Paçoca|Digão do Açaí|Wesley Safári|Kaique Chinelo|Mauro Churrasqueira|Luquinha Planilha|Ricardinho do Pix|Vitão Panetone|Neto Pamonha|Guga Carregador|Serginho Capivara|Caio Só um Minutinho|Alemão do Pastel|Xande Pochete|Binho Tapioca|Murilo Sem Freio|Tonho da Rede|Edu Vai na Fé|Lipe Milhas|Rafa do Violão Desafinado|Denis Cupom|Chico Boia|Paulinho Cinco da Manhã|Breno Barraca|Hugo Rodízio|Vini Patinete|Samuca do Bombom|Otávio Áudio Longo|Cadu Pé de Valsa|Júlio Marmita|Ivan Meio Termo|Ramon Repelente|Dedé da Quermesse|Gilson Pisca-Alerta|Nico Guarda-Sol|Tito Soneca|Jean Garagem|Léo Quase Lá|Alan Lanterna|Bruno Tupperware|Heitor Pão na Chapa|Kiko do Bingo|Tuca Ventania|Joca Bicicleta|Zé Playlist|Matheus Última Fatia|Adriano Extensão|Abel Abacate|Bento Buzina|Celsinho Cerol|Dario Drive-Thru|Elias Extintor|Flávio Furadeira|Geraldo Gambiarra|Ítalo Isopor|Jonas Joelheira|Kleber Kart|Lauro Lava-Jato|Milton Mochilão|Nelsinho Neon|Osmar Ofurô|Plínio Playground|Quirino Quiosque|Rogério Regata|Sandro Sunga|Tadeu Trena|Ulisses Uno com Escada|Valdir Videokê|Wagner Walkie-Talkie|Zico Zoeira|Agenor Alambrado|Caco Caiaque|Dirceu Desodorante|Everton Elevador|Geovane Guincho|Marlon Moletom|Rubinho Rolê
+f Jéssica Raio|Duda Farofa|Tati Forró|Valquíria do Bingo|Bruninha Megafone|Natasha Delivery|Rê Motinha|Carlota Cupom|Lu Capoeira|Soraia Sem Freio|Penélope Pix|Mirela da Rede|Cacau Glitter|Dani Trilha|Yasmin Áudio Longo|Rosana Karaokê|Bia Violão|Kelly Paredão|Fabíola Planilha|Gigi Soneca|Paty do Truco|Sheila Churrasco|Lili Pamonha|Nanda Milhas|Vivi Patinete|Raíssa Rodízio|Mel Brigadeiro|Tábata Purpurina|Jô da Quermesse|Carolzinha Wi-Fi|Suelen Chapinha|Pri Quase Pronta|Drica Coxinha|Mari Só um Minutinho|Fê do Pagode|Lorena Extensão|Aninha Berrante|Thaís Carregador|Bel da Kombi|Kátia Airfryer|Isa Tapioca|Camila Cinco da Manhã|Leca Guarda-Sol|Flavinha do Gol|Malu Marmita|Rayane Pisca-Alerta|Dora Panetone|Nat Capivara|Vanessa Última Fatia|Ju Açaí|Regininha Piseiro|Teca Bombom|Lara Promoção|Sandrinha Van|Gabi Pochete|Clara Quase Lá|Morgana do Tarô|Ester Tupperware|Luana Ventania|Dai Pão na Chapa|Nina Paçoca|Amanda Repelente|Pam Bicicleta|Zuleica Batidão|Rita Playlist|Bárbara Barraca|Lena Garagem|Telma Turbo|Mônica Meia-Noite|Iara Pé de Valsa|Alessandra Alarme|Bebel Bronze|Cida Turbina|Cris do Consórcio|Dalva Drone|Dudinha Chantili|Edilene Espetinho|Elaine Escada Rolante|Fafá Farol Alto|Fran Franja Torta|Glória do Gás|Grazi Grampo|Hellen Holofote|Ivone Iogurte|Jaque Jaquetinha|Jana Jabuticaba|Josi do Jet Ski|Karina Karaokê|Keila Kibe|Laís Lasanha|Lívia Lantejoula|Luciana Lombada|Magali Marola|Marta Mala Pronta|Michele Micro-ondas|Mila Milho Verde|Neide Neblina|Neusa Navalha|Olívia Ovo Frito|Paloma Pão de Alho|Patrícia Patins|Pérola do Pastel|Poliana Pisca|Quel Quitanda|Rebeca Rebolado|Rô Rolimã|Roberta Rodoviária|Sabrina Sombrinha|Samira Samba-Canção|Selma Serrote|Simone Só Observo|Stefany Estrogonofe|Susi Sushi|Tainá Tamborim|Talita Tá Chegando|Tânia Torresmo|Tina Tamanco|Val Varal|Vera Vuvuzela|Vilma Ventilador|Wanda Wi-Fi|Xênia da Feira|Yara Iô-Iô|Zélia Zíper|Zezé Zumba|Zilda Buzina|Lúcia Lanterninha|Marlene Megahair|Bruna Brinco Só|Deise Despertador|Carla Cadê Meu Celular|Bete Balaio|Adriana Já Vou|Pietra Plantão|Tereza Trio Elétrico|Ângela Aleatória|Rúbia Rímel|Nádia Não Perturbe|Marina Maresia|Helô Hidromassagem
 ## bios
 Procurando algo sério ou uma carona
 Aqui a trabalho. Mentira

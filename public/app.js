@@ -345,6 +345,28 @@ function crowd(list, mark = true) {
   return `${ammo()}<ul class="crowd">${list.map((p, i) => `<li data-key="c${p.id}" style="--i:${i}"><button data-a="toss" data-id="${p.id}" class="${mark && !p.done ? 'todo' : ''} ${p.on ? '' : 'off'}" aria-label="${p.id === S.st.me ? 'Você' : 'Jogar em ' + esc(p.name)}">${orn(p, mark && p.done ? 'hop' : '')}<span>${you(p.id)}</span><small>${!p.on ? 'tela apagada' : mark ? (p.done ? 'pronto' : 'falta') : ''}</small></button></li>`).join('')}</ul>${S.st.phase === 'chosen' ? '' : '<button class="link left" data-a="closet">Trocar minha fantasia</button>'}`;
 }
 const chosenOne = (id) => S.pick === id || !!S.picks?.includes(id);
+/* ---------- prateleira: os jogos em abas, para ninguém se perder rolando ---------- */
+// um jogo pode estar em mais de uma aba. Jogo novo que ninguém classificou aparece em Todos
+const ABAS = {
+  misterio: ['Mistério', 'Papéis secretos, pistas e desconfiança.', ['cidade', 'impostor', 'infiltrado', 'detetive', 'crime', 'traco']],
+  palavra: ['Palavras', 'Dicas, adivinhação e rapidez.', ['quemsou', 'proibida', 'tempos', 'agentes', 'queimada', 'bomba', 'impostor', 'nota']],
+  zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca']],
+  turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave']],
+  palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos']],
+  times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal']],
+  estrada: ['Estrada', 'Para jogar no carro, até sem internet.', []],
+  todos: ['Todos', '', null],
+};
+const minDe = (k) => k === 'infiltrado' && S.st?.cfg?.times2 ? 6 : T_MIN[k] || 3;
+const abaDe = (k) => Object.keys(ABAS).find((a) => ABAS[a][2]?.includes(k)) || 'todos';
+const ESTRADA_ART = '<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M4 60L24 8h16l20 52z" fill="#4a5a63"/><path d="M32 12v7M32 27v9M32 45v12" stroke="#fff" stroke-width="4"/><path d="M17 50v-9q0-4 4-4l4-9q1-2 4-2h8q3 0 4 2l4 9q4 0 4 4v9z" fill="#e23b3b"/><path d="M26 37l3-7h9l3 7z" fill="#d9f1fb"/><path d="M22 44h3M41 44h3" stroke="#ffc83d" stroke-width="4"/></g></svg>';
+const estradaCard = () => `<a class="rack topo estrada" data-key="estrada" href="/estrada${S.st ? '?v=' + S.st.code : ''}">${ESTRADA_ART}<span><b>Modo Estrada</b><small>11 jogos de viagem que funcionam sem internet</small></span></a>`;
+function prateleira(item, cls = '') { // item(k, jogo) desenha um jogo; as abas são as mesmas em todo lugar
+  const cur = ABAS[S.aba] ? S.aba : S.st ? abaDe(S.st.kind) : 'misterio', n = S.st?.players.length || 0;
+  const l = (ABAS[cur][2] || Object.keys(GAMES).sort((a, b) => GAMES[a].name.localeCompare(GAMES[b].name))).filter((k) => GAMES[k]);
+  return `<div class="abas" role="tablist" data-key="abas">${Object.entries(ABAS).map(([k, a]) => `<button type="button" role="tab" data-a="aba" data-k="${k}" aria-selected="${cur === k}">${a[0]}</button>`).join('')}</div>
+    <div data-key="pr${cur}" class="prat"><p class="note">${ABAS[cur][1] || `${l.length} jogos em ordem alfabética.`}</p>${cur === 'estrada' ? estradaCard() + '<p class="note">Carro Vermelho, Minha Cor, Vaca do Meu Lado, Bingo da Estrada, Caçada, Alfabeto, Pôquer de Placa, Palpite, Palavra da Placa, Cantoria e Três Rápidas. Cada pessoa abre no próprio celular, ou usem um só.</p>' : `<ul class="games ${cls}">${l.map((k) => item(k, GAMES[k], n && n < minDe(k) ? `<em class="precisa">a partir de ${minDe(k)}</em>` : '')).join('')}</ul>`}</div>`;
+}
 const ballot = (list) => `<ul class="crowd vote ${S.pick || S.picks?.length ? 'has' : ''}">${list.map((p, i) => `<li data-key="v${p.id}" style="--i:${i}"><button data-a="pick" data-id="${p.id}" aria-pressed="${chosenOne(p.id)}">${orn(p)}<span>${you(p.id)}</span></button></li>`).join('')}</ul>`;
 const scores = (delay = 0) => S.st.whole ? versus() : `<ul class="score">${[...S.st.players].sort((a, b) => b.score - a.score).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + delay}">${orn(p)}<span>${esc(p.name)}</span><em>${S.st.delta?.[p.id] ? (S.st.delta[p.id] > 0 ? '+' : '−') + Math.abs(S.st.delta[p.id]) : ''}</em><b>${p.score}</b></li>`).join('')}</ul>`;
 function onward() { // rodapé dos resultados
@@ -405,8 +427,9 @@ function home() {
       <input id="code" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD" value="${esc(S.code)}">
       <button class="btn alt" ${S.busy ? 'disabled' : ''}>Entrar</button>
     </form>`}
+    ${estradaCard()}
     <h2>Jogos da mesa</h2>
-    <ul class="games" data-key="shelf">${Object.values(GAMES).map((g) => `<li><div>${g.art}<span><b>${g.name}</b>${g.line}</span></div></li>`).join('')}</ul>`, '', 'home');
+    ${prateleira((k, g) => `<li data-key="h${k}"><div>${g.art}<span><b>${g.name}</b>${g.line}</span></div></li>`)}`, '', 'home');
 }
 
 /* ---------- sala ---------- */
@@ -483,7 +506,7 @@ function lobby() {
       ${boss && n > 1 ? `<button class="link left" data-key="cobtn" data-a="menu">${s.co ? `Co-anfitrião: ${esc(P(s.co).name)}. Trocar` : 'Escolher um co-anfitrião'}</button>` : s.co ? `<p class="note">Co-anfitrião: ${esc(you(s.co))}</p>` : ''}
       ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}
       <div class="racks"><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
-    jogo: () => boss ? `<h2>Escolha o jogo</h2><ul class="games grid">${Object.entries(GAMES).map(([k, g]) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b></button></li>`).join('')}</ul><p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
+    jogo: () => boss ? `<h2>Escolha o jogo</h2>${prateleira((k, g, x) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b>${x}</button></li>`, 'grid')}<p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
       : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul><button class="btn alt tourb" data-a="tour">Conhecer os outros jogos</button>${how}${setup}`,
     ajustes: () => `<p class="picked"><b>${G.name}</b></p>${setup}`,
   }[tab]();
@@ -835,7 +858,7 @@ function over() {
       <ul class="wardrobe" data-key="w${S.set}">${Object.entries(SKINS).filter(([, k]) => k.set === S.set).map(([id, k]) => `<li><button data-a="skin" data-k="${id}" aria-pressed="${mine.skin === id}">${orn({ ...mine, skin: id })}<span>${k.name}</span></button></li>`).join('')}</ul>
       <div class="dock"><button class="btn" data-a="closet">Pronto</button></div>`}</section></div>`;
     if (isHost()) h += `<div class="sheet ${S.shelf ? 'open' : ''}" data-key="shelf" ${S.shelf ? '' : 'inert'}><button class="shade" data-a="shelf" aria-label="Fechar jogos"></button><section role="dialog" aria-label="Trocar de jogo"><div class="back" data-key="back"><button data-a="shelf">Voltar</button></div><h2>Trocar de jogo</h2><p>Todo mundo continua na sala e volta para a mesa com o jogo escolhido. A partida atual acaba.</p>
-      <ul class="games">${Object.entries(GAMES).map(([k, g]) => `<li data-key="x${k}"><button data-a="swap" data-k="${k}" aria-pressed="${S.arm === 'swap' + k}">${g.art}<span><b>${S.arm === 'swap' + k ? 'Toque de novo' : g.name}</b>${S.arm === 'swap' + k ? `para trocar para ${g.name}` : g.line}</span></button></li>`).join('')}</ul><button class="link" data-a="shelf">Voltar ao jogo</button></section></div>`;
+      ${prateleira((k, g, x) => `<li data-key="x${k}"><button data-a="swap" data-k="${k}" aria-pressed="${S.arm === 'swap' + k}">${g.art}<span><b>${S.arm === 'swap' + k ? 'Toque de novo' : g.name}</b>${S.arm === 'swap' + k ? `para trocar para ${g.name}` : g.line}${x}</span></button></li>`)}<button class="link" data-a="shelf">Voltar ao jogo</button></section></div>`;
   }
   if (s) h += `<div class="sheet ${S.lib ? 'open' : ''}" data-key="lib" ${S.lib ? '' : 'inert'}><button class="shade" data-a="libClose" aria-label="Fechar biblioteca"></button><section role="dialog" aria-label="Biblioteca"><div class="back" data-key="back"><button data-a="libClose">Voltar</button></div>${S.lib ? library() : ''}</section></div>`;
   if (s) h += tourSheet();
@@ -852,7 +875,7 @@ function over() {
 function tourSheet() {
   const s = S.st, k = GAMES[S.tour] ? S.tour : null, G = GAMES[k];
   return `<div class="sheet ${S.tour ? 'open' : ''}" data-key="tour" ${S.tour ? '' : 'inert'}><button class="shade" data-a="tour" aria-label="Fechar jogos"></button><section role="dialog" aria-label="Conhecer os jogos"><div class="back" data-key="back"><button ${k ? 'data-a="tourGo" data-k="lista"' : 'data-a="tour"'}>Voltar</button></div>${!S.tour ? '' : k ? `<div class="tourg" data-key="tg${k}">${G.art}<h2>${G.name}</h2><p>${G.line}</p>${rules(k).replace('Ver o tutorial', 'Ver como funciona').replace('btn alt tsee', 'btn tsee')}</div>`
-    : `<h2>Conheça os jogos</h2><p>Toque em um para ver como é. Só aparece no seu celular.</p><ul class="games">${Object.entries(GAMES).map(([g, o]) => `<li data-key="e${g}"><button data-a="tourGo" data-k="${g}">${o.art}<span><b>${o.name}</b>${o.line}</span></button></li>`).join('')}</ul>`}</section></div>`;
+    : `<h2>Conheça os jogos</h2><p>Toque em um para ver como é. Só aparece no seu celular.</p>${prateleira((g, o) => `<li data-key="e${g}"><button data-a="tourGo" data-k="${g}">${o.art}<span><b>${o.name}</b>${o.line}</span></button></li>`)}`}</section></div>`;
 }
 
 /* ---------- atualização da tela sem recriar o que não mudou ---------- */
@@ -1011,6 +1034,7 @@ const A = {
   notaVira(d) { const N = notas(), o = N.l.find((q) => q.t === d.t); if (o) { o.v = o.v === 's' ? 'n' : 's'; store.set('dicas', N); buzz(10); } },
   notaTira(d) { const N = notas(); N.l = N.l.filter((q) => q.t !== d.t); store.set('dicas', N); buzz(10); },
   tab(d) { S.tab = d.k; S.how = false; scrollTo(0, 0); },
+  aba(d) { S.aba = d.k; S.arm = null; },
   shelf() { S.shelf = !S.shelf; S.arm = null; },
   tour() { S.tour = S.tour ? false : 'lista'; S.menu = false; },
   tourGo(d) { S.tour = d.k; const el = $('.sheet.open section'); if (el) el.scrollTop = 0; },
@@ -1518,3 +1542,5 @@ function react(phase) { // seu boneco pula na borda da tela quando você termina
 
 render();
 connect();
+// deixa o Modo Estrada guardado no celular, para abrir sem internet
+if (navigator.serviceWorker) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

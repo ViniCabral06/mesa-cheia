@@ -11,6 +11,10 @@ Apresentação no Escuro, Falso Especialista, Duelo de Pérolas e Mímica do Cao
 
 Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma entrada em `GAMES` e as telas em `public/app.js`.
 
+Modo Estrada (`/estrada`) é uma página à parte, que roda inteira no celular e abre sem internet: telas e regras em `public/estrada.js`, conteúdo em `public/estrada-listas.js`, visual em `public/estrada.css`. Cada toque é um lance guardado no aparelho; com sinal, `estrada.js` (servidor) só junta os lances de todos, e cada celular refaz a conta. `public/sw.js` guarda os arquivos para abrir sem sinal.
+
+As abas da lista de jogos ficam em `ABAS`, em `public/app.js`. Jogo novo precisa entrar em uma delas; sem isso, só aparece em Todos.
+
 - Rodar no computador: `npm install` e `npm start`, depois abrir http://localhost:3000
 - Publicar: no Render, New > Blueprint, escolher este repositório (usa o `render.yaml`)
 

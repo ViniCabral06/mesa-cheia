@@ -14,6 +14,7 @@ const { PARES } = require('./frases');
 const memo = require('./memoria');
 
 const PORT = Number(process.env.PORT) || 3000;
+const estrada = require('./estrada');
 const DATA = process.env.DATA_FILE || path.join(__dirname, 'data', 'salas.json');
 const HOST_GRACE = Number(process.env.HOST_GRACE) || 30000; // tempo até outro assumir o comando
 const AWAY_LIMIT = Number(process.env.AWAY_LIMIT) || 120000; // sumido há mais que isso não entra na próxima rodada
@@ -1228,12 +1229,23 @@ const FILES = {
   '/contatinho.js': [pub('contatinho.js'), 'text/javascript; charset=utf-8'],
   '/turma.js': [pub('turma.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
+  '/estrada': [pub('estrada.html'), 'text/html; charset=utf-8'],
+  '/estrada.js': [pub('estrada.js'), 'text/javascript; charset=utf-8'],
+  '/estrada-listas.js': [pub('estrada-listas.js'), 'text/javascript; charset=utf-8'],
+  '/estrada.css': [pub('estrada.css'), 'text/css; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],
   '/text.woff2': [nm('@fontsource-variable', 'figtree', 'files', 'figtree-latin-wght-normal.woff2'), 'font/woff2'],
 };
 // muda quando sai uma versão nova: o celular com a página antiga recarrega sozinho
-const VER = crypto.createHash('sha1').update(Object.keys(FILES).filter((k) => /js$|css$/.test(k)).map((k) => fs.readFileSync(FILES[k][0])).join()).digest('hex').slice(0, 8);
+const VER = crypto.createHash('sha1').update(Object.keys(FILES).filter((k) => /js$|css$/.test(k) && !k.startsWith('/estrada')).map((k) => fs.readFileSync(FILES[k][0])).join()).digest('hex').slice(0, 8);
+
+// Modo Estrada: abre sem internet. O celular guarda estes arquivos juntos; mudou um, muda a versão e ele troca todos de uma vez
+const ROAD = ['/estrada', '/estrada.js', '/estrada-listas.js', '/estrada.css', '/display.woff2', '/text.woff2', '/icon.svg'];
+const SW = `const V = '${crypto.createHash('sha1').update(ROAD.map((k) => fs.readFileSync(FILES[k][0])).join()).digest('hex').slice(0, 8)}', L = ${JSON.stringify(ROAD)};\n` + fs.readFileSync(pub('sw.js'), 'utf8');
+function body(req, max) {
+  return new Promise((ok, no) => { let n = 0; const l = []; req.on('data', (d) => { n += d.length; if (n > max) { no(new Error('grande')); req.destroy(); } else l.push(d); }); req.on('end', () => ok(Buffer.concat(l).toString())); req.on('error', no); });
+}
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -1245,6 +1257,11 @@ const server = http.createServer(async (req, res) => {
       return res.end(svg);
     }
     if (u.pathname === '/saude') { res.writeHead(200, { 'Cache-Control': 'no-store' }); return res.end('ok'); }
+    if (u.pathname === '/sw.js') { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(SW); }
+    if (u.pathname === '/api/estrada' && req.method === 'POST') {
+      const o = estrada.troca(JSON.parse(await body(req, 262144)));
+      res.writeHead(o ? 200 : 400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(o));
+    }
     const f = FILES[u.pathname];
     if (!f) { res.writeHead(404); return res.end('Não encontrado'); }
     res.writeHead(200, { 'Content-Type': f[1], 'Cache-Control': f[1].startsWith('font') ? 'max-age=604800' : 'no-cache', 'X-Content-Type-Options': 'nosniff' });

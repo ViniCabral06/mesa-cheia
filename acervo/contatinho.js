@@ -1,4 +1,4 @@
-// Contatinho: lê contatinho.txt. Qualidade e defeito precisam ser de gente de verdade (“eu conheço alguém assim”); absurdo fica só para os seres de seres.js. "+ " = fora do grupo Crianças. {o ex|a ex} = o texto muda com quem está solteiro (homem|mulher): quem quer uma mulher solteira já namorou mulheres. As terminadas em m e f só saem para par homem ou par mulher, então podem ter “dele” e “sozinha”. As terminadas em 55 só saem para pretendentes raros, com mais de 55 anos.
+// Contatinho: lê contatinho.txt. "+ " = fora do grupo Crianças. {o ex|a ex} = o texto muda com quem está solteiro (homem|mulher): quem quer uma mulher solteira já namorou mulheres. As terminadas em m e f só saem para par homem ou par mulher, então podem ter “dele” e “sozinha”. As terminadas em 55 só saem para pretendentes raros, com mais de 55 anos.
 const { readFileSync } = require('fs'), { join } = require('path');
 const SEC = {}; let k = '';
 for (const l of readFileSync(join(__dirname, 'contatinho.txt'), 'utf8').split(/\r?\n/)) {

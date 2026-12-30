@@ -348,7 +348,7 @@ const chosenOne = (id) => S.pick === id || !!S.picks?.includes(id);
 /* ---------- prateleira: os jogos em abas, para ninguém se perder rolando ---------- */
 // um jogo pode estar em mais de uma aba. Jogo novo que ninguém classificou aparece em Todos
 const ABAS = {
-  misterio: ['Mistério', 'Papéis secretos, pistas e desconfiança.', ['cidade', 'impostor', 'infiltrado', 'detetive', 'crime', 'traco']],
+  misterio: ['Mistério', 'Papéis secretos, pistas e desconfiança.', ['cidade', 'impostor', 'golpe', 'infiltrado', 'detetive', 'crime', 'traco']],
   palavra: ['Palavras', 'Dicas, adivinhação e rapidez.', ['quemsou', 'proibida', 'tempos', 'agentes', 'queimada', 'bomba', 'impostor', 'nota']],
   zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca']],
   turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave']],
@@ -378,7 +378,7 @@ function onward() { // rodapé dos resultados
 const suspense = (ids, text) => `<div class="stage"><div class="parade">${ids.slice(0, 7).map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div><h1 class="big">${text}</h1></div>`;
 function bar() {
   const s = S.st;
-  const t = s.vez && s.voltas && /^cas_/.test(s.phase) ? `Rodada ${s.vez} de ${s.voltas}` : s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : ['proibida', 'tempos'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
+  const t = s.vez && s.voltas && /^cas_/.test(s.phase) ? `Rodada ${s.vez} de ${s.voltas}` : s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : s.kind === 'golpe' && s.rounds === 1 ? 'Golpe' : ['proibida', 'tempos'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
   const mine = s.sides && s.phase !== 'lobby' && meuT(); // nos jogos de times, a bolinha lembra a sua cor
   return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : isHost() ? '' : '<button data-a="tour">Jogos</button>'}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
 }
@@ -472,6 +472,7 @@ function options() {
   if (F_KINDS.includes(s.kind)) return festaOptions(R);
   if (s.kind === 'contatinho') return ctOptions(R);
   if (TU_KINDS.includes(s.kind)) return tuOptions(R);
+  if (s.kind === 'golpe') return golpeOptions();
   if (NEW_GAMES[s.kind]) return newOptions(R);
   const sw = (k, label) => `<li><span>${label}</span>${isHost() ? `<button class="sw" role="switch" data-a="flip" data-k="${k}" aria-checked="${c[k]}" aria-label="${label}"><i></i></button>` : `<b>${c[k] ? 'Sim' : 'Não'}</b>`}</li>`;
   if (s.kind === 'nota') return `<ul class="cfg">${sw('todos', 'Todo mundo recebe a nota uma vez')}${c.todos ? '' : R}${stepper('asks', 'Perguntas antes do chute', 1, 8)}</ul><p class="note">${c.todos ? `São ${n} rodadas, uma para cada pessoa.` : c.rounds >= n ? `Com ${c.rounds} rodadas, todo mundo recebe a nota pelo menos uma vez.` : `Para todo mundo receber a nota uma vez, use ${n} rodadas.`} Cada um inventa as próprias perguntas. Para quem ficar sem ideia, a dica sai dos temas marcados acima.</p>`;
@@ -844,6 +845,7 @@ function over() {
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
       ${rewBtn()}${prendaRack()}
       <ul class="people">${s.players.map((p) => `<li data-key="m${p.id}">${orn(p)}<span>${esc(p.name)}<small>${p.id === s.me ? 'você' : p.on ? (p.id === s.host ? 'comanda a sala' : p.id === s.co ? 'co-anfitrião' : 'na sala') : 'tela apagada ou saiu'}</small></span>${isHost() && p.id !== s.me ? `<button data-a="kick" data-id="${p.id}">${S.arm === 'kick' + p.id ? 'Confirmar' : 'Tirar'}</button>` : ''}</li>`).join('')}</ul>
+      ${isHost() && s.players.length > 1 ? '<button class="btn alt" data-a="mesa">Mexer nos lugares</button>' : ''}
       ${isHost() && s.players.length > 1 ? `<h2>Co-anfitrião</h2><p>Também pode pular a rodada quando a palavra ou a pergunta já saiu, e assume a sala se você cair.</p><div class="modes chips cos" role="group" aria-label="Co-anfitrião">${s.players.filter((p) => p.id !== s.me).map((p) => `<button data-key="co${p.id}" data-a="co" data-id="${p.id}" aria-pressed="${s.co === p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
       <div class="line emoset"><span>Emotes da mesa<small>Aparecem só enquanto você espera</small></span><button class="sw" role="switch" aria-checked="${!muted()}" aria-label="Emotes da mesa" data-a="emotes"><i></i></button></div>
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
@@ -860,6 +862,7 @@ function over() {
     if (isHost()) h += `<div class="sheet ${S.shelf ? 'open' : ''}" data-key="shelf" ${S.shelf ? '' : 'inert'}><button class="shade" data-a="shelf" aria-label="Fechar jogos"></button><section role="dialog" aria-label="Trocar de jogo"><div class="back" data-key="back"><button data-a="shelf">Voltar</button></div><h2>Trocar de jogo</h2><p>Todo mundo continua na sala e volta para a mesa com o jogo escolhido. A partida atual acaba.</p>
       ${prateleira((k, g, x) => `<li data-key="x${k}"><button data-a="swap" data-k="${k}" aria-pressed="${S.arm === 'swap' + k}">${g.art}<span><b>${S.arm === 'swap' + k ? 'Toque de novo' : g.name}</b>${S.arm === 'swap' + k ? `para trocar para ${g.name}` : g.line}${x}</span></button></li>`)}<button class="link" data-a="shelf">Voltar ao jogo</button></section></div>`;
   }
+  if (s && isHost()) h += mesaSheet();
   if (s) h += `<div class="sheet ${S.lib ? 'open' : ''}" data-key="lib" ${S.lib ? '' : 'inert'}><button class="shade" data-a="libClose" aria-label="Fechar biblioteca"></button><section role="dialog" aria-label="Biblioteca"><div class="back" data-key="back"><button data-a="libClose">Voltar</button></div>${S.lib ? library() : ''}</section></div>`;
   if (s) h += tourSheet();
   if (s?.kind === 'cidade') h += briefSheet();
@@ -869,6 +872,16 @@ function over() {
   const box = document.createElement('div');
   box.innerHTML = h;
   kids($('#over'), box);
+}
+
+// quem comanda mexe nos lugares e põe na rodada quem chegou depois, sem parar a partida
+const novatos = () => S.st.entra?.ids.filter((i) => S.st.players.some((p) => p.id === i)) || [];
+function mesaSheet() {
+  const s = S.st, l = novatos(), vivo = s.entra?.modo === 'vivo', jogando = s.phase !== 'lobby';
+  const chegou = l.filter((i) => !(S.deixa || []).includes(s.game + i));
+  return `<div class="sheet ${S.mesa ? 'open' : ''}" data-key="mesash" ${S.mesa ? '' : 'inert'}><button class="shade" data-a="mesa" aria-label="Fechar lugares"></button><section role="dialog" aria-label="Lugares da mesa"><div class="back" data-key="back"><button data-a="mesa">Voltar</button></div>${!S.mesa ? '' : `<h2>Lugares da mesa</h2><p>Arraste cada um para o lugar em que está sentado. O jogo continua de onde parou.</p>${table()}
+    ${l.map((i) => `<div class="novato" data-key="nv${i}">${orn(P(i))}<p><b>${esc(P(i).name)}</b>${vivo ? 'Entra agora, sem parar o jogo.' : 'Para entrar já, a rodada recomeça do zero.'}</p><button class="btn" data-a="poe" data-id="${i}">${S.arm === 'poe' + i ? 'Toque de novo' : vivo ? 'Pôr no jogo' : 'Recomeçar com todos'}</button></div>`).join('')}
+    ${jogando && !l.length && s.players.some((p) => !p.playing) ? '<p class="note">Quem chegou depois entra na próxima rodada.</p>' : ''}<button class="btn alt" data-a="mesa">Pronto</button>`}</section></div>${chegou.length && !SHEETS.some((k) => S[k]) ? `<div class="chegou" data-key="chegou" role="status">${orn(P(chegou[0]))}<p><b>${esc(P(chegou[0]).name)}</b> ${chegou.length > 1 ? `e mais ${chegou.length - 1} chegaram` : 'chegou'}</p><button data-a="mesa">Pôr na mesa</button><button data-a="deixa" aria-label="Deixar para a próxima">×</button></div>` : ''}`;
 }
 
 // explorar os jogos enquanto espera: só neste celular. Fecha sozinho quando a partida anda (changed)
@@ -904,7 +917,7 @@ function patch(o, n) {
   kids(o, n);
 }
 
-const TONES = { red: '#d3222a', pink: '#ffbfd0', yellow: '#ffc83d', night: '#1b2550', green: '#0f5a41', sky: '#b5dff5', ...Object.fromEntries(Object.entries(TINTAS).map(([k, [c]]) => ['t-' + k, c])) };
+const TONES = { red: '#d3222a', pink: '#ffbfd0', yellow: '#ffc83d', night: '#1b2550', green: '#0f5a41', sky: '#b5dff5', golpe: '#160b0e', ...Object.fromEntries(Object.entries(TINTAS).map(([k, [c]]) => ['t-' + k, c])) };
 function tint(el) {
   const c = TONES[el.dataset.tone];
   $('meta[name=theme-color]').content = c;
@@ -951,7 +964,7 @@ function render() {
 
 /* ---------- não se perder: voltar e "tem mais embaixo" ---------- */
 // o Voltar do celular fecha a folha branca em vez de sair do jogo
-const SHEETS = ['tour', 'menu', 'closet', 'shelf', 'lib', 'prendas', 'brief'];
+const SHEETS = ['mesa', 'tour', 'menu', 'closet', 'shelf', 'lib', 'prendas', 'brief'];
 const homeUrl = () => S.sess ? '/?s=' + S.sess.code : S.invited && S.code ? '/?s=' + S.code : '/';
 let pushed = false, skipPop = false;
 function sheetBack() {
@@ -1062,6 +1075,9 @@ const A = {
   nocode() { S.invited = false; S.code = ''; history.replaceState(null, '', '/'); },
   emotes() { store.set('semEmotes', muted() ? null : true); },
   menu() { S.menu = !S.menu; S.arm = null; },
+  mesa() { S.mesa = !S.mesa; S.menu = false; S.arm = null; S.drag = S.order = null; },
+  deixa() { S.deixa = [...(S.deixa || []), ...novatos().map((i) => S.st.game + i)]; },
+  poe(d) { const modo = S.st.entra?.modo; if (modo === 'vivo' || armed('poe' + d.id)) { tell({ t: 'poe', id: d.id, modo }); S.mesa = false; } },
   here() { parked = false; resuming = true; connect(); },
   async share() {
     const link = invite();
@@ -1290,7 +1306,7 @@ document.addEventListener('pointermove', (e) => {
   if (dialing) return aimAt(e);
   if (!grab) return;
   if (!grab.on && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 7) return;
-  const r = $('main:not(.bye) .table')?.getBoundingClientRect();
+  const r = grab.el.closest('.table')?.getBoundingClientRect();
   if (!r) return;
   const x = ((e.clientX - r.left) / r.width) * 100, y = ((e.clientY - r.top) / r.width) * 100;
   if (!grab.on) { grab.on = true; buzz(12); }

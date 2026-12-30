@@ -15,6 +15,10 @@ Modo Estrada (`/estrada`) é uma página à parte, que roda inteira no celular e
 
 As abas da lista de jogos ficam em `ABAS`, em `public/app.js`. Jogo novo precisa entrar em uma delas; sem isso, só aparece em Todos.
 
+Golpe de Estado: regras em `golpe.js` (uma fase, `g_jogo`, com etapas em `x.et`), telas e animações em `public/golpe.js`, cartas em `public/golpe-arte.js`, visual em `public/golpe.css`. Cada lance entra em `x.ev`, e o celular transforma os novos em animação (`gdFx`).
+
+Quem comanda pode trocar os lugares com o jogo andando (Menu > Mexer nos lugares) e pôr na rodada quem chegou depois: `entraModo` em `server.js` diz se a pessoa entra sem parar nada ou se a rodada recomeça.
+
 - Rodar no computador: `npm install` e `npm start`, depois abrir http://localhost:3000
 - Publicar: no Render, New > Blueprint, escolher este repositório (usa o `render.yaml`)
 

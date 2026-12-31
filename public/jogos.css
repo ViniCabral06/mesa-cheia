@@ -41,3 +41,48 @@
 .stofolha span { display: flex; align-items: center; flex: none; } .stofolha .orn { width: 32px; margin-left: -8px; } .stofolha em { font: 700 14px/1 Texto, sans-serif; margin-left: 4px; }
 @media (max-height: 700px) { .stoescolhe .big.q { font-size: 30px; } .stoescolhe .lead { font-size: 16px; margin-top: 6px; } .stofolha li { min-height: 38px; font-size: 19px; } }
 @media (max-height: 560px) { .stoescolhe .bar, .stoescolhe .lead { display: none; } .stoescolhe .stovagas { display: none; } }
+
+/* a letra: a placa de pare com a fita girando dentro */
+.stojanela { position: relative; width: min(66vw, 40vh, 260px); margin: 22px auto 8px; } .stojanela > div { position: absolute; inset: 14%; overflow: hidden; }
+.stojanela ul { --h: calc(min(66vw, 40vh, 260px) * .72); transform: translateY(calc(var(--h) * var(--n) * -1)); animation: stogira 2700ms cubic-bezier(.12, .55, .12, 1) both; } @keyframes stogira { from { transform: none; } }
+.stojanela li { height: var(--h); display: grid; place-items: center; font: 400 calc(var(--h) * .86)/1 Festa, sans-serif; color: #fff; }
+.stosorte .lead { animation: up 360ms var(--out) 2500ms both; }
+
+/* escrever: a folha rola no meio; a letra, o relógio e o STOP! não saem da tela, nem com o teclado aberto */
+.stoescreve:not(.bye) { position: fixed; inset: var(--stotopo, 0) 0 auto; height: var(--stoalto, 100vh); height: var(--stoalto, 100dvh); min-height: 0; }
+.stoescreve .body { min-height: 0; padding-bottom: 0; }
+.stocima { flex: none; display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; } .stocima .stoplaca { width: 92px; } .stocima .cron { margin: 0; grid-template-columns: minmax(58px, auto) 1fr; } .stocima .cron b { font-size: 40px; } .stolivre { font-weight: 700; }
+.stocima > div:last-child { min-width: 0; } .stogente { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 6px; } .stogente li { display: flex; align-items: center; flex: none; } .stogente .orn { width: 26px; } .stogente b { font: 400 18px/1 Festa, sans-serif; margin-left: 2px; }
+.stocad { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 10px; padding: 2px 0; border: 4px solid var(--ink); border-radius: 18px; background: linear-gradient(90deg, transparent 30px, #f0808a 30px 32px, transparent 32px), #fffdf4; scrollbar-width: none; }
+.stocad label { position: relative; display: block; margin-left: 32px; padding: 7px 42px 0 10px; border-bottom: 2px solid #bcd9ec; color: var(--ink); cursor: text; } .stocad label:last-child { border-bottom: 0; }
+.stocad span { display: block; font-weight: 700; font-size: 15px; line-height: 1.1; }
+.stocad input { min-height: 40px; padding: 0; border-radius: 0; background: none; color: #1d3c8f; font: 400 24px/1.1 Festa, sans-serif; outline: 0; } .stocad input::placeholder { color: #7d8fb5; opacity: .55; }
+.stocad label:focus-within { background: #fff0b8; } .stocad label:focus-within::before { content: ''; position: absolute; left: -26px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: #d3222a; }
+.stocad .stocerto { top: auto; bottom: 8px; right: 12px; width: 24px; height: 24px; background: #0f5a41; display: none; } .stocad .ok .stocerto { display: block; } .stocad .ruim input { color: #b0151d; } .stocad .ruim:not(:focus-within) input { text-decoration: line-through; }
+.btn.stop { background: #fff; color: var(--ink); border: 4px solid var(--ink); font-size: 20px; overflow-wrap: anywhere; } .btn.stop.pode { background: #d3222a; color: #fff; font-size: 32px; animation: stopulsa 900ms ease-in-out infinite alternate; } .btn.stop:disabled { animation: none; } @keyframes stopulsa { from { box-shadow: 0 0 0 0 rgba(211, 34, 42, .55); } to { box-shadow: 0 0 0 9px rgba(211, 34, 42, 0); transform: scale(1.015); } }
+#stogrito { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: #ffc83d; color: var(--ink); text-align: center; animation: stoentra 160ms ease both; transition: opacity 280ms ease; } #stogrito.some { opacity: 0; pointer-events: none; } @keyframes stoentra { from { opacity: 0; } }
+#stogrito > div { position: relative; animation: stotreme 110ms linear 9; } #stogrito .stoplaca { width: min(76vw, 52vh, 320px); margin: 0 auto; animation: pop 300ms var(--back) both; } #stogrito i { position: absolute; right: -4%; bottom: 40px; width: 30%; } #stogrito p { font: 400 34px/1.05 Festa, sans-serif; margin-top: 14px; padding: 0 20px; overflow-wrap: anywhere; } @keyframes stotreme { 0%, 100% { transform: none; } 25% { transform: translate(-9px, 4px) rotate(-2deg); } 75% { transform: translate(9px, -4px) rotate(2deg); } }
+
+/* conferir */
+.stocab { display: flex; align-items: center; gap: 14px; margin-top: 4px; } .stocab .stoplaca { width: 64px; flex: none; } .stocab > div { min-width: 0; } .stocab small { font-weight: 700; font-size: 15px; } .stocab .big.q { margin: 0; font-size: clamp(26px, 8.4vw, 36px); }
+.storesp { display: grid; gap: 10px; margin-top: 12px; }
+.storesp li { display: grid; grid-template-columns: minmax(0, 1fr) 42px 78px; align-items: center; gap: 8px; min-height: 72px; padding: 6px 8px 6px 4px; border: 3px solid var(--ink); border-radius: 18px; background: #fffdf4; color: var(--ink); animation: up 380ms var(--out) both; animation-delay: calc(160ms + min(var(--i), 9) * 60ms); }
+.storesp li.fixa { grid-template-columns: minmax(0, 1fr) 42px; } .storesp li.cai { background: #f3dcd6; }
+.stotxt { min-width: 0; min-height: 52px; padding: 4px 8px; border-radius: 14px; text-align: left; } .stotxt b { position: relative; display: inline-block; max-width: 100%; font: 400 23px/1.05 Festa, sans-serif; color: #1d3c8f; overflow-wrap: anywhere; hyphens: auto; } .stotxt small { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 14px; font-weight: 600; line-height: 1.15; } .stotxt[aria-pressed=true] { background: #ffc83d; outline: 3px dashed var(--ink); }
+.stocaras { display: inline-flex; flex: none; padding-left: 6px; } .stocaras .orn { width: 26px; margin-left: -6px; }
+.storisco { position: absolute; left: -4px; top: 0; width: calc(100% + 8px); height: 100%; overflow: visible; } .storisco path { stroke-dasharray: 1; animation: storisca 420ms var(--out) both; } @keyframes storisca { from { stroke-dashoffset: 1; } }
+.storesp em, .stofolha li > em { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--ink); background: #ffc83d; color: var(--ink); font: 400 18px/1 Festa, sans-serif; animation: pop 300ms var(--back) both; margin: 0; flex: none; } .storesp em.p15, .stofolha em.p15 { background: #7ed3a8; } .storesp em.p5, .stofolha em.p5 { background: #fff; } .storesp em.p0, .stofolha em.p0 { background: transparent; border-style: dashed; }
+.stonao { min-height: 54px; padding: 4px; border-radius: 14px; border: 3px solid var(--ink); background: #fff; font-weight: 700; font-size: 14px; line-height: 1.1; transition: transform 160ms var(--out), background-color 160ms ease; } .stonao:active { transform: scale(.94); } .stonao small, .stosua small { display: block; font-size: 14px; } .stonao[aria-pressed=true] { background: #d3222a; color: #fff; } .stosua { font-size: 14px; font-weight: 700; line-height: 1.1; text-align: center; }
+.stovazias { display: flex; align-items: center; gap: 8px; } .stovazias span:last-child { min-width: 0; }
+
+/* os pontos */
+.storara { position: relative; margin-top: 16px; padding: 14px 16px; border: 4px solid var(--ink); border-radius: 22px; background: #ffc83d; color: var(--ink); text-align: center; rotate: -1.2deg; } .storara small { font-weight: 700; font-size: 15px; } .storara > b { display: block; margin: 4px 0 6px; font-weight: 400; font-family: Festa, sans-serif; line-height: 1.05; color: #1d3c8f; overflow-wrap: anywhere; } .storara p { display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; } .storara .orn { width: 40px; flex: none; } .storara em { font: 400 24px/1 Festa, sans-serif; }
+.stoquem { display: flex; gap: 6px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px 8px; scrollbar-width: none; } .stoquem button { flex: none; width: 74px; padding: 6px 4px; border-radius: 16px; border: 3px solid transparent; background: var(--low); font-weight: 700; font-size: 14px; line-height: 1.1; } .stoquem .orn { width: 44px; margin: 0 auto 2px; } .stoquem span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .stoquem [aria-selected=true] { background: #fff; color: var(--ink); border-color: var(--ink); }
+.stoficha .stofolha { margin-top: 4px; padding: 6px 12px 6px 44px; } .stoficha .stofolha li { min-height: 54px; } .stoficha li > div { min-width: 0; } .stoficha small { display: block; font: 700 14px/1.1 Texto, sans-serif; color: var(--ink); } .stoficha li b { position: relative; display: inline-block; } .stoficha .zero b { color: #6b5b5b; } .stosoma { text-align: right; font-weight: 700; } .stosoma b { font: 400 30px/1 Festa, sans-serif; }
+
+@media (max-height: 700px) { .stocima .stoplaca { width: 76px; } }
+@media (max-height: 520px) { /* teclado aberto */
+  .stoescreve .bar, .stogente { display: none; } .stoescreve { padding-top: 6px; } .stocima .stoplaca { width: 54px; } .stocima .cron b { font-size: 32px; } .stocad { margin-top: 6px; } .stocad label { padding-top: 5px; } .stocad input { min-height: 34px; font-size: 22px; }
+  .stoescreve .cta { padding: 8px 0; } .btn.stop { min-height: 48px; padding: 4px 16px; } .btn.stop.pode { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { .stojanela ul, .stosorte .lead, #stogrito, #stogrito > div, #stogrito .stoplaca, .btn.stop.pode, .storisco path { animation: none; } }

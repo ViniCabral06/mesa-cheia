@@ -2,6 +2,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { sozinho } = require('./jogo');
+const { abre } = require('./mesa');
+const { comeca } = require('../jogos/stop');
 const { GRUPOS, TODAS, PRONTAS } = require('../acervo/stop');
 
 const norma = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -111,4 +113,229 @@ test('na sala, só quem comanda recebe a estante', () => {
   const j = sozinho('stop', 3); j.r.phase = 'lobby'; j.r.r = null;
   assert.ok(j.m.sala(j.r, { id: 'a' }).estante.length === 8);
   assert.equal(j.m.sala(j.r, { id: 'b' }).estante, undefined);
+});
+
+/* ---------- a rodada ---------- */
+const ate = (j, fase, fn) => { for (let n = 0; j.r.phase !== fase; n++) { assert.ok(n < 60, `parou em ${j.r.phase}, e não em ${fase}`); fn(); } };
+const stop = (n, cats, cfg = {}) => { // já na hora de escrever, com a letra C e só estas categorias
+  const j = sozinho('stop', n, { stopQuem: 'host', stopCats: ['Animal', 'Cor', 'Fruta', 'Comida'], ...cfg });
+  j.r.stopVale = cats || ['Animal', 'Cor', 'Fruta', 'Comida'];
+  ate(j, 'sto_escreve', () => j.passa());
+  j.r.r.letra = 'C';
+  return j;
+};
+const confere = (n, cats, resp, quem = 'a') => { // resp: { a: ['Cobra', …] }; quem grita, e os outros entregam
+  const j = stop(n, cats);
+  for (const i in resp) if (i !== quem) j.faz(i, 'sto_rasc', { l: resp[i] });
+  j.r.r.resp[quem] = resp[quem]; j.r.r.gritou = quem; j.r.r.trava = true;
+  j.passa();
+  assert.equal(j.r.phase, 'sto_confere');
+  return j;
+};
+const ateOFim = (j, i = 'a') => ate(j, 'sto_fim', () => j.faz(i, 'sto_segue', { c: j.ve(i).c }));
+
+test('começa com a letra: acento, artigo e maiúscula', () => {
+  for (const [t, l] of [['água', 'A'], ['Ônibus', 'O'], ['a banana', 'B'], ['A Ana', 'A'], ['  casa', 'C'], ['“casa”', 'C'], ['Um', 'U'], ['çedilha', 'C']]) assert.ok(comeca(t, l), t);
+  assert.ok(!comeca('Banana', 'C')); assert.ok(!comeca('A banana', 'A')); assert.ok(!comeca('', 'A')); assert.ok(!comeca('🍕', 'A'));
+});
+
+test('a letra não repete até acabarem todas, e K, W e Y nunca saem', () => {
+  for (const [stopLetras, n] of [['faceis', 18], ['todas', 23]]) {
+    const j = sozinho('stop', 3, { stopQuem: 'host', stopLetras }), l = [];
+    for (let i = 0; i < n * 2; i++) { ate(j, 'sto_letra', () => j.passa()); l.push(j.ve('a').letra); j.m.start.stop(j.r, j.r.players, j.ids); }
+    assert.equal(new Set(l.slice(0, n)).size, n); assert.equal(new Set(l).size, n);
+    assert.ok(!l.some((x) => 'KWY'.includes(x)));
+    assert.equal(l.some((x) => 'HQUXZ'.includes(x)), stopLetras === 'todas');
+  }
+});
+
+test('Stop com vazios demais ou letra errada é recusado e ninguém trava', () => {
+  const oito = PRONTAS.classico, cheio = (vazios) => oito.map((_, i) => i < vazios ? '' : `Coisa ${i}`), j = stop(3, oito);
+  assert.match(j.faz('a', 'sto_grita', { l: cheio(3) }), /[Pp]reencha/);
+  assert.match(j.faz('a', 'sto_grita', { l: ['Banana', ...cheio(0).slice(1)] }), /“Banana” não começa com C/);
+  const v = stop(3); v.r.r.letra = 'A'; assert.match(v.faz('a', 'sto_grita', { l: ['A banana', 'Azul', 'Amora', 'Arroz'] }), /artigo não conta/);
+  assert.match(j.faz('b', 'sto_grita', {}), /[Pp]reencha/);
+  assert.equal(j.r.phase, 'sto_escreve'); assert.ok(!j.ve('b').trava);
+  assert.equal(j.ve('a').vazios, 2);
+  assert.equal(j.faz('a', 'sto_grita', { l: cheio(2) }), undefined);
+  assert.ok(j.ve('b').trava); assert.equal(j.ve('b').gritou, 'a');
+});
+
+test('gritaram Stop: vale o rascunho de quem não terminou', () => {
+  const j = stop(3);
+  j.faz('b', 'sto_rasc', { l: ['Cachorro', '', 'Caju'] });
+  j.faz('a', 'sto_grita', { l: ['Cobra', 'Cinza', 'Caqui', 'Canja'] });
+  j.faz('c', 'sto_grita', { l: ['Cabra'] }); // o que o celular tinha na hora
+  assert.equal(j.r.phase, 'sto_escreve');
+  j.passa();
+  assert.equal(j.r.phase, 'sto_confere');
+  assert.deepEqual(j.ve('a').grupos.map((g) => g.t).sort(), ['Cabra', 'Cachorro', 'Cobra']);
+});
+
+test('todos entregaram: a conferência começa sem esperar o relógio', () => {
+  const j = stop(3);
+  for (const i of j.ids) j.faz(i, 'sto_grita', { l: ['Cobra', 'Cinza', 'Caqui', 'Canja'] });
+  assert.equal(j.r.phase, 'sto_confere');
+});
+
+test('o tempo acabou: primeiro trava, depois confere, e ninguém gritou', () => {
+  const j = stop(3);
+  j.faz('b', 'sto_rasc', { l: ['Cobra'] });
+  j.passa(); assert.equal(j.r.phase, 'sto_escreve'); assert.ok(j.ve('a').trava); assert.equal(j.ve('a').gritou, null);
+  j.passa(); assert.equal(j.r.phase, 'sto_confere');
+});
+
+test('resposta final já enviada não muda com rascunho atrasado', () => {
+  const j = stop(3);
+  j.faz('a', 'sto_grita', { l: ['Cobra', 'Cinza', 'Caqui', 'Canja'] });
+  j.faz('b', 'sto_rasc', { l: ['Cab'] }); // saiu antes do grito e chegou depois: ainda não é a final
+  assert.ok(!j.m.done(j.r, 'b'));
+  j.faz('b', 'sto_grita', { l: ['Cabra'] });
+  j.faz('b', 'sto_rasc', { l: ['Cab'] }); j.faz('b', 'sto_grita', { l: ['Cavalo'] });
+  j.passa();
+  assert.equal(j.ve('a').grupos.find((g) => g.by.includes('b')).t, 'Cabra');
+});
+
+test('rascunho de outra letra, comprido ou quebrado não estraga nada', () => {
+  const j = stop(3);
+  j.faz('a', 'sto_rasc', { le: 'B', l: ['Bode'] }); assert.deepEqual(j.ve('a').meu, ['', '', '', '']);
+  j.faz('a', 'sto_rasc', { l: ['C'.repeat(90), 7, null, 'Caju', 'sobra', 'sobra'] });
+  assert.deepEqual(j.ve('a').meu, ['C'.repeat(30), '', '', 'Caju']);
+  j.faz('a', 'sto_rasc', { l: 'Cobra' }); j.faz('a', 'sto_rasc', {});
+  assert.equal(j.ve('a').meu.length, 4);
+});
+
+test('15 sozinho, 10 diferente, 5 repetida, 0 riscada', () => {
+  const j = confere(4, ['Animal', 'Cor', 'Fruta'], {
+    a: ['Cobra', 'Cinza', 'Caju'], b: ['Cabra', '', 'Caju'], c: ['Cobra', '', 'Cereja'], d: ['', 'Azul', 'Caqui'],
+  });
+  j.faz('a', 'sto_segue', { c: 0 }); j.faz('a', 'sto_segue', { c: 1 });
+  const caqui = j.ve('a').grupos.find((g) => g.t === 'Caqui');
+  for (const i of ['a', 'b']) j.faz(i, 'sto_nega', { c: 2, i: 'd' });
+  assert.ok(caqui); ateOFim(j);
+  // a: 5 + 15 + 5; b: 10 + 0 + 5; c: 5 + 0 + 10; d: 0 + 0 (letra errada) + 0 (riscada)
+  assert.deepEqual(j.r.r.delta, { a: 25, b: 15, c: 15, d: 0 });
+  assert.deepEqual(j.ve('b').fichas.a.map((o) => o.p), [5, 15, 5]);
+});
+
+test('"Coxinhas" e "coxinha" contam como repetida', () => {
+  const j = confere(3, ['Comida'], { a: ['Coxinhas'], b: ['coxinha'], c: ['Canja'] });
+  assert.equal(j.ve('a').grupos.length, 2);
+  ateOFim(j); assert.deepEqual(j.r.r.delta, { a: 5, b: 5, c: 10 });
+});
+
+test('quem comanda junta as que são a mesma coisa, e pode desfazer', () => {
+  const j = confere(3, ['Animal'], { a: ['Cachorro'], b: ['Cão'], c: ['Cobra'] }), k = (t) => j.ve('a').grupos.find((g) => g.t === t).k;
+  const [x, y] = [k('Cachorro'), k('Cão')];
+  j.faz('b', 'sto_junta', { a: x, b: y }); assert.equal(j.ve('a').grupos.length, 3); // só quem comanda
+  j.faz('a', 'sto_junta', { a: x, b: y }); assert.equal(j.ve('b').grupos.length, 2); assert.ok(j.ve('a').juntou);
+  j.faz('a', 'sto_separa'); assert.equal(j.ve('b').grupos.length, 3);
+  j.faz('a', 'sto_junta', { a: x, b: y }); j.faz('a', 'sto_junta', { a: x, b: x }); j.faz('a', 'sto_junta', { a: x, b: 'nada' });
+  ateOFim(j); assert.deepEqual(j.r.r.delta, { a: 5, b: 5, c: 10 });
+});
+
+test('metade não basta para riscar; mais da metade risca', () => {
+  const j = confere(5, ['Animal'], { a: ['Cobra'], b: ['Carimbo'] }), cai = () => j.ve('a').grupos.find((g) => g.by.includes('b')).cai;
+  j.faz('a', 'sto_nega', { c: 0, i: 'b' }); j.faz('c', 'sto_nega', { c: 0, i: 'b' }); assert.ok(!cai());
+  j.faz('d', 'sto_nega', { c: 0, i: 'b' }); assert.ok(cai());
+  j.faz('d', 'sto_nega', { c: 0, i: 'b' }); assert.ok(!cai()); // tocou de novo: volta atrás
+  j.faz('d', 'sto_nega', { c: 3, i: 'b' }); assert.ok(!cai()); // toque atrasado, de outra categoria
+});
+
+test('ninguém risca a própria resposta', () => {
+  const j = confere(3, ['Animal'], { a: ['Cobra'], b: ['Cabra'], c: ['cobra'] });
+  j.faz('a', 'sto_nega', { c: 0, i: 'a' }); j.faz('a', 'sto_nega', { c: 0, i: 'c' }); // a do c é igual à dela
+  assert.equal(j.ve('a').grupos.find((g) => g.by.includes('a')).nao, 0);
+});
+
+test('quem gritou e teve resposta riscada perde 5', () => {
+  const j = confere(3, ['Animal', 'Cor'], { a: ['Carimbo', 'Cinza'], b: ['Cabra', ''], c: ['', 'Carmim'] });
+  for (const i of ['b', 'c']) j.faz(i, 'sto_nega', { c: 0, i: 'a' });
+  ateOFim(j);
+  assert.deepEqual(j.r.r.delta, { a: 5, b: 15, c: 10 }); // 0 + 10 - 5
+  assert.ok(j.ve('b').castigo);
+});
+
+test('a resposta em destaque é uma que só uma pessoa pensou', () => {
+  const j = confere(3, ['Animal', 'Cor'], { a: ['Cobra', 'Cinza'], b: ['Cobra', ''], c: ['Cobra', ''] });
+  ateOFim(j); assert.deepEqual(j.ve('b').rara, { i: 'a', c: 1, t: 'Cinza', p: 15 });
+  const k = confere(3, ['Animal'], { a: ['Cobra'], b: ['Cobra'], c: ['Cobra'] });
+  ateOFim(k); assert.equal(k.ve('a').rara, null);
+});
+
+test('antes da conferência, a visão não traz resposta dos outros', () => {
+  const j = stop(3);
+  j.faz('a', 'sto_rasc', { l: ['Capivara', '', '', ''] });
+  assert.ok(!JSON.stringify(j.ve('b')).includes('Capivara'));
+  assert.equal(j.ve('b').feitas.a, 1);
+  assert.ok(!JSON.stringify(j.ve('z')).includes('Capivara')); // quem está de fora
+  j.faz('a', 'sto_grita', { l: ['Capivara', 'Cinza', 'Caju', 'Canja'] });
+  assert.ok(!JSON.stringify(j.ve('b')).includes('Capivara'));
+  j.passa(); assert.ok(!JSON.stringify(j.ve('b')).includes('Canja')); // só a categoria da vez
+});
+
+test('quem volta no meio recebe o próprio rascunho', () => {
+  const j = stop(3);
+  j.faz('b', 'sto_rasc', { l: ['Cabra', 'Cinza'] });
+  assert.deepEqual(j.ve('b').meu, ['Cabra', 'Cinza', '', '']);
+});
+
+test('rascunho que não muda a conta não pede para redesenhar os outros', () => {
+  const j = stop(3);
+  assert.equal(j.faz('b', 'sto_rasc', { l: ['Cab'] }), undefined); // passou de 0 para 1
+  assert.equal(j.faz('b', 'sto_rasc', { l: ['Cabra'] }), j.m.QUIETO);
+});
+
+test('alguém sai na conferência: as respostas somem e a partida segue', () => {
+  const j = confere(5, ['Animal', 'Cor'], { a: ['Cobra', 'Cinza'], b: ['Carimbo', ''], c: ['Cabra', ''], d: ['', ''], e: ['', ''] });
+  j.faz('a', 'sto_nega', { c: 0, i: 'b' }); j.faz('c', 'sto_nega', { c: 0, i: 'b' });
+  assert.equal(j.m.leave(j.r, 'c'), true);
+  assert.ok(!j.ve('a').grupos.some((g) => g.by.includes('c')));
+  assert.equal(j.ve('a').grupos.find((g) => g.by.includes('b')).nao, 1); // o voto dela também some
+  assert.equal(j.m.leave(j.r, 'a'), true); // quem conferia: outra pessoa assume
+  assert.equal(j.ve('b').conf, 'b');
+  ateOFim(j, 'b');
+  assert.deepEqual(Object.keys(j.r.r.delta), ['b', 'd', 'e']);
+});
+
+test('quem gritou sai antes da conferência: a mesa segue', () => {
+  const j = stop(4);
+  j.faz('a', 'sto_grita', { l: ['Cobra', 'Cinza', 'Caqui', 'Canja'] });
+  j.m.leave(j.r, 'a'); j.passa();
+  assert.equal(j.r.phase, 'sto_confere');
+  ate(j, 'sto_fim', () => j.passa());
+});
+
+test('bots jogam uma letra inteira sozinhos', () => {
+  const j = sozinho('stop', 4); let n = 0;
+  while (j.r.phase !== 'sto_fim' && n++ < 200) { for (const p of j.r.players) j.m.bot(j.r, p, j.m.acts); if (n % 20 === 0) j.passa(); }
+  assert.equal(j.r.phase, 'sto_fim');
+});
+
+test('pelo servidor: partida inteira de 2 rodadas com 3 celulares', async () => {
+  const m = await abre(), a = await m.entra('Ana'), l = [a, await m.entra('Beto', a.code), await m.entra('Caio', a.code)];
+  a.manda({ t: 'kind', kind: 'stop' }); a.manda({ t: 'cfg', cfg: { rounds: 2, stopN: 4 } });
+  await a.espera((x) => x.st.cfg.stopN === 4 && x.st.estante && x.st.players.length === 3);
+  assert.ok(!l[1].st.estante);
+  a.manda({ t: 'start' });
+  for (const x of l) { await x.espera((y) => y.st.phase === 'sto_escolhe'); x.manda({ t: 'sto_marca', l: ['Animal', 'Cor'] }); }
+  for (const x of l) { await x.espera((y) => y.st.phase === 'sto_lista'); x.manda({ t: 'sto_bora' }); }
+  const letras = [];
+  for (let n = 1; n <= 2; n++) {
+    await a.espera((x) => x.st.phase === 'sto_escreve' && x.st.round === n, 8000);
+    const le = a.st.letra; letras.push(le);
+    l[1].manda({ t: 'sto_rasc', le, l: [le + 'aba'] });
+    a.manda({ t: 'sto_grita', le, l: a.st.cats.map((_, i) => `${le}oisa ${i}`) });
+    await l[1].espera((x) => x.st.trava);
+    for (const x of l.slice(1)) x.manda({ t: 'sto_grita', le, l: [le + 'abana'] });
+    await a.espera((x) => x.st.phase === 'sto_confere' && x.st.round === n);
+    assert.equal(a.st.nc, 4);
+    for (let c = 0; c < 4; c++) { await a.espera((x) => x.st.c === c); a.manda({ t: 'sto_segue', c }); a.manda({ t: 'sto_segue', c }); } // toque duplo não pula duas
+    await a.espera((x) => x.st.phase === 'sto_fim');
+    assert.equal(a.st.players.find((p) => p.id === a.st.me).score, 55 * n); // 10 + 15 + 15 + 15
+    a.manda({ t: 'next' });
+  }
+  assert.notEqual(letras[0], letras[1]);
+  await a.espera((x) => x.st.phase === 'final');
+  a.manda({ t: 'again' }); await a.espera((x) => x.st.phase === 'sto_escolhe' && x.st.meu === null); // partida nova, escolha nova
 });

@@ -21,8 +21,10 @@
 
    Além do que turma.js recebe, cada definição ganha em f:
      due(r, segundos)  liga o relógio da fase atual: chame depois de mudar r.phase. Com 0, a fase fica sem relógio
-     tira(r, pid)      a saída padrão, para quem escreve o próprio leave */
+     tira(r, pid)      a saída padrão, para quem escreve o próprio leave
+     QUIETO            devolvido por uma ação que só guarda (um rascunho): ninguém recebe a tela de novo */
 
+const QUIETO = Symbol('quieto');
 const RELIGA = 2000; // o servidor voltou e o tempo já tinha acabado: a mesa ainda tem um instante para ver a tela
 
 // quem saiu some de x.ids e de todo objeto ou lista de x indexado por ela. Voto dado a ela, vez e papel secreto são assunto do leave de cada jogo
@@ -38,7 +40,7 @@ const menores = (x) => { const m = Math.min(...x.ids.map((i) => x.delta[i] || 0)
 
 function monta(lista, ajuda) {
   const LENTO = Number(process.env.TEMPO_X) || 1; // só para testes: estica os relógios
-  const f = { ...ajuda, due, tira };
+  const f = { ...ajuda, due, tira, QUIETO };
   const defs = lista.map((d) => d(f)), por = new Map(defs.map((d) => [d.kind, d]));
   const junta = (k) => defs.flatMap((d) => d[k] || []), mapa = (fn) => Object.fromEntries(defs.map((d) => [d.kind, fn(d)]));
   const RESULTS = junta('results'), TIMED = junta('timed');
@@ -71,7 +73,7 @@ function monta(lista, ajuda) {
   };
 
   return {
-    KINDS: defs.map((d) => d.kind), RESULTS, TIMED, MIN: mapa((d) => d.min), SKIP: mapa((d) => d.skip || []), TUT: mapa((d) => d.tut),
+    QUIETO, KINDS: defs.map((d) => d.kind), RESULTS, TIMED, MIN: mapa((d) => d.min), SKIP: mapa((d) => d.skip || []), TUT: mapa((d) => d.tut),
     DEF: Object.assign({}, ...defs.map((d) => d.cfgPadrao)), PAYS: mapa((d) => d.pays || menores), zera: junta('zera'),
     has: (k) => por.has(k), start: mapa((d) => d.start), settle() {}, next: () => false,
     done, auto, arm, force: fecha,

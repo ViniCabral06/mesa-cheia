@@ -1247,6 +1247,7 @@ function handle(ws, m) {
   else if (own(hostActs, m.t)) err = hostId(r) === p.id ? hostActs[m.t](r, p, m) : 'Só quem comanda a sala pode fazer isso.';
   else return;
   r.fresh = false;
+  if (err === jogos.QUIETO) return save();
   if (err) send(ws, { t: 'error', text: err });
   if (rooms.get(r.code) === r) push(r); else save();
 }

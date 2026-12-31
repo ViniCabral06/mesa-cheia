@@ -71,7 +71,92 @@ function stoEscolhe() {
 }
 function stoLista() {
   const s = S.st, key = rkey('oL');
-  return main('green', key, `<h1 class="big q">As categorias da mesa</h1><ol class="stofolha">${s.cats.map((c, i) => `<li style="--i:${i}"><b>${esc(c.t)}</b>${c.by.length ? `<span role="img" aria-label="Pedida por ${lista(c.by.map(vc))}">${c.by.slice(0, 4).map((j) => orn(P(j), '', true)).join('')}${c.by.length > 4 ? `<em>+${c.by.length - 4}</em>` : ''}</span>` : ''}</li>`).join('')}</ol>`, force('Seguir sem esperar'));
+  return main('green', key, `<h1 class="big q">As categorias da mesa</h1><ol class="stofolha">${s.cats.map((c, i) => `<li style="--i:${i}"><b>${esc(c.t)}</b>${c.by.length ? `<span role="img" aria-label="Pedida por ${lista(c.by.map(vc))}">${c.by.slice(0, 4).map((j) => orn(P(j), '', true)).join('')}${c.by.length > 4 ? `<em>+${c.by.length - 4}</em>` : ''}</span>` : ''}</li>`).join('')}</ol>`, (s.fora ? '' : P(s.me).done ? `<p class="waiting">${missing()}</p>` : btn('stoBora', 'Bora!')) + force('Seguir sem esperar'));
+}
+
+/* ---------- a letra ---------- */
+const stoLetraEl = (t, cls = '') => stoPlaca(cls, stoNaPlaca(esc(t), 86, 74));
+function stoSorteio() {
+  const s = S.st, key = rkey('oS'), roda = [...'MTAPSBOVCLEFRDGINJ'].filter((l) => l !== s.letra), fita = [...roda, ...roda.slice(0, 5), s.letra];
+  return main('red', key, `<div class="stage stosorte"><h1 class="big">A letra é…</h1><div class="stojanela" role="img" aria-label="Letra ${s.letra}">${stoPlaca()}<div><ul style="--n:${fita.length - 1}">${fita.map((l) => `<li>${l}</li>`).join('')}</ul></div></div><p class="lead">${s.fora ? 'Você entra na próxima letra.' : 'Dedos prontos: já vai começar!'}</p></div>`);
+}
+
+/* ---------- escrever ---------- */
+const stoLisa = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/^[^\p{L}\p{N}]+/u, '');
+const stoComeca = (t, le) => stoLisa(t).replace(/^(O|A|OS|AS|UM|UMA)\s+(?=\S)/, '')[0] === le; // a mesma regra de jogos/stop.js
+const stoEstado = (t, le) => !t.trim() ? '' : stoComeca(t, le) ? 'ok' : 'ruim';
+function stoMinhas() { // o que está escrito neste celular vale mais do que o que o servidor já recebeu
+  const s = S.st, k = s.code + rkey('W') + s.letra;
+  if (S.stoL?.k !== k) { const g = store.get('stoRasc'); S.stoL = g?.k === k ? g : { k, l: s.cats.map((_, i) => s.meu[i] || '') }; }
+  return S.stoL.l;
+}
+function stoConta() {
+  const s = S.st, l = stoMinhas(), ruim = l.findIndex((t) => stoEstado(t, s.letra) === 'ruim'), falta = s.cats.length - s.vazios - l.filter((t) => t.trim()).length;
+  return { ruim, falta: Math.max(0, falta), pode: ruim < 0 && falta <= 0 };
+}
+let stoT = 0;
+function stoManda() { // só o rascunho: a tela dos outros não muda por causa de cada letra
+  clearTimeout(stoT); stoT = setTimeout(() => { stoT = 0; if (S.st?.phase === 'sto_escreve') tell({ t: 'sto_rasc', le: S.st.letra, l: stoMinhas() }); }, 400);
+}
+function stoEscreve() {
+  const s = S.st, key = rkey('oW') + s.letra;
+  if (s.fora) return outside(key);
+  const l = stoMinhas(), { ruim, falta, pode } = stoConta(), eu = P(s.me).done, enxuta = (t) => t.replace(/\s+/g, ' ').trim();
+  if (s.trava) {
+    if (!eu && S.stoFoi !== key) { clearTimeout(stoT); stoT = 0; if (tell({ t: 'sto_grita', le: s.letra, l })) S.stoFoi = key; }
+    stoGrito(key);
+  } else if (!stoT && l.some((t, i) => enxuta(t) !== s.meu[i])) stoManda(); // ficou sem conexão enquanto escrevia
+  return main('yellow', key, `<div class="stocima" data-key="cima">${stoLetraEl(s.letra)}<div>${s.ms === undefined ? '<p class="stolivre">Sem relógio</p>' : cron()}<ul class="stogente" aria-label="Quantas cada um já escreveu">${inPlay().filter((p) => p.id !== s.me).map((p) => `<li data-key="f${p.id}" aria-label="${esc(p.name)}: ${s.feitas[p.id] || 0} de ${s.cats.length}">${orn(p, '', true)}<b>${s.feitas[p.id] || 0}</b></li>`).join('')}</ul></div></div>
+    <form class="stocad" data-f="stoNada" data-key="cad">${s.cats.map((c, i) => `<label data-key="l${i}" class="${stoEstado(l[i], s.letra)}"><span>${esc(c)}</span><input id="sto${i}" data-sto="${i}" maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="sentences" enterkeyhint="${i + 1 < s.cats.length ? 'next' : 'done'}" placeholder="${s.letra}…" value="${esc(l[i])}" ${s.trava ? 'readonly' : ''}>${STO_CERTO}</label>`).join('')}</form>`,
+    `<button class="btn stop ${pode ? 'pode' : ''}" data-key="st" data-a="stoGrita" ${s.trava ? 'disabled' : ''}>${ruim >= 0 ? `Confira: ${esc(s.cats[ruim])}` : falta ? `${falta > 1 ? 'Faltam' : 'Falta'} ${falta} para gritar` : 'STOP!'}</button>`, 'stoescreve');
+}
+// o grito cobre a tela de todos e continua por cima enquanto a conferência chega
+function stoGrito(key) {
+  if (S.stoVi === key) return;
+  S.stoVi = key;
+  const s = S.st, el = document.createElement('div'), eu = s.gritou === s.me;
+  document.querySelector('#stogrito')?.remove();
+  el.id = 'stogrito'; el.setAttribute('role', 'alert');
+  el.innerHTML = `<div>${stoPlaca('', stoNaPlaca('STOP!', 70, 27))}${s.gritou ? `<i>${orn(P(s.gritou))}</i>` : ''}<p>${!s.gritou ? 'Acabou o tempo!' : eu ? 'Você gritou!' : `${esc(P(s.gritou).name)} gritou!`}</p></div>`;
+  document.body.append(el); document.activeElement?.blur(); buzz([300, 60, 300]);
+  setTimeout(() => el.classList.add('some'), 1900); setTimeout(() => el.remove(), 2200);
+}
+// com o teclado aberto, a letra, o relógio e o botão ficam no pedaço da tela que sobrou (o iPhone não encolhe a página sozinho)
+function stoTela() {
+  const v = window.visualViewport, d = document.documentElement.style; if (!v || S.st?.phase !== 'sto_escreve') return;
+  d.setProperty('--stoalto', Math.round(v.height) + 'px'); d.setProperty('--stotopo', Math.round(v.offsetTop) + 'px');
+}
+for (const ev of ['resize', 'scroll']) window.visualViewport?.addEventListener(ev, stoTela);
+
+/* ---------- conferir ---------- */
+const stoNomes = (l) => lista(l.map(vc)), stoCaras = (l) => `<span class="stocaras">${l.slice(0, 5).map((i) => orn(P(i), '', true)).join('')}</span>`;
+const STO_RISCO = '<svg class="storisco" viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 18q50-7 98-3t96-4" fill="none" stroke="#d3222a" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+function stoConfere() {
+  const s = S.st, key = rkey('oC') + s.c, mando = s.conf === s.me, n = inPlay().length, pega = s.grupos.some((g) => g.k === S.jun);
+  if (!pega) S.jun = null;
+  const cartao = (g, i) => {
+    const meu = g.by.includes(s.me), meta = Math.floor((n - g.by.length) / 2) + 1, conta = g.cai ? g.nao : `${g.nao} de ${meta}`;
+    return `<li data-key="r${esc(g.k)}" class="${g.cai ? 'cai' : ''}" style="--i:${i}"><button class="stotxt" data-a="stoJunta" data-v="${esc(g.k)}" aria-pressed="${S.jun === g.k}" ${mando ? '' : 'disabled'}><b>${g.ts.map(esc).join(' / ')}${g.cai ? STO_RISCO : ''}</b><small>${stoCaras(g.by)}${stoNomes(g.by)}</small></button>
+      <em data-key="p${g.p}" class="p${g.p}">${g.cai ? '0' : g.p}</em>${meu || s.fora ? `<span class="stosua">${meu ? g.by.length > 1 ? 'é sua também' : 'é a sua' : ''}${g.nao ? `<small>${conta} contra</small>` : ''}</span>` : `<button class="stonao" data-a="stoNega" data-i="${g.by[0]}" aria-pressed="${g.eu}" aria-label="Não vale: ${esc(g.ts[0])}">Não vale<small>${g.nao ? conta : ''}</small></button>`}</li>`;
+  };
+  const l = s.grupos.map(cartao).join('') + s.erradas.map((o, i) => `<li data-key="e${o.i}" class="cai fixa" style="--i:${s.grupos.length + i}"><div class="stotxt"><b>${esc(o.t)}${STO_RISCO}</b><small>${stoCaras([o.i])}${stoNomes([o.i])}: não vale para ${s.letra}</small></div><em class="p0">0</em></li>`).join('');
+  return main(['sky', 'pink', 'yellow'][s.c % 3], key, `<div class="stocab">${stoLetraEl(s.letra)}<div><small>Categoria ${s.c + 1} de ${s.nc}</small><h1 class="big q">${esc(s.cats[s.c])}</h1></div></div>
+    ${l ? `<p class="note">${mando ? S.jun ? '<b>Agora toque na outra que é a mesma coisa.</b>' : 'Duas são a mesma coisa? Toque nas duas para juntar.' : 'Leiam em voz alta. Não convenceu? Toque em “Não vale”.'}</p><ul class="storesp">${l}</ul>` : `<div class="stage"><h1 class="big">Ninguém!</h1><p class="lead">Nenhuma resposta com ${s.letra}. Zero para a mesa toda.</p></div>`}
+    ${l && s.vazias.length ? `<p class="note stovazias">${stoCaras(s.vazias)}<span>Em branco: ${stoNomes(s.vazias)}.</span></p>` : ''}`,
+    mando ? btn('stoSegue', s.c + 1 < s.nc ? 'Próxima categoria' : 'Contar os pontos') + (s.juntou ? '<button class="link" data-key="sep" data-a="stoSepara">Desfazer o que juntei</button>' : '') : `<p class="waiting">${esc(P(s.conf).name)} passa para a próxima</p>${force('Passar sem esperar')}`, 'stoconfere');
+}
+
+/* ---------- os pontos ---------- */
+function stoFim() {
+  const s = S.st, key = rkey('oF');
+  if (S.suspense) return main('sky', key + 's', suspense(inPlay().map((p) => p.id), 'Somando os pontos…'));
+  const gente = inPlay().filter((p) => s.fichas[p.id]).sort((a, b) => s.delta[b.id] - s.delta[a.id]), de = s.fichas[S.stoDe] ? S.stoDe : s.fichas[s.me] ? s.me : gente[0].id, d = s.delta[de], r = s.rara;
+  const topo = s.delta[gente[0].id], ganhou = gente.filter((p) => s.delta[p.id] === topo).map((p) => p.id), t = topo <= 0 ? 'Ninguém pontuou' : ganhou.length > 1 ? 'Empate!' : ganhou[0] === s.me ? 'Você mandou bem!' : `${P(ganhou[0]).name} mandou bem!`;
+  return main(ganhou.includes(s.me) && topo > 0 ? 'green' : 'sky', key, `<div class="stage tight"><h1 class="big pop" style="font-size:${fit(t, 330, 52)}px">${esc(t)}</h1><p class="lead">${topo > 0 ? `${topo} pontos com a letra ${s.letra}.` : `A letra ${s.letra} venceu a mesa.`}${s.castigo ? ` ${nomeF(s.gritou)} gritou Stop com resposta riscada: menos 5.` : ''}</p></div>
+    ${r ? `<div class="storara" data-key="ra"><small>${r.p === 15 ? 'Só uma pessoa respondeu' : 'Só uma pessoa pensou nisso'}</small><b style="font-size:${roomy(r.t, 250, 70, 40)}px">${esc(r.t)}</b><p>${orn(P(r.i), '', true)}<span>${vc(r.i) === 'você' ? 'Você' : vc(r.i)}, em ${esc(s.cats[r.c])}</span><em>+${r.p}</em></p></div>` : ''}
+    ${prendaCard()}<h2>As fichas</h2><div class="stoquem" role="tablist" aria-label="Ver a ficha de">${gente.map((p) => `<button role="tab" data-key="q${p.id}" data-a="stoDe" data-id="${p.id}" aria-selected="${p.id === de}">${orn(p, '', true)}<span>${you(p.id)}</span></button>`).join('')}</div>
+    <div class="stoficha" data-key="fi${de}"><ul class="stofolha">${s.fichas[de].map((o, i) => `<li style="--i:${i}" class="${o.p ? '' : 'zero'}"><div><small>${esc(s.cats[i])}</small><b>${o.t ? esc(o.t) : '—'}${o.t && !o.p ? STO_RISCO : ''}</b></div><em class="p${o.p}">${o.p}</em></li>`).join('')}</ul><p class="stosoma">${de === s.gritou ? `${s.castigo ? 'Gritou Stop: −5. ' : 'Gritou Stop! '}` : ''}Total: <b>${d}</b></p></div>
+    <h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 
 /* ---------- ajustes ---------- */
@@ -97,7 +182,9 @@ NEW_SALA.stop = () => {
 };
 
 /* ---------- ligações com o app ---------- */
-Object.assign(NEW_SCREENS, { sto_escolhe: stoEscolhe, sto_lista: stoLista });
+NEW_RESULTS.push('sto_fim'); NEW_SUSP.push('sto_fim');
+Object.assign(NEW_SCREENS, { sto_escolhe: stoEscolhe, sto_lista: stoLista, sto_letra: stoSorteio, sto_escreve: stoEscreve, sto_confere: stoConfere, sto_fim: stoFim });
+NEW_FORMS.stoNada = () => {};
 function stoLimpa() { S.stoQ = ''; const el = $('main:not(.bye) #stoq'); if (el) el.value = ''; }
 Object.assign(NEW_ACTS, {
   stoAba(d) {
@@ -129,7 +216,31 @@ Object.assign(NEW_ACTS, {
   stoConjunto(d) { buzz(12); stoLimpa(); stoGuarda(STO_PRONTAS[d.k][1]); },
   stoAjusta(d) { buzz(8); stoCfg({ [d.k]: d.k === 'stopTempo' ? Number(d.v) : d.v }); },
   stoPronto() { const p = stoPed(); buzz(20); tell({ t: 'sto_marca', l: p.l, nova: p.nova || undefined }); },
+  stoBora() { buzz(16); tell({ t: 'sto_bora' }); },
+  stoGrita() {
+    const { ruim, pode } = stoConta(), l = stoMinhas(), vai = (i) => $(`main:not(.bye) #sto${i}`)?.focus();
+    if (ruim >= 0) { const t = l[ruim].trim(); toast(stoLisa(t)[0] === S.st.letra ? `“${t}” não vale para ${S.st.letra}: o artigo não conta.` : `“${t}” não começa com ${S.st.letra}.`); return vai(ruim); }
+    if (!pode) return vai(l.findIndex((t) => !t.trim()));
+    clearTimeout(stoT); stoT = 0; buzz([60, 40, 200]); tell({ t: 'sto_grita', le: S.st.letra, l });
+  },
+  stoNega(d) { buzz(16); tell({ t: 'sto_nega', c: S.st.c, i: d.i }); },
+  stoJunta(d) { buzz(12); if (!S.jun) S.jun = d.v; else { if (S.jun !== d.v) tell({ t: 'sto_junta', a: S.jun, b: d.v }); S.jun = null; } },
+  stoSepara() { buzz(12); S.jun = null; tell({ t: 'sto_separa' }); },
+  stoSegue() { const k = rkey('') + S.st.c, t = performance.now(); if (S.stoSeg?.k !== k && t - (S.stoSeg?.t || -1e4) < 600) return; S.stoSeg = { k, t }; buzz(16); S.jun = null; tell({ t: 'sto_segue', c: S.st.c }); }, // toque duplo não pula uma categoria
+  stoDe(d) { buzz(8); S.stoDe = d.id; },
 });
+document.addEventListener('input', (e) => {
+  const i = e.target.dataset?.sto; if (i === undefined || S.st?.phase !== 'sto_escreve' || S.st.trava) return;
+  const l = stoMinhas(), le = S.st.letra, antes = l.map((t) => stoEstado(t, le)).join();
+  l[i] = e.target.value; store.set('stoRasc', S.stoL); stoManda();
+  if (l.map((t) => stoEstado(t, le)).join() !== antes) render(); // só o que muda na tela: o certinho da linha e o botão
+});
+document.addEventListener('keydown', (e) => { // o "próximo" do teclado; na última linha, volta para a que ficou vazia
+  const i = e.target.dataset?.sto; if (i === undefined || e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault(); const l = stoMinhas(), n = Number(i) + 1 < l.length ? Number(i) + 1 : l.findIndex((t) => !t.trim());
+  const el = n >= 0 && $(`main:not(.bye) #sto${n}`); if (el) el.focus(); else e.target.blur();
+});
+document.addEventListener('focusin', (e) => { if (e.target.dataset?.sto !== undefined) { stoTela(); setTimeout(() => { if (document.activeElement === e.target) e.target.closest('label').scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); }, 60); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'stoq') { S.stoQ = e.target.value; render(); } });
 document.addEventListener('keydown', (e) => { if (e.target.id === 'stoq' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 

@@ -13,6 +13,7 @@
      close: { fase: (r) => {} },                 // o fim do relógio e o "seguir sem esperar". Um texto devolvido é a recusa; fase com relógio não pode recusar
      done(r, i), leave(r, pid), note(r, tried, count), pays(x), volta(r),
      acts: { nome(r, p, m) {} }, view(r, me), bot(r, b, acts),
+     entra(r, pid),                              // opcional: alguém chegou no meio e joga já, sem a rodada recomeçar. pid já está em x.ids; aqui o jogo dá o que falta a essa pessoa (cartas, papel). Vale em qualquer fase menos nas de results, e respeita max. Também é usado quando alguém sai e quem esperava fica com o lugar
      sala(r, me),                                // o que esse celular recebe na sala, com este jogo escolhido e antes de começar
    }
    São obrigatórios: kind, nome, min, tut, results, start, close, done, acts, view e bot.
@@ -63,6 +64,13 @@ function monta(lista, ajuda) {
   const fecha = (r) => por.get(r.kind).close[r.phase]?.(r);
   const done = (r, i) => !RESULTS.includes(r.phase) && r.r.ids.includes(i) && !!por.get(r.kind).done(r, i);
   function auto(r) { if (por.get(r.kind).auto?.includes(r.phase) && r.r.ids.every((i) => done(r, i))) fecha(r); }
+  // dá para alguém entrar agora sem recomeçar? Só nos jogos com o gancho entra, e enquanto couber gente
+  function vivo(r) { const d = por.get(r.kind); return !!d?.entra && !RESULTS.includes(r.phase) && !(r.r.ids.length >= d.max); }
+  function entra(r, pid) {
+    if (!vivo(r) || r.r.ids.includes(pid)) return false;
+    r.r.ids.push(pid); por.get(r.kind).entra(r, pid);
+    return true;
+  }
   function tira(r, pid) { limpa(r.r, pid); return r.r.ids.length >= por.get(r.kind).min; }
 
   const acao = (d, fn) => (r, p, m) => {
@@ -76,7 +84,7 @@ function monta(lista, ajuda) {
     QUIETO, KINDS: defs.map((d) => d.kind), RESULTS, TIMED, MIN: mapa((d) => d.min), SKIP: mapa((d) => d.skip || []), TUT: mapa((d) => d.tut),
     DEF: Object.assign({}, ...defs.map((d) => d.cfgPadrao)), PAYS: mapa((d) => d.pays || menores), zera: junta('zera'),
     has: (k) => por.has(k), start: mapa((d) => d.start), settle() {}, next: () => false,
-    done, auto, arm, force: fecha,
+    done, auto, arm, force: fecha, vivo, entra,
     few(r, n) {
       const d = por.get(r.kind); if (!d) return '';
       return n < d.min ? `${d.nome} precisa de pelo menos ${d.min} pessoas.` : n > d.max ? `${d.nome} vai até ${d.max} pessoas.` : '';

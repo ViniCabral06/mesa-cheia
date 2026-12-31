@@ -31,7 +31,7 @@ const linCarta = (miolo, cls = '') => { const { t, tema } = S.st.carta; return `
 // quantas cartas cada um tem na linha; quem está na frente vem primeiro
 function linMesa(virou) {
   const s = S.st, l = inPlay().filter((p) => s.tam[p.id]).sort((a, b) => s.tam[b.id] - s.tam[a.id]);
-  return `<ul class="linmesa ${virou ? 'virou' : ''}" data-key="mesa" aria-label="Cartas na linha de cada um">${l.map((p) => { const ok = s.certo?.[p.id]; return `<li data-key="m${p.id}" class="${virou ? ok ? 'ok' : 'nao' : ''}" aria-label="${you(p.id)}: ${s.tam[p.id]} de ${s.alvo}${virou ? ok ? ', acertou' : ', não acertou' : ''}"><i>${orn(p, '', true)}${virou ? ok ? LIN_V : LIN_X : ''}</i><span>${you(p.id)}</span><b>${s.tam[p.id]}</b></li>`; }).join('')}</ul>`;
+  return `<ul class="linmesa ${virou ? 'linvirou' : ''}" data-key="mesa" aria-label="Cartas na linha de cada um">${l.map((p) => { const ok = s.certo?.[p.id]; return `<li data-key="m${p.id}" class="${virou ? ok ? 'ok' : 'nao' : ''}" aria-label="${you(p.id)}: ${s.tam[p.id]} de ${s.alvo}${virou ? ok ? ', acertou' : ', não acertou' : ''}"><i>${orn(p, '', true)}${virou ? ok ? LIN_V : LIN_X : ''}</i><span>${you(p.id)}</span><b>${s.tam[p.id]}</b></li>`; }).join('')}</ul>`;
 }
 
 /* ---------- escolher o vão ---------- */
@@ -44,7 +44,7 @@ function linEsc() { // volta se a página recarregar
 }
 function linPoe() {
   const s = S.st, key = linChave('nP');
-  if (s.fora) return main('sky', key + 'f', `${linCarta(cron())}<p class="lead">Você entra na próxima partida. Enquanto isso, dê palpites errados em voz alta.</p><h2>As linhas até agora</h2>${linMesa()}`, force('Virar sem esperar'));
+  if (s.fora) return main('sky', key + 'f', `${linCarta(cron())}<p class="lead">${isHost() ? 'Você ainda não está na partida. Toque em “Pôr na mesa” para entrar agora.' : `Peça para ${esc(P(s.host).name)} pôr você na mesa: dá para entrar agora, sem parar o jogo.`}</p><h2>As linhas até agora</h2>${linMesa()}`, force('Virar sem esperar'));
   if (s.meu !== null) {
     const nova = `<li class="lintira nova" data-key="nova" style="${linCor(s.carta.tema)}">${linFolha('?')}<p>${esc(s.carta.t)}</p></li>`;
     return main('sky', key + 'ok', `<h1 class="big q">Pendurada!</h1><ul class="linvaral curto">${s.linha[s.meu - 1] ? linTira(s.linha[s.meu - 1]) : ''}${nova}${s.linha[s.meu] ? linTira(s.linha[s.meu]) : ''}</ul>${cron()}<p class="lead">${missing()}</p>${crowd(inPlay())}`, force('Virar sem esperar'));
@@ -74,7 +74,7 @@ function linVira() {
     meio = `<div class="linonde" data-key="onde">${ok ? '' : `<p>${s.meu === null ? 'A carta foi embora sem você escolher.' : `Você pôs ${linOnde(l, s.meu)}.`}</p>`}<ul class="linvaral curto">${a ? linTira(a) : ''}${nova}${b ? linTira(b) : ''}</ul></div>`;
   }
   const eu = P(s.me).done;
-  return main(s.fora ? 'sky' : ok ? 'green' : 'pink', key, `<p class="linsusp viu" data-key="t1" role="status">${s.fora ? `Foi em ${s.ano}!` : ok ? 'Acertou!' : s.meu === null ? 'Acabou o tempo!' : 'Errou!'}</p>${linCarta(linRoda(s.ano), s.fora || ok ? '' : 'cai')}${meio}<h2 class="linacertou" data-key="h2">Quem acertou</h2>${linMesa(true)}`,
+  return main(s.fora ? 'sky' : ok ? 'green' : 'pink', key, `<p class="linsusp viu" data-key="t1" role="status">${s.fora ? `Foi em ${s.ano}!` : ok ? 'Acertou!' : s.meu !== null ? 'Errou!' : s.cedo ? 'Viraram antes!' : 'Acabou o tempo!'}</p>${linCarta(linRoda(s.ano), s.fora || ok ? '' : 'cai')}${meio}<h2 class="linacertou" data-key="h2">Quem acertou</h2>${linMesa(true)}`,
     (s.fora ? '' : eu ? `<p class="waiting">${missing()}</p>` : btn('linVai', ultima, 'data-key="vai"')) + force('Seguir sem esperar'), 'linvira');
 }
 
@@ -82,12 +82,12 @@ function linVira() {
 function linFim() {
   const s = S.st, key = rkey('nF');
   if (S.suspense) return main('sky', key + 's', suspense(inPlay().map((p) => p.id), 'Medindo as linhas…'));
-  const gente = inPlay().filter((p) => s.linhas[p.id]).sort((a, b) => s.linhas[b.id].length - s.linhas[a.id].length), m = s.maior;
-  const de = s.linhas[S.linDe] ? S.linDe : s.linhas[s.me] ? s.me : gente[0].id, topo = s.linhas[gente[0].id].length;
+  const gente = inPlay().filter((p) => s.linhas[p.id]).sort((a, b) => (b.id === s.me) - (a.id === s.me) || s.linhas[b.id].length - s.linhas[a.id].length), m = s.maior;
+  const de = s.linhas[S.linDe] ? S.linDe : s.linhas[s.me] ? s.me : gente[0].id, topo = Math.max(...gente.map((p) => s.linhas[p.id].length));
   const t = !m.length ? 'Ninguém acertou nenhuma' : m.length > 1 ? 'Empate no varal!' : m[0] === s.me ? 'A maior linha é sua!' : `A maior linha é de ${P(m[0]).name}!`;
   return main(m.includes(s.me) ? 'green' : 'sky', key, `<div class="stage tight"><h1 class="big pop" style="font-size:${fit(t, 330, 46)}px">${esc(t)}</h1><p class="lead">${m.length ? `${topo} cartas na ordem certa. ${m.length > 4 ? `${m.length} pessoas ganham` : m.length > 1 ? `${primeira(lista(m.map(vc)))} ganham` : 'Vale'} mais 3 pontos.` : 'O tempo venceu a mesa.'}</p></div>
     ${prendaCard()}<h2>As linhas</h2><div class="linquem" role="tablist" aria-label="Ver a linha de">${gente.map((p) => `<button role="tab" data-key="q${p.id}" data-a="linDe" data-id="${p.id}" aria-selected="${p.id === de}">${orn(p, '', true)}<span>${you(p.id)}</span><b>${s.linhas[p.id].length}</b></button>`).join('')}</div>
-    <ol class="linvaral fim" data-key="l${de}">${s.linhas[de].map((o) => linTira(o)).join('')}</ol>
+    <h3 class="linde" data-key="de">${de === s.me ? 'Sua linha' : `Linha de ${esc(P(de).name)}`}</h3><ol class="linvaral fim" data-key="l${de}">${s.linhas[de].map((o) => linTira(o)).join('')}</ol>
     <h2>Placar</h2>${scores()}`, onward(), 'result');
 }
 

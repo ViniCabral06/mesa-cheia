@@ -533,7 +533,9 @@ function removePlayer(r, pid) {
     return;
   }
   if (novos.has(r.kind)) {
-    if (x.ids.length > (r.kind === 'golpe' ? 1 : 3) && novos.leave(r, pid)) return auto(r);
+    // no limite de gente, quem estava esperando fica com o lugar, se o jogo deixa entrar no meio
+    const vem = jogos.has(r.kind) && x.ids.length <= Math.max(3, jogos.MIN[r.kind]) && presentes(r).find((q) => jogos.entra(r, q.id));
+    if (x.ids.length > (r.kind === 'golpe' ? 1 : 3) && novos.leave(r, pid)) { if (vem) r.notice = { id: id(4), text: `${vem.name} entrou no lugar de ${p.name}.` }; return auto(r); }
     r.notice = { id: id(4), text: 'Alguém saiu e a rodada recomeçou.' };
     const e = startRound(r, true); if (e) { toLobby(r); r.notice.text = e; }
     return;
@@ -588,6 +590,7 @@ function entraModo(r) {
   const x = r.r; if (!x || ['lobby', 'writing', 'final', 'tutorial'].includes(r.phase) || RESULTS.includes(r.phase)) return '';
   if (r.kind === 'golpe') return golpe.cabe(r) ? 'vivo' : '';
   if (r.kind === 'quemsou') return r.phase === 'play' && !x.found.length ? 'vivo' : '';
+  if (jogos.vivo(r)) return 'vivo';
   if (r.kind === 'cidade') return (x.day || 0) <= 1 && r.phase !== 'ended' ? 'refaz' : '';
   return r.round === 1 ? 'refaz' : '';
 }
@@ -1150,7 +1153,7 @@ const hostActs = {
   poe(r, p, m) { // põe na rodada em curso quem chegou depois que ela começou
     const q = get(r, m.id), modo = entraModo(r);
     if (!q || !modo || modo !== m.modo || r.r.ids.includes(q.id)) return 'Agora não dá mais. Essa pessoa entra na próxima.';
-    if (modo === 'vivo') { r.kind === 'golpe' ? golpe.entra(r, q.id) : entraQuem(r, q); r.notice = null; return; }
+    if (modo === 'vivo') { r.kind === 'golpe' ? golpe.entra(r, q.id) : jogos.has(r.kind) ? jogos.entra(r, q.id) : entraQuem(r, q); r.notice = null; return; }
     const e = startRound(r, true); if (e) return e;
     r.notice = { id: id(4), text: `${q.name} entrou, e a rodada recomeçou.` };
   },

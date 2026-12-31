@@ -13,6 +13,7 @@
      close: { fase: (r) => {} },                 // o fim do relógio e o "seguir sem esperar". Um texto devolvido é a recusa; fase com relógio não pode recusar
      done(r, i), leave(r, pid), note(r, tried, count), pays(x), volta(r),
      acts: { nome(r, p, m) {} }, view(r, me), bot(r, b, acts),
+     sala(r, me),                                // o que esse celular recebe na sala, com este jogo escolhido e antes de começar
    }
    São obrigatórios: kind, nome, min, tut, results, start, close, done, acts, view e bot.
    As ações só chegam ao jogo certo, vindas de quem está na rodada; a fase é o jogo que confere.
@@ -80,6 +81,7 @@ function monta(lista, ajuda) {
     },
     leave: (r, pid) => (por.get(r.kind).leave || tira)(r, pid), // devolve false quando a rodada precisa recomeçar
     note: (r, tried, count) => por.get(r.kind).note?.(r, tried, count),
+    sala: (r, me) => por.get(r.kind)?.sala?.(r, me),
     volta: (r) => por.get(r.kind).volta?.(r),
     rodadas: (r) => por.get(r.kind).rodadas?.(r) ?? r.cfg.rounds,
     setCfg: (atual, c) => Object.assign({}, ...defs.map((d) => d.cfg?.({ ...d.cfgPadrao, ...atual }, c))),

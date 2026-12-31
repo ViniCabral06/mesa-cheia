@@ -496,6 +496,7 @@ function options() {
     <p class="note">${!c.write ? 'Ninguém escreve nada: as palavras saem dos temas marcados acima.' : `${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo tira dos temas marcados acima.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.`}${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
 }
 function lobby() {
+  NEW_SALA[S.st.kind]?.();
   const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'infiltrado' ? (s.cfg.times2 ? 6 : 4) : (T_MIN[s.kind] || 3), on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
   const tab = boss ? S.tab || 'mesa' : S.tab === 'mesa' || !S.tab ? 'mesa' : 'jogo', tabs = boss ? [['mesa', 'Mesa'], ['jogo', 'Jogo'], ['ajustes', 'Ajustes']] : [['mesa', 'Mesa'], ['jogo', 'Jogo']];
   const how = `<button class="link left" data-a="how" aria-expanded="${S.how}">${S.how ? 'Fechar' : `Como se joga ${G.name}`}</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}`;

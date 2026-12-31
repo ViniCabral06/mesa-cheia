@@ -1,0 +1,180 @@
+## Clássicas
+Nome de pessoa
+Sobrenome
+Animal
+Cidade
+País ou estado
+Cor
+Fruta
+Objeto
+Profissão
+Comida
+Marca
+Carro
+Filme ou série
+Cantor ou banda
+Time de futebol
+Parte do corpo
+Flor ou planta
+Minha sogra é
+Palavra de 4 letras
+
+## Comida
+Sabor de pizza
+Doce
+Bebida
+Tempero
+Legume ou verdura
+Comida de festa
+Sabor de sorvete
+Coisa de churrasco
+Coisa da geladeira
+Comida de rua
+Coisa de padaria
+Café da manhã
+Comida que divide opinião
+Ingrediente de bolo
+Petisco de boteco
+Comida de Natal
+Coisa para pôr no pão
+Lanche da escola
+
+## Casa e rua
+Coisa da cozinha
+Coisa do banheiro
+Coisa da bolsa
+Coisa da escola
+Coisa da sala
+Coisa do quarto
+Roupa ou sapato
+Ferramenta
+Coisa de praia
+Brinquedo
+Coisa de farmácia
+Parte do carro
+Eletrodoméstico
+Coisa de festa infantil
+Material de limpeza
+Coisa do quintal
+Coisa de escritório
+Coisa de salão de beleza
+Coisa que camelô vende
+Coisa de acampamento
+Coisa de hospital
+Coisa de academia
+Coisa de bebê
+Coisa de condomínio
+
+## Mundo
+Capital
+Ponto turístico
+Lugar da cidade
+Meio de transporte
+Esporte
+Coisa de jogo de futebol
+Bicho do mar
+Ave
+Raça de cachorro
+Inseto
+Coisa do céu
+Coisa da natureza
+Rua ou bairro daqui
+Língua ou povo
+Palavra em inglês
+Comida de outro país
+Coisa de aeroporto
+Coisa de fazenda
+Coisa redonda
+Coisa gelada
+
+## Cultura
+Personagem de desenho
+Herói ou vilão
+Personagem de conto de fadas
+Novela
+Personagem de novela
+Ator ou atriz
+Jogador de futebol
+Música
+Programa de TV
+Jogo ou brincadeira
+Videogame
+Livro
+Instrumento musical
+Famoso da internet
+Personagem histórico
+Dança ou ritmo
+Coisa de festa junina
+Coisa de carnaval
+Coisa de casamento
+Coisa de show
+Palavra de sertanejo
+Aplicativo ou site
+
+## Zoeira
+Desculpa para faltar
+Apelido de namorado
+Nome de cachorro
+Motivo de briga
+Coisa que fede
+Coisa que a vó fala
+Presente ruim
+Coisa que dá medo
+Coisa que some em casa
+Banda inventada
+Motivo de demissão
+Coisa de rico
+Coisa de pão-duro
+Novela inventada
+Golpe de internet
+Coisa que vira meme
+Motivo para chorar
+Palavra que ninguém usa
+Superpoder inútil
+Coisa de tiozão
+Nome de grupo de zap
+Jeito de acordar alguém
+Coisa que faz barulho
+Fantasia de festa
+Promessa de Ano-Novo
+Coisa que dá preguiça
+Coisa que todo mundo finge
+Lugar ruim para dormir
+Coisa de ônibus lotado
+
+## Da nossa mesa
+Qualidade de alguém da mesa
+Defeito de alguém da mesa
+Mania de alguém da mesa
+Talento de alguém da mesa
+Apelido para alguém daqui
+Bordão de alguém da mesa
+Assunto de almoço de família
+Parente ou vizinho
+Mico que alguém já pagou
+Comida que alguém aqui erra
+Presente para quem comanda
+Coisa que dá para ver daqui
+Compra inútil da família
+Sonho de alguém da mesa
+Lugar aonde a família já foi
+Programa de fim de semana
+Mentira que alguém já contou
+
+## Adultas
++ Coisa de motel
++ Nome de motel inventado
++ Nome de ex
++ Cantada ruim
++ Motivo de ressaca
++ Drink ou cachaça
++ Xingamento leve
++ Coisa de balada
++ Motivo de divórcio
++ Lugar para namorar
++ Coisa que corta o clima
++ Desculpa para não transar
++ Frase de bêbado
++ Coisa de primeiro encontro
++ Coisa de solteiro
++ Coisa para fazer sem roupa

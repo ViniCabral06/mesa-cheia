@@ -1,1 +1,43 @@
 /* O visual dos jogos novos (jogos/ e public/jogos/). Cada jogo usa o próprio prefixo nas classes. */
+
+/* ---------- Stop! ---------- */
+.stoplaca { overflow: visible; }
+
+/* a estante: fichas em pé sobre as tábuas */
+.stoest { margin-top: 14px; }
+.stotopo { position: sticky; top: 0; z-index: 3; padding: max(8px, env(safe-area-inset-top)) 0 10px; }
+.stotopo::before { content: ''; position: absolute; inset: 0 -20px; background: var(--bg); z-index: -1; }
+.stobusca { display: flex; align-items: center; gap: 8px; }
+.stobusca label { position: absolute; margin-left: 14px; width: 20px; pointer-events: none; color: var(--ink); }
+.stobusca input { flex: 1; min-width: 0; min-height: 48px; padding: 0 40px 0 42px; border-radius: 24px; border: 3px solid var(--ink); font-size: 17px; }
+.stobusca button { width: 44px; height: 44px; margin-left: -54px; font: 400 26px/1 Festa, sans-serif; color: var(--ink); flex: none; } .stobusca button[hidden] { display: none; }
+.stoconta { flex: none; min-width: 78px; padding: 9px 8px; border-radius: 16px; background: #fff; color: var(--ink); border: 3px solid var(--ink); text-align: center; font: 400 19px/1 Festa, sans-serif; white-space: nowrap; animation: pop 320ms var(--back) both; } .stoconta.cheio { background: #0f5a41; color: #fff; }
+.stolinha { display: flex; align-items: center; margin: 8px -20px 0 0; } .stolinha .stoconta { margin-right: 8px; }
+.lobby .stotopo { top: 6px; } /* a busca passa por baixo das abas da sala; a contagem e os grupos ficam à vista */
+.stoabas { display: flex; gap: 6px; min-width: 0; overflow-x: auto; margin-left: -20px; padding: 2px 20px; scrollbar-width: none; } .stoconta + .stoabas { margin-left: 0; padding-left: 0; } .stoabas::-webkit-scrollbar { display: none; }
+.stoabas button { flex: none; display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 14px 0 8px; border-radius: 16px; border: 3px solid transparent; background: color-mix(in srgb, var(--c) 55%, #fff); color: var(--ink); font-weight: 700; font-size: 16px; white-space: nowrap; transition: transform 160ms var(--out), background-color 180ms ease; }
+.stoabas svg { width: 28px; flex: none; } .stoabas button:active { transform: scale(.96); } .stoabas [aria-selected=true] { background: var(--c); border-color: var(--ink); }
+.stoabas em { display: grid; place-items: center; min-width: 24px; height: 24px; margin-right: -6px; border-radius: 12px; background: var(--ink); color: #fff; font: 400 15px/1 Festa, sans-serif; }
+.stofichas { --alto: 60px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: var(--alto); gap: 18px 10px; padding: 6px 8px 18px; margin: 0 -8px; background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--alto) + 6px), #0c2e25 calc(var(--alto) + 6px) calc(var(--alto) + 9px), #d79a5b calc(var(--alto) + 9px) calc(var(--alto) + 15px), #0c2e25 calc(var(--alto) + 15px) calc(var(--alto) + 18px)); border-radius: 6px; }
+.stofichas.nossas { padding-bottom: 18px; margin-bottom: 4px; }
+.stofichas li { min-width: 0; animation: stopoe 340ms var(--back) both; animation-delay: calc(min(var(--i), 9) * 28ms); } @keyframes stopoe { from { opacity: 0; transform: translateY(-14px); } }
+.stofichas button { position: relative; width: 100%; height: 100%; padding: 6px 10px 6px 16px; border: 3px solid var(--ink); border-bottom-width: 4px; border-radius: 12px 12px 4px 4px; background: linear-gradient(90deg, var(--c) 0 9px, #fff 9px); color: var(--ink); text-align: left; font-weight: 700; font-size: 16px; line-height: 1.12; transform-origin: 50% 100%; transition: transform 200ms var(--back); }
+.stofichas button span { display: block; overflow-wrap: anywhere; } .stofichas button:active { transform: scale(.96); }
+.stofichas [aria-pressed=true] { background: var(--c); transform: translateY(-5px) rotate(-1.5deg); padding-right: 30px; } .stofichas li:nth-child(even) [aria-pressed=true] { transform: translateY(-5px) rotate(1.5deg); }
+.stocerto { position: absolute; right: -5px; top: -9px; width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: var(--ink); color: #fff; animation: pop 300ms var(--back) both; }
+.stoprox { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 54px; margin: 14px 0 4px; padding: 6px 14px; border-radius: 18px; background: color-mix(in srgb, var(--c) 55%, #fff); color: var(--ink); text-align: left; font-size: 16px; transition: transform 160ms var(--out); } .stoprox svg { width: 32px; flex: none; } .stoprox:active, .stoinventa:active { transform: scale(.97); }
+.stoinventa { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin: 2px 0 12px; padding: 8px 14px; border: 3px dashed var(--ink); border-radius: 18px; background: #ffc83d; color: var(--ink); text-align: left; font-size: 17px; line-height: 1.2; transition: transform 160ms var(--out); } .stoinventa span { min-width: 0; overflow-wrap: anywhere; } .stoinventa i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff; font: 400 24px/1 Festa, sans-serif; }
+.stovagas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .stovagas li { min-width: 0; height: 42px; animation: pop 280ms var(--back) both; } .stovagas li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.stovagas button { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; height: 100%; padding: 0 10px; border-radius: 14px; border: 3px solid var(--ink); background: #fff; color: var(--ink); font-weight: 700; font-size: 14px; line-height: 1.05; text-align: left; } .stovagas i { flex: none; font: 400 20px/1 Festa, sans-serif; } .stovagas span { min-width: 0; overflow-wrap: anywhere; }
+.stovagas .vaga { display: grid; place-items: center; border: 3px dashed currentColor; border-radius: 14px; font-weight: 700; font-size: 14px; opacity: .6; }
+.stopronto { display: flex; gap: 8px; } .stopronto .btn { min-height: 54px; } .stopronto .alt { flex: 0 0 44%; display: flex; align-items: center; justify-content: center; gap: 8px; } .stopronto .alt svg, .stoprontas svg { width: 24px; flex: none; }
+.stoescolhe .cta { padding-top: 8px; } .stoescolhe .cta .link { min-height: 40px; padding: 4px 12px; }
+.stoprontas { margin: 14px 0 0; } .stoprontas button { display: flex; align-items: center; gap: 6px; } .stotempo { margin-top: 10px; }
+
+/* papel de caderno: a lista da mesa e as folhas de resposta */
+.stopapel, .stofolha { margin: 18px 0 6px; padding: 8px 14px 8px 44px; border: 4px solid var(--ink); border-radius: 18px; color: #1d3c8f; background: linear-gradient(90deg, transparent 34px, #f0808a 34px 36px, transparent 36px), #fffdf4; }
+.stopapel li, .stofolha li { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; border-bottom: 2px solid #bcd9ec; font: 400 21px/1.08 Festa, sans-serif; animation: up 360ms var(--out) both; animation-delay: calc(120ms + min(var(--i), 11) * 60ms); } .stopapel li:last-child, .stofolha li:last-child { border: 0; }
+.stofolha b { font-weight: 400; min-width: 0; overflow-wrap: anywhere; } .stofolha { counter-reset: n; } .stofolha li::before { counter-increment: n; content: counter(n); position: absolute; left: -40px; width: 28px; text-align: center; font-size: 18px; color: #b0151d; }
+.stofolha span { display: flex; align-items: center; flex: none; } .stofolha .orn { width: 32px; margin-left: -8px; } .stofolha em { font: 700 14px/1 Texto, sans-serif; margin-left: 4px; }
+@media (max-height: 700px) { .stoescolhe .big.q { font-size: 30px; } .stoescolhe .lead { font-size: 16px; margin-top: 6px; } .stofolha li { min-height: 38px; font-size: 19px; } }
+@media (max-height: 560px) { .stoescolhe .bar, .stoescolhe .lead { display: none; } .stoescolhe .stovagas { display: none; } }

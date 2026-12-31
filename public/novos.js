@@ -14,6 +14,7 @@ const NEW_RESULTS = ['quoted', 'owned', 'sorted', 'arted'];
 /* os jogos de public/jogos/ se registram aqui, e app.js consulta antes dos casos dele */
 const NEW_OPTIONS = {}; // kind -> (R) => os ajustes na sala; R é a linha de rodadas
 const NEW_SECRET = {}; // kind -> () => [título, palavra, nota] do papel, ou null
+const NEW_SALA = {}; // kind -> () => roda a cada desenho da sala, com este jogo escolhido
 const NEW_SUSP = []; // resultados que seguram um suspense antes de aparecer
 const NEW_ESPIA = []; // fases em que dá para rever o papel
 const face = (k) => orn({ skin: k, g: 'm', av: 0 });

@@ -170,6 +170,8 @@ test('som() nunca lança erro, nem com o áudio quebrado ou sem nada', (t) => {
 test('tique só ao cruzar os últimos cinco segundos', () => {
   assert.equal(tiqueDe(5200, 4950), true); assert.equal(tiqueDe(4900, 4700), false);
   assert.equal(tiqueDe(6100, 5900), false); assert.equal(tiqueDe(300, 0), false);
+  assert.equal(tiqueDe(5000, 4800), false); assert.equal(tiqueDe(5100, 5000), true); // o 5 bate ao chegar, e só uma vez
+  assert.equal(tiqueDe(1100, 950), true);
 });
 
 test('o relógio bate uma vez por segundo, e nunca no pavio, apagado ou por cima de roleta', (t) => {
@@ -195,6 +197,20 @@ test('o relógio bate uma vez por segundo, e nunca no pavio, apagado ou por cima
   zera(); n.globais.S.show = {}; assert.equal(toca(4950), false, 'roleta');
   zera(); n.globais.document.hidden = true; assert.equal(toca(4950), false, 'tela apagada');
   zera({ kind: 'golpe', phase: 'g_jogo', et: 'vez' }); assert.equal(toca(4950), true);
+});
+
+test('um segundo relógio, depois do primeiro, volta a tocar', (t) => {
+  let resta = 0, bate;
+  const n = navegador();
+  Object.assign(n.globais, { restaMs: () => resta, setInterval: (fn) => { bate = fn; return {}; } });
+  carrega(t, n);
+  n.toques.pointerdown[0]();
+  n.globais.S.st.ms = 30000;
+  const toca = (ms) => { n.ctxs[0].currentTime += 0.2; resta = ms; const de = n.nos.length; bate(); return n.nos.length > de; };
+  const corre = () => [5100, 4950, 3900, 2900, 1900, 900, 0].filter(toca);
+  assert.deepEqual(corre(), [4950, 3900, 2900, 1900, 900]);
+  assert.equal(toca(30000), false);
+  assert.deepEqual(corre(), [4950, 3900, 2900, 1900, 900]);
 });
 
 test('dá para cortar o que ainda não tocou', (t) => {

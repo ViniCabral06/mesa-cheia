@@ -1504,6 +1504,8 @@ function cues() {
   const seen = vez.seen = { at, step, cue, who, phase: m.phase, found: m.found || [], done: P(m.me).done, score: who ? P(who).score : 0 };
   const wheel = vez.wheel; vez.wheel = null;
   if (!old) return; // entrou agora ou recarregou: vê a tela parada
+  // quem a roleta apresentou não vê a tela da vez, mas precisa ouvir que é a sua
+  if (wheel === m.me && who === m.me && ['talk', 'play'].includes(m.phase)) som('vez');
   if (old.step === step && !old.done && seen.done && live()) react(m.phase);
   let hit = null; // acertou no Quem Sou Eu?; o último acerto já chega com a fase final
   if (old.at === at && old.phase === 'play') hit = m.phase === 'play' ? m.found.find((i) => !old.found.includes(i)) : m.phase === 'final' && old.who && P(old.who).score > old.score ? old.who : null;

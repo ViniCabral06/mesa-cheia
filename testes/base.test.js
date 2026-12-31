@@ -322,3 +322,21 @@ test('Maria Vai com as Outras continua igual', async () => {
   await a.espera((c) => c.st.phase === 'mar_fim');
   assert.deepEqual(l.map((c) => a.st.players.find((p) => p.id === c.st.me).score), [2, 2, 2, 0]);
 });
+
+test('quem chega no meio: sem o gancho entra, continua como antes; com ele, entra até o max', async () => {
+  const j = de(3);
+  assert.equal(j.m.vivo(j.r), false); assert.equal(j.m.entra(j.r, 'd'), false); assert.deepEqual(j.r.r.ids, ['a', 'b', 'c']);
+  assert.equal(j.m.vivo({ ...j.r, kind: 'golpe' }), false);
+  const deu = [], g = sozinho('mentirinha', 4, {}, [(f) => ({ ...mentira(f), entra: (r, pid) => { deu.push(pid); } })]); // vai até 5
+  assert.equal(g.m.vivo(g.r), true); assert.equal(g.m.entra(g.r, 'a'), false); assert.equal(g.m.entra(g.r, 'e'), true);
+  assert.equal(g.m.vivo(g.r), false); assert.equal(g.m.entra(g.r, 'f'), false);
+  assert.deepEqual(g.r.r.ids, ['a', 'b', 'c', 'd', 'e']); assert.deepEqual(deu, ['e']);
+  g.r.r.ids.pop(); g.passa(); g.passa(); assert.equal(g.r.phase, 'men_fim'); assert.equal(g.m.entra(g.r, 'e'), false);
+  // no servidor, o Stop não tem o gancho: a rodada recomeça com todos
+  const m = await abre(), a = await m.entra('Ana'); await m.entra('Beto', a.code); await m.entra('Caio', a.code);
+  a.manda({ t: 'kind', kind: 'stop' }); a.manda({ t: 'start' }); await a.espera((x) => x.st.phase === 'sto_escolhe');
+  const d = await m.entra('Duda', a.code); await a.espera((x) => x.st.entra?.ids.length === 1);
+  assert.equal(a.st.entra.modo, 'refaz');
+  a.manda({ t: 'poe', id: d.st.me, modo: 'refaz' }); await d.espera((x) => !x.st.fora);
+  assert.equal(a.st.notice.text, 'Duda entrou, e a rodada recomeçou.');
+});

@@ -587,8 +587,8 @@ function reveal() {
   mine ? force('Seguir sem esperar') : btn(s.kind === 'cidade' ? 'opened' : 'seen', 'Já vi', S.peeked === key ? '' : 'disabled'), 'reveal');
 }
 
-function outside(key) {
-  return main('green', key + 'f', `<h1 class="big">Você entra na próxima</h1><p class="lead">Esta rodada já tinha começado. Assista, dê palpites e jogue coisas nos outros.</p>${crowd(S.st.players.filter((p) => p.id !== S.st.me), false)}`);
+function outside(key, cta = '') { // cta: o botão de quem comanda, quando a mesa espera por ele
+  return main('green', key + 'f', `<h1 class="big">Você entra na próxima</h1><p class="lead">Esta rodada já tinha começado. Assista, dê palpites e jogue coisas nos outros.</p>${crowd(S.st.players.filter((p) => p.id !== S.st.me), false)}`, cta);
 }
 
 const CLUE = (extra) => `<input name="clue" data-clue="${extra}" maxlength="40" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-label="O que você falou" placeholder="O que você falou" value="${esc(S.clue?.k === extra ? S.clue.v : '')}">`;

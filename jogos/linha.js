@@ -48,6 +48,7 @@ const jogo = (f) => {
     close: {
       lin_poe(r) {
         const x = r.r;
+        x.cedo = x.end - Date.now() > 500; // viraram sem esperar o relógio
         for (const i of x.ids) {
           const l = x.linhas[i], at = x.pos[i], jogou = at !== undefined, ok = jogou && cabe(l, at, x.carta.ano);
           let onde = ok ? at : 0;
@@ -60,10 +61,16 @@ const jogo = (f) => {
       },
       lin_vira: (r) => acaba(r) ? fim(r) : carta(r),
     },
+    // chegou no meio: ganha a primeira carta e já joga a atual. Com a carta virada, assiste até a próxima
+    entra(r, pid) {
+      const x = r.r;
+      x.linhas[pid] = [sorteia(r)]; x.chutes[pid] = []; (x.tarde ||= {})[pid] = true;
+      if (r.phase === 'lin_vira') x.vai[pid] = true;
+    },
     done: (r, i) => r.phase === 'lin_poe' ? r.r.pos[i] !== undefined : !!r.r.vai[i],
     pays(x) {
-      const m = Math.min(...x.ids.map((i) => x.linhas[i].length)), l = x.ids.filter((i) => x.linhas[i].length === m);
-      return l.length < x.ids.length ? l : []; // todas do mesmo tamanho: ninguém paga
+      const ids = x.ids.filter((i) => !x.tarde?.[i]), m = Math.min(...ids.map((i) => x.linhas[i].length)), l = ids.filter((i) => x.linhas[i].length === m); // quem entrou tarde teve menos cartas
+      return l.length < ids.length ? l : []; // todas do mesmo tamanho: ninguém paga
     },
     note(r, tried) { for (const i of r.r.ids) for (const ok of r.r.chutes[i]) tried(i, ok); },
     acts: {
@@ -79,7 +86,9 @@ const jogo = (f) => {
       const x = r.r, { t, tema, ano } = x.carta;
       if (r.phase === 'lin_fim') return { linhas: x.linhas, maior: maior(x) };
       const v = { n: x.n, nc: CARTAS, alvo: r.cfg.linAlvo, carta: { t, tema }, linha: x.linhas[me.id], meu: x.pos[me.id] ?? null, tam: tam(x) };
-      return r.phase === 'lin_vira' ? { ...v, ano, certo: x.certo, onde: x.onde[me.id], acaba: acaba(r) } : v;
+      if (r.phase !== 'lin_vira') return v;
+      const jogou = (i) => i in x.certo; // quem entrou com a carta já virada fica de fora só desta
+      return { ...v, tam: Object.fromEntries(Object.entries(v.tam).filter(([i]) => jogou(i))), ...(!jogou(me.id) && { fora: true }), ano, certo: x.certo, onde: x.onde[me.id], cedo: x.cedo, acaba: acaba(r) };
     },
     bot(r, b, acts) {
       const x = r.r, l = x.linhas[b.id];

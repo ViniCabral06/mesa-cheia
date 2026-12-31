@@ -97,7 +97,6 @@
 1990 = O Brasil ganha o Código de Defesa do Consumidor | https://pt.wikipedia.org/wiki/C%C3%B3digo_de_Defesa_do_Consumidor
 1990 = Criam o Estatuto da Criança e do Adolescente | https://pt.wikipedia.org/wiki/Estatuto_da_Crian%C3%A7a_e_do_Adolescente
 1991 = O parque Beto Carrero World abre em Santa Catarina | https://pt.wikipedia.org/wiki/Beto_Carrero_World
-1992 = O Rio recebe a Eco, conferência sobre o meio ambiente | https://pt.wikipedia.org/wiki/Confer%C3%AAncia_das_Na%C3%A7%C3%B5es_Unidas_sobre_Meio_Ambiente_e_Desenvolvimento
 1994 = O real vira a moeda do Brasil | https://pt.wikipedia.org/wiki/Real_(moeda_brasileira)
 1996 = A Mega-Sena faz seu primeiro sorteio | https://pt.wikipedia.org/wiki/Mega-Sena
 1996 = Moradores dizem ter visto um ET em Varginha | https://pt.wikipedia.org/wiki/Caso_do_ET_de_Varginha
@@ -111,7 +110,6 @@
 
 ## Invenções
 1796 = Edward Jenner testa a primeira vacina, contra a varíola | https://pt.wikipedia.org/wiki/Edward_Jenner
-1844 = Samuel Morse manda sua famosa mensagem de telégrafo | https://pt.wikipedia.org/wiki/Samuel_Morse
 1863 = Londres abre o primeiro metrô do mundo | https://pt.wikipedia.org/wiki/Metropolitano_de_Londres
 1867 = Alfred Nobel patenteia a dinamite | https://pt.wikipedia.org/wiki/Dinamite
 1876 = Graham Bell patenteia o telefone | https://pt.wikipedia.org/wiki/Alexander_Graham_Bell
@@ -179,7 +177,7 @@
 1966 = Estreia a série Jornada nas Estrelas nos EUA | https://pt.wikipedia.org/wiki/Star_Trek_(s%C3%A9rie_original)
 1967 = A TV Bandeirantes entra no ar | https://pt.wikipedia.org/wiki/Band
 1969 = Vai ao ar o primeiro Jornal Nacional | https://pt.wikipedia.org/wiki/Jornal_Nacional
-1969 = Estreia Vila Sésamo nos Estados Unidos | https://pt.wikipedia.org/wiki/Sesame_Street
+1969 = Estreia nos EUA Sesame Street, que virou a Vila Sésamo | https://pt.wikipedia.org/wiki/Sesame_Street
 1972 = A TV em cores estreia no Brasil | https://pt.wikipedia.org/wiki/Televis%C3%A3o_no_Brasil
 1972 = Estreia O Poderoso Chefão | https://pt.wikipedia.org/wiki/The_Godfather
 1973 = O Fantástico estreia na Globo | https://pt.wikipedia.org/wiki/Fant%C3%A1stico
@@ -231,13 +229,8 @@
 1895 = Nasce o Clube de Regatas do Flamengo | https://pt.wikipedia.org/wiki/Clube_de_Regatas_do_Flamengo
 1896 = Atenas recebe a primeira Olimpíada moderna | https://pt.wikipedia.org/wiki/Jogos_Ol%C3%ADmpicos_de_Ver%C3%A3o_de_1896
 1898 = O Vasco da Gama é fundado | https://pt.wikipedia.org/wiki/Club_de_Regatas_Vasco_da_Gama
-1902 = O Fluminense é fundado | https://pt.wikipedia.org/wiki/Fluminense_Football_Club
-1903 = O Grêmio é fundado | https://pt.wikipedia.org/wiki/Gr%C3%AAmio_Foot-Ball_Porto_Alegrense
-1909 = O Internacional é fundado em Porto Alegre | https://pt.wikipedia.org/wiki/Sport_Club_Internacional
 1910 = O Corinthians é fundado | https://pt.wikipedia.org/wiki/Sport_Club_Corinthians_Paulista
-1912 = O Santos é fundado | https://pt.wikipedia.org/wiki/Santos_Futebol_Clube
 1914 = Nasce o Palmeiras, com o nome de Palestra Itália | https://pt.wikipedia.org/wiki/Sociedade_Esportiva_Palmeiras
-1921 = Nasce o Cruzeiro, com o nome de Palestra Itália | https://pt.wikipedia.org/wiki/Cruzeiro_Esporte_Clube
 1925 = Corre-se a primeira São Silvestre em São Paulo | https://pt.wikipedia.org/wiki/Corrida_Internacional_de_S%C3%A3o_Silvestre
 1930 = O Uruguai recebe e ganha a primeira Copa do Mundo | https://pt.wikipedia.org/wiki/Copa_do_Mundo_FIFA_de_1930
 1936 = Jesse Owens ganha quatro ouros na Alemanha de Hitler | https://pt.wikipedia.org/wiki/Jesse_Owens
@@ -285,7 +278,7 @@
 1917 = Sai em disco Pelo Telefone, samba pioneiro | https://pt.wikipedia.org/wiki/Pelo_Telefone
 1928 = A escola de samba Mangueira é fundada | https://pt.wikipedia.org/wiki/Esta%C3%A7%C3%A3o_Primeira_de_Mangueira
 1947 = Luiz Gonzaga grava Asa Branca | https://pt.wikipedia.org/wiki/Asa_Branca
-1954 = Elvis Presley começa a carreira de cantor | https://pt.wikipedia.org/wiki/Elvis_Presley
+1954 = Elvis Presley grava seu primeiro compacto | https://pt.wikipedia.org/wiki/Elvis_Presley
 1958 = João Gilberto grava Chega de Saudade | https://pt.wikipedia.org/wiki/Chega_de_Saudade
 1962 = Os Beatles lançam Love Me Do | https://pt.wikipedia.org/wiki/Love_Me_Do
 1962 = Tom e Vinicius criam Garota de Ipanema | https://pt.wikipedia.org/wiki/Garota_de_Ipanema
@@ -326,14 +319,12 @@
 2017 = Luis Fonsi e Daddy Yankee lançam Despacito | https://pt.wikipedia.org/wiki/Despacito
 
 ## Brinquedos e games
-1935 = A Parker Brothers compra os direitos do jogo Monopoly | https://pt.wikipedia.org/wiki/Monopoly
 1937 = A fábrica de brinquedos Estrela é fundada | https://pt.wikipedia.org/wiki/Estrela_(empresa)
-1948 = Sai o jogo de formar palavras Scrabble | https://pt.wikipedia.org/wiki/Scrabble
 1949 = A Lego começa a fazer bloquinhos de encaixar | https://pt.wikipedia.org/wiki/Lego
 1952 = O Senhor Cabeça de Batata chega às lojas | https://pt.wikipedia.org/wiki/Mr._Potato_Head
 1959 = A boneca Barbie é lançada | https://pt.wikipedia.org/wiki/Barbie
 1964 = O boneco G.I. Joe é lançado nos Estados Unidos | https://pt.wikipedia.org/wiki/G.I._Joe
-1966 = O jogo Twister faz sucesso na TV americana | https://pt.wikipedia.org/wiki/Twister_(jogo)
+1966 = O jogo Twister é lançado | https://en.wikipedia.org/wiki/Twister_(game)
 1968 = Os carrinhos Hot Wheels são lançados | https://pt.wikipedia.org/wiki/Hot_Wheels
 1971 = Uma família americana inventa o jogo Uno | https://pt.wikipedia.org/wiki/Uno_(jogo_de_cartas)
 1972 = A Atari lança Pong, o tênis de tela | https://pt.wikipedia.org/wiki/Pong
@@ -346,8 +337,7 @@
 1980 = O Pac-Man é lançado no Japão | https://pt.wikipedia.org/wiki/Pac-Man
 1981 = Mario aparece pela primeira vez, em Donkey Kong | https://pt.wikipedia.org/wiki/Donkey_Kong_(jogo_eletr%C3%B4nico)
 1983 = A Polyvox lança o Atari no Brasil | https://pt.wikipedia.org/wiki/Atari_2600
-1984 = Um russo cria o jogo Tetris | https://pt.wikipedia.org/wiki/Tetris
-1984 = Os Transformers são lançados | https://pt.wikipedia.org/wiki/Transformers
+1984 = Os brinquedos Transformers são lançados | https://pt.wikipedia.org/wiki/Transformers
 1985 = Super Mario Bros. é lançado no Japão | https://pt.wikipedia.org/wiki/Super_Mario_Bros.
 1986 = Sai o primeiro The Legend of Zelda | https://pt.wikipedia.org/wiki/The_Legend_of_Zelda_(jogo_eletr%C3%B4nico)
 1988 = O Mega Drive é lançado no Japão | https://pt.wikipedia.org/wiki/Mega_Drive
@@ -389,7 +379,6 @@
 ## Comidas e marcas
 1886 = Um farmacêutico cria a Coca-Cola | https://pt.wikipedia.org/wiki/Coca-Cola
 1888 = A cervejaria Brahma é fundada no Rio | https://pt.wikipedia.org/wiki/Companhia_Cervejaria_Brahma
-1898 = O refrigerante Pepsi ganha esse nome | https://pt.wikipedia.org/wiki/Pepsi
 1900 = Sai o primeiro Guia Michelin | https://pt.wikipedia.org/wiki/Guia_Michelin
 1903 = Henry Ford funda a Ford | https://pt.wikipedia.org/wiki/Ford_Motor_Company
 1911 = Criam o requeijão Catupiry em Minas Gerais | https://pt.wikipedia.org/wiki/Catupiry
@@ -405,11 +394,10 @@
 1940 = Irmãos McDonald abrem seu primeiro restaurante | https://pt.wikipedia.org/wiki/McDonald's
 1940 = Criam a Fanta na Alemanha | https://pt.wikipedia.org/wiki/Fanta
 1941 = O M&M's começa a ser vendido nos Estados Unidos | https://pt.wikipedia.org/wiki/M&M's
-1941 = Nasce no Rio a sorveteria que vira a Kibon | https://pt.wikipedia.org/wiki/Kibon
 1943 = Um adolescente funda a IKEA na Suécia | https://pt.wikipedia.org/wiki/IKEA
 1944 = A Sadia é fundada em Santa Catarina | https://pt.wikipedia.org/wiki/Sadia
 1949 = Adi Dassler registra a Adidas | https://pt.wikipedia.org/wiki/Adidas
-1952 = As Casas Bahia nascem no ABC paulista | https://pt.wikipedia.org/wiki/Casas_Bahia
+1952 = As Casas Bahia são fundadas no ABC paulista | https://pt.wikipedia.org/wiki/Casas_Bahia
 1957 = O Magazine Luiza nasce em Franca | https://pt.wikipedia.org/wiki/Magazine_Luiza
 1958 = Dois irmãos abrem a primeira Pizza Hut | https://pt.wikipedia.org/wiki/Pizza_Hut
 1958 = Um japonês inventa o macarrão instantâneo | https://pt.wikipedia.org/wiki/Macarr%C3%A3o_instant%C3%A2neo

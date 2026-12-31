@@ -516,8 +516,9 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .col b { display: block; font: 400 38px/1 Festa, sans-serif; } .col small { font-size: 15px; font-weight: 600; }
 @keyframes grow { from { transform: scaleY(.02); } }
 .depois { display: flex; flex-direction: column; }
-.emo-on .final .depois { padding-inline: 56px; } /* o botão de emote flutua ao lado, sem cobrir os atalhos */
-@media (min-width: 520px) { .emo-on .final .depois { padding-inline: 68px; } } /* na tela larga o emote entra mais na coluna */
+.emo-on .final .depois, .emo-on .final .votes:not(.titulos) { padding-inline: 56px; } /* o botão de emote flutua ao lado, sem cobrir os atalhos nem as vitórias */
+.emo-on .final .score { padding-inline: 8px 48px; } /* a lista folga mais do lado do botão, para o nome de 14 letras não quebrar */
+@media (min-width: 520px) { .emo-on .final .depois, .emo-on .final .score, .emo-on .final .votes:not(.titulos) { padding-inline: 68px; } } /* na tela larga o emote entra mais na coluna */
 .depois .btn { min-height: 52px; font-size: 19px; text-wrap: balance; }
 @media (max-height: 860px) {
   .final .col { height: 60px; padding-top: 3px; }

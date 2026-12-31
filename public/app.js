@@ -348,8 +348,8 @@ const chosenOne = (id) => S.pick === id || !!S.picks?.includes(id);
 /* ---------- prateleira: os jogos em abas, para ninguém se perder rolando ---------- */
 // um jogo pode estar em mais de uma aba. Jogo novo que ninguém classificou aparece em Todos
 const ABAS = {
-  misterio: ['Mistério', 'Papéis secretos, pistas e desconfiança.', ['cidade', 'impostor', 'golpe', 'infiltrado', 'detetive', 'crime', 'traco']],
-  palavra: ['Palavras', 'Dicas, adivinhação e rapidez.', ['quemsou', 'proibida', 'tempos', 'agentes', 'queimada', 'bomba', 'impostor', 'nota', 'stop', 'linha']],
+  misterio: ['Mistério', 'Papéis secretos, pistas e desconfiança.', ['cidade', 'impostor', 'golpe', 'infiltrado', 'detetive', 'crime', 'traco', 'prefeito']],
+  palavra: ['Palavras', 'Dicas, adivinhação e rapidez.', ['quemsou', 'proibida', 'tempos', 'agentes', 'queimada', 'bomba', 'impostor', 'nota', 'stop', 'linha', 'prefeito']],
   zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['stop', 'contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca']],
   turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave']],
   palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos']],
@@ -1277,7 +1277,7 @@ function hold(v) {
   S.hold = v; clearTimeout(holdT);
   if (v) {
     buzz(15);
-    if (['reveal', 'ask', 'tra_ver', 'sur_vai'].includes(S.st.phase)) { const k = $('main:not(.bye)').dataset.key; holdT = setTimeout(() => { S.peeked = k; render(); }, 450); }
+    if (['reveal', 'ask', 'tra_ver', 'sur_vai', 'pre_papel'].includes(S.st.phase)) { const k = $('main:not(.bye)').dataset.key; holdT = setTimeout(() => { S.peeked = k; render(); }, 450); }
   }
   render();
 }

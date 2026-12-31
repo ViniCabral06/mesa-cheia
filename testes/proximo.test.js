@@ -173,3 +173,156 @@ test('com dois times de espiões, o Infiltrado pede 6', async () => {
   assert.match(await comeca(a, 'infiltrado'), /pelo menos 6/);
   await sai();
 });
+
+/* ---------- votar no próximo ---------- */
+
+// uma partida curtinha de Mais Provável (ou de outro jogo) até o pódio
+async function podio(a, kind = 'provavel') {
+  await manda(a, { t: 'lobby' }, (s) => s.phase === 'lobby');
+  await manda(a, { t: 'cfg', cfg: { write: false } }, (s) => !s.cfg.write);
+  await manda(a, { t: 'kind', kind }, (s) => s.kind === kind);
+  await manda(a, { t: 'start' }, (s) => s.phase !== 'lobby');
+  for (let i = 0; a.st.phase !== 'final'; i++) { // segue sem esperar ninguém e encerra assim que der
+    assert.ok(i < 20, `${kind} não chegou ao pódio, parou em ${a.st.phase}`);
+    const antes = a.msgs.length;
+    a.manda({ t: 'force' }); a.manda({ t: 'finish' });
+    await a.espera((c) => c.msgs.length >= antes + 2);
+  }
+}
+
+// vota e espera o voto aparecer para quem votou
+async function vota(c, kind) {
+  c.manda({ t: 'voto', kind });
+  await c.espera(() => c.st.prox?.votos[c.st.me] === kind);
+}
+const prox = (a) => manda(a, { t: 'prox' }, (s) => s.phase === 'lobby');
+
+test('no pódio há até quatro opções, e a primeira é o jogo que acabou', async () => {
+  const { a, todos, sai } = await mesa(3), { cabem } = require('../server.js');
+  await podio(a);
+  const { ops, votos } = a.st.prox;
+  assert.equal(ops.length, 4);
+  assert.equal(ops[0], 'provavel');
+  assert.equal(new Set(ops).size, 4);
+  assert.deepEqual(ops.filter((k) => !cabem(a.code).includes(k)), []);
+  assert.deepEqual(votos, {});
+  for (const c of todos) { await c.espera(() => c.st.phase === 'final'); assert.deepEqual(c.st.prox, a.st.prox); }
+  await sai();
+});
+
+test('as opções dão preferência ao que ainda não saiu na noite', async () => {
+  const { a, sai } = await mesa(3);
+  await podio(a, 'nunca');
+  for (let i = 0; i < 20; i++) {
+    await podio(a);
+    assert.equal(a.st.prox.ops.includes('nunca'), false);
+  }
+  await sai();
+});
+
+test('voto troca, e kind fora das opções é ignorado', async () => {
+  const { a, todos, sai } = await mesa(3), b = todos[1];
+  await podio(a);
+  await b.espera(() => b.st.phase === 'final');
+  const [um, dois] = b.st.prox.ops;
+  await vota(b, um);
+  await vota(b, dois);
+  for (const kind of ['cidade-que-nao-existe', '__proto__', 'constructor', 'toString', undefined, 3, ['provavel']]) b.manda({ t: 'voto', kind });
+  await vota(b, um); // as mensagens chegam em ordem: as de cima já passaram
+  await a.espera(() => a.st.prox.votos[b.st.me] === um);
+  assert.deepEqual(a.st.prox.votos, { [b.st.me]: um });
+  assert.equal(b.msgs.some((x) => x.t === 'error'), false);
+  await sai();
+});
+
+test('vence o mais votado: vai para o lobby com ele escolhido', async () => {
+  const { a, todos, sai } = await mesa(3);
+  await podio(a);
+  for (const c of todos) await c.espera(() => c.st.phase === 'final');
+  const [um, dois] = a.st.prox.ops.slice(1);
+  await vota(a, um);
+  await vota(todos[1], dois);
+  await vota(todos[2], dois);
+  assert.equal(await prox(a), '');
+  assert.deepEqual([a.st.phase, a.st.kind, a.st.notice.kind], ['lobby', dois, dois]);
+  assert.equal(a.st.prox, undefined);
+  await sai();
+});
+
+test('empate: sai um dos empatados', async () => {
+  const { a, todos, sai } = await mesa(3), saiu = new Set();
+  for (let i = 0; i < 30; i++) {
+    await podio(a);
+    const [, um, dois] = a.st.prox.ops;
+    for (const [c, k] of [[a, um], [todos[1], dois]]) { await c.espera(() => c.st.phase === 'final' && c.st.prox.ops.includes(k)); await vota(c, k); }
+    await a.espera(() => Object.keys(a.st.prox.votos).length === 2);
+    assert.equal(await prox(a), '');
+    assert.ok([um, dois].includes(a.st.kind), `saiu ${a.st.kind}, fora do empate`);
+    saiu.add(a.st.kind === um ? 'primeiro' : 'segundo');
+    for (const c of todos) await c.espera(() => c.st.phase === 'lobby');
+  }
+  assert.equal(saiu.size, 2, 'o desempate tem que sortear');
+  await sai();
+});
+
+test('ninguém votou: avisa e continua no pódio', async () => {
+  const { a, sai } = await mesa(3);
+  await podio(a);
+  assert.equal(await prox(a), 'Ninguém votou ainda.');
+  assert.equal(a.st.phase, 'final');
+  await sai();
+});
+
+test('voto de quem saiu ou foi removido não conta', async () => {
+  const { a, todos, sai } = await mesa(5), [, b, c, d] = todos;
+  await podio(a);
+  for (const q of todos) await q.espera(() => q.st.phase === 'final');
+  const [um, dois] = a.st.prox.ops;
+  await vota(b, um);
+  await vota(c, dois);
+  await vota(d, dois);
+  c.manda({ t: 'leave' });
+  a.manda({ t: 'kick', id: d.st.me });
+  await a.espera(() => a.st.players.length === 3);
+  assert.deepEqual(a.st.prox.votos, { [b.st.me]: um });
+  assert.equal(await prox(a), '');
+  assert.equal(a.st.kind, um); // o voto de quem foi embora daria a vitória ao outro
+  await sai();
+});
+
+test('o mais votado deixou de caber: vai ao lobby assim mesmo, sem travar', async () => {
+  const { a, todos, sai } = await mesa(4);
+  await podio(a, 'mimica'); // pede 4, e o jogo que acabou é sempre uma das opções
+  assert.equal(a.st.prox.ops[0], 'mimica');
+  await vota(a, 'mimica');
+  todos[3].manda({ t: 'leave' });
+  await a.espera(() => a.st.players.length === 3);
+  assert.equal(await prox(a), '');
+  assert.deepEqual([a.st.phase, a.st.kind], ['lobby', 'mimica']);
+  assert.match(await manda(a, { t: 'start' }, (s) => s.phase !== 'lobby'), /pelo menos 4/);
+  await sai();
+});
+
+test('convidado não fecha a votação', async () => {
+  const { a, todos, sai } = await mesa(3), b = todos[1];
+  await podio(a);
+  await b.espera(() => b.st.phase === 'final');
+  await vota(b, b.st.prox.ops[1]);
+  b.manda({ t: 'prox' });
+  await b.espera(() => b.msgs.some((x) => x.t === 'error'));
+  assert.equal(b.st.phase, 'final');
+  await sai();
+});
+
+test('votação só existe no pódio: cada partida começa do zero', async () => {
+  const { a, sai } = await mesa(3);
+  await podio(a);
+  await vota(a, 'provavel');
+  await manda(a, { t: 'again' }, (s) => s.phase !== 'final');
+  assert.equal(a.st.prox, undefined);
+  a.manda({ t: 'voto', kind: 'provavel' });
+  await manda(a, { t: 'force' }, (s) => s.phase !== 'likely');
+  await manda(a, { t: 'finish' }, (s) => s.phase === 'final');
+  assert.deepEqual(a.st.prox.votos, {});
+  await sai();
+});

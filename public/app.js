@@ -130,7 +130,10 @@ function hear(m) {
 function changed(prev, m) {
   const key = (x) => `${x.game}:${x.phase}:${x.round}:${x.notice?.id || ''}`;
   if (S.adminKey && !m.isAdmin) { const k = S.adminKey; S.adminKey = ''; tell({ t: 'adminAuth', key: k }); }
-  if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
+  if (m.notice && prev && m.notice.id !== prev.notice?.id) {
+    if (m.notice.kind) S.aba = null; // a prateleira abre na aba do jogo que a mesa votou
+    toast(m.notice.kind ? `A mesa escolheu: ${GAMES[m.notice.kind].name}` : m.notice.text);
+  }
   if (m.phase === 'promotor' && !m.eq && m.prom === m.me && m.favor?.length > (prev?.favor?.length || 0)) buzz(60);
   if (m.phase === 'advogado' && m.adv === m.me && m.provas?.length > (prev?.provas?.length || 0)) buzz(60); // caiu mais uma prova
   if (S.show && prev && m.kind !== prev.kind) stopRoll(); // quem comanda trocou com o rolo girando: ele anunciaria o jogo antigo
@@ -844,6 +847,17 @@ function chosen() {
 // o rodapé guarda um botão só, para não cobrir o pódio: os outros caminhos vêm no corpo
 const atalhos = (outro) => isHost() ? `<div class="depois" data-key="depois">${rewBtn()}<button class="link" data-a="lobby">${outro}</button></div>` : '';
 const denovo = () => isHost() ? btn('again', `Jogar ${GAMES[S.st.kind].name} de novo`) : `<p class="waiting">Esperando ${esc(P(S.st.host).name)} escolher o próximo</p>`;
+// o próximo jogo sai do voto de todos; os rostos vão sem data-p para os emotes não pousarem em cima dos cartões
+function votacao() {
+  const s = S.st, x = s.prox;
+  if (!x) return '';
+  const quem = (k) => Object.keys(x.votos).filter((i) => x.votos[i] === k);
+  const card = (k) => {
+    const l = quem(k), cabem = l.length > 5 ? 4 : 5; // passou disso, o resto vira número
+    return `<li data-key="o${k}"><button data-a="voto" data-k="${k}" aria-pressed="${x.votos[s.me] === k}" aria-label="${esc(GAMES[k].name)}, ${wait(l.length, '1 voto', '# votos')}">${GAMES[k].art}<b>${GAMES[k].name}</b><i>${l.slice(0, cabem).map((i) => `<span data-key="q${i}">${orn({ ...P(i), id: '' }, '', true)}</span>`).join('')}${l.length > cabem ? `<em data-key="mais">+${l.length - cabem}</em>` : ''}</i></button></li>`;
+  };
+  return `<div class="votacao" data-key="votacao"><h2>O que a gente joga agora?</h2><ul class="prox">${x.ops.filter((k) => GAMES[k]).map(card).join('')}</ul>${isHost() ? `<button class="btn alt" data-key="ir" data-a="prox" ${Object.keys(x.votos).length ? '' : 'disabled'}>Ir com o mais votado</button>` : ''}</div>`;
+}
 function final() {
   if (S.st.whole) return finalT();
   const s = S.st, rank = [...s.players].sort((a, b) => b.score - a.score), top = rank[0].score;
@@ -854,6 +868,7 @@ function final() {
   const cups = s.players.filter((p) => p.wins).sort((a, b) => b.wins - a.wins);
   return main('pink', `f${s.game}`, `<h1 class="big" style="font-size:${fit(title, 330, innerHeight > 740 ? 56 : 40)}px">${esc(title)}</h1><p class="lead">${win.length > 1 && top ? win.map((p) => esc(p.name)).join(', ') + ' dividem a coroa.' : `Fim de ${GAMES[s.kind].name}`}</p>
     <div class="podium">${RAYS}${pod.map((p) => `<div class="p${Math.min(2, place(p))}" data-key="p${p.id}"><div class="who">${orn(p)}<span>${esc(p.name)}</span></div><div class="col"><b>${p.score}</b><small>${p.score === 1 ? 'ponto' : 'pontos'}</small></div></div>`).join('')}</div>
+    ${votacao()}
     ${atalhos('Escolher outro jogo')}
     ${prendaCard()}
     ${rank.length > 3 ? `<ul class="score">${rank.slice(3).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + 6}">${orn(p)}<span>${esc(p.name)}</span><em></em><b>${p.score}</b></li>`).join('')}</ul>` : ''}
@@ -1168,6 +1183,9 @@ const A = {
   next() { tell({ t: 'next' }); },
   finish() { if (armed('finish')) tell({ t: 'finish' }); },
   again() { tell({ t: 'again' }); },
+  voto(d) { buzz(10); tell({ t: 'voto', kind: d.k }); },
+  prox() { tell({ t: 'prox' }); },
+  irVoto() { $('main:not(.bye) .votacao')?.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); },
   kick(d) { if (armed('kick' + d.id)) tell({ t: 'kick', id: d.id }); },
   leave() { if (armed('leave')) tell({ t: 'leave' }); },
   adminTap() {

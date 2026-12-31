@@ -223,6 +223,7 @@ function tidy(kind, raw) {
 const totalRounds = (r) => r.kind === 'golpe' ? r.cfg.gPartidas || 1 : ['desenho', 'proibida', 'tempos', 'detetive', 'surpresa'].includes(r.kind) ? 1 : r.kind === 'perolas' ? 3 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false || r.kind === 'contatinho' && r.cfg.ctModo === 'dez' ? r.players.length : r.cfg.rounds;
 
 function begin(r) {
+  delete r.prox;
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
   for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = p.leitor = p.pal = p.esp = p.ent = p.mim = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; }
   r.titles = {};
@@ -431,11 +432,20 @@ function toFinal(r) {
   if (r.phase === 'play') { noteRound(r); charge(r); }
   total(r, 'partidas');
   r.phase = 'final';
+  r.prox = { ops: opcoes(r), votos: {} };
   if (times.WHOLE.includes(r.kind)) { for (const p of times.winners(r)) { p.wins = (p.wins || 0) + 1; count(r, p.id, 'vitorias'); } return; } // vence o time inteiro
   const top = Math.max(...r.players.map((p) => p.score));
   if (top > 0) for (const p of r.players) if (p.score === top) { p.wins = (p.wins || 0) + 1; count(r, p.id, 'vitorias'); }
 }
+// votação do próximo: o jogo que acabou e até três que cabem, primeiro os que a noite ainda não viu
+function opcoes(r) {
+  const saiu = r.night?.ordem || [], outros = shuffle(cabem(r).filter((k) => k !== r.kind));
+  return [r.kind, ...outros.sort((a, b) => saiu.includes(a) - saiu.includes(b)).slice(0, 3)];
+}
+// só vale o voto de quem ainda está na sala
+const votos = (r) => Object.fromEntries(Object.entries(r.prox.votos).filter(([i]) => get(r, i)));
 function toLobby(r) {
+  delete r.prox;
   r.phase = 'lobby'; r.r = null; r.round = 0; r.game++; r.pool = []; r.used = []; r.sorteio = null;
   for (const p of r.players) { p.score = 0; p.words = null; }
 }
@@ -742,6 +752,7 @@ function view(r, me) {
   }
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
   if (ph === 'final' && r.kind === 'provavel') v.titles = r.titles || {};
+  if (ph === 'final' && r.prox) v.prox = { ops: r.prox.ops, votos: votos(r) };
   if (!inGame) return v;
   if (hostId(r) === me.id) { const modo = entraModo(r); if (modo) v.entra = { modo, ids: r.players.filter((p) => !x.ids.includes(p.id) && online(p) && !(r.kind === 'cidade' && p.cafe)).map((p) => p.id) }; }
   v.fora = !x.ids.includes(me.id);
@@ -1064,6 +1075,9 @@ const acts = {
     (x.bets ||= {})[p.id] = v; auto(r);
   },
   ...novos.acts,
+  voto(r, p, m) { // no próximo jogo: qualquer um vota, e votar de novo troca
+    if (r.phase === 'final' && r.prox?.ops.includes(m.kind)) r.prox.votos[p.id] = m.kind;
+  },
   choose(r, p, m) {
     const x = r.r;
     if (r.phase !== 'choose' || !x.ids.includes(p.id) || x.votes[p.id] || !['a', 'b'].includes(m.v)) return;
@@ -1205,6 +1219,16 @@ const hostActs = {
   lobby(r, p, m) { // troca de jogo sem ninguém sair da sala
     if (r.phase !== 'lobby') toLobby(r);
     if (Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind;
+  },
+  prox(r) { // fecha a votação: leva ao lobby com o vencedor escolhido, para dar tempo de ajustar
+    if (r.phase !== 'final' || !r.prox) return;
+    const n = {};
+    for (const k of Object.values(votos(r))) n[k] = (n[k] || 0) + 1;
+    const topo = Math.max(0, ...Object.values(n));
+    if (!topo) return 'Ninguém votou ainda.';
+    const kind = pick(Object.keys(n).filter((k) => n[k] === topo));
+    toLobby(r); r.kind = kind;
+    r.notice = { id: id(4), kind }; // o nome do jogo quem sabe é o celular
   },
   kick(r, p, m) {
     if (m.id === p.id || !get(r, m.id)) return;

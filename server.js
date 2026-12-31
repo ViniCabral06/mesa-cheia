@@ -184,6 +184,8 @@ const minGente = (k) => k === 'golpe' ? 2 : 3;
 const FEW = 'Precisa de pelo menos 3 pessoas conectadas.';
 // quanta gente cada jogo pede: a mesma conta vale para começar e para sortear
 const minimoDe = (r, k) => times.minimo(r, k) || { ...zoeira.MIN, ...festa.MIN, ...turma.MIN, cidade: city.MIN }[k] || minGente(k);
+// a mesma recusa para "Jogar" e "Jogar de novo"
+const poucos = (r) => { const min = minimoDe(r, r.kind); return r.players.length < min ? `Precisa de pelo menos ${min} pessoas.` : undefined; };
 // jogos que cabem em quem está na sala agora. begin() aceita até quem acabou de cair, então o que cabe aqui ele nunca recusa
 function cabem(r) {
   const on = r.players.filter(online), kids = valid(r.cfg.packs).includes('criancas');
@@ -1164,8 +1166,8 @@ const hostActs = {
   },
   start(r, p, m) {
     if (r.phase !== 'lobby' && r.phase !== 'tutorial') return;
-    const min = minimoDe(r, r.kind);
-    if (r.players.length < min) return `Precisa de pelo menos ${min} pessoas.`;
+    const e0 = poucos(r);
+    if (e0) return e0;
     if (m.tut === true) return r.phase === 'lobby' ? tutStep(r, 0) : undefined;
     const e = begin(r);
     if (!e) learn(r);
@@ -1199,7 +1201,7 @@ const hostActs = {
     return startRound(r);
   },
   finish(r) { if (RESULTS.includes(r.phase)) { if (novos.has(r.kind)) novos.settle(r); toFinal(r); } },
-  again(r) { if (r.phase === 'final') { if (r.players.length < minGente(r.kind)) return FEW; const e = begin(r); if (e) return e; r.game++; } },
+  again(r) { if (r.phase === 'final') { const e = poucos(r) || begin(r); if (e) return e; r.game++; } },
   lobby(r, p, m) { // troca de jogo sem ninguém sair da sala
     if (r.phase !== 'lobby') toLobby(r);
     if (Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind;
@@ -1372,5 +1374,5 @@ process.on('SIGINT', () => { saveNow(); process.exit(0); });
 process.on('SIGTERM', () => { saveNow(); process.exit(0); });
 const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { if (!publicUrl) publicUrl = lanUrl(); ok(); aquece(PRIMEIROS.map((k) => FILES[k]).filter(Boolean)); }); });
 
-module.exports = { ready, PORT, lanUrl, setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
+module.exports = { ready, PORT, lanUrl, jogos: Object.keys(START), cabem: (code) => cabem(rooms.get(code)), setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
 if (require.main === module) ready.then(() => console.log(`Mesa Cheia em ${publicUrl}`), (e) => { console.error(e.message); process.exit(1); });

@@ -133,6 +133,7 @@ function changed(prev, m) {
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
   if (m.phase === 'promotor' && !m.eq && m.prom === m.me && m.favor?.length > (prev?.favor?.length || 0)) buzz(60);
   if (m.phase === 'advogado' && m.adv === m.me && m.provas?.length > (prev?.provas?.length || 0)) buzz(60); // caiu mais uma prova
+  if (S.show && prev && m.kind !== prev.kind) stopRoll(); // quem comanda trocou com o rolo girando: ele anunciaria o jogo antigo
   if (prev?.phase === 'lobby' && m.phase === 'lobby' && m.sorteio && m.sorteio.id !== prev.sorteio?.id && m.sorteio.kind === m.kind) sorteado(prev, m); // antes do return: o sorteio não muda a fase
   if (prev && key(prev) === key(m)) return;
   clearPops(); // o boneco saiu dali

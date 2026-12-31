@@ -710,7 +710,7 @@ function view(r, me) {
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, rounds: totalRounds(r), cfg: { ...city.DEF, ...NEW_CFG, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
-    me: me.id, host: hostId(r), co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
+    me: me.id, host: hostId(r), caixa: hostId(r) === me.id, co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
@@ -1275,6 +1275,7 @@ const FILES = {
   '/deco.woff2': [nm('@fontsource/limelight/files/limelight-latin-400-normal.woff2'), 'font/woff2'],
   '/contatinho.js': [pub('contatinho.js'), 'text/javascript; charset=utf-8'],
   '/turma.js': [pub('turma.js'), 'text/javascript; charset=utf-8'],
+  '/sons.js': [pub('sons.js'), 'text/javascript; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/estrada': [pub('estrada.html'), 'text/html; charset=utf-8'],
   '/estrada.js': [pub('estrada.js'), 'text/javascript; charset=utf-8'],

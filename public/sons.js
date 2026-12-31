@@ -1,0 +1,216 @@
+'use strict';
+/* Os sons da mesa, todos feitos em código (nenhum arquivo de áudio), afinados em dó.
+   De 'mesa': sai só do aparelho que é a caixa de som. De 'meu': toca no próprio celular. */
+
+const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
+  /* ---------- quem toca ---------- */
+  // no Cidade Dorme é por exclusão: um barulho no meio da partida entrega o papel de quem o fez
+  const CIDADE_SOA = ['lobby', 'tutorial', 'writing', 'ended', 'final'];
+  function podeTocar(nome, { mudo, oculto, caixa, kind, phase } = {}) {
+    if (!Object.hasOwn(SONS, nome) || mudo || oculto) return false;
+    if (kind === 'cidade' && !CIDADE_SOA.includes(phase)) return false;
+    return SONS[nome].de === 'meu' || !!caixa;
+  }
+
+  /* ---------- instrumentos ---------- */
+  const chiados = new WeakMap(); // um ruído branco por contexto, reaproveitado
+  function chiado(ctx) {
+    let b = chiados.get(ctx);
+    if (!b) {
+      b = ctx.createBuffer(1, Math.round(ctx.sampleRate * 2), ctx.sampleRate);
+      const d = b.getChannelData(0);
+      let s = 1; // sorteio com semente: o som sai igual toda vez
+      for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; }
+      chiados.set(ctx, b);
+    }
+    return b;
+  }
+
+  let forca = 1; // o ganho de mixagem do som que está sendo montado
+
+  // liga fonte -> (filtro) -> volume -> saída, com entrada e saída suaves; quando a fonte para, tudo se desliga
+  function toca1(ctx, saida, fonte, { t, dur, vol, ataque = 0.004, filtro }) {
+    vol *= forca;
+    const g = ctx.createGain(), cadeia = [fonte];
+    if (filtro) {
+      const f = ctx.createBiquadFilter();
+      f.type = filtro.tipo;
+      f.Q.value = filtro.q ?? 0.7;
+      f.frequency.setValueAtTime(filtro.de, t);
+      if (filtro.ate) f.frequency.exponentialRampToValueAtTime(filtro.ate, t + dur);
+      cadeia.push(f);
+    }
+    cadeia.push(g);
+    g.gain.value = 0;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + ataque);
+    g.gain.exponentialRampToValueAtTime(vol * 0.001, t + dur);
+    g.gain.linearRampToValueAtTime(0, t + dur + 0.008);
+    cadeia.forEach((n, i) => n.connect(cadeia[i + 1] || saida));
+    fonte.onended = () => { for (const n of cadeia) n.disconnect(); };
+    fonte.start(t);
+    fonte.stop(t + dur + 0.012);
+  }
+
+  // um tom; 'cai' faz a altura deslizar até outra frequência
+  function tom(ctx, saida, { hz, cai, tipo = 'sine', ...o }) {
+    const f = ctx.createOscillator();
+    f.type = tipo;
+    f.frequency.setValueAtTime(hz, o.t);
+    if (cai) f.frequency.exponentialRampToValueAtTime(cai, o.t + o.dur);
+    toca1(ctx, saida, f, o);
+  }
+
+  function ruido(ctx, saida, o) {
+    const f = ctx.createBufferSource();
+    f.buffer = chiado(ctx);
+    toca1(ctx, saida, f, o);
+  }
+
+  // nota de marimba com um brilho de sininho: os harmônicos somem antes da fundamental
+  function nota(ctx, saida, { t, hz, dur, vol }) {
+    tom(ctx, saida, { t, hz, dur, vol });
+    tom(ctx, saida, { t, hz: hz * 2, dur: dur * 0.6, vol: vol * 0.22 });
+    tom(ctx, saida, { t, hz: hz * 3.99, dur: dur * 0.22, vol: vol * 0.1 });
+  }
+
+  // metal de banda: serra com o filtro fechando, dobrada uma oitava abaixo
+  function metal(ctx, saida, { t, hz, dur, vol }) {
+    const filtro = { tipo: 'lowpass', de: hz * 6, ate: hz * 2 };
+    tom(ctx, saida, { t, hz, dur, vol, tipo: 'sawtooth', ataque: 0.02, filtro });
+    tom(ctx, saida, { t, hz: hz * 1.004, dur, vol: vol * 0.6, tipo: 'sawtooth', ataque: 0.025, filtro });
+    tom(ctx, saida, { t, hz: hz / 2, dur, vol: vol * 0.7, tipo: 'triangle', ataque: 0.02 });
+  }
+
+  // batida de bloco de madeira: a altura quase não desce, senão vira bolha
+  function estalo(ctx, saida, { t, hz, vol }) {
+    tom(ctx, saida, { t, hz, cai: hz * 0.97, dur: 0.035, vol: vol * 0.8, ataque: 0.001 });
+    tom(ctx, saida, { t, hz: hz * 2.76, dur: 0.014, vol: vol * 0.45, ataque: 0.001 });
+    ruido(ctx, saida, { t, dur: 0.016, vol: vol * 1.6, ataque: 0.001, filtro: { tipo: 'bandpass', de: hz * 2.2, q: 2 } });
+  }
+
+  const DO5 = 523.25, MI5 = 659.25, SOL5 = 783.99, DO6 = 1046.5, MI6 = 1318.51, SOL6 = 1567.98, DO7 = 2093;
+
+  /* ---------- os sons ---------- */
+  // ganho: acerta os volumes entre si, medidos já na saída (nenhum passa de -1 dBFS)
+  const de = (quem, ganho, toca) => ({ de: quem, toca: (ctx, saida, dado) => { forca = ganho; toca(ctx, saida, ctx.currentTime + 0.01, dado); } });
+  const SONS = {
+    // dado: o mesmo padrão de vibração da roleta [toque, pausa, toque, pausa, …], em milissegundos
+    giro: de('mesa', 1.6, (ctx, saida, t, dado = [10, 80, 10, 100, 10, 130, 10, 170]) => {
+      for (let i = 0; i < dado.length; i += 2) {
+        estalo(ctx, saida, { t, hz: i % 4 ? MI6 : SOL6, vol: 0.55 });
+        t += (dado[i] + (dado[i + 1] || 0)) / 1000;
+      }
+    }),
+    revela: de('mesa', 1.15, (ctx, saida, t) => {
+      nota(ctx, saida, { t, hz: SOL5, dur: 0.22, vol: 0.5 });
+      nota(ctx, saida, { t: t + 0.11, hz: DO6, dur: 0.55, vol: 0.6 });
+    }),
+    suspense: de('mesa', 3.3, (ctx, saida, t) => {
+      for (let i = 0; i < 26; i++) { // rufar que cresce, com uma mão um pouco mais forte que a outra
+        const q = t + i * 0.044, forca = (0.16 + 0.84 * (i / 25) ** 2) * (i % 2 ? 0.8 : 1);
+        ruido(ctx, saida, { t: q, dur: 0.07, vol: 0.62 * forca, filtro: { tipo: 'bandpass', de: 1900, q: 0.8 } });
+        tom(ctx, saida, { t: q, hz: 196, cai: 165, dur: 0.06, vol: 0.3 * forca });
+      }
+    }),
+    podio: de('mesa', 2, (ctx, saida, t) => {
+      metal(ctx, saida, { t, hz: DO5, dur: 0.17, vol: 0.2 });
+      metal(ctx, saida, { t: t + 0.17, hz: MI5, dur: 0.17, vol: 0.2 });
+      metal(ctx, saida, { t: t + 0.34, hz: SOL5, dur: 0.2, vol: 0.2 });
+      metal(ctx, saida, { t: t + 0.56, hz: DO6, dur: 0.95, vol: 0.22 });
+      nota(ctx, saida, { t: t + 0.56, hz: MI6, dur: 0.8, vol: 0.13 });
+    }),
+    tempo: de('mesa', 4.2, (ctx, saida, t) => {
+      estalo(ctx, saida, { t, hz: DO6, vol: 0.85 });
+    }),
+    estouro: de('mesa', 1.7, (ctx, saida, t) => {
+      ruido(ctx, saida, { t, dur: 1.4, vol: 0.8, ataque: 0.012, filtro: { tipo: 'lowpass', de: 1500, ate: 90 } });
+      ruido(ctx, saida, { t, dur: 0.12, vol: 0.3, filtro: { tipo: 'lowpass', de: 5000, ate: 900 } });
+      tom(ctx, saida, { t, hz: 110, cai: 34, dur: 1.2, vol: 0.8, ataque: 0.008 });
+      tom(ctx, saida, { t, hz: 220, cai: 55, dur: 0.45, vol: 0.35, tipo: 'triangle' });
+    }),
+    duvido: de('mesa', 3.5, (ctx, saida, t) => {
+      // a mão (estalo de ruído), o tampo (dois modos curtos, fora da série) e o peso embaixo
+      ruido(ctx, saida, { t, dur: 0.05, vol: 1, ataque: 0.001, filtro: { tipo: 'bandpass', de: 1100, q: 0.6 } });
+      tom(ctx, saida, { t, hz: 233, cai: 220, dur: 0.16, vol: 0.55, ataque: 0.002 });
+      tom(ctx, saida, { t, hz: 587, cai: 560, dur: 0.08, vol: 0.4, ataque: 0.002 });
+      tom(ctx, saida, { t, hz: 120, cai: 70, dur: 0.22, vol: 0.45 });
+      ruido(ctx, saida, { t: t + 0.018, dur: 0.09, vol: 0.3, filtro: { tipo: 'lowpass', de: 2400, ate: 500 } });
+    }),
+    bloqueio: de('mesa', 2.5, (ctx, saida, t) => {
+      // parciais fora da série harmônica: é o que soa como metal
+      [[1, 0.45, 0.45], [2.76, 0.3, 0.32], [5.4, 0.18, 0.2], [8.93, 0.08, 0.1]].forEach(([x, vol, dur]) => tom(ctx, saida, { t, hz: DO5 * x, dur, vol, ataque: 0.002 }));
+      ruido(ctx, saida, { t, dur: 0.035, vol: 0.45, ataque: 0.001, filtro: { tipo: 'highpass', de: 2500 } });
+    }),
+    tiro: de('mesa', 3.5, (ctx, saida, t) => {
+      ruido(ctx, saida, { t, dur: 0.09, vol: 1, ataque: 0.001, filtro: { tipo: 'lowpass', de: 3800, ate: 900 } });
+      ruido(ctx, saida, { t: t + 0.02, dur: 0.5, vol: 0.4, ataque: 0.01, filtro: { tipo: 'lowpass', de: 1100, ate: 160 } }); // o eco abafado
+      tom(ctx, saida, { t, hz: 180, cai: 45, dur: 0.25, vol: 0.75, ataque: 0.002 });
+    }),
+    moeda: de('mesa', 1.8, (ctx, saida, t) => {
+      // moedas caindo uma na outra: várias batidinhas curtas, cada uma com parciais que não combinam
+      [[0, 2637, 0.3], [0.045, 3322, 0.2], [0.1, 2794, 0.26], [0.135, 3951, 0.18], [0.21, 3136, 0.34]].forEach(([atraso, hz, vol]) => {
+        const q = t + atraso;
+        tom(ctx, saida, { t: q, hz, dur: 0.16, vol, ataque: 0.001 });
+        tom(ctx, saida, { t: q, hz: hz * 1.483, dur: 0.09, vol: vol * 0.7, ataque: 0.001 });
+        tom(ctx, saida, { t: q, hz: hz * 2.09, dur: 0.05, vol: vol * 0.4, ataque: 0.001 });
+        ruido(ctx, saida, { t: q, dur: 0.008, vol: vol * 0.8, ataque: 0.001, filtro: { tipo: 'highpass', de: 5000 } });
+      });
+    }),
+    vez: de('meu', 1.25, (ctx, saida, t) => {
+      nota(ctx, saida, { t, hz: MI5, dur: 0.3, vol: 0.55 });
+      nota(ctx, saida, { t: t + 0.16, hz: SOL5, dur: 0.5, vol: 0.55 });
+    }),
+    pancada: de('meu', 3.3, (ctx, saida, t) => {
+      tom(ctx, saida, { t, hz: 520, cai: 110, dur: 0.17, vol: 0.85 });
+      tom(ctx, saida, { t: t + 0.015, hz: 1040, cai: 260, dur: 0.07, vol: 0.2 });
+      ruido(ctx, saida, { t, dur: 0.11, vol: 0.45, filtro: { tipo: 'lowpass', de: 1400, ate: 350 } });
+    }),
+  };
+
+  /* ---------- o motor ---------- */
+  // volume geral e um compressor que segura os picos; devolve onde os sons se ligam
+  function saidaDoSom(ctx) {
+    const volume = ctx.createGain(), limite = ctx.createDynamicsCompressor();
+    volume.gain.value = 0.35;
+    limite.threshold.value = -10;
+    limite.knee.value = 8;
+    limite.ratio.value = 8;
+    limite.attack.value = 0.003;
+    limite.release.value = 0.2;
+    volume.connect(limite).connect(ctx.destination);
+    return volume;
+  }
+
+  let ctx = null, saida = null;
+  // o navegador só libera o áudio num toque, e o iPhone o para de novo ao trocar de aplicativo
+  function acorda() {
+    try {
+      if (!ctx) {
+        const Contexto = globalThis.AudioContext || globalThis.webkitAudioContext;
+        if (!Contexto) return;
+        ctx = new Contexto();
+        saida = saidaDoSom(ctx);
+      }
+      if (ctx.state !== 'running') ctx.resume()?.catch(() => {});
+    } catch { /* sem som */ }
+  }
+  // no dedo, o navegador só conta como toque quando ele sai da tela: pointerdown sozinho não basta
+  if (typeof document !== 'undefined') for (const tipo of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(tipo, acorda, { capture: true, passive: true });
+
+  const mudo = () => { try { return !!store.get('semSom'); } catch { return false; } };
+
+  function som(nome, dado) {
+    try {
+      // parado não agenda nada: os sons se acumulariam e sairiam todos de uma vez depois
+      if (ctx?.state !== 'running') return;
+      const st = typeof S === 'undefined' ? null : S.st;
+      if (!podeTocar(nome, { mudo: mudo(), oculto: document.hidden, caixa: st?.caixa, kind: st?.kind, phase: st?.phase })) return;
+      SONS[nome].toca(ctx, saida, dado);
+    } catch { /* som nunca pode travar a tela */ }
+  }
+
+  return { som, podeTocar, SONS, mudo, saidaDoSom };
+})();
+
+if (typeof module !== 'undefined') module.exports = { som, podeTocar, SONS, mudo, saidaDoSom };

@@ -848,6 +848,7 @@ function over() {
       ${isHost() && s.players.length > 1 ? '<button class="btn alt" data-a="mesa">Mexer nos lugares</button>' : ''}
       ${isHost() && s.players.length > 1 ? `<h2>Co-anfitrião</h2><p>Também pode pular a rodada quando a palavra ou a pergunta já saiu, e assume a sala se você cair.</p><div class="modes chips cos" role="group" aria-label="Co-anfitrião">${s.players.filter((p) => p.id !== s.me).map((p) => `<button data-key="co${p.id}" data-a="co" data-id="${p.id}" aria-pressed="${s.co === p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
       <div class="line emoset"><span>Emotes da mesa<small>Aparecem só enquanto você espera</small></span><button class="sw" role="switch" aria-checked="${!muted()}" aria-label="Emotes da mesa" data-a="emotes"><i></i></button></div>
+      <div class="line emoset"><span>Sons<small>A mesa toca no celular de quem comanda; a sua vez, no seu</small></span><button class="sw" role="switch" aria-checked="${!mudo()}" aria-label="Sons" data-a="sons"><i></i></button></div>
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
       <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button>`}</section></div>`;
   }
@@ -1074,6 +1075,7 @@ const A = {
   how() { S.how = !S.how; },
   nocode() { S.invited = false; S.code = ''; history.replaceState(null, '', '/'); },
   emotes() { store.set('semEmotes', muted() ? null : true); },
+  sons() { const liga = mudo(); store.set('semSom', liga ? null : true); if (liga) som('vez'); },
   menu() { S.menu = !S.menu; S.arm = null; },
   mesa() { S.mesa = !S.mesa; S.menu = false; S.arm = null; S.drag = S.order = null; },
   deixa() { S.deixa = [...(S.deixa || []), ...novatos().map((i) => S.st.game + i)]; },

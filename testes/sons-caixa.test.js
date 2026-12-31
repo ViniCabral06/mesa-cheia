@@ -28,3 +28,12 @@ test('o dono some e outro assume: a caixa passa junto', async () => {
   assert.equal(c.st.host, c.st.me); // o co-anfitrião tem a preferência
   assert.deepEqual([b.st.caixa, c.st.caixa], [false, true]);
 });
+
+test('no Golpe o cofre não toma o lugar da caixa de som', async () => {
+  const { a, b, c } = await mesaDeTres();
+  a.manda({ t: 'lobby', kind: 'golpe' });
+  a.manda({ t: 'start' });
+  for (const x of [a, b, c]) await x.espera(() => x.st.phase === 'g_jogo');
+  assert.deepEqual([a, b, c].map((x) => x.st.caixa), [true, false, false]);
+  assert.equal(a.st.cofre, 0); // o dinheiro do cofre continua chegando, com outro nome
+});

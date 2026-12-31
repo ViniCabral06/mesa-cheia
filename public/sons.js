@@ -2,7 +2,7 @@
 /* Os sons da mesa, todos feitos em código (nenhum arquivo de áudio), afinados em dó.
    De 'mesa': sai só do aparelho que é a caixa de som. De 'meu': toca no próprio celular. */
 
-const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
+const { som, podeTocar, tiqueDe, SONS, mudo, saidaDoSom } = (() => {
   /* ---------- quem toca ---------- */
   // no Cidade Dorme é por exclusão: um barulho no meio da partida entrega o papel de quem o fez
   const CIDADE_SOA = ['lobby', 'tutorial', 'writing', 'ended', 'final'];
@@ -11,6 +11,9 @@ const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
     if (kind === 'cidade' && !CIDADE_SOA.includes(phase)) return false;
     return SONS[nome].de === 'meu' || !!caixa;
   }
+
+  // a contagem cruzou 5, 4, 3, 2 ou 1 segundo
+  const tiqueDe = (msAntes, msAgora) => [5000, 4000, 3000, 2000, 1000].some((n) => msAntes > n && msAgora <= n);
 
   /* ---------- instrumentos ---------- */
   const chiados = new WeakMap(); // um ruído branco por contexto, reaproveitado
@@ -27,6 +30,7 @@ const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
   }
 
   let forca = 1; // o ganho de mixagem do som que está sendo montado
+  let agendadas = []; // as fontes dele, para quem precisar cortar
 
   // liga fonte -> (filtro) -> volume -> saída, com entrada e saída suaves; quando a fonte para, tudo se desliga
   function toca1(ctx, saida, fonte, { t, dur, vol, ataque = 0.004, filtro, pula = 0 }) {
@@ -48,6 +52,7 @@ const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
     g.gain.linearRampToValueAtTime(0, t + dur + 0.008);
     cadeia.forEach((n, i) => n.connect(cadeia[i + 1] || saida));
     fonte.onended = () => { for (const n of cadeia) n.disconnect(); };
+    agendadas.push(fonte);
     fonte.start(t, pula); // pula: começa de outro ponto do chiado, para duas camadas não saírem iguais
     fonte.stop(t + dur + 0.012);
   }
@@ -218,11 +223,29 @@ const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
       if (!podeTocar(nome, { mudo: mudo(), oculto: document.hidden, caixa: st?.caixa, kind: st?.kind, phase: st?.phase })) return;
       if (ctx.currentTime - (tocou[nome] ?? -1) < 0.08) return; // dez pancadas juntas viram uma, em vez de estourar
       tocou[nome] = ctx.currentTime;
+      const fontes = agendadas = [];
       SONS[nome].toca(ctx, saida, dado);
+      return () => { for (const f of fontes) try { f.stop(); } catch { /* já parou */ } };
     } catch { /* som nunca pode travar a tela */ }
   }
 
-  return { som, podeTocar, SONS, mudo, saidaDoSom };
+  /* ---------- o relógio acabando ---------- */
+  let antes = null, batido = 0; // o segundo que já bateu: um estado novo do servidor não o repete
+  function relogio() {
+    try {
+      const st = typeof S === 'undefined' ? null : S.st;
+      // o pavio é segredo, mesmo que um dia mande ms; na prova, na queda e no efeito o Golpe não conta tempo
+      const parado = !st || !Number.isFinite(st.ms) || st.phase === 'pavio' || (st.kind === 'golpe' && ['prova', 'queda', 'efeito'].includes(st.et)) || st.rew || S.show || document.hidden;
+      if (parado) { antes = null; return; }
+      const agora = restaMs(), seg = Math.ceil(agora / 1000);
+      if (seg > batido + 1) batido = 0; // relógio novo
+      if (antes !== null && seg !== batido && tiqueDe(antes, agora)) { batido = seg; som('tempo'); }
+      antes = agora;
+    } catch { /* som nunca pode travar a tela */ }
+  }
+  if (typeof document !== 'undefined') setInterval(relogio, 200);
+
+  return { som, podeTocar, tiqueDe, SONS, mudo, saidaDoSom };
 })();
 
-if (typeof module !== 'undefined') module.exports = { som, podeTocar, SONS, mudo, saidaDoSom };
+if (typeof module !== 'undefined') module.exports = { som, podeTocar, tiqueDe, SONS, mudo, saidaDoSom };

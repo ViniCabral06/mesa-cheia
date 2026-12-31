@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const { abre } = require('./mesa');
-const { podeTocar, SONS } = require('../public/sons.js');
+const { podeTocar, SONS, tiqueDe } = require('../public/sons.js');
 
 const base = { mudo: false, oculto: false, caixa: true, kind: 'impostor', phase: 'talk' };
 const MESA = ['giro', 'revela', 'suspense', 'podio', 'tempo', 'estouro', 'duvido', 'bloqueio', 'tiro', 'moeda'];
@@ -165,6 +165,47 @@ test('som() nunca lança erro, nem com o áudio quebrado ou sem nada', (t) => {
   delete globalThis.store;
   delete globalThis.document;
   assert.doesNotThrow(() => sons.som('vez'));
+});
+
+test('tique só ao cruzar os últimos cinco segundos', () => {
+  assert.equal(tiqueDe(5200, 4950), true); assert.equal(tiqueDe(4900, 4700), false);
+  assert.equal(tiqueDe(6100, 5900), false); assert.equal(tiqueDe(300, 0), false);
+});
+
+test('o relógio bate uma vez por segundo, e nunca no pavio, apagado ou por cima de roleta', (t) => {
+  let resta = 0, bate;
+  const n = navegador();
+  Object.assign(n.globais, { restaMs: () => resta, setInterval: (fn) => { bate = fn; return {}; } });
+  carrega(t, n);
+  n.toques.pointerdown[0]();
+  const st = n.globais.S.st;
+  Object.assign(st, { ms: 6000 });
+  const toca = (ms) => { n.ctxs[0].currentTime += 0.2; resta = ms; const de = n.nos.length; bate(); return n.nos.length > de; };
+  const zera = (o) => { Object.assign(n.globais.S, { show: null }); n.globais.document.hidden = false; Object.assign(n.globais.S.st, { kind: 'impostor', phase: 'talk', et: undefined, rew: undefined, ms: 6000, ...o }); toca(5100); };
+
+  zera(); assert.equal(toca(4950), true);
+  assert.equal(toca(4750), false);
+  assert.equal(toca(5050), false); // chegou estado novo com o relógio um tiquinho atrás
+  assert.equal(toca(4900), false, 'o mesmo segundo não bate duas vezes');
+  assert.equal(toca(3900), true);
+
+  for (const [nome, o] of [['pavio', { kind: 'bomba', phase: 'pavio' }], ['retrospectiva', { rew: {} }], ['prova do Golpe', { kind: 'golpe', phase: 'g_jogo', et: 'prova' }], ['queda', { kind: 'golpe', phase: 'g_jogo', et: 'queda' }], ['efeito', { kind: 'golpe', phase: 'g_jogo', et: 'efeito' }], ['sem relógio', { ms: undefined }]]) {
+    zera(o); assert.equal(toca(4950), false, nome);
+  }
+  zera(); n.globais.S.show = {}; assert.equal(toca(4950), false, 'roleta');
+  zera(); n.globais.document.hidden = true; assert.equal(toca(4950), false, 'tela apagada');
+  zera({ kind: 'golpe', phase: 'g_jogo', et: 'vez' }); assert.equal(toca(4950), true);
+});
+
+test('dá para cortar o que ainda não tocou', (t) => {
+  const n = navegador(), sons = carrega(t, n);
+  n.toques.pointerdown[0]();
+  const de = n.nos.length, corta = sons.som('giro', [10, 100, 10, 120, 10, 140]);
+  const fontes = n.nos.slice(de).filter((x) => x.fonte), parou = [];
+  for (const f of fontes) f.stop = () => parou.push(f);
+  corta();
+  assert.equal(parou.length, fontes.length);
+  assert.doesNotThrow(() => sons.som('xis')?.());
 });
 
 test('só quem comanda recebe caixa', async () => {

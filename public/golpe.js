@@ -76,7 +76,7 @@ function gdPalco() { // o centro da mesa: a carta anunciada, a prova, o tiro
 }
 
 /* ---------- as minhas cartas e o que eu posso fazer ---------- */
-const gdMonte = () => `<div class="gd-pilhas"><span class="gd-banco" data-gp="banco" aria-label="Monte com ${S.st.monte} cartas"><i class="gd-art-verso"></i><b>${S.st.monte}</b></span>${S.st.fam ? `<span class="gd-cofre" data-gp="cofre" aria-label="Cofre com ${S.st.caixa} moedas"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="4" width="34" height="30" rx="4" fill="#59616c" stroke="#f3d58a" stroke-width="2.500"/><circle cx="20" cy="19" r="8" fill="#e3b866" stroke="#120b0c" stroke-width="2"/><path d="M20 13v12M14 19h12" stroke="#120b0c" stroke-width="2"/></svg><b data-key="cx${S.st.caixa}">${S.st.caixa}</b></span>` : ''}</div>`;
+const gdMonte = () => `<div class="gd-pilhas"><span class="gd-banco" data-gp="banco" aria-label="Monte com ${S.st.monte} cartas"><i class="gd-art-verso"></i><b>${S.st.monte}</b></span>${S.st.fam ? `<span class="gd-cofre" data-gp="cofre" aria-label="Cofre com ${S.st.cofre} moedas"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="4" width="34" height="30" rx="4" fill="#59616c" stroke="#f3d58a" stroke-width="2.500"/><circle cx="20" cy="19" r="8" fill="#e3b866" stroke="#120b0c" stroke-width="2"/><path d="M20 13v12M14 19h12" stroke="#120b0c" stroke-width="2"/></svg><b data-key="cx${S.st.cofre}">${S.st.cofre}</b></span>` : ''}</div>`;
 function gdMao(escolhe) { // escolhe: { a, sel } para tocar em uma carta
   const s = S.st, l = s.cartas[s.me]; if (!l) return `<div class="gd-eu" data-key="eu">${gdMonte()}</div>`;
   const ve = S.gdVe === s.k || S.hold, vivas = l.filter((k) => !k.up), nova = vivas.map((k) => k.id).join();
@@ -117,7 +117,11 @@ function gdPainel() {
 }
 function gdTela() {
   const s = S.st;
-  if (S.gdK !== s.k) { S.gdK = s.k; S.gdA = S.gdT = S.gdP = null; S.gdL = []; if (s.eu && !calm.matches) buzz(s.et === 'vez' ? [60, 60, 120] : 50); }
+  const passo = `${s.game}.${s.k}`;
+  if (S.gdK !== passo) {
+    if (S.gdK && s.eu && s.et === 'vez') som('vez'); // quem acabou de abrir a página não ouve
+    S.gdK = passo; S.gdA = S.gdT = S.gdP = null; S.gdL = []; if (s.eu && !calm.matches) buzz(s.et === 'vez' ? [60, 60, 120] : 50);
+  }
   if (S.hold && s.et === 'cartas') S.gdViu = true;
   gdNovos();
   const ms = restaMs(), pr = (ms / (s.tempo * 1000)).toFixed(3), mostraT = !['prova', 'queda', 'efeito'].includes(s.et);
@@ -143,8 +147,16 @@ function gdNovos() {
   const s = S.st, jogo = `${s.code}.${s.game}.${s.round}.${s.notice?.id || ''}`;
   if (S.gdJ !== jogo) { S.gdJ = jogo; S.gdN = s.evn; S.gdViu = false; S.gdVe = null; S.gdCola = false; return; }
   const l = s.ev.filter((e) => e.n > S.gdN); if (!l.length) return; S.gdN = s.evn;
-  if (calm.matches || document.hidden) return; const antes = Object.fromEntries([...document.querySelectorAll('main:not(.bye) [data-gp]')].map((el) => [el.dataset.gp, el.getBoundingClientRect()]));
+  if (document.hidden) return;
+  l.forEach(gdSom);
+  if (calm.matches) return; const antes = Object.fromEntries([...document.querySelectorAll('main:not(.bye) [data-gp]')].map((el) => [el.dataset.gp, el.getBoundingClientRect()]));
   requestAnimationFrame(() => l.forEach((e) => { try { gdFx[e.k]?.(e, antes); } catch { /* enfeite não pode parar o jogo */ } }));
+}
+// os lances são públicos: o som não conta nada que a mesa já não veja
+const GD_SOM = { duvida: 'duvido', bloq: 'bloqueio', moeda: 'moeda' };
+function gdSom(e) {
+  const nome = e.k === 'caiu' ? ['morte', 'golpe'].includes(e.por) && 'tiro' : GD_SOM[e.k];
+  if (nome) som(nome);
 }
 const gdOnde = (i) => { const el = document.querySelector(`main:not(.bye) [data-gp="${i ?? 'banco'}"]`), alvo = el?.querySelector('.gd-din') || el, r = alvo?.getBoundingClientRect(); return r ? [r.left + r.width / 2, r.top + r.height / 2] : [innerWidth / 2, innerHeight / 3]; };
 function gdPoe(html, ms, cls = '') { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; gdFxEl.append(d); setTimeout(() => d.remove(), ms); return d; }

@@ -116,6 +116,7 @@ function hear(m) {
     S.sess = null; resuming = false; S.st = null; S.busy = false; S.menu = false; stopRoll();
     store.set('sess', null); store.set('copy', null);
     mourn(null, null);
+    S.gdJ = S.gdK = null; // o que já aconteceu no Golpe não se repete em quem voltar
     if (m.left) { S.code = ''; S.invited = false; history.replaceState(null, '', '/'); }
     if (m.kicked) toast('Você foi tirado da sala. Dá para entrar de novo.');
     else if (had && !m.left) toast('Essa sala não existe mais.');
@@ -141,16 +142,20 @@ function changed(prev, m) {
   S.jun = S.mostra = null; S.lib = null; S.brief = S.tour = false; document.querySelectorAll('.splat').forEach((x) => x.remove());
   if (prev && prev.phase !== 'lobby' && m.phase === 'lobby') S.tab = 'jogo'; // voltou de um jogo: já abre a escolha do próximo
   if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game) || [];
-  if (!prev || calm.matches) return;
+  if (!prev) return;
+  somDaFase(prev, m);
+  if (calm.matches) return;
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
   if (startShow(prev, m)) return;
   if (m.phase === 'sorted') setTimeout(() => { if (S.st?.phase === 'sorted' && S.st.all) { buzz(200); confetti(); } }, 500 + m.list.length * 160);
-  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'mim_fim', 'ct_match', 'dz_fim', ...TU_SUSP].includes(m.phase)) {
+  if (comSuspense(m.phase)) {
     if (prev.phase === 'guess') setTimeout(() => confetti(), 500);
     else {
+      const toca = virou(prev, m); // um aviso no meio refaz o suspense, mas não o rufar
+      if (toca) som('suspense');
       S.suspense = true;
       buzz([40, 160, 40, 160, 40, 160, 40]);
-      setTimeout(() => { if (!S.suspense) return; S.suspense = false; render(); buzz(200); confetti(); }, m.phase === 'rated' ? 1700 : m.phase === 'det_fim' ? 7000 : m.phase === 'ct_match' ? 3600 : 2400);
+      setTimeout(() => { if (!S.suspense) return; S.suspense = false; render(); buzz(200); confetti(); if (toca) som('revela'); }, m.phase === 'rated' ? 1700 : m.phase === 'det_fim' ? 7000 : m.phase === 'ct_match' ? 3600 : 2400);
     }
   }
   if (m.phase === 'bum') buzz([500, 80, 300]);
@@ -160,6 +165,17 @@ function changed(prev, m) {
   if (m.phase === 'ended') { buzz([80, 60, 200]); setTimeout(() => confetti(150), 700); }
   if (m.phase === 'day' && m.news.length) buzz([200, 80, 200]);
   if (m.phase === 'final') setTimeout(() => confetti(180), 900);
+}
+
+/* ---------- os sons da fase ---------- */
+const comSuspense = (phase) => ['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'mim_fim', 'ct_match', 'dz_fim', ...TU_SUSP].includes(phase);
+const virou = (prev, m) => prev.phase !== m.phase || prev.round !== m.round || prev.game !== m.game;
+// antes do "movimento reduzido": quem não quer animação continua ouvindo, o som só se desliga no mudo
+function somDaFase(prev, m) {
+  if (virou(prev, m) && m.phase === 'final') som('podio');
+  if (virou(prev, m) && m.phase === 'bum') som('estouro');
+  // sem animação não há roleta nem suspense: só a revelação
+  if (calm.matches && (plan(prev, m) || (virou(prev, m) && prev.phase !== 'guess' && comSuspense(m.phase)))) som('revela');
 }
 
 /* ---------- roletas ---------- */
@@ -175,7 +191,7 @@ const DOODLES = [
   doodle('<path d="M22 44c14-30 24-30 22-8s16 14 24-6 16-8 14 6 18 14 24-6 18-10 16 6 18 10 24-6 12-8 16 4"/>', 'none'),
   doodle('<path d="M68 60L62 16l22 18L100 8l16 26 22-18-6 44z"/>', '#ff5a4d'),
 ];
-let rollT;
+let rollT, calaGiro;
 function plan(prev, m) {
   const who = (id) => id === m.me ? 'Você!' : m.players.find((p) => p.id === id)?.name;
   const all = m.order || m.players.filter((p) => p.playing).map((p) => p.id);
@@ -224,8 +240,9 @@ function startShow(prev, m) {
   const ticks = []; // a vibração acompanha a roda perdendo velocidade
   for (let t = 0, gap = 55; t < SPIN - 300; t += gap + 10, gap *= 1.11) ticks.push(10, Math.round(gap));
   buzz(ticks);
+  calaGiro = som('giro', ticks);
   rollT = setTimeout(() => {
-    p.done = true; buzz(160); render(); sparks(innerWidth / 2, innerHeight * 0.45);
+    p.done = true; buzz(160); som('revela'); render(); sparks(innerWidth / 2, innerHeight * 0.45);
     rollT = setTimeout(() => {
       S.show = null; render();
       if (['result', 'rated', 'tally', 'chosen'].includes(m.phase)) confetti();
@@ -234,7 +251,7 @@ function startShow(prev, m) {
   }, SPIN + 450);
   return true;
 }
-function stopRoll() { clearTimeout(rollT); S.show = null; }
+function stopRoll() { clearTimeout(rollT); calaGiro?.(); calaGiro = null; S.show = null; } // quem pula não fica ouvindo os estalos
 const RAYS = `<svg class="rays" viewBox="-100 -100 200 200" aria-hidden="true"><g fill="#fff">${Array.from({ length: 12 }, (_, i) => `<path d="M0 0L-13-100H13z" transform="rotate(${i * 30})"/>`).join('')}</g></svg>`;
 const BULB = (x, y, i, r) => `<circle class="bulb ${i % 2 ? 'odd' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>`;
 function wheelArt(p) {
@@ -1497,7 +1514,7 @@ function cues() {
     list.push({ mine, id: who, title: mine ? 'Sua vez!' : P(who).name, sub: { talk: mine ? 'fale uma palavra' : 'fala agora', ask: mine ? 'invente a pergunta' : 'faz a pergunta', play: mine ? 'quem é você?' : 'pergunta agora' }[m.phase], ms: mine ? 1700 : 1400 });
   }
   if (list.length) {
-    if (!live()) { endVez(); if (list[list.length - 1].mine && !document.hidden) buzz([70, 50, 70]); return; }
+    if (!live()) { endVez(); if (list[list.length - 1].mine && !document.hidden) { buzz([70, 50, 70]); som('vez'); } return; }
     if (vez.now?.hit && !hit) { vez.next = list[0]; return; } // não corta a comemoração, mostra a vez nova em seguida
     vez.next = list[1] || null;
     startVez(list[0]);
@@ -1514,7 +1531,7 @@ function startVez(c) {
   el.innerHTML = `<div class="vfundo"></div><div class="vluz">${RAYS}</div><div class="vcara"><div class="vivo">${orn(P(c.id))}</div></div><div class="vnome"><b style="font-size:${size.toFixed(0)}px">${esc(c.title)}</b><span>${esc(c.sub)}</span></div>${Array.from({ length: 6 }, (_, i) => `<i class="vstar" style="--i:${i}">${STAR}</i>`).join('')}`;
   document.body.append(el); document.body.classList.add('vez-on');
   vez.el = el; vez.now = c;
-  if (c.mine) buzz([80, 50, 80, 50, 260]); else if (c.hit) buzz([50, 40, 120]);
+  if (c.mine) { buzz([80, 50, 80, 50, 260]); som('vez'); } else if (c.hit) buzz([50, 40, 120]);
   if (c.mine || c.hit) setTimeout(() => { if (vez.el === el) sparks(innerWidth / 2, innerHeight * 0.6, c.hit ? 30 : 16); }, 260);
   if (c.hit) confetti(50);
   vez.t = setTimeout(() => { const n = vez.next; vez.next = null; if (n) startVez(n); else settle(); }, c.ms);

@@ -1247,8 +1247,11 @@ function handle(ws, m) {
 /* ---------- http ---------- */
 const nm = (...p) => path.join(__dirname, 'node_modules', ...p);
 const pub = (f) => path.join(__dirname, 'public', f);
+// o convite do WhatsApp precisa do endereço completo, que pode mudar com o servidor de pé (setUrl)
+const HTML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+const comSite = (texto) => texto.replaceAll('{{SITE}}', () => publicUrl.replace(/\/+$/, '').replace(/[&<>"]/g, (c) => HTML[c]));
 const FILES = {
-  '/': [pub('index.html'), 'text/html; charset=utf-8'],
+  '/': [pub('index.html'), 'text/html; charset=utf-8', comSite],
   '/style.css': [pub('style.css'), 'text/css; charset=utf-8'],
   '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
   '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],
@@ -1278,6 +1281,11 @@ const FILES = {
   '/estrada-listas.js': [pub('estrada-listas.js'), 'text/javascript; charset=utf-8'],
   '/estrada.css': [pub('estrada.css'), 'text/css; charset=utf-8'],
   '/icon.svg': [pub('icon.svg'), 'image/svg+xml'],
+  '/manifest.webmanifest': [pub('manifest.webmanifest'), 'application/manifest+json; charset=utf-8'],
+  '/icone-180.png': [pub('icone-180.png'), 'image/png'],
+  '/icone-192.png': [pub('icone-192.png'), 'image/png'],
+  '/icone-512.png': [pub('icone-512.png'), 'image/png'],
+  '/convite.png': [pub('convite.png'), 'image/png'],
   '/display.woff2': [nm('@fontsource', 'bagel-fat-one', 'files', 'bagel-fat-one-latin-400-normal.woff2'), 'font/woff2'],
   '/text.woff2': [nm('@fontsource-variable', 'figtree', 'files', 'figtree-latin-wght-normal.woff2'), 'font/woff2'],
 };

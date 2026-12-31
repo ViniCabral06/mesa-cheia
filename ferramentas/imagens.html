@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Imagens do Mesa Cheia</title>
+<!-- Desenha os ícones (?q=icone) e o convite (?q=convite). Quem tira as fotos é o imagens.ps1. -->
+<style>
+@font-face { font-family: Festa; src: url(../node_modules/@fontsource/bagel-fat-one/files/bagel-fat-one-latin-400-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: Texto; src: url(../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2) format('woff2'); font-weight: 300 900; font-display: block; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #d3222a; }
+svg { display: block; }
+
+.icone { position: fixed; inset: 0; width: 100%; height: 100%; }
+
+.convite { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #d3222a; }
+.raios { position: absolute; left: 600px; top: 270px; width: 1600px; height: 1600px; margin: -800px; background: repeating-conic-gradient(from -5deg, #c31e26 0 10deg, transparent 10deg 20deg); }
+h1 { position: absolute; inset: 34px 0 auto; text-align: center; font: 400 196px/.86 Festa, sans-serif; color: #ffc83d; -webkit-text-stroke: 18px #0c2e25; paint-order: stroke fill; text-shadow: 0 12px 0 #0c2e25; }
+h1 span { display: block; }
+p { position: absolute; inset: 414px 0 auto; text-align: center; font: 800 39px/1.18 Texto, sans-serif; color: #fff; text-shadow: 0 3px 0 #0c2e25; }
+.boneco { position: absolute; width: 172px; }
+.boneco svg { width: 100%; height: auto; overflow: visible; }
+.mesa { position: absolute; left: 24px; right: 24px; bottom: 26px; height: 58px; background: #ffc83d; border: 7px solid #0c2e25; border-radius: 30px; }
+.celular { position: absolute; bottom: 38px; width: 50px; height: 72px; background: #fff; border: 7px solid #0c2e25; border-radius: 13px; box-shadow: 0 6px 0 #0c2e25; }
+.celular::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: var(--c); border: 4px solid #0c2e25; }
+</style>
+</head>
+<body>
+<!-- os bonecos saem do mesmo código do jogo; ler os arquivos do disco pede --allow-file-access-from-files -->
+<script src="../public/skins.js"></script>
+<script>
+const le = (arquivo) => {
+  const x = new XMLHttpRequest();
+  x.open('GET', arquivo, false);
+  x.send();
+  return x.responseText;
+};
+
+function icone() {
+  // o desenho do icon.svg encolhido para caber nos 80% centrais, que o corte redondo (maskable) não alcança
+  const miolo = le('../public/icon.svg').replace(/^[\s\S]*?<rect[^>]*\/>/, '').replace('</svg>', '');
+  return `<svg class="icone" viewBox="0 0 64 64"><rect width="64" height="64" fill="#d3222a"/><g transform="translate(32 32) scale(.82) translate(-32 -32)">${miolo}</g></svg>`;
+}
+
+function convite() {
+  const app = le('../public/app.js');
+  const desenhos = app.slice(app.indexOf('/* ---------- desenhos'), app.indexOf('const BOW'));
+  const SKINS = {};
+  // sem chapéu (nohat): a imagem vale o ano inteiro, não só no Natal ou no Réveillon
+  const orn = new Function('CUTS', 'BODY', 'FACES', 'SKINS', `${desenhos}; return orn;`)(CUTS, BODY, FACES, SKINS);
+  // gente comum, dois de cada lado do título; o recorte quadrado da miniatura fica só com o nome e a frase
+  const turma = [
+    { g: 'f', lk: '1063', left: 34, bottom: 70, giro: -7, cel: '#4fbf86' },
+    { g: 'm', lk: '2011', left: 190, bottom: 60, giro: 5, cel: '#8fd0f0' },
+    { g: 'f', lk: '3035', left: 838, bottom: 60, giro: -5, cel: '#ff9dba' },
+    { g: 'm', lk: '0134', left: 994, bottom: 70, giro: 7, cel: '#ff5a4d' },
+  ];
+  return `<div class="convite"><div class="raios"></div>
+    <h1><span>Mesa</span><span>Cheia</span></h1>
+    <p>Jogos para a mesa toda,<br>cada um no seu celular</p>
+    ${turma.map((p) => `<div class="boneco" style="left:${p.left}px;bottom:${p.bottom}px;rotate:${p.giro}deg">${orn({ ...p, nohat: true })}</div>`).join('')}
+    <div class="mesa"></div>
+    ${turma.map((p) => `<div class="celular" style="left:${p.left + 61}px;rotate:${-p.giro}deg;--c:${p.cel}"></div>`).join('')}</div>`;
+}
+
+document.body.innerHTML = new URLSearchParams(location.search).get('q') === 'icone' ? icone() : convite();
+</script>
+</body>
+</html>

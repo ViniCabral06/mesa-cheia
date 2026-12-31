@@ -52,9 +52,10 @@ function finalT() { // o pódio dos jogos em que o time inteiro vence
   const cups = s.players.filter((p) => p.wins).sort((x, y) => y.wins - x.wins), voz = s.voz && P(s.voz[0]);
   return main(win ? toneT(win) : 'pink', `f${s.game}`, `<h1 class="big pop" style="font-size:${umaLinha(title, 330, 60)}px">${title}</h1><p class="lead">${win ? (meuT() === win ? 'É o seu time. Comemore!' : 'Peçam revanche.') : 'Ninguém levou a melhor.'}</p>
     <div class="arena" data-key="arena">${['a', 'b'].map((t) => `<section class="${t === win ? 'win' : ''}" style="${corT(t)}"><b>${s.sides[t].n}</b><small>${unit(s.sides[t].n)}</small><ul>${doTime(t).map((p, i) => `<li style="--i:${i}">${orn(p)}<span>${you(p.id)}</span></li>`).join('')}</ul></section>`).join('')}</div>
+    ${atalhos('Mudar os times ou o jogo')}
     ${prendaCard()}${voz ? `<h2>A voz da mesa</h2><div class="quem">${orn(voz)}<p class="lead">${you(voz.id)} ${s.voz[1] === 1 ? 'fez o time acertar 1 carta' : `fez o time acertar ${s.voz[1]} cartas`}.</p></div>` : ''}
     ${cups.length ? `<h2>Vitórias nesta sala</h2><ul class="votes">${cups.map((p) => `<li><span>${esc(p.name)}</span><b>${p.wins}</b></li>`).join('')}</ul>` : ''}`,
-  rewBtn() + (isHost() ? btn('again', `Jogar ${GAMES[s.kind].name} de novo`) + '<button class="link" data-a="lobby">Mudar os times ou o jogo</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} escolher o próximo</p>`), 'final');
+  denovo(), 'final');
 }
 
 /* ---------- Agentes na Mesa ---------- */

@@ -515,6 +515,25 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .p1 .col { background: #0f5a41; height: 136px; } .p0 .col { background: #ffc83d; color: var(--ink); height: 190px; animation-delay: 600ms; }
 .col b { display: block; font: 400 38px/1 Festa, sans-serif; } .col small { font-size: 15px; font-weight: 600; }
 @keyframes grow { from { transform: scaleY(.02); } }
+.depois { display: flex; flex-direction: column; }
+.emo-on .final .depois { padding-inline: 56px; } /* o botão de emote flutua ao lado, sem cobrir os atalhos */
+@media (min-width: 520px) { .emo-on .final .depois { padding-inline: 68px; } } /* na tela larga o emote entra mais na coluna */
+.depois .btn { min-height: 52px; font-size: 19px; text-wrap: balance; }
+@media (max-height: 860px) {
+  .final .col { height: 60px; padding-top: 3px; }
+  .final .p1 .col { height: 92px; padding-top: 12px; }
+  .final .p0 .col { height: 128px; padding-top: 16px; }
+  .final .col small { display: block; line-height: 17px; }
+  .final .podium { margin-top: 24px; }
+  .final .who { margin-bottom: 6px; }
+  .final .p0 .who .orn { width: min(100%, 110px); margin: 0 auto 6px; }
+}
+@media (max-height: 740px) {
+  .final .lead { margin-top: 6px; }
+  .final .podium { margin-top: 14px; }
+  .final .who .orn { width: 56px; margin-bottom: 4px; }
+  .final .p0 .who .orn { width: 76px; margin: 0 auto 4px; }
+}
 
 /* menu */
 .sheet { position: fixed; inset: 0; z-index: 40; visibility: hidden; transition: visibility 0s 260ms; }

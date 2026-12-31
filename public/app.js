@@ -832,6 +832,9 @@ function chosen() {
 }
 
 /* ---------- pódio ---------- */
+// o rodapé guarda um botão só, para não cobrir o pódio: os outros caminhos vêm no corpo
+const atalhos = (outro) => isHost() ? `<div class="depois" data-key="depois">${rewBtn()}<button class="link" data-a="lobby">${outro}</button></div>` : '';
+const denovo = () => isHost() ? btn('again', `Jogar ${GAMES[S.st.kind].name} de novo`) : `<p class="waiting">Esperando ${esc(P(S.st.host).name)} escolher o próximo</p>`;
 function final() {
   if (S.st.whole) return finalT();
   const s = S.st, rank = [...s.players].sort((a, b) => b.score - a.score), top = rank[0].score;
@@ -840,14 +843,15 @@ function final() {
   const place = (p) => rank.filter((q) => q.score > p.score).length;
   const pod = [rank[1], rank[0], rank[2]].filter(Boolean);
   const cups = s.players.filter((p) => p.wins).sort((a, b) => b.wins - a.wins);
-  return main('pink', `f${s.game}`, `<h1 class="big" style="font-size:${fit(title, 350, 60)}px">${esc(title)}</h1><p class="lead">${win.length > 1 && top ? win.map((p) => esc(p.name)).join(', ') + ' dividem a coroa.' : `Fim de ${GAMES[s.kind].name}`}</p>
+  return main('pink', `f${s.game}`, `<h1 class="big" style="font-size:${fit(title, 330, innerHeight > 740 ? 56 : 40)}px">${esc(title)}</h1><p class="lead">${win.length > 1 && top ? win.map((p) => esc(p.name)).join(', ') + ' dividem a coroa.' : `Fim de ${GAMES[s.kind].name}`}</p>
     <div class="podium">${RAYS}${pod.map((p) => `<div class="p${Math.min(2, place(p))}" data-key="p${p.id}"><div class="who">${orn(p)}<span>${esc(p.name)}</span></div><div class="col"><b>${p.score}</b><small>${p.score === 1 ? 'ponto' : 'pontos'}</small></div></div>`).join('')}</div>
+    ${atalhos('Escolher outro jogo')}
     ${prendaCard()}
     ${rank.length > 3 ? `<ul class="score">${rank.slice(3).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + 6}">${orn(p)}<span>${esc(p.name)}</span><em></em><b>${p.score}</b></li>`).join('')}</ul>` : ''}
     ${s.titles && Object.keys(s.titles).some((i) => s.players.some((p) => p.id === i)) ? `<h2>Os títulos da mesa</h2><ul class="votes titulos">${Object.keys(s.titles).filter((i) => s.players.some((p) => p.id === i)).map((i) => `<li><span>${orn(P(i))}${esc(P(i).name)}</span><b>${s.titles[i].map((t) => `<span>Mais provável de ${esc(t)}</span>`).join('')}</b></li>`).join('')}</ul>` : ''}
     ${s.names ? `<h2>Quem era quem</h2><ul class="votes">${Object.keys(s.names).map((i) => `<li><span>${esc(P(i).name)}</span><b>${esc(s.names[i])}</b></li>`).join('')}</ul>` : ''}
     ${cups.length ? `<h2>Vitórias nesta sala</h2><ul class="votes">${cups.map((p) => `<li><span>${esc(p.name)}</span><b>${p.wins}</b></li>`).join('')}</ul>` : ''}`,
-  rewBtn() + (isHost() ? btn('again', `Jogar ${GAMES[s.kind].name} de novo`) + '<button class="link" data-a="lobby">Escolher outro jogo</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} escolher o próximo</p>`), 'final');
+  denovo(), 'final');
 }
 
 const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, rate, rated, play, likely, tally, choose, chosen, final, tutorial, ...CITY_SCREENS, ...NEW_SCREENS };
@@ -1005,7 +1009,8 @@ const scroller = () => $('.sheet.open section') || document.documentElement;
 function hintMore() {
   const el = scroller(), sheet = el !== document.documentElement, foot = $(sheet ? '.sheet.open .dock' : 'main:not(.bye) .cta'), solo = S.solo || S.ask || $('.tsolo');
   const left = el.scrollHeight - (sheet ? el.clientHeight : innerHeight) - (sheet ? el.scrollTop : scrollY);
-  const quiet = S.show || $('main:not(.bye) .casa, main:not(.bye) .cperg') || S.hold || S.st?.rew || solo || vez.el || grave.on || lost || parked || document.activeElement?.matches?.('input, textarea');
+  // no pódio a seta fica de fora: o que aparece cortado embaixo já mostra que há mais
+  const quiet = (!sheet && S.st?.phase === 'final') || S.show || $('main:not(.bye) .casa, main:not(.bye) .cperg') || S.hold || S.st?.rew || solo || vez.el || grave.on || lost || parked || document.activeElement?.matches?.('input, textarea');
   const at = sheet ? el.closest('.sheet').dataset.key : $('main:not(.bye)')?.dataset.key + (S.tab || ''), y = sheet ? el.scrollTop : scrollY;
   if (y > 90) seenMore = at; // já rolou nesta tela: não precisa mais avisar
   if (moreEl.at !== at) { moreEl.at = at; moreEl.desde = Date.now(); }

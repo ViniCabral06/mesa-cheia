@@ -29,6 +29,7 @@ const PRIZE = {
   cova: ['pink', ['Primeira vítima', 'Nem deu tempo de dormir', 'Azar tem nome'], [(n) => `Foi quem saiu primeiro ${nx(n)} no Cidade Dorme`]],
   arte: ['pink', ['Artista da mesa', 'Já pode expor', 'Traço de gênio'], [(n) => `${plural(n, 'voto', 'votos')} nos desenhos`]],
   lingua: ['red', ['Ninguém reconheceu', 'Mistério ambulante'], [(n) => `Respondeu e enganou a mesa ${nx(n)}`]],
+  golpista: ['red', ['Manda na cidade', 'Chefe da máfia', 'Deu o golpe'], [(n, m) => `${m ? 'Venceram' : 'Venceu'} ${nx(n)} no Golpe de Estado`]],
   bufao: ['yellow', ['O bobo riu por último', 'Enganou todo mundo'], [(n) => `Fez a mesa votar errado ${nx(n)}`]],
 };
 // cartão de cada pessoa: [títulos, frases]
@@ -59,6 +60,7 @@ const BADGE = {
   bobo: [['Bobo só no nome', 'Riu por último'], [(n) => `venceu como bobo da corte ${nx(n)}`]],
   arte: [['Mão de artista', 'Rabisco premiado'], [(n) => `${plural(n, 'voto', 'votos')} nos desenhos`]],
   enganou: [['Caixinha de surpresas', 'Quem diria'], [(n) => `enganou a mesa com uma resposta ${nx(n)}`]],
+  golpes: [['Poder nas mãos', 'Ninguém segura', 'Saiu na Gazeta'], [(n) => `venceu ${nx(n)} no Golpe de Estado`]],
   energia: [['Energia da mesa', 'Alma da festa', 'Presença ilustre'], [() => 'a noite não seria a mesma sem essa presença']],
 };
 const badgeOf = (q) => [any(BADGE[q.k][0], q.t), any(BADGE[q.k][1], q.t)(q.n)];

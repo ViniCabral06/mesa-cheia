@@ -14,12 +14,12 @@ const PRIZES = [
   ['ideias', v('temas'), 2], ['viveu', v('ja'), 2], ['cara', v('provavel'), 2], ['pagador', v('prendas'), 1],
   ['onda', v('maioria'), 2], ['suspeito', v('suspeito'), 2], ['alvo', v('recebeu'), 3], ['gatilho', (s) => mean(s) && -one(mean(s)), -999],
   ['mosca', v('mosca'), 2], ['primeiro', v('primeiro'), 1], ['mentiroso', v('escapou'), 1], ['olho', v('acertos'), 2, v('chutes')],
-  ['anjo', v('salvou'), 1], ['faro', v('achou'), 1], ['bando', v('bando'), 1], ['duro', v('vivo'), 2], ['cova', v('cedo'), 1], ['bufao', v('bobo'), 1], ['arte', v('arte'), 2], ['lingua', v('enganou'), 1],
+  ['golpista', v('golpes'), 1], ['anjo', v('salvou'), 1], ['faro', v('achou'), 1], ['bando', v('bando'), 1], ['duro', v('vivo'), 2], ['cova', v('cedo'), 1], ['bufao', v('bobo'), 1], ['arte', v('arte'), 2], ['lingua', v('enganou'), 1],
 ];
 // o que cada prêmio já conta, para o cartão da pessoa trazer outra coisa
 const SAME = { artilharia: 'jogou', contra: 'minoria', ideias: 'temas', viveu: 'ja', cara: 'provavel', pagador: 'prendas', onda: 'maioria', suspeito: 'suspeito', alvo: 'recebeu',
-  mosca: 'mosca', primeiro: 'primeiro', mentiroso: 'escapou', olho: 'acertos', craque: 'pontos', anjo: 'salvou', faro: 'achou', bando: 'bando', duro: 'vivo', cova: 'cedo', bufao: 'bobo', arte: 'arte', lingua: 'enganou' };
-const TITLES = ['bobo', 'vitorias', 'salvou', 'achou', 'bando', 'escapou', 'mosca', 'primeiro', 'arte', 'enganou', 'vivo', 'acertos', 'temas', 'ja', 'provavel', 'cedo', 'minoria', 'maioria', 'suspeito', 'prendas', 'pego', 'jogou', 'recebeu', 'pontos', 'ultimo', 'rodadas'];
+  mosca: 'mosca', primeiro: 'primeiro', mentiroso: 'escapou', olho: 'acertos', craque: 'pontos', anjo: 'salvou', faro: 'achou', bando: 'bando', duro: 'vivo', cova: 'cedo', bufao: 'bobo', arte: 'arte', lingua: 'enganou', golpista: 'golpes' };
+const TITLES = ['bobo', 'vitorias', 'golpes', 'salvou', 'achou', 'bando', 'escapou', 'mosca', 'primeiro', 'arte', 'enganou', 'vivo', 'acertos', 'temas', 'ja', 'provavel', 'cedo', 'minoria', 'maioria', 'suspeito', 'prendas', 'pego', 'jogou', 'recebeu', 'pontos', 'ultimo', 'rodadas'];
 
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const minus = (now, old = {}) => Object.fromEntries(Object.entries(now).filter(([, n]) => typeof n === 'number').map(([k, n]) => [k, n - (old[k] || 0)]).filter(([, n]) => n > 0));

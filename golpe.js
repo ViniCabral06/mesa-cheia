@@ -189,7 +189,7 @@ module.exports = ({ pick, shuffle, rnd, get, online, later, tableOrder, pay, clo
       if (x.et === 'baderna' && x.falta === pid) volta(x, ...x.pux.map((k) => k.c)); if (x.et === 'troca' && x.quem === pid) volta(x, ...x.pux.map((k) => k.c));
       x.ids = x.ids.filter((i) => i !== pid); x.order = x.order.filter((i) => i !== pid); x.mortos = x.mortos.filter((i) => i !== pid); for (const o of [x.mao, x.moedas, x.lado, x.resp, x.delta]) delete o[pid];
       if (Array.isArray(x.quem)) x.quem = x.quem.filter((i) => i !== pid);
-      if (!x.ids.length) return false; if (vivos(x).length < 2) { fim(r, vivos(x)[0]); return true; }
+      if (!x.ids.length) return false; if (vivos(x).length < 2) { fim(r, vivos(x)[0] || x.mortos.at(-1)); return true; } // o último vivo saiu durante a queda do rival: vence quem caiu por último
       if (x.et === 'familia') { if (x.vez === pid) x.vez = x.order[0]; return true; }
       if (x.et === 'cartas') { if (x.vez === pid) x.vez = x.order[x.saiuEm % x.order.length]; return true; }
       if (dentro) { if (j && j.by !== pid && j.paga && x.et !== 'queda') x.moedas[j.by] += j.a === 'vira' ? 0 : j.paga; x.saiuEm = x.vez === pid ? x.saiuEm : null; passaVez(r); } else x.saiuEm = null;

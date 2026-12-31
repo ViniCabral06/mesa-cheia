@@ -11,7 +11,7 @@ function keyOk(given) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-module.exports = ({ pick, rnd, id, get, online, acts, hostActs, push, socks, newPlayer, removePlayer }) => {
+module.exports = ({ pick, rnd, id, get, online, acts, hostActs, push, socks, newPlayer, removePlayer, golpe }) => {
   const timers = new WeakMap();
 
   function isBot(p) { return !!p?.bot; }
@@ -36,6 +36,26 @@ module.exports = ({ pick, rnd, id, get, online, acts, hostActs, push, socks, new
     return bots.length;
   }
 
+  // Golpe de Estado: o bot enxerga o mesmo que um celular e só faz o que a tela deixaria
+  function jogaGolpe(r, b) {
+    const v = golpe.view(r, b); if (!v.eu) return;
+    const send = (a, m = {}) => acts[a](r, b, { ...m, k: v.k });
+    const mao = v.cartas[b.id].filter((c) => !c.up).map((c) => c.id), todas = [...mao, ...(v.pux || []).map((c) => c.id)];
+    switch (v.et) {
+      case 'familia': return send('gLado', { v: rnd(2) });
+      case 'cartas': return send('gVi');
+      case 'vez': { const a = pick(Object.keys(v.pode).filter((k) => !v.pode[k].nao)), alvos = v.pode[a].alvos; return send('gJoga', { a, alvo: alvos.length ? pick(alvos) : null }); }
+      case 'reage': if (v.jog.alvo === b.id && v.barram.length && !rnd(3)) return send('gBloq', { c: pick(v.barram) }); return send(rnd(8) ? 'gPassa' : 'gDuvida');
+      case 'bloqueia': return rnd(3) ? send('gPassa') : send('gBloq', { c: pick(v.barram) });
+      case 'dbloq': return send(rnd(5) ? 'gPassa' : 'gDuvida');
+      case 'perde': return send('gPerde', { id: pick(mao) });
+      case 'mostra': return send('gMostra', { id: pick(mao) });
+      case 'examina': return send('gExamina', { v: rnd(2) });
+      case 'troca': return send('gTroca', { l: todas.slice(0, mao.length) });
+      case 'baderna': return send('gBaderna', { a: todas[0], m: todas[1] });
+    }
+  }
+
   function actForBot(r, b) {
     const x = r.r, ph = r.phase, k = r.kind;
     try {
@@ -45,6 +65,7 @@ module.exports = ({ pick, rnd, id, get, online, acts, hostActs, push, socks, new
         return acts.words(r, b, { words: list });
       }
       if (!x || !x.ids?.includes(b.id)) return;
+      if (ph === 'g_jogo') return jogaGolpe(r, b);
       if (ph === 'reveal' && !x.seen?.includes(b.id)) return acts.seen(r, b, {});
       if (ph === 'vote' && !x.votes?.[b.id]) {
         const others = x.ids.filter((i) => i !== b.id);

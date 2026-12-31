@@ -1110,7 +1110,7 @@ const acts = {
   leave(r, p) { const ws = socks.get(p.id); removePlayer(r, p.id); send(ws, { t: 'gone', left: true }); },
 };
 
-const adminBots = require('./admin_bots')({ pick, rnd, id, get, online, acts, hostActs: null, push, socks, newPlayer, removePlayer });
+const adminBots = require('./admin_bots')({ pick, rnd, id, get, online, acts, hostActs: null, push, socks, newPlayer, removePlayer, golpe });
 Object.assign(acts, adminBots.acts);
 
 const hostActs = {
@@ -1307,8 +1307,9 @@ const server = http.createServer(async (req, res) => {
     }
     const f = FILES[u.pathname];
     if (!f) { res.writeHead(404); return res.end('Não encontrado'); }
-    res.writeHead(200, { 'Content-Type': f[1], 'Cache-Control': f[1].startsWith('font') ? 'max-age=604800' : 'no-cache', 'X-Content-Type-Options': 'nosniff' });
-    fs.createReadStream(f[0]).pipe(res);
+    const arq = fs.createReadStream(f[0]); // um arquivo que falte vira 404; sem isto, o erro derruba o servidor com todas as salas
+    arq.on('error', (e) => { console.error(e.message); if (res.headersSent) return res.destroy(); res.writeHead(404); res.end('Não encontrado'); });
+    arq.on('open', () => { res.writeHead(200, { 'Content-Type': f[1], 'Cache-Control': f[1].startsWith('font') ? 'max-age=604800' : 'no-cache', 'X-Content-Type-Options': 'nosniff' }); arq.pipe(res); });
   } catch { res.writeHead(400); res.end(); }
 });
 

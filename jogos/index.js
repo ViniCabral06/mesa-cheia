@@ -3,4 +3,5 @@ module.exports = [
   require('./stop'),
   require('./linha'),
   require('./prefeito'),
+  require('./corrida'),
 ];

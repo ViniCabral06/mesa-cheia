@@ -4,7 +4,8 @@
   "description": "Jogos de mesa para celular, em salas",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test --test-force-exit \"testes/*.test.js\""
   },
   "type": "commonjs",
   "dependencies": {

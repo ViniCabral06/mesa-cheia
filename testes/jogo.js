@@ -19,7 +19,7 @@ const ajuda = (troca = {}) => ({
   online: (p) => !p.away, later() {}, clock() {}, count() {},
   tableOrder: (r, ids) => ids, rotate: (a, k) => [...a.slice(k), ...a.slice(0, k)], boss: (r) => r.players[0].id,
   unheard: memo.unheard, played: memo.played,
-  pay: (r) => { for (const i in r.r.delta) { const p = get(r, i); if (p) p.score += r.r.delta[i]; } },
+  pay: (r) => { for (const i in r.r.delta) { const p = get(r, i); if (p) p.score = Math.max(0, p.score + r.r.delta[i]); } },
   ...troca,
 });
 

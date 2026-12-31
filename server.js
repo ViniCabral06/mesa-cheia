@@ -106,6 +106,7 @@ function skip(r, p) {
     const by = [get(r, hostId(r)), get(r, r.co), get(r, x.fiscal)].find((q) => q && q !== p && !x.imps.includes(q.id));
     return by ? `Você não viu a palavra. Quem pode pular agora é ${by.name}.` : 'Você não viu a palavra. Peça para alguém que viu pular.';
   }
+  const e = falta(r); if (e) return e; // antes de devolver a vez de alguém
   // corta da fila todas as cópias estruturais (ignorando espaços, acentos e maiúsculas) e registra na memória
   const drop = (w) => { if (!w) return; memo.played(r, w); r.pool = r.pool.filter((o) => !same(o.w, w)); };
   if (r.kind === 'impostor') drop(x.word);
@@ -120,8 +121,7 @@ function skip(r, p) {
   if (r.kind === 'mimica' && x.actor) back(x.actor, 'mim');
   if (r.kind === 'contatinho') back(x.sol, 'solta');
   if (novos.has(r.kind)) modOf(r.kind).volta?.(r);
-  const e = startRound(r, true);
-  if (e) return e;
+  startRound(r, true);
   r.notice = { id: id(4), text: `${p.name} cortou/pulou: essa já saiu. Vem outra!` };
 }
 
@@ -134,7 +134,7 @@ function freeLook(r, from) {
   return from % LOOKS;
 }
 function newPlayer(r, name, g, skin, lk) {
-  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), skin: skinId(skin), lk: lookId(lk), score: 0, wins: 0, words: null, away: 0 };
+  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), skin: skinId(skin), lk: lookId(lk), score: 0, wins: 0, words: null, away: 0, ...Object.fromEntries(jogos.zera.map((k) => [k, 0])) };
   r.players.push(p);
   return p;
 }
@@ -217,6 +217,7 @@ function tidy(kind, raw) {
 const totalRounds = (r) => jogos.has(r.kind) ? jogos.rodadas(r) : r.kind === 'golpe' ? r.cfg.gPartidas || 1 : ['desenho', 'proibida', 'tempos', 'detetive', 'surpresa'].includes(r.kind) ? 1 : r.kind === 'perolas' ? 3 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false || r.kind === 'contatinho' && r.cfg.ctModo === 'dez' ? r.players.length : r.cfg.rounds;
 
 function begin(r) {
+  const e = !writes(r) && falta(r); if (e) return e; // antes de limpar: a recusa não pode apagar o placar do pódio
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
   for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = p.leitor = p.pal = p.esp = p.ent = p.mim = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; for (const k of jogos.zera) p[k] = 0; }
   r.titles = {};
@@ -316,13 +317,17 @@ function draw(r, avoid = []) {
   return got;
 }
 
-function startRound(r, redo) {
-  const now = Date.now();
-  const list = r.players.filter((p) => (online(p) || now - p.away < AWAY_LIMIT) && !(r.kind === 'cidade' && p.cafe));
+const presentes = (r) => r.players.filter((p) => (online(p) || Date.now() - p.away < AWAY_LIMIT) && !(r.kind === 'cidade' && p.cafe));
+function falta(r) { // por que a rodada não pode começar com quem está aqui; vazio se pode
+  const list = presentes(r);
   if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas jogando, sem contar café com leite.';
   if (list.length < minGente(r.kind)) return FEW;
-  const falta = modOf(r.kind).few?.(r, list.length);
-  if (falta) return falta;
+  return modOf(r.kind).few?.(r, list.length) || '';
+}
+function startRound(r, redo) {
+  r.cfg = { ...jogos.DEF, ...r.cfg }; // quem começa sem abrir os Ajustes joga com o padrão
+  const e = falta(r), list = presentes(r);
+  if (e) return e;
   if (!redo) r.round++;
   else if (['proibida', 'tempos'].includes(r.kind)) r.tp = { a: 0, b: 0 }; // a rodada é a partida inteira
   START[r.kind](r, list, list.map((p) => p.id));
@@ -524,13 +529,13 @@ function removePlayer(r, pid) {
   if (r.kind === 'cidade') {
     if (city.leave(r, pid)) return;
     r.notice = { id: id(4), text: 'Alguém saiu e os papéis foram sorteados de novo.' };
-    if (startRound(r, true)) { toLobby(r); r.notice.text = 'Faltou gente para continuar. Chamem mais alguém.'; }
+    const e = startRound(r, true); if (e) { toLobby(r); r.notice.text = e; }
     return;
   }
   if (novos.has(r.kind)) {
     if (x.ids.length > (r.kind === 'golpe' ? 1 : 3) && novos.leave(r, pid)) return auto(r);
     r.notice = { id: id(4), text: 'Alguém saiu e a rodada recomeçou.' };
-    if (startRound(r, true)) { toLobby(r); r.notice.text = 'Faltou gente para continuar. Chamem mais alguém.'; }
+    const e = startRound(r, true); if (e) { toLobby(r); r.notice.text = e; }
     return;
   }
   const order = x.order || x.ids;
@@ -546,7 +551,7 @@ function removePlayer(r, pid) {
   if (x.ids.length < 3 || (x.imps && x.imps.includes(pid)) || x.giver === pid || x.target === pid) {
     // sem impostor, sem dono da nota ou sem gente a rodada não faz sentido: refaz
     r.notice = { id: id(4), text: 'Alguém saiu e a rodada recomeçou.' };
-    if (startRound(r, true)) { toLobby(r); r.notice.text = 'Faltou gente para continuar. Chamem mais alguém.'; }
+    const e = startRound(r, true); if (e) { toLobby(r); r.notice.text = e; }
     return;
   }
   if (x.order && at >= 0) {

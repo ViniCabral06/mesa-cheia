@@ -17,7 +17,8 @@ const mentira = (f) => ({
   kind: 'mentirinha', nome: 'Mentirinha', min: 3, max: 5, tut: 2,
   skip: ['men_toca'], timed: ['men_toca', 'men_livre'], results: ['men_fim'], auto: ['men_toca'], zera: ['menVez'],
   cfgPadrao: { menN: 3 }, cfg: (atual, c) => ({ menN: f.clamp(c.menN, 1, 9, atual.menN) }),
-  start(r, list, ids) { r.r = { ids, toques: {}, fila: [...ids], nada: null, segredo: 'abacate', delta: {} }; r.phase = 'men_toca'; f.due(r, 30); },
+  start(r, list, ids) { r.r = { ids, toques: {}, fila: [...ids], nada: null, segredo: 'abacate', delta: {} }; r.phase = 'men_toca'; for (const p of list) p.menVez++; f.due(r, r.cfg.menN * 10); },
+  volta(r) { for (const p of r.players) p.menVez--; },
   close: {
     men_toca(r) { r.phase = 'men_livre'; },
     men_livre(r) { const x = r.r; for (const i of x.ids) x.delta[i] = x.toques[i] ? 1 : 0; f.pay(r); r.phase = 'men_fim'; },
@@ -26,7 +27,7 @@ const mentira = (f) => ({
   acts: {
     men_toque(r, p) { if (r.phase !== 'men_toca') return 'Agora não.'; r.r.toques[p.id] = true; },
   },
-  view: (r, me) => ({ meu: !!r.r.toques[me.id] }),
+  view: (r, me) => ({ meu: !!r.r.toques[me.id], vez: me.menVez }),
   bot(r, b, acts) { acts.men_toque(r, b, {}); },
 });
 // o mesmo jogo com outro nome e outras fases, para provar que um módulo só serve a todos
@@ -67,7 +68,7 @@ test('juntas une "As coxinhas" e "coxinha", e guarda a grafia com acento', () =>
 
 test('depois de reiniciar, o relógio dá pelo menos 2 s; no meio do jogo, respeita prazo curto', () => {
   const marcados = [], m = monta([mentira], ajuda({ later: (r, ms, fn) => marcados.push({ ms, fn }) }));
-  const r = { kind: 'mentirinha', cfg: {}, players: [] };
+  const r = { kind: 'mentirinha', cfg: { menN: 3 }, players: [] };
   m.start.mentirinha(r, [], ['a', 'b', 'c']);
   assert.equal(r.r.sec, 30); assert.equal(r.r.k, 1);
   r.r.end = Date.now() + 500; m.arm(r);
@@ -82,7 +83,7 @@ test('depois de reiniciar, o relógio dá pelo menos 2 s; no meio do jogo, respe
 
 test('relógio de uma fase não fecha a seguinte, mesmo que ela também use relógio', () => {
   const marcados = [], m = monta([mentira], ajuda({ later: (r, ms, fn) => marcados.push(fn) }));
-  const r = { kind: 'mentirinha', cfg: {}, players: [] };
+  const r = { kind: 'mentirinha', cfg: { menN: 3 }, players: [] };
   m.start.mentirinha(r, [], ['a', 'b', 'c']);
   m.force(r); // men_livre desta vez não marcou relógio
   marcados[0]();
@@ -90,6 +91,37 @@ test('relógio de uma fase não fecha a seguinte, mesmo que ela também use rel�
   m.arm(r, true); // o servidor reiniciou agora: continua sem relógio
   assert.equal(marcados.length, 1);
   assert.equal(m.view(r, { id: 'a' }).ms, undefined);
+});
+
+test('relógio da rodada anterior não fecha a nova, com a mesma fase e o mesmo número', () => {
+  const marcados = [], m = monta([mentira], ajuda({ later: (r, ms, fn) => marcados.push(fn) }));
+  const r = { kind: 'mentirinha', cfg: { menN: 3 }, players: [] };
+  m.start.mentirinha(r, [], ['a', 'b', 'c']); m.start.mentirinha(r, [], ['a', 'b', 'c']); // Pular refaz a rodada
+  marcados[0]();
+  assert.equal(r.phase, 'men_toca');
+  marcados[1]();
+  assert.equal(r.phase, 'men_livre');
+});
+
+test('due com 0 é sem relógio, e apaga o que estava correndo', () => {
+  const marcados = [], m = monta([(f) => ({ ...mentira(f), acts: { men_solta(r) { f.due(r, 0); } } })], ajuda({ later: (r, ms, fn) => marcados.push(fn) }));
+  const r = { kind: 'mentirinha', cfg: { menN: 3 }, players: [] };
+  m.start.mentirinha(r, [], ['a', 'b', 'c']);
+  m.acts.men_solta(r, { id: 'a' }, {});
+  assert.equal(marcados.length, 1);
+  marcados[0]();
+  assert.equal(r.phase, 'men_toca');
+  for (const k of ['relogio', 'end', 'sec']) assert.equal(r.r[k], undefined);
+  const v = m.view(r, { id: 'a' });
+  assert.ok(!('ms' in v) && !('tempo' in v));
+  m.arm(r, true);
+  assert.equal(marcados.length, 1);
+});
+
+test('no teste sozinho, como no servidor, ninguém fica com menos de 0', () => {
+  const j = de(3), f = ajuda();
+  j.r.r.delta = { a: -5, b: 2 }; f.pay(j.r);
+  assert.deepEqual(j.r.players.map((p) => p.score), [0, 2, 0]);
 });
 
 test('com gente de menos ou de mais, avisa', () => {
@@ -173,7 +205,7 @@ test('bot só joga nas fases abertas', () => {
 });
 
 /* ---------- pelo servidor ---------- */
-jogos.push(mentira); // antes do primeiro abre(), que é quem carrega o servidor
+jogos.push(mentira, outra); // antes do primeiro abre(), que é quem carrega o servidor
 
 async function mesa(kind, n, cfg) {
   const m = await abre(), l = [await m.entra('Ana')], nomes = ['Beto', 'Caio', 'Duda', 'Eva', 'Fabi'];
@@ -202,6 +234,73 @@ test('jogo da lista funciona no servidor: ajuste, pular, pontos, próxima rodada
   await a.espera((x) => x.st.phase === 'men_toca' && x.st.round === 2);
   c.manda({ t: 'leave' }); // abaixo do mínimo
   await a.espera((x) => x.st.phase === 'lobby');
+});
+
+test('começar sem abrir os Ajustes usa o padrão do jogo', async () => {
+  const [a] = await mesa('mentirinha', 3);
+  a.manda({ t: 'start' });
+  await a.espera((c) => c.st.phase === 'men_toca');
+  assert.equal(a.st.tempo, 30);
+  assert.ok(a.st.ms > 25000);
+});
+
+test('rodadas, a vez de cada um ao pular, quem entra no meio e o recomeço', async () => {
+  const l = await mesa('mentirinha', 3, { rounds: 2 }), [a, b, c] = l;
+  const joga = async (n) => { for (const x of l) x.manda({ t: 'men_toque' }); await a.espera((x) => x.st.phase === 'men_livre'); a.manda({ t: 'force' }); await a.espera((x) => x.st.phase === 'men_fim' && x.st.round === n); };
+  a.manda({ t: 'start' });
+  await a.espera((x) => x.st.phase === 'men_toca' && x.st.vez === 1);
+  a.manda({ t: 'pular' });
+  await a.espera((x) => x.st.notice?.text.includes('Vem outra'));
+  assert.equal(a.st.vez, 1);
+  const d = await (await abre()).entra('Duda', a.code);
+  await joga(1);
+  a.manda({ t: 'next' });
+  await d.espera((x) => x.st.phase === 'men_toca' && x.st.vez === 1); // sem o campo zerado seria NaN
+  await a.espera((x) => x.st.vez === 2);
+  l.push(d);
+  await joga(2);
+  a.manda({ t: 'next' });
+  await a.espera((x) => x.st.phase === 'final');
+  a.manda({ t: 'again' });
+  await a.espera((x) => x.st.phase === 'men_toca' && x.st.vez === 1 && x.st.round === 1);
+  a.manda({ t: 'lobby', kind: 'outra' });
+  await a.espera((x) => x.st.phase === 'lobby' && x.st.kind === 'outra' && x.st.rounds === 1); // rodadas() do jogo, e não o ajuste
+});
+
+test('recusa por gente demais: o pódio fica como estava', async () => {
+  const l = await mesa('mentirinha', 5, { rounds: 1 }), [a] = l, m = await abre();
+  a.manda({ t: 'start' });
+  await a.espera((x) => x.st.phase === 'men_toca');
+  for (const x of l) x.manda({ t: 'men_toque' });
+  await a.espera((x) => x.st.phase === 'men_livre');
+  await m.entra('Gil', a.code); await m.entra('Hugo', a.code);
+  a.manda({ t: 'force' }); await a.espera((x) => x.st.phase === 'men_fim');
+  a.manda({ t: 'next' }); await a.espera((x) => x.st.phase === 'final');
+  a.manda({ t: 'again' });
+  await a.espera((x) => x.msgs.some((e) => e.text === 'Mentirinha vai até 5 pessoas.'));
+  assert.equal(a.st.phase, 'final');
+  assert.deepEqual(a.st.players.map((p) => p.score), [1, 1, 1, 1, 1, 0, 0]);
+});
+
+test('alguém sai, a rodada não pode recomeçar por excesso, e o aviso diz isso', async () => {
+  const l = await mesa('mentirinha', 3), [a, b] = l, m = await abre();
+  a.manda({ t: 'start' });
+  await a.espera((x) => x.st.phase === 'men_toca');
+  for (const n of ['Gil', 'Hugo', 'Ivo', 'Júlia']) await m.entra(n, a.code);
+  b.manda({ t: 'leave' });
+  await a.espera((x) => x.st.phase === 'lobby');
+  assert.equal(a.st.notice.text, 'Mentirinha vai até 5 pessoas.');
+});
+
+test('pular recusado não mexe na vez de ninguém', async () => {
+  const [a] = await mesa('mentirinha', 3), m = await abre();
+  a.manda({ t: 'start' });
+  await a.espera((x) => x.st.phase === 'men_toca');
+  for (const n of ['Gil', 'Hugo', 'Ivo']) await m.entra(n, a.code);
+  a.manda({ t: 'pular' });
+  await a.espera((x) => x.msgs.some((e) => e.text === 'Mentirinha vai até 5 pessoas.'));
+  await a.espera((x) => x.st.players.length === 6);
+  assert.equal(a.st.vez, 1);
 });
 
 test('gente demais: o servidor avisa e a sala continua onde está', async () => {

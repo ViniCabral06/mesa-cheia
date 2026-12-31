@@ -19,7 +19,7 @@
    Fases e ações levam o prefixo do jogo (sto_, lin_), para não repetir nome em outro módulo.
 
    Além do que turma.js recebe, cada definição ganha em f:
-     due(r, segundos)  liga o relógio da fase atual: chame depois de mudar r.phase
+     due(r, segundos)  liga o relógio da fase atual: chame depois de mudar r.phase. Com 0, a fase fica sem relógio
      tira(r, pid)      a saída padrão, para quem escreve o próprio leave */
 
 const RELIGA = 2000; // o servidor voltou e o tempo já tinha acabado: a mesa ainda tem um instante para ver a tela
@@ -44,7 +44,9 @@ function monta(lista, ajuda) {
 
   function due(r, segundos) {
     const x = r.r;
-    x.sec = segundos * LENTO; x.end = Date.now() + x.sec * 1000; x.k = (x.k || 0) + 1; x.relogio = r.phase;
+    x.k = (x.k || 0) + 1;
+    if (!(segundos > 0)) { delete x.relogio; delete x.end; delete x.sec; return; }
+    x.sec = segundos * LENTO; x.end = Date.now() + x.sec * 1000; x.relogio = r.phase;
     arm(r);
   }
   // x.relogio é a fase que marcou o tempo: a seguinte pode ser "sem relógio" e não herda o que sobrou

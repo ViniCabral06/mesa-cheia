@@ -339,3 +339,149 @@ test('pelo servidor: partida inteira de 2 rodadas com 3 celulares', async () => 
   await a.espera((x) => x.st.phase === 'final');
   a.manda({ t: 'again' }); await a.espera((x) => x.st.phase === 'sto_escolhe' && x.st.meu === null); // partida nova, escolha nova
 });
+
+/* ---------- acertos da revisão ---------- */
+const CHEIO = ['Cobra', 'Cinza', 'Caqui', 'Canja'];
+const grupo = (j, i) => j.ve(i).grupos.find((g) => g.by.includes(i));
+
+test('crase não é artigo, no servidor e no celular', () => {
+  const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/jogos/stop.js'), 'utf8').split('\n').filter((l) => /^const sto(Lisa|Crase|Comeca) = /.test(l)).join('\n');
+  const noCelular = require('node:vm').runInNewContext(`${fonte}\nstoComeca`);
+  for (const vale of [comeca, noCelular]) {
+    for (const [t, l] of [['À vista', 'A'], ['Às vezes', 'A'], ['às cegas', 'A'], ['“À toa”', 'A'], ['A\u0300 vista', 'A'], ['A vista', 'V'], ['As vezes', 'V'], ['Á vista', 'V'], ['a banana', 'B']]) assert.ok(vale(t, l), `${t} em ${l}`);
+    assert.ok(!vale('À vista', 'V')); assert.ok(!vale('Às vezes', 'V')); assert.ok(!vale('A banana', 'A'));
+  }
+});
+
+test('riscar pede pelo menos 2 votos: com 3 pessoas, uma sozinha não derruba duas iguais', () => {
+  const j = confere(3, ['Animal'], { a: ['Cobra'], b: ['cobra'], c: ['Cabra'] });
+  j.faz('c', 'sto_nega', { c: 0, i: 'a' });
+  assert.ok(!grupo(j, 'a').cai); assert.equal(grupo(j, 'a').pede, 0); // só há uma pessoa para votar: não dá para riscar
+  assert.equal(grupo(j, 'c').pede, 2);
+  ateOFim(j); assert.deepEqual(j.r.r.delta, { a: 5, b: 5, c: 10 });
+  const k = confere(5, ['Animal'], { a: ['Cobra'], b: ['cobra'] }); // 3 podem votar
+  assert.equal(grupo(k, 'a').pede, 2);
+  k.faz('c', 'sto_nega', { c: 0, i: 'a' }); assert.ok(!grupo(k, 'a').cai);
+  k.faz('d', 'sto_nega', { c: 0, i: 'a' }); assert.ok(grupo(k, 'a').cai);
+});
+
+test('desfazer devolve cada voto à resposta em que estava antes de juntar', () => {
+  const j = confere(5, ['Animal'], { a: ['Cachorro'], b: ['Cão'], c: ['Cobra'] }), nega = (de, i) => j.faz(de, 'sto_nega', { c: 0, i });
+  const [x, y, z] = ['a', 'b', 'c'].map((i) => grupo(j, i).k);
+  nega('d', 'b'); nega('a', 'b'); nega('e', 'a'); // d e a contra Cão; e contra Cachorro
+  j.faz('a', 'sto_junta', { a: x, b: y });
+  nega('d', 'a'); nega('d', 'a'); // tirou e pôs de novo com as duas juntas
+  nega('c', 'a'); nega('d', 'c'); // voto só no monte junto; voto em outra resposta
+  j.faz('a', 'sto_junta', { a: x, b: z });
+  j.faz('a', 'sto_separa');
+  assert.equal(grupo(j, 'a').nao, 1); assert.equal(grupo(j, 'b').nao, 2); assert.equal(grupo(j, 'c').nao, 1);
+  assert.deepEqual(['a', 'b', 'c'].map((i) => j.ve('d').grupos.find((g) => g.by.includes(i)).eu), [false, true, true]);
+  j.faz('a', 'sto_junta', { a: x, b: y }); assert.equal(j.m.leave(j.r, 'd'), true); j.faz('a', 'sto_separa');
+  assert.equal(grupo(j, 'b').nao, 1); // o voto de quem saiu não volta
+});
+
+test('stopN vazio mantém o que estava', () => {
+  const j = sozinho('stop', 3);
+  for (const stopN of [null, undefined, '', [], false, {}]) assert.equal(j.m.setCfg({ stopN: 10 }, { stopN }).stopN, 10, JSON.stringify(stopN));
+});
+
+test('o ajuste diz qual foi o último envio, e isso não conta como mexer', () => {
+  const j = sozinho('stop', 3), novo = j.m.setCfg({}, {});
+  assert.equal(j.m.setCfg(novo, { stopVez: 7 }).stopVez, 7);
+  assert.equal(j.m.setCfg({ ...novo, stopVez: 7 }, { stopN: 5 }).stopVez, 7);
+  assert.equal(j.m.setCfg({ ...novo, stopVez: 7 }, { stopVez: 'x' }).stopVez, 7);
+  assert.equal(j.m.sala(j.r, { id: 'a' }).stoNovo, true);
+  j.r.cfg.stopN = 5; assert.equal(j.m.sala(j.r, { id: 'a' }).stoNovo, false);
+});
+
+test('o destaque do fim é sorteado entre todas as respostas únicas', () => {
+  const vistas = new Set();
+  for (let n = 0; n < 120; n++) {
+    const j = confere(3, ['Animal', 'Cor'], { a: ['Cobra', 'Cinza'], b: ['Camelo bem comprido', ''], c: ['', ''] });
+    ateOFim(j); vistas.add(j.ve('b').rara.t);
+  }
+  assert.deepEqual([...vistas].sort(), ['Camelo bem comprido', 'Cinza', 'Cobra']);
+});
+
+test('só quem comanda passa de categoria, e só a da vez', () => {
+  const j = confere(3, ['Animal', 'Cor', 'Fruta'], { a: ['Cobra', '', ''] });
+  j.faz('b', 'sto_segue', { c: 0 }); assert.equal(j.ve('a').c, 0);
+  j.faz('a', 'sto_segue', { c: 1 }); j.faz('a', 'sto_segue', {}); assert.equal(j.ve('a').c, 0);
+  j.faz('a', 'sto_segue', { c: 0 }); j.faz('a', 'sto_segue', { c: 0 }); assert.equal(j.ve('a').c, 1);
+});
+
+test('o segundo grito não rouba a autoria do primeiro', () => {
+  const j = stop(3);
+  j.faz('b', 'sto_grita', { l: CHEIO }); j.faz('a', 'sto_grita', { l: CHEIO });
+  assert.equal(j.ve('c').gritou, 'b');
+});
+
+test('só quem comanda separa o que foi juntado', () => {
+  const j = confere(3, ['Animal'], { a: ['Cachorro'], b: ['Cão'], c: ['Cobra'] });
+  j.faz('a', 'sto_junta', { a: grupo(j, 'a').k, b: grupo(j, 'b').k });
+  j.faz('b', 'sto_separa'); assert.equal(j.ve('a').grupos.length, 2);
+  j.faz('a', 'sto_separa'); assert.equal(j.ve('a').grupos.length, 3);
+});
+
+test('na escolha, ninguém recebe as marcas dos outros', () => {
+  const j = sozinho('stop', 3);
+  j.faz('a', 'sto_marca', { l: ['Animal'], nova: 'Segredo da Ana' });
+  for (const i of ['b', 'z']) { assert.ok(!JSON.stringify(j.ve(i)).includes('Segredo')); assert.equal(j.ve(i).meu, null); assert.deepEqual(Object.keys(j.ve(i)).filter((k) => /marca/.test(k)), []); }
+  assert.deepEqual(j.ve('a').meu, ['Segredo da Ana', 'Animal']);
+});
+
+test('na sala com Crianças, a estante de quem comanda não traz as adultas', () => {
+  const sala = (packs) => { const j = sozinho('stop', 3, { packs }); return j.m.sala(j.r, { id: 'a' }).estante; };
+  assert.ok(!sala(['criancas']).some((g) => g.k === 'adultas')); assert.ok(!JSON.stringify(sala(['criancas'])).includes('Coisa de motel'));
+  assert.ok(sala(['geral']).some((g) => g.k === 'adultas'));
+});
+
+test('sem relógio não há tempo para escrever, mas a trava dura 3 segundos', () => {
+  const j = sozinho('stop', 3, { stopQuem: 'host', stopTempo: 0 });
+  ate(j, 'sto_letra', () => j.passa()); const quatro = j.r.r.sec;
+  j.passa(); assert.equal(j.r.phase, 'sto_escreve');
+  assert.equal(j.r.r.end, undefined); assert.equal(j.r.r.relogio, undefined);
+  j.passa(); // quem comanda encerra a letra
+  assert.equal(j.r.phase, 'sto_escreve'); assert.ok(j.ve('a').trava);
+  assert.equal(j.r.r.relogio, 'sto_escreve'); assert.equal(j.r.r.sec / quatro, 3 / 4);
+});
+
+test('grito com a letra de outra rodada não vale', () => {
+  const j = stop(3);
+  j.faz('a', 'sto_grita', { le: 'B', l: CHEIO });
+  assert.ok(!j.ve('a').trava); assert.deepEqual(j.ve('a').meu, ['', '', '', '']);
+  j.faz('a', 'sto_grita', { le: 'C', l: CHEIO }); assert.ok(j.ve('a').trava);
+});
+
+test('15 pontos só quando uma única pessoa teve resposta válida', () => {
+  const j = confere(4, ['Animal', 'Cor', 'Fruta'], { a: ['Cobra', 'Cinza', 'Caju'], b: ['Cabra', 'cinza', ''], c: ['', 'Azul', ''], d: ['', '', ''] });
+  assert.equal(grupo(j, 'a').p, 10);
+  for (const i of ['c', 'd']) j.faz(i, 'sto_nega', { c: 0, i: 'b' });
+  assert.equal(grupo(j, 'a').p, 15); assert.equal(grupo(j, 'b').p, 0); // a riscada deixa de contar
+  j.faz('a', 'sto_segue', { c: 0 }); assert.equal(grupo(j, 'a').p, 5); // única resposta, mas de duas pessoas
+  j.faz('a', 'sto_segue', { c: 1 }); assert.equal(grupo(j, 'a').p, 15);
+});
+
+test('refazer a rodada na escolha mantém o que cada um já marcou', () => {
+  const j = sozinho('stop', 4);
+  j.faz('a', 'sto_marca', { l: ['Animal', 'Cor'] });
+  j.m.start.stop(j.r, j.r.players, j.ids);
+  assert.equal(j.r.phase, 'sto_escolhe'); assert.deepEqual(j.ve('a').meu, ['Animal', 'Cor']); assert.equal(j.ve('b').meu, null);
+});
+
+test('quando o alfabeto recomeça, a última letra não sai de novo', () => {
+  const j = sozinho('stop', 3, { stopQuem: 'host' }); ate(j, 'sto_letra', () => j.passa());
+  for (let n = 0; n < 300; n++) {
+    j.r.stopJa = [...'ABCDEFGIJLMNOPRSTV']; j.m.start.stop(j.r, j.r.players, j.ids);
+    assert.notEqual(j.ve('a').letra, 'V'); assert.deepEqual(j.r.stopJa, [j.ve('a').letra]);
+  }
+});
+
+test('um campo vazio a cada 4 categorias', () => {
+  const l = [...TODAS.keys()];
+  for (const [n, v] of [[4, 1], [5, 1], [7, 1], [8, 2], [11, 2], [12, 3]]) {
+    const j = stop(3, l.slice(0, n)), com = (k) => Array.from({ length: n }, (_, i) => i < k ? '' : `Coisa ${i}`);
+    assert.equal(j.ve('a').vazios, v, `${n} categorias`);
+    assert.match(j.faz('a', 'sto_grita', { l: com(v + 1) }), /Preencha mais 1/); assert.equal(j.faz('a', 'sto_grita', { l: com(v) }), undefined);
+  }
+});

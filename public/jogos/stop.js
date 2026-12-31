@@ -34,15 +34,29 @@ function stoPed() { // o que esta pessoa separou na escolha; volta se a página 
   if (S.stoP?.k !== k) { const g = store.get('stoPed'); S.stoP = g?.k === k ? g : { k, l: [], nova: '' }; }
   return S.stoP;
 }
-const stoMarcadas = () => { if (stoNaSala()) { const c = S.st.cfg; return [...c.stopCats, ...c.stopNossas]; } const p = stoPed(); return [...(p.nova ? [p.nova] : []), ...p.l]; };
+const stoMarcadas = () => { if (stoNaSala()) { stoEspera(); const c = S.st.cfg; return [...c.stopCats, ...c.stopNossas]; } const p = stoPed(); return [...(p.nova ? [p.nova] : []), ...p.l]; };
 const stoMax = () => stoNaSala() ? 12 : S.st.cota;
-function stoCfg(c) { S.st.cfg = { ...S.st.cfg, ...c }; tell({ t: 'cfg', cfg: S.st.cfg }); }
+// toques rápidos com a rede lenta: até o último envio voltar, vale o que está neste celular, e não a resposta de um toque anterior
+function stoCfg(c) {
+  stoEspera();
+  const s = S.st, f = S.stoFila || { code: s.code, c: {} };
+  f.c = { ...f.c, ...c, stopVez: (s.cfg.stopVez || 0) + 1 }; f.s = s; f.t = performance.now(); S.stoFila = f;
+  s.cfg = { ...s.cfg, ...f.c }; tell({ t: 'cfg', cfg: s.cfg });
+}
+function stoEspera() { // roda a cada desenho da sala e antes de cada toque
+  const s = S.st, f = S.stoFila; if (!f) return;
+  if (f.code !== s.code || !isHost()) { S.stoFila = null; return; }
+  if (f.s === s) return; f.s = s; // o mesmo estado, desenhado de novo
+  if ((s.cfg.stopVez || 0) >= f.c.stopVez) { S.stoFila = null; return; }
+  s.cfg = { ...s.cfg, ...f.c };
+  if (performance.now() - f.t > 3000) { f.t = performance.now(); tell({ t: 'cfg', cfg: s.cfg }); } // caiu no caminho: manda de novo
+}
 function stoGuarda(l) { // l: a lista marcada, na ordem
   const lib = new Set(stoTodas()), cats = l.filter((t) => lib.has(t)), nossas = l.filter((t) => !lib.has(t));
   if (stoNaSala()) return stoCfg({ stopCats: cats, stopNossas: nossas });
   Object.assign(stoPed(), { l: cats, nova: nossas.at(-1) || '' }); store.set('stoPed', S.stoP);
 }
-const stoFicha = (t, k, on, i) => `<li style="--c:${STO_G[k]?.[1] || '#fff'};--i:${i}"><button data-a="stoMarca" data-v="${esc(t)}" aria-pressed="${on}"><span>${esc(t)}</span>${on ? STO_CERTO : ''}</button></li>`;
+const stoFicha = (t, k, on, i) => `<li style="--c:${STO_G[k]?.[1] || '#fff'};--i:${i}"><button data-a="stoMarca" data-v="${esc(t)}" aria-pressed="${on}"><span${t.length > 21 ? ' class="longa"' : ''}>${esc(t)}</span>${on ? STO_CERTO : ''}</button></li>`;
 function stoEstante() {
   const l = stoMarcadas(), max = stoMax(), E = S.st.estante || [], q = stoChato(S.stoQ || ''), cur = E.find((g) => g.k === S.stoAba) || E[0];
   const conta = (g) => g.l.filter((t) => l.includes(t)).length;
@@ -63,7 +77,7 @@ function stoEstante() {
 }
 function stoEscolhe() {
   const s = S.st, key = rkey('oE');
-  if (s.fora) return outside(key);
+  if (s.fora) return outside(key, force('Seguir sem esperar'));
   if (s.meu) return main('sky', key + 'ok', `<h1 class="big q">Pedido na mesa!</h1><p class="lead">Entram as mais pedidas. ${missing()}</p><ul class="stopapel">${s.meu.map((t, i) => `<li style="--i:${i}">${esc(t)}</li>`).join('')}</ul>${crowd(inPlay())}`, force('Seguir sem esperar'));
   const l = stoMarcadas(), falta = s.cota - l.length;
   return main('sky', key, `<h1 class="big q">Escolha ${s.cota} categorias</h1><p class="lead">Cada pessoa pede as suas. As mais pedidas entram na partida.</p>${stoEstante()}`,
@@ -83,7 +97,8 @@ function stoSorteio() {
 
 /* ---------- escrever ---------- */
 const stoLisa = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/^[^\p{L}\p{N}]+/u, '');
-const stoComeca = (t, le) => stoLisa(t).replace(/^(O|A|OS|AS|UM|UMA)\s+(?=\S)/, '')[0] === le; // a mesma regra de jogos/stop.js
+const stoCrase = (t) => /^[^\p{L}\p{N}]*a\u0300s?\s/iu.test(String(t).normalize('NFD'));
+const stoComeca = (t, le) => (stoCrase(t) ? stoLisa(t) : stoLisa(t).replace(/^(O|A|OS|AS|UM|UMA)\s+(?=\S)/, ''))[0] === le; // a mesma regra de jogos/stop.js
 const stoEstado = (t, le) => !t.trim() ? '' : stoComeca(t, le) ? 'ok' : 'ruim';
 function stoMinhas() { // o que está escrito neste celular vale mais do que o que o servidor já recebeu
   const s = S.st, k = s.code + rkey('W') + s.letra;
@@ -100,7 +115,8 @@ function stoManda() { // só o rascunho: a tela dos outros não muda por causa d
 }
 function stoEscreve() {
   const s = S.st, key = rkey('oW') + s.letra;
-  if (s.fora) return outside(key);
+  const encerra = s.ms === undefined && !s.trava ? force('Encerrar a letra') : ''; // sem relógio, a mesa não pode ficar presa a quem não grita
+  if (s.fora) return outside(key, encerra);
   const l = stoMinhas(), { ruim, falta, pode } = stoConta(), eu = P(s.me).done, enxuta = (t) => t.replace(/\s+/g, ' ').trim();
   if (s.trava) {
     if (!eu && S.stoFoi !== key) { clearTimeout(stoT); stoT = 0; if (tell({ t: 'sto_grita', le: s.letra, l })) S.stoFoi = key; }
@@ -108,7 +124,7 @@ function stoEscreve() {
   } else if (!stoT && l.some((t, i) => enxuta(t) !== s.meu[i])) stoManda(); // ficou sem conexão enquanto escrevia
   return main('yellow', key, `<div class="stocima" data-key="cima">${stoLetraEl(s.letra)}<div>${s.ms === undefined ? '<p class="stolivre">Sem relógio</p>' : cron()}<ul class="stogente" aria-label="Quantas cada um já escreveu">${inPlay().filter((p) => p.id !== s.me).map((p) => `<li data-key="f${p.id}" aria-label="${esc(p.name)}: ${s.feitas[p.id] || 0} de ${s.cats.length}">${orn(p, '', true)}<b>${s.feitas[p.id] || 0}</b></li>`).join('')}</ul></div></div>
     <form class="stocad" data-f="stoNada" data-key="cad">${s.cats.map((c, i) => `<label data-key="l${i}" class="${stoEstado(l[i], s.letra)}"><span>${esc(c)}</span><input id="sto${i}" data-sto="${i}" maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="sentences" enterkeyhint="${i + 1 < s.cats.length ? 'next' : 'done'}" placeholder="${s.letra}…" value="${esc(l[i])}" ${s.trava ? 'readonly' : ''}>${STO_CERTO}</label>`).join('')}</form>`,
-    `<button class="btn stop ${pode ? 'pode' : ''}" data-key="st" data-a="stoGrita" ${s.trava ? 'disabled' : ''}>${ruim >= 0 ? `Confira: ${esc(s.cats[ruim])}` : falta ? `${falta > 1 ? 'Faltam' : 'Falta'} ${falta} para gritar` : 'STOP!'}</button>`, 'stoescreve');
+    `<button class="btn stop ${pode ? 'pode' : ''}" data-key="st" data-a="stoGrita" ${s.trava ? 'disabled' : ''}>${ruim >= 0 ? `Confira: ${esc(s.cats[ruim])}` : falta ? `${falta > 1 ? 'Faltam' : 'Falta'} ${falta} para gritar` : 'STOP!'}</button>${encerra}`, `stoescreve ${encerra ? 'livre' : ''}`);
 }
 // o grito cobre a tela de todos e continua por cima enquanto a conferência chega
 function stoGrito(key) {
@@ -117,7 +133,7 @@ function stoGrito(key) {
   const s = S.st, el = document.createElement('div'), eu = s.gritou === s.me;
   document.querySelector('#stogrito')?.remove();
   el.id = 'stogrito'; el.setAttribute('role', 'alert');
-  el.innerHTML = `<div>${stoPlaca('', stoNaPlaca('STOP!', 70, 27))}${s.gritou ? `<i>${orn(P(s.gritou))}</i>` : ''}<p>${!s.gritou ? 'Acabou o tempo!' : eu ? 'Você gritou!' : `${esc(P(s.gritou).name)} gritou!`}</p></div>`;
+  el.innerHTML = `<div><div class="stoalvo">${stoPlaca('', stoNaPlaca('STOP!', 70, 27))}${s.gritou ? `<i>${orn(P(s.gritou))}</i>` : ''}</div><p>${!s.gritou ? s.cfg.stopTempo ? 'Acabou o tempo!' : 'Letra encerrada!' : eu ? 'Você gritou!' : `${esc(P(s.gritou).name)} gritou!`}</p></div>`;
   document.body.append(el); document.activeElement?.blur(); buzz([300, 60, 300]);
   setTimeout(() => el.classList.add('some'), 1900); setTimeout(() => el.remove(), 2200);
 }
@@ -129,17 +145,17 @@ function stoTela() {
 for (const ev of ['resize', 'scroll']) window.visualViewport?.addEventListener(ev, stoTela);
 
 /* ---------- conferir ---------- */
-const stoNomes = (l) => lista(l.map(vc)), stoCaras = (l) => `<span class="stocaras">${l.slice(0, 5).map((i) => orn(P(i), '', true)).join('')}</span>`;
+const stoNomes = (l) => lista(l.map(vc)), stoCaras = (l) => `<span class="stocaras">${l.slice(0, 3).map((i) => orn(P(i), '', true)).join('')}${l.length > 3 ? `<i>+${l.length - 3}</i>` : ''}</span>`;
 const STO_RISCO = '<svg class="storisco" viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 18q50-7 98-3t96-4" fill="none" stroke="#d3222a" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
 function stoConfere() {
-  const s = S.st, key = rkey('oC') + s.c, mando = s.conf === s.me, n = inPlay().length, pega = s.grupos.some((g) => g.k === S.jun);
+  const s = S.st, key = rkey('oC') + s.c, mando = s.conf === s.me, pega = s.grupos.some((g) => g.k === S.jun);
   if (!pega) S.jun = null;
   const cartao = (g, i) => {
-    const meu = g.by.includes(s.me), meta = Math.floor((n - g.by.length) / 2) + 1, conta = g.cai ? g.nao : `${g.nao} de ${meta}`;
-    return `<li data-key="r${esc(g.k)}" class="${g.cai ? 'cai' : ''}" style="--i:${i}"><button class="stotxt" data-a="stoJunta" data-v="${esc(g.k)}" aria-pressed="${S.jun === g.k}" ${mando ? '' : 'disabled'}><b>${g.ts.map(esc).join(' / ')}${g.cai ? STO_RISCO : ''}</b><small>${stoCaras(g.by)}${stoNomes(g.by)}</small></button>
-      <em data-key="p${g.p}" class="p${g.p}">${g.cai ? '0' : g.p}</em>${meu || s.fora ? `<span class="stosua">${meu ? g.by.length > 1 ? 'é sua também' : 'é a sua' : ''}${g.nao ? `<small>${conta} contra</small>` : ''}</span>` : `<button class="stonao" data-a="stoNega" data-i="${g.by[0]}" aria-pressed="${g.eu}" aria-label="Não vale: ${esc(g.ts[0])}">Não vale<small>${g.nao ? conta : ''}</small></button>`}</li>`;
+    const meu = g.by.includes(s.me), conta = g.cai ? `${g.nao} contra` : `${g.nao} de ${g.pede}`;
+    return `<li data-key="r${esc(g.k)}" class="${g.cai ? 'cai' : ''}" style="--i:${i}"><button class="stotxt" data-a="stoJunta" data-v="${esc(g.k)}" aria-pressed="${S.jun === g.k}" ${mando ? '' : 'disabled'}><b>${g.ts.map(esc).join(' / ')}${g.cai ? STO_RISCO : ''}</b><small>${stoCaras(g.by)}<span>${stoNomes(g.by)}</span></small></button>
+      <em data-key="p${g.p}" class="p${g.p}">${g.cai ? '0' : g.p}</em>${meu || s.fora || !g.pede ? `<span class="stosua">${meu ? g.by.length > 1 ? 'é sua também' : 'é a sua' : !g.pede ? 'já vale' : ''}${g.nao && g.pede ? `<small>${conta}${g.cai ? '' : ' contra'}</small>` : ''}</span>` : `<button class="stonao" data-a="stoNega" data-i="${g.by[0]}" aria-pressed="${g.eu}" aria-label="Não vale: ${esc(g.ts[0])}">Não vale<small>${g.nao ? conta : ''}</small></button>`}</li>`;
   };
-  const l = s.grupos.map(cartao).join('') + s.erradas.map((o, i) => `<li data-key="e${o.i}" class="cai fixa" style="--i:${s.grupos.length + i}"><div class="stotxt"><b>${esc(o.t)}${STO_RISCO}</b><small>${stoCaras([o.i])}${stoNomes([o.i])}: não vale para ${s.letra}</small></div><em class="p0">0</em></li>`).join('');
+  const l = s.grupos.map(cartao).join('') + s.erradas.map((o, i) => `<li data-key="e${o.i}" class="cai fixa" style="--i:${s.grupos.length + i}"><div class="stotxt"><b>${esc(o.t)}${STO_RISCO}</b><small>${stoCaras([o.i])}<span>${stoNomes([o.i])}: não vale para ${s.letra}</span></small></div><em class="p0">0</em></li>`).join('');
   return main(['sky', 'pink', 'yellow'][s.c % 3], key, `<div class="stocab">${stoLetraEl(s.letra)}<div><small>Categoria ${s.c + 1} de ${s.nc}</small><h1 class="big q">${esc(s.cats[s.c])}</h1></div></div>
     ${l ? `<p class="note">${mando ? S.jun ? '<b>Agora toque na outra que é a mesma coisa.</b>' : 'Duas são a mesma coisa? Toque nas duas para juntar.' : 'Leiam em voz alta. Não convenceu? Toque em “Não vale”.'}</p><ul class="storesp">${l}</ul>` : `<div class="stage"><h1 class="big">Ninguém!</h1><p class="lead">Nenhuma resposta com ${s.letra}. Zero para a mesa toda.</p></div>`}
     ${l && s.vazias.length ? `<p class="note stovazias">${stoCaras(s.vazias)}<span>Em branco: ${stoNomes(s.vazias)}.</span></p>` : ''}`,
@@ -173,6 +189,7 @@ NEW_OPTIONS.stop = (R) => {
 // a lista de quem comanda volta na próxima noite. Só entra se ninguém mexeu nesta sala ainda
 const STO_CFG = ['stopQuem', 'stopCats', 'stopNossas', 'stopN', 'stopLetras', 'stopTempo'];
 NEW_SALA.stop = () => {
+  stoEspera();
   const s = S.st; if (!isHost() || !s.estante) return;
   const agora = JSON.stringify(STO_CFG.map((k) => s.cfg[k]));
   if (S.stoVeio !== s.code) {
@@ -246,7 +263,7 @@ document.addEventListener('keydown', (e) => { if (e.target.id === 'stoq' && e.ke
 
 Object.assign(NEW_GAMES, {
   stop: { name: 'Stop!', line: 'Uma letra, muitas categorias e alguém gritando.', art: `<svg viewBox="0 0 120 120" aria-hidden="true">${stoPlaca('', stoNaPlaca('STOP')).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`,
-    how: ['É a Adedonha. A mesa escolhe as categorias: cada um pede as suas no próprio celular, ou quem comanda monta a lista em Ajustes.', 'Sai uma letra, e todos escrevem ao mesmo tempo uma resposta para cada categoria. “A banana” vale para B: o artigo não conta.', 'Terminou? Grite STOP! no botão. Todo mundo para na hora. Dá para gritar com 1 campo vazio a cada 4 categorias.', 'Depois a mesa confere uma categoria por vez. Toque em “Não vale” no que não convence: se mais da metade dos outros concordar, cai.'], pts: 'Só você respondeu: 15. Ninguém repetiu a sua: 10. Repetiu: 5. Riscada ou vazia: 0. Quem gritou Stop e teve resposta riscada perde 5.' },
+    how: ['É a Adedonha. A mesa escolhe as categorias: cada um pede as suas no próprio celular, ou quem comanda monta a lista em Ajustes.', 'Sai uma letra, e todos escrevem ao mesmo tempo uma resposta para cada categoria. “A banana” vale para B: o artigo não conta.', 'Terminou? Grite STOP! no botão. Todo mundo para na hora. Dá para gritar com 1 campo vazio a cada 4 categorias.', 'Depois a mesa confere uma categoria por vez. Toque em “Não vale” no que não convence: se mais da metade dos outros concordar, e pelo menos 2 pessoas, cai.'], pts: 'Só você respondeu: 15. Ninguém repetiu a sua: 10. Repetiu: 5. Riscada ou vazia: 0. Quem gritou Stop e teve resposta riscada perde 5.' },
 });
 NEW_PAYS.stop = 'quem fez menos pontos na letra.';
 

@@ -9,7 +9,8 @@ const LISTA = 20, SORTEIO = 4, ENTREGA = 3; // segundos
 
 const lisa = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/^[^\p{L}\p{N}]+/u, '');
 const ARTIGO = /^(O|A|OS|AS|UM|UMA)\s+(?=\S)/;
-const comeca = (t, letra) => lisa(t).replace(ARTIGO, '')[0] === letra; // "A banana" vale para B, não para A
+const CRASE = /^[^\p{L}\p{N}]*a\u0300s?\s/iu; // "À vista" e "Às vezes" são A: crase não é artigo
+const comeca = (t, letra) => (CRASE.test(String(t).normalize('NFD')) ? lisa(t) : lisa(t).replace(ARTIGO, ''))[0] === letra; // "A banana" vale para B, não para A
 
 const jogo = (f) => {
   const { clean, norm, shuffle, clamp, rnd, pick } = f;
@@ -53,7 +54,8 @@ const jogo = (f) => {
     }
     for (const g of grupos) {
       g.nega = [...new Set(g.ks.flatMap((k) => nega[k] || []))].filter((i) => !g.by.includes(i));
-      g.cai = g.nega.length * 2 > x.ids.length - g.by.length;
+      const outros = x.ids.length - g.by.length, pede = Math.max(2, Math.floor(outros / 2) + 1); // mais da metade dos outros, e nunca uma pessoa sozinha
+      g.cai = g.nega.length >= pede; g.pede = pede > outros ? 0 : pede; // 0: não há gente para riscar
     }
     const vale = grupos.filter((g) => !g.cai), gente = vale.reduce((n, g) => n + g.by.length, 0);
     for (const g of grupos) g.p = g.cai ? 0 : g.by.length > 1 ? 5 : gente === 1 ? 15 : 10;
@@ -71,8 +73,8 @@ const jogo = (f) => {
       }
     });
     if (x.castigo) x.delta[x.gritou] -= 5;
-    const so = x.ids.flatMap((i) => x.fichas[i].map((o, c) => ({ i, c, ...o }))).filter((o) => o.p >= 10);
-    x.rara = so.sort((a, b) => b.p - a.p || b.t.length - a.t.length)[0] || null;
+    const so = x.ids.flatMap((i) => x.fichas[i].map((o, c) => ({ i, c, ...o }))).filter((o) => o.p >= 10); // só uma pessoa deu
+    x.rara = so.length ? pick(so) : null;
     f.pay(r); r.phase = 'sto_fim';
   }
 
@@ -88,14 +90,15 @@ const jogo = (f) => {
       const ditas = unicas((Array.isArray(c.stopNossas) ? c.stopNossas : atual.stopNossas).slice(0, 40).map(inventa).filter(Boolean));
       const nossas = ditas.filter((t) => !TODAS.has(t)).slice(0, MAX);
       const cats = daEstante([...(Array.isArray(c.stopCats) ? c.stopCats : atual.stopCats), ...ditas], crianca).slice(0, MAX - nossas.length);
-      return { stopQuem: um('stopQuem', ['mesa', 'host']), stopCats: cats, stopNossas: nossas, stopN: clamp(c.stopN, MINIMO, MAX, atual.stopN), stopLetras: um('stopLetras', ['faceis', 'todas']), stopTempo: um('stopTempo', [60, 90, 120, 0]) };
+      return { stopQuem: um('stopQuem', ['mesa', 'host']), stopCats: cats, stopNossas: nossas, stopN: typeof c.stopN === 'number' ? clamp(c.stopN, MINIMO, MAX, atual.stopN) : atual.stopN, stopLetras: um('stopLetras', ['faceis', 'todas']), stopTempo: um('stopTempo', [60, 90, 120, 0]),
+        stopVez: Number.isSafeInteger(c.stopVez) ? c.stopVez : atual.stopVez || 0 }; // número do envio: diz ao celular de quem comanda qual toque já chegou
     },
     // o que quem comanda precisa na sala, antes de começar
     sala: (r, me) => me.id === f.boss(r) ? { estante: estante(kids(r.cfg.packs)), stoNovo: Object.keys(padrao).every((k) => JSON.stringify(r.cfg[k] ?? padrao[k]) === JSON.stringify(padrao[k])) } : {},
     start(r, list, ids) {
       const antes = r.r; // vazio só quando a partida começa; rodada refeita não pede as categorias de novo
       if (!antes) { r.stopVale = null; r.stopJa = []; }
-      r.r = { ids, delta: {}, marcas: {}, pronto: {}, letra: '', resp: {}, fim: {}, trava: false, gritou: null, c: 0, nega: {}, junta: {} };
+      r.r = { ids, delta: {}, marcas: {}, pronto: {}, letra: '', resp: {}, fim: {}, trava: false, gritou: null, c: 0, nega: {}, junta: {}, antes: {} };
       if (r.stopVale) return letra(r);
       if (r.cfg.stopQuem === 'host') {
         const crianca = kids(r.cfg.packs);
@@ -125,7 +128,7 @@ const jogo = (f) => {
       return r.phase === 'sto_escolhe' ? !!x.marcas[i] : r.phase === 'sto_lista' ? !!x.pronto[i] : r.phase === 'sto_escreve' && !!x.fim[i];
     },
     leave(r, pid) {
-      for (const n of Object.values(r.r.nega)) for (const k in n) n[k] = n[k].filter((i) => i !== pid);
+      for (const n of [...Object.values(r.r.nega), ...Object.values(r.r.antes || {})]) for (const k in n) n[k] = n[k].filter((i) => i !== pid);
       return f.tira(r, pid);
     },
     acts: {
@@ -169,10 +172,17 @@ const jogo = (f) => {
       sto_junta(r, p, m) {
         const x = r.r;
         if (r.phase !== 'sto_confere' || p.id !== conf(r) || m.a === m.b) return;
-        const l = avalia(r, x.c).grupos.map((g) => g.k);
-        if (l.includes(m.a) && l.includes(m.b)) (x.junta[x.c] ||= {})[m.b] = m.a;
+        const l = avalia(r, x.c).grupos.filter((g) => g.k === m.a || g.k === m.b);
+        if (l.length < 2) return;
+        const antes = (x.antes ||= {})[x.c] ||= {}; // os votos de cada resposta, para o desfazer
+        for (const k of l.flatMap((g) => g.ks)) antes[k] ||= [...(x.nega[x.c]?.[k] || [])];
+        (x.junta[x.c] ||= {})[m.b] = m.a;
       },
-      sto_separa(r, p) { if (r.phase === 'sto_confere' && p.id === conf(r)) delete r.r.junta[r.r.c]; },
+      sto_separa(r, p) {
+        const x = r.r;
+        if (r.phase !== 'sto_confere' || p.id !== conf(r) || !x.junta[x.c]) return;
+        delete x.junta[x.c]; Object.assign(x.nega[x.c] ||= {}, x.antes?.[x.c]); if (x.antes) delete x.antes[x.c];
+      },
       sto_segue(r, p, m) { if (r.phase === 'sto_confere' && p.id === conf(r) && m.c === r.r.c) proxima(r); },
     },
     view(r, me) {
@@ -183,7 +193,7 @@ const jogo = (f) => {
       if (r.phase === 'sto_escreve') return { ...v, meu: x.resp[me.id] || limpaL(r, []), vazios: vazios(r), trava: x.trava, gritou: x.gritou, feitas: Object.fromEntries(x.ids.map((i) => [i, feitas(x.resp[i])])) };
       if (r.phase === 'sto_confere') {
         const { grupos, erradas, vazias } = avalia(r, x.c);
-        return { ...v, c: x.c, nc: r.stopVale.length, conf: conf(r), gritou: x.gritou, juntou: !!x.junta[x.c], erradas, vazias, grupos: grupos.map((g) => ({ k: g.k, t: g.ts[0], ts: g.ts, by: g.by, nao: g.nega.length, eu: g.nega.includes(me.id), cai: g.cai, p: g.p })) };
+        return { ...v, c: x.c, nc: r.stopVale.length, conf: conf(r), gritou: x.gritou, juntou: !!x.junta[x.c], erradas, vazias, grupos: grupos.map((g) => ({ k: g.k, t: g.ts[0], ts: g.ts, by: g.by, nao: g.nega.length, pede: g.pede, eu: g.nega.includes(me.id), cai: g.cai, p: g.p })) };
       }
       return r.phase === 'sto_fim' ? { ...v, fichas: x.fichas, rara: x.rara, gritou: x.gritou, castigo: x.castigo } : v;
     },

@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test --test-force-exit \"testes/*.test.js\""
+    "test": "node --test --test-force-exit"
   },
   "type": "commonjs",
   "dependencies": {

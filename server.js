@@ -1314,6 +1314,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 const wss = new WebSocketServer({ server, maxPayload: 262144 });
+// o ws repassa o 'error' do http; sem ouvinte, porta ocupada derruba o processo antes de 'ready' rejeitar
+wss.on('error', (e) => { if (server.listening) console.error(e.message); });
 wss.on('connection', (ws) => {
   ws.alive = true;
   ws.on('pong', () => { ws.alive = true; });

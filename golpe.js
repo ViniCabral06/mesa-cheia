@@ -196,7 +196,7 @@ module.exports = ({ pick, shuffle, rnd, get, online, later, tableOrder, pay, clo
       return true;
     },
     note(r, tried, count) { const x = r.r; if (x.win) count(r, x.win, 'golpes'); },
-    PAYS: { golpe: (x) => x.mortos.slice(0, 1) },
+    PAYS: { golpe: (x) => x.mortos.filter((i) => i !== x.win).slice(0, 1) }, // quem venceu depois de cair não paga
     acts: {
       gLado(r, p, m) { if (mine(r, p, 'familia') && p.id === r.r.vez && [0, 1].includes(m.v)) escolheLado(r, m.v); },
       gVi(r, p) { if (mine(r, p, 'cartas')) { r.r.resp[p.id] = 'ok'; todos(r); } },

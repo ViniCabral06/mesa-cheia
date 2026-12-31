@@ -25,6 +25,16 @@ test('último vivo sai durante a queda do rival: vence quem caiu por último', (
   assert.equal(r.r.win, 'b');
 });
 
+test('quem vence depois de cair não paga a prenda', () => {
+  const { golpe, r } = mesaDeGolpe();
+  golpe.force(r);
+  r.r.vez = 'a'; r.r.moedas.a = 7; r.r.mao.b[0].up = true;
+  golpe.acts.gJoga(r, { id: 'a' }, { a: 'golpe', alvo: 'b', k: r.r.k });
+  golpe.force(r);
+  golpe.leave(r, 'a'); // b, o único que caiu, é também quem vence
+  assert.deepEqual(golpe.PAYS.golpe(r.r), []);
+});
+
 test('quem vence o Golpe ganha o prêmio na retrospectiva', () => {
   const { cards } = retrospectiva([{ id: 'a', key: 'a', s: { golpes: 2, pontos: 2 } }, { id: 'b', key: 'b', s: {} }], { rodadas: 2 });
   assert.deepEqual(cards.find((c) => c.k === 'golpista').ids, ['a']);

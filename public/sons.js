@@ -29,7 +29,7 @@ const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
   let forca = 1; // o ganho de mixagem do som que está sendo montado
 
   // liga fonte -> (filtro) -> volume -> saída, com entrada e saída suaves; quando a fonte para, tudo se desliga
-  function toca1(ctx, saida, fonte, { t, dur, vol, ataque = 0.004, filtro }) {
+  function toca1(ctx, saida, fonte, { t, dur, vol, ataque = 0.004, filtro, pula = 0 }) {
     vol *= forca;
     const g = ctx.createGain(), cadeia = [fonte];
     if (filtro) {
@@ -48,7 +48,7 @@ const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
     g.gain.linearRampToValueAtTime(0, t + dur + 0.008);
     cadeia.forEach((n, i) => n.connect(cadeia[i + 1] || saida));
     fonte.onended = () => { for (const n of cadeia) n.disconnect(); };
-    fonte.start(t);
+    fonte.start(t, pula); // pula: começa de outro ponto do chiado, para duas camadas não saírem iguais
     fonte.stop(t + dur + 0.012);
   }
 
@@ -123,11 +123,16 @@ const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
     tempo: de('mesa', 4.2, (ctx, saida, t) => {
       estalo(ctx, saida, { t, hz: DO6, vol: 0.85 });
     }),
-    estouro: de('mesa', 1.7, (ctx, saida, t) => {
-      ruido(ctx, saida, { t, dur: 1.4, vol: 0.8, ataque: 0.012, filtro: { tipo: 'lowpass', de: 1500, ate: 90 } });
-      ruido(ctx, saida, { t, dur: 0.12, vol: 0.3, filtro: { tipo: 'lowpass', de: 5000, ate: 900 } });
-      tom(ctx, saida, { t, hz: 110, cai: 34, dur: 1.2, vol: 0.8, ataque: 0.008 });
-      tom(ctx, saida, { t, hz: 220, cai: 55, dur: 0.45, vol: 0.35, tipo: 'triangle' });
+    estouro: de('mesa', 2.1, (ctx, saida, t) => {
+      // o estalo inicial, o sopro largo que escurece, o ronco por baixo e as ondas que voltam, sem ritmo de tambor
+      ruido(ctx, saida, { t, dur: 0.09, vol: 0.8, ataque: 0.001, filtro: { tipo: 'lowpass', de: 8000, ate: 1500 } });
+      ruido(ctx, saida, { t, dur: 1.9, vol: 0.9, ataque: 0.006, pula: 0.05, filtro: { tipo: 'lowpass', de: 2600, ate: 90 } });
+      ruido(ctx, saida, { t, dur: 1.8, vol: 1.1, ataque: 0.02, pula: 0.11, filtro: { tipo: 'lowpass', de: 200, ate: 55 } });
+      tom(ctx, saida, { t, hz: 75, cai: 26, dur: 1.1, vol: 0.3, ataque: 0.008 }); // o grave que desce
+      [[0.09, 0.55], [0.16, 0.3], [0.27, 0.45], [0.36, 0.22], [0.52, 0.34], [0.69, 0.2], [0.83, 0.12]].forEach(([q, vol], i) =>
+        ruido(ctx, saida, { t: t + q, dur: 0.2, vol, ataque: 0.008, pula: 0.2 + i * 0.13, filtro: { tipo: 'lowpass', de: 2600 - i * 300, ate: 150 } }));
+      [[0.13, 0.7], [0.3, 0.55], [0.55, 0.4], [0.8, 0.22]].forEach(([q, vol], i) =>
+        ruido(ctx, saida, { t: t + q, dur: 0.45, vol, ataque: 0.05, pula: 0.2 + i * 0.23, filtro: { tipo: 'lowpass', de: 1400 - i * 250, ate: 90 } }));
     }),
     duvido: de('mesa', 3.5, (ctx, saida, t) => {
       // a mão (estalo de ruído), o tampo (dois modos curtos, fora da série) e o peso embaixo
@@ -142,19 +147,22 @@ const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
       [[1, 0.45, 0.45], [2.76, 0.3, 0.32], [5.4, 0.18, 0.2], [8.93, 0.08, 0.1]].forEach(([x, vol, dur]) => tom(ctx, saida, { t, hz: DO5 * x, dur, vol, ataque: 0.002 }));
       ruido(ctx, saida, { t, dur: 0.035, vol: 0.45, ataque: 0.001, filtro: { tipo: 'highpass', de: 2500 } });
     }),
-    tiro: de('mesa', 3.5, (ctx, saida, t) => {
-      ruido(ctx, saida, { t, dur: 0.09, vol: 1, ataque: 0.001, filtro: { tipo: 'lowpass', de: 3800, ate: 900 } });
-      ruido(ctx, saida, { t: t + 0.02, dur: 0.5, vol: 0.4, ataque: 0.01, filtro: { tipo: 'lowpass', de: 1100, ate: 160 } }); // o eco abafado
-      tom(ctx, saida, { t, hz: 180, cai: 45, dur: 0.25, vol: 0.75, ataque: 0.002 });
+    tiro: de('mesa', 2.8, (ctx, saida, t) => {
+      // estalo seco e forte, soco grave curtíssimo, as paredes e a sala devolvendo abafado
+      ruido(ctx, saida, { t, dur: 0.022, vol: 2, ataque: 0.0005, filtro: { tipo: 'highpass', de: 900 } });
+      ruido(ctx, saida, { t, dur: 0.18, vol: 1.1, ataque: 0.001, pula: 0.07, filtro: { tipo: 'lowpass', de: 6500, ate: 700 } });
+      tom(ctx, saida, { t, hz: 150, cai: 42, dur: 0.14, vol: 0.5, ataque: 0.001 });
+      [[0.043, 0.2, 2600], [0.079, 0.14, 1700], [0.127, 0.09, 1200]].forEach(([q, vol, de], i) =>
+        ruido(ctx, saida, { t: t + q, dur: 0.05, vol, ataque: 0.001, pula: 0.3 + i * 0.2, filtro: { tipo: 'lowpass', de } }));
+      ruido(ctx, saida, { t: t + 0.03, dur: 1.4, vol: 0.45, ataque: 0.03, pula: 0.4, filtro: { tipo: 'lowpass', de: 1500, ate: 220 } });
     }),
-    moeda: de('mesa', 1.8, (ctx, saida, t) => {
-      // moedas caindo uma na outra: várias batidinhas curtas, cada uma com parciais que não combinam
-      [[0, 2637, 0.3], [0.045, 3322, 0.2], [0.1, 2794, 0.26], [0.135, 3951, 0.18], [0.21, 3136, 0.34]].forEach(([atraso, hz, vol]) => {
+    moeda: de('mesa', 2.1, (ctx, saida, t) => {
+      // três batidinhas tortas: chiado passando por ressonâncias fora da série (metal), com um fio de tom
+      [[0, 1, 0.3], [0.055, 1.19, 0.22], [0.115, 0.92, 0.34]].forEach(([atraso, x, vol], i) => {
         const q = t + atraso;
-        tom(ctx, saida, { t: q, hz, dur: 0.16, vol, ataque: 0.001 });
-        tom(ctx, saida, { t: q, hz: hz * 1.483, dur: 0.09, vol: vol * 0.7, ataque: 0.001 });
-        tom(ctx, saida, { t: q, hz: hz * 2.09, dur: 0.05, vol: vol * 0.4, ataque: 0.001 });
-        ruido(ctx, saida, { t: q, dur: 0.008, vol: vol * 0.8, ataque: 0.001, filtro: { tipo: 'highpass', de: 5000 } });
+        [[4200, 0.06, 1, 8], [6800, 0.05, 1, 8], [9500, 0.04, 1, 6], [2500, 0.03, 0.6, 6]].forEach(([hz, dur, parte, fino], k) =>
+          ruido(ctx, saida, { t: q, dur: dur * (i === 2 ? 1.3 : 0.6), vol: vol * parte * 6, ataque: 0.0005, pula: i * 0.21 + k * 0.13, filtro: { tipo: 'bandpass', de: hz * x, q: fino } }));
+        [[3350, 0.1], [5620, 0.07], [8900, 0.05]].forEach(([hz, dur]) => tom(ctx, saida, { t: q, hz: hz * x, dur: dur * (i === 2 ? 1.4 : 0.6), vol: vol * 0.12, ataque: 0.0005 }));
       });
     }),
     vez: de('meu', 1.25, (ctx, saida, t) => {
@@ -200,12 +208,16 @@ const { som, podeTocar, SONS, mudo, saidaDoSom } = (() => {
 
   const mudo = () => { try { return !!store.get('semSom'); } catch { return false; } };
 
+  const tocou = {}; // quando cada som saiu pela última vez, no relógio do áudio
+
   function som(nome, dado) {
     try {
       // parado não agenda nada: os sons se acumulariam e sairiam todos de uma vez depois
       if (ctx?.state !== 'running') return;
       const st = typeof S === 'undefined' ? null : S.st;
       if (!podeTocar(nome, { mudo: mudo(), oculto: document.hidden, caixa: st?.caixa, kind: st?.kind, phase: st?.phase })) return;
+      if (ctx.currentTime - (tocou[nome] ?? -1) < 0.08) return; // dez pancadas juntas viram uma, em vez de estourar
+      tocou[nome] = ctx.currentTime;
       SONS[nome].toca(ctx, saida, dado);
     } catch { /* som nunca pode travar a tela */ }
   }

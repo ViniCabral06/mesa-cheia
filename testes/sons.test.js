@@ -1,6 +1,8 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
 const { abre } = require('./mesa');
 const { podeTocar, SONS } = require('../public/sons.js');
 
@@ -124,6 +126,35 @@ test('som() respeita o mudo e a caixa, e todo nó para e se desliga', (t) => {
     for (const f of fontes) f.onended();
     assert.equal(novos.filter((x) => x.ligado).length, 0, `${nome} deixou nó ligado`);
   }
+});
+
+test('o mesmo som repetido em menos de 80 ms sai uma vez só', (t) => {
+  const n = navegador(), sons = carrega(t, n);
+  n.toques.pointerdown[0]();
+  const conta = (nome) => { const de = n.nos.length; sons.som(nome); return n.nos.length - de; };
+  assert.ok(conta('pancada') > 0);
+  for (let i = 0; i < 9; i++) assert.equal(conta('pancada'), 0); // dez pancadas juntas não estouram
+  n.ctxs[0].currentTime += 0.05;
+  assert.equal(conta('pancada'), 0);
+  assert.ok(conta('vez') > 0); // outro nome não espera
+  n.ctxs[0].currentTime += 0.05;
+  assert.ok(conta('pancada') > 0);
+});
+
+test('com a tela apagada o motor não agenda nada', (t) => {
+  const n = navegador(), sons = carrega(t, n);
+  n.toques.pointerdown[0]();
+  const doMotor = n.nos.length;
+  n.globais.document.hidden = true;
+  for (const nome of Object.keys(sons.SONS)) sons.som(nome);
+  assert.equal(n.nos.length, doMotor);
+});
+
+test('a página carrega o sons.js antes do app.js', () => {
+  const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  const onde = (nome) => html.indexOf(`<script src="/${nome}"></script>`);
+  assert.ok(onde('sons.js') > 0);
+  assert.ok(onde('sons.js') < onde('app.js'));
 });
 
 test('som() nunca lança erro, nem com o áudio quebrado ou sem nada', (t) => {

@@ -178,7 +178,7 @@ test('ajuste inválido é ignorado', …); // stopCats com texto fora da bibliot
 **Regras:**
 - Letras fáceis: A B C D E F G I J L M N O P R S T V. "Todas" inclui H Q U X Z. K, W e Y nunca. Letra não repete na partida até acabarem.
 - `sto_letra` dura 4 s, com a letra girando, e todos começam juntos. `sto_escreve` usa `stopTempo`.
-- O celular manda o rascunho 400 ms depois da última tecla. Gritar Stop exige todos os campos preenchidos e começando com a letra; senão, o servidor recusa: `“Banana” não começa com C.`
+- O celular manda o rascunho 400 ms depois da última tecla. Gritar Stop aceita até 1 campo vazio a cada 4 categorias (8 categorias, 2 vazios), porque toda categoria tem letra sem resposta; o que estiver escrito precisa começar com a letra. Senão, o servidor recusa: `“Banana” não começa com C.`
 - Gritou: os campos travam na hora, cada celular manda o que tem, e a fase fecha quando todos mandarem ou em 3 s.
 - `comeca` ignora acento, maiúscula e um artigo na frente (o, a, os, as, um, uma): "A banana" vale para B, não para A.
 - Conferência, uma categoria por vez, em todos os celulares. Vazia ou com letra errada já nasce riscada. Qualquer pessoa toca em "Não vale" na resposta dos outros; mais da metade dos outros riscou, caiu. Quem comanda junta as iguais e passa para a próxima.
@@ -192,7 +192,7 @@ test('começa com a letra: acento, artigo e maiúscula', () => {
   for (const [t, l] of [['água', 'A'], ['Ônibus', 'O'], ['a banana', 'B'], ['A Ana', 'A'], ['  casa', 'C']]) assert.ok(comeca(t, l), t);
   assert.ok(!comeca('Banana', 'C')); assert.ok(!comeca('A banana', 'A')); assert.ok(!comeca('', 'A'));
 });
-test('Stop com campo vazio ou letra errada é recusado e ninguém trava', …);
+test('Stop com vazios demais ou letra errada é recusado e ninguém trava', …); // 8 categorias: 2 vazios passam, 3 não
 test('gritaram Stop: vale o rascunho de quem não terminou', …);      // b só mandou sto_rasc; passa(); a resposta de b está lá
 test('resposta final já enviada não muda com rascunho atrasado', …);
 test('15 sozinho, 10 diferente, 5 repetida, 0 riscada', …);          // 4 pessoas, 3 categorias, conferindo delta
@@ -210,7 +210,7 @@ test('pelo servidor: partida inteira de 2 rodadas com 3 celulares', …);
 
 - [ ] **Step 3: Implementar as regras.**
 
-- [ ] **Step 4: Implementar as telas.** Escrita: letra grande fixa no topo com o relógio, um campo por categoria, "próximo" do teclado pula para o seguinte, e o botão STOP! fixo embaixo, que acende quando tudo está preenchido. Ao gritarem, a tela inteira treme com "STOP!" e o nome de quem gritou. Resultado: ficha de cada pessoa e a resposta sozinha mais rara em destaque. Tutorial com 4 cenas: escolher categorias, a letra, gritar Stop, os pontos.
+- [ ] **Step 4: Implementar as telas.** Escrita: letra grande fixa no topo com o relógio, um campo por categoria, "próximo" do teclado pula para o seguinte, e o botão STOP! fixo embaixo, que acende quando já dá para gritar. Ao gritarem, a tela inteira treme com "STOP!" e o nome de quem gritou. Resultado: ficha de cada pessoa e a resposta sozinha mais rara em destaque. Tutorial com 4 cenas: escolher categorias, a letra, gritar Stop, os pontos.
 
 - [ ] **Step 5: Jogar com bots e com o teclado aberto** (375 x 667): campo, letra e relógio visíveis com o teclado na tela. Run: `npm test`. Expected: PASS.
 

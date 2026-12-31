@@ -125,12 +125,13 @@ test('arquivo que falta vira 404 e o servidor segue', async () => {
 test('falha de leitura não fica guardada', async () => {
   const alvo = path.join(pasta, 'depois.js');
   const base = await solto(() => [alvo, 'text/javascript; charset=utf-8']);
+  const data = new Date(2020, 0, 1); // inteira: copiar a data lida do disco perde a fração de milissegundo
   fs.mkdirSync(alvo); // o stat passa e a leitura falha
+  fs.utimesSync(alvo, data, data);
   assert.equal((await pega('/', br, 'GET', base)).status, 404);
-  const { mtime, atime } = fs.statSync(alvo);
   fs.rmdirSync(alvo);
   fs.writeFileSync(alvo, 'ok();');
-  fs.utimesSync(alvo, atime, mtime); // mesma data: só o esquecimento da falha resolve
+  fs.utimesSync(alvo, data, data); // mesma data: só o esquecimento da falha resolve
   assert.equal((await pega('/', {}, 'GET', base)).corpo.toString(), 'ok();');
 });
 
@@ -159,6 +160,30 @@ test('troca que estoura não derruba nem fica guardada', async () => {
   assert.equal((await pega('/', {}, 'GET', base)).status, 404);
   quebra = false;
   assert.equal((await pega('/', {}, 'GET', base)).corpo.toString(), 'oi');
+});
+
+test('aquecer deixa prontos em br, e a falha de um não para os outros', async (t) => {
+  const { aquece } = require('../arquivos');
+  const data = new Date(2020, 0, 1);
+  const escreve = (f, texto) => { fs.writeFileSync(f, texto); fs.utimesSync(f, data, data); };
+  const pagina = path.join(pasta, 'aquece.html'), codigo = path.join(pasta, 'aquece.js');
+  escreve(pagina, 'a {{X}}');
+  escreve(codigo, 'antes();');
+  const lista = [
+    [path.join(pasta, 'sumiu.js'), 'text/javascript; charset=utf-8'],
+    [pagina, 'text/html; charset=utf-8', (s) => s.replace('{{X}}', 'um')],
+    [codigo, 'text/javascript; charset=utf-8'],
+  ];
+  const avisos = t.mock.method(console, 'error', () => {});
+  await aquece(lista);
+  assert.equal(avisos.mock.callCount(), 1);
+  assert.match(avisos.mock.calls[0].arguments[0], /sumiu\.js/);
+  // conteúdo novo com a data velha: se sair o antigo, é porque já estava guardado
+  for (const [i, f, novo, velho] of [[1, pagina, 'b {{X}}', 'a um'], [2, codigo, 'depois();', 'antes();']]) {
+    escreve(f, novo);
+    const base = await solto(() => lista[i]);
+    assert.equal(zlib.brotliDecompressSync((await pega('/', br, 'GET', base)).corpo).toString(), velho);
+  }
 });
 
 test('a página inteira cabe em 330 KB', async () => {

@@ -77,4 +77,11 @@ async function serve(req, res, [caminho, tipo, troca]) {
   }
 }
 
-module.exports = { serve };
+// compacta antes de alguém pedir, um por vez: o Render grátis acorda com pouca CPU
+async function aquece(lista) {
+  for (const [caminho, tipo, troca] of lista) {
+    if (compactavel(tipo)) await prepara(caminho, 'br', troca).catch((e) => console.error(e.message));
+  }
+}
+
+module.exports = { serve, aquece };

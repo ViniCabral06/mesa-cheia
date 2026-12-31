@@ -10,7 +10,7 @@ const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 const { slice, join, split, PACKS, NAMES, valid, mix } = require('./temas');
 const retrospectiva = require('./retrospectiva');
-const { serve } = require('./arquivos');
+const { serve, aquece } = require('./arquivos');
 const { PARES } = require('./frases');
 const memo = require('./memoria');
 
@@ -1287,6 +1287,8 @@ const VER = crypto.createHash('sha1').update(Object.keys(FILES).filter((k) => /j
 // Modo Estrada: abre sem internet. O celular guarda estes arquivos juntos; mudou um, muda a versão e ele troca todos de uma vez
 const ROAD = ['/estrada', '/estrada.js', '/estrada-listas.js', '/estrada.css', '/display.woff2', '/text.woff2', '/icon.svg'];
 const SW = `const V = '${crypto.createHash('sha1').update(ROAD.map((k) => fs.readFileSync(FILES[k][0])).join()).digest('hex').slice(0, 8)}', L = ${JSON.stringify(ROAD)};\n` + fs.readFileSync(pub('sw.js'), 'utf8');
+// a primeira visita depois do sono já acha a página e o que ela cita compactados
+const PRIMEIROS = ['/', ...[...fs.readFileSync(pub('index.html'), 'utf8').matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1])];
 function body(req, max) {
   return new Promise((ok, no) => { let n = 0; const l = []; req.on('data', (d) => { n += d.length; if (n > max) { no(new Error('grande')); req.destroy(); } else l.push(d); }); req.on('end', () => ok(Buffer.concat(l).toString())); req.on('error', no); });
 }
@@ -1343,7 +1345,7 @@ function lanUrl() {
 load();
 process.on('SIGINT', () => { saveNow(); process.exit(0); });
 process.on('SIGTERM', () => { saveNow(); process.exit(0); });
-const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { if (!publicUrl) publicUrl = lanUrl(); ok(); }); });
+const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { if (!publicUrl) publicUrl = lanUrl(); ok(); aquece(PRIMEIROS.map((k) => FILES[k])); }); });
 
 module.exports = { ready, PORT, lanUrl, setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
 if (require.main === module) ready.then(() => console.log(`Mesa Cheia em ${publicUrl}`), (e) => { console.error(e.message); process.exit(1); });

@@ -86,3 +86,45 @@
   .stoescreve .cta { padding: 8px 0; } .btn.stop { min-height: 48px; padding: 4px 16px; } .btn.stop.pode { font-size: 28px; }
 }
 @media (prefers-reduced-motion: reduce) { .stojanela ul, .stosorte .lead, #stogrito, #stogrito > div, #stogrito .stoplaca, .btn.stop.pode, .storisco path { animation: none; } }
+
+/* ---------- Linha do Tempo ---------- */
+/* a carta do momento: uma folha presa por um pregador, que fica à vista enquanto a linha rola */
+.linfixa { position: sticky; top: 0; z-index: 3; padding: max(10px, env(safe-area-inset-top)) 0 10px; } .linfixa::before { content: ''; position: absolute; inset: 0 -20px; background: var(--bg); z-index: -1; }
+.lincarta { position: relative; padding: 0 14px 12px; border: 4px solid var(--ink); border-radius: 20px; background: #fff; color: var(--ink); --low: #dfe9e4; margin-top: 8px; }
+.linpino { position: absolute; left: 62%; top: -16px; width: 18px; margin-left: -9px; }
+.lintema { display: flex; align-items: center; gap: 8px; margin: 0 -14px; padding: 7px 14px 6px; border-bottom: 4px solid var(--ink); border-radius: 15px 15px 0 0; background: var(--c); font-weight: 700; font-size: 15px; line-height: 1.1; } .lintema svg { width: 26px; flex: none; } .lintema em { margin-left: auto; font-style: normal; white-space: nowrap; }
+.lincarta h1 { font: 400 clamp(21px, 6.4vw, 26px)/1.08 Festa, sans-serif; margin-top: 10px; text-wrap: balance; }
+.lincarta .cron { margin-top: 8px; grid-template-columns: 44px 1fr; } .lincarta .cron b { font-size: 30px; } .lincarta .cron p { height: 18px; } .lincarta .cron i { background: var(--c); }
+
+/* o varal: o fio desce pela esquerda, com uma luz em cada vão */
+.linvaral { position: relative; margin-top: 6px; display: grid; gap: 6px; } .linvaral::before { content: ''; position: absolute; left: 38px; top: 0; bottom: 0; width: 5px; margin-left: -2.5px; border-radius: 3px; background: var(--ink); }
+[data-tone=green] .linvaral::before { background: #ffe09a; }
+.lintira { position: relative; display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: stretch; min-height: 60px; color: var(--ink); }
+.linano { position: relative; display: grid; place-items: end center; padding: 16px 0 5px; border: 3px solid var(--ink); border-radius: 12px; background: linear-gradient(var(--c) 0 13px, var(--ink) 13px 16px, #fff 16px); } .linano b { font: 400 27px/1 Festa, sans-serif; align-self: center; }
+.lintira p { display: flex; flex-direction: column; justify-content: center; margin: 5px 0 5px -3px; padding: 5px 12px; border: 3px solid var(--ink); border-radius: 0 12px 12px 0; background: #fff; font-weight: 700; font-size: 16px; line-height: 1.18; overflow-wrap: anywhere; } .lintira small { font: 400 17px/1.1 Festa, sans-serif; color: #b0151d; }
+.linvao button { position: relative; display: flex; align-items: center; width: 100%; min-height: 48px; padding: 2px 14px 2px 72px; border-radius: 16px; border: 3px dashed color-mix(in srgb, var(--ink) 50%, transparent); font-weight: 700; font-size: 16px; text-align: left; transition: background-color 160ms ease, transform 160ms var(--out); } .linvao button:active { transform: scale(.98); }
+.linvao i { position: absolute; left: 35px; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; border: 3px solid var(--ink); background: #fff; transition: background-color 160ms ease, box-shadow 160ms ease; }
+.linvao [aria-pressed=true] { border-style: solid; border-color: var(--ink); background: #fff; } .linvao [aria-pressed=true] span { font: 400 20px/1 Festa, sans-serif; } .linvao [aria-pressed=true] i { background: #ff5a4d; box-shadow: 0 0 0 6px color-mix(in srgb, #ff5a4d 35%, transparent); animation: pop 280ms var(--back); }
+.linvaral.curto { margin-top: 12px; } .linvaral .nova { animation: linpendura 620ms var(--back) both; } @keyframes linpendura { from { opacity: 0; transform: translateY(-46px) rotate(-5deg); } } .linvaral .nova p { background: #fff3cf; }
+.lintira.era { opacity: 1; } .lintira.era p, .lintira.era .linano { border-style: dashed; } .lintira.era p { background: #ffe1e6; }
+.linpoe .btn { font-size: 21px; } .linnota { margin-top: 0; }
+
+/* a mesa: rosto, nome e quantas cartas */
+.linmesa { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 12px 6px; margin-top: 10px; } .linmesa li { position: relative; text-align: center; min-width: 0; } .linmesa i { position: relative; display: block; width: 46px; margin: 0 auto; } .linmesa .orn { width: 46px; }
+.linmesa span { display: block; font-weight: 700; font-size: 14px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linmesa b { position: absolute; left: 50%; top: -5px; margin-left: 12px; min-width: 26px; height: 26px; padding: 0 5px; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 13px; background: #ffc83d; color: var(--ink); font: 400 15px/1 Festa, sans-serif; }
+.linx { position: absolute; left: -11px; bottom: -2px; width: 25px; height: 25px; padding: 4px; border-radius: 50%; border: 2.5px solid var(--ink); background: #2f9e6b; color: #fff; animation: pop 320ms var(--back) both; } .linmesa .nao .linx { background: #d3222a; } .linmesa .nao .orn { opacity: .55; }
+
+/* virar: os números rodam, e a carta fica ou se solta do pregador */
+.s.linvira { transition: none; } .linsusp { font: 400 clamp(40px, 13vw, 54px)/1 Festa, sans-serif; text-align: center; margin: 4px 0 16px; } .linsusp.viu { animation: pop 420ms var(--back) both; }
+.linroda { --h: 58px; display: flex; justify-content: center; gap: 5px; margin-top: 12px; } .linroda > div { width: 46px; height: var(--h); overflow: hidden; border: 3px solid var(--ink); border-radius: 12px; background: var(--c); }
+.linroda ul { transform: translateY(calc((var(--h) - 6px) * var(--n) * -1)); animation: linroda calc(800ms + var(--i) * 200ms) cubic-bezier(.12, .6, .15, 1) both; } @keyframes linroda { from { transform: none; } } .linroda li { height: calc(var(--h) - 6px); display: grid; place-items: center; font: 400 42px/1 Festa, sans-serif; }
+.lincarta.cai { transform-origin: 62% -10px; animation: lincai 900ms var(--out) both; } @keyframes lincai { 0% { transform: none; } 45% { transform: rotate(5deg) translateY(10px); } 70% { transform: rotate(1deg) translateY(4px); } 100% { transform: rotate(2.5deg) translateY(6px); } }
+.linonde { margin-top: 18px; } .linonde > p { font-weight: 700; } .linonde > .linvaral { margin-top: 8px; }
+
+/* as linhas do fim e os ajustes */
+.linquem { display: flex; gap: 6px; overflow-x: auto; margin: 0 -20px; padding: 6px 20px 10px; scrollbar-width: none; } .linquem::-webkit-scrollbar { display: none; } .linquem button { position: relative; flex: none; width: 76px; padding: 8px 4px 6px; border-radius: 16px; border: 3px solid transparent; background: var(--low); font-weight: 700; font-size: 14px; line-height: 1.1; } .linquem .orn { width: 44px; margin: 0 auto 2px; } .linquem span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linquem b { position: absolute; right: 2px; top: 2px; min-width: 25px; height: 25px; display: grid; place-items: center; border-radius: 13px; background: #ffc83d; color: var(--ink); border: 2.5px solid var(--ink); font: 400 14px/1 Festa, sans-serif; } .linquem [aria-selected=true] { background: #fff; color: var(--ink); border-color: var(--ink); }
+.linvaral.fim { animation: up 320ms var(--out) both; gap: 10px; }
+.opts[data-key=olinha] .chips + .note { margin-top: 10px; } .lintemas button { display: flex; align-items: center; gap: 8px; } .lintemas svg { width: 26px; flex: none; } .lintemas button[style] { background: color-mix(in srgb, var(--c) 55%, #fff); color: var(--ink); } .lintemas button[style][aria-pressed=true] { background: var(--c); box-shadow: inset 0 0 0 3px var(--ink); }
+@media (max-height: 700px) { .linacertou { position: absolute; opacity: 0; } .lintema { padding: 4px 14px; } .lincarta h1 { font-size: 21px; margin-top: 7px; } .linfixa { padding-bottom: 6px; } .lincarta { padding-bottom: 9px; } .lincarta .cron { margin-top: 5px; } .linsusp { font-size: 40px; margin-bottom: 14px; } }

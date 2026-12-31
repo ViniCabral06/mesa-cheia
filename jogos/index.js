@@ -1,4 +1,5 @@
 // Os jogos novos. Cada linha é um arquivo desta pasta, que exporta (f) => definição; base.js diz o que vai nela.
 module.exports = [
   require('./stop'),
+  require('./linha'),
 ];

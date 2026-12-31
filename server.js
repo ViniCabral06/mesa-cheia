@@ -1353,7 +1353,7 @@ function lanUrl() {
 load();
 process.on('SIGINT', () => { saveNow(); process.exit(0); });
 process.on('SIGTERM', () => { saveNow(); process.exit(0); });
-const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { if (!publicUrl) publicUrl = lanUrl(); ok(); aquece(PRIMEIROS.map((k) => FILES[k])); }); });
+const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { if (!publicUrl) publicUrl = lanUrl(); ok(); aquece(PRIMEIROS.map((k) => FILES[k]).filter(Boolean)); }); });
 
 module.exports = { ready, PORT, lanUrl, setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
 if (require.main === module) ready.then(() => console.log(`Mesa Cheia em ${publicUrl}`), (e) => { console.error(e.message); process.exit(1); });

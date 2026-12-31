@@ -77,10 +77,14 @@ async function serve(req, res, [caminho, tipo, troca]) {
   }
 }
 
-// compacta antes de alguém pedir, um por vez: o Render grátis acorda com pouca CPU
+// compacta antes de alguém pedir, um por vez: o Render grátis acorda com pouca CPU.
+// Também nunca rejeita: ninguém espera esta promessa, e uma rejeição solta derrubaria o processo
 async function aquece(lista) {
-  for (const [caminho, tipo, troca] of lista) {
-    if (compactavel(tipo)) await prepara(caminho, 'br', troca).catch((e) => console.error(e.message));
+  for (const item of lista) {
+    try {
+      const [caminho, tipo, troca] = item;
+      if (compactavel(tipo)) await prepara(caminho, 'br', troca);
+    } catch (e) { console.error(e.message); }
   }
 }
 

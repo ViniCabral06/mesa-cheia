@@ -7,6 +7,11 @@ const path = require('path');
 const http = require('http');
 const zlib = require('zlib');
 const { abre } = require('./mesa');
+const arquivos = require('../arquivos');
+
+// o servidor guarda a função ao ser carregado, então o espião entra antes do abre()
+const aquecidos = [], aqueceDeVerdade = arquivos.aquece;
+arquivos.aquece = (lista) => { aquecidos.push(lista); return aqueceDeVerdade(lista); };
 
 const raiz = path.join(__dirname, '..');
 const disco = (f) => fs.readFileSync(path.join(raiz, 'public', f));
@@ -162,28 +167,42 @@ test('troca que estoura não derruba nem fica guardada', async () => {
   assert.equal((await pega('/', {}, 'GET', base)).corpo.toString(), 'oi');
 });
 
-test('aquecer deixa prontos em br, e a falha de um não para os outros', async (t) => {
-  const { aquece } = require('../arquivos');
-  const data = new Date(2020, 0, 1);
-  const escreve = (f, texto) => { fs.writeFileSync(f, texto); fs.utimesSync(f, data, data); };
+test('o servidor, ao subir, aquece a página e tudo o que ela cita', () => {
+  assert.equal(aquecidos.length, 1);
+  const [lista] = aquecidos, nomes = lista.map(([caminho]) => path.basename(caminho));
+  for (const f of ['index.html', 'app.js', 'style.css']) assert.ok(nomes.includes(f), f);
+  assert.equal(typeof lista[0][2], 'function'); // a página vai aquecida já com o endereço do site
+});
+
+test('aquecer deixa a versão br pronta, já com a troca, e a falha de um não para os outros', async (t) => {
+  // cópia nova do módulo, com o brotli contado: ele guarda a função ao ser carregado
+  const brotli = t.mock.method(zlib, 'brotliCompress', zlib.brotliCompress);
+  const onde = require.resolve('../arquivos'), antes = require.cache[onde];
+  delete require.cache[onde];
+  const novo = require('../arquivos');
+  require.cache[onde] = antes;
   const pagina = path.join(pasta, 'aquece.html'), codigo = path.join(pasta, 'aquece.js');
-  escreve(pagina, 'a {{X}}');
-  escreve(codigo, 'antes();');
+  fs.writeFileSync(pagina, 'a {{X}}');
+  fs.writeFileSync(codigo, 'antes();');
   const lista = [
     [path.join(pasta, 'sumiu.js'), 'text/javascript; charset=utf-8'],
+    undefined, // caminho que não está na lista do servidor
     [pagina, 'text/html; charset=utf-8', (s) => s.replace('{{X}}', 'um')],
     [codigo, 'text/javascript; charset=utf-8'],
   ];
   const avisos = t.mock.method(console, 'error', () => {});
-  await aquece(lista);
-  assert.equal(avisos.mock.callCount(), 1);
+  await novo.aquece(lista);
+  assert.equal(avisos.mock.callCount(), 2);
   assert.match(avisos.mock.calls[0].arguments[0], /sumiu\.js/);
-  // conteúdo novo com a data velha: se sair o antigo, é porque já estava guardado
-  for (const [i, f, novo, velho] of [[1, pagina, 'b {{X}}', 'a um'], [2, codigo, 'depois();', 'antes();']]) {
-    escreve(f, novo);
-    const base = await solto(() => lista[i]);
-    assert.equal(zlib.brotliDecompressSync((await pega('/', br, 'GET', base)).corpo).toString(), velho);
+  assert.equal(brotli.mock.callCount(), 2);
+  for (const [i, sai] of [[2, 'a um'], [3, 'antes();']]) {
+    const s = http.createServer((req, res) => novo.serve(req, res, lista[i]));
+    await new Promise((ok) => s.listen(0, ok));
+    soltos.push(s);
+    const r = await pega('/', br, 'GET', `http://localhost:${s.address().port}`);
+    assert.equal(zlib.brotliDecompressSync(r.corpo).toString(), sai);
   }
+  assert.equal(brotli.mock.callCount(), 2); // nada foi compactado de novo na hora do pedido
 });
 
 test('a página inteira cabe em 330 KB', async () => {

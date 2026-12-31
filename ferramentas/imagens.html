@@ -18,7 +18,7 @@ svg { display: block; }
 h1 { position: absolute; inset: 34px 0 auto; text-align: center; font: 400 196px/.86 Festa, sans-serif; color: #ffc83d; -webkit-text-stroke: 18px #0c2e25; paint-order: stroke fill; text-shadow: 0 12px 0 #0c2e25; }
 h1 span { display: block; }
 p { position: absolute; inset: 414px 0 auto; text-align: center; font: 800 39px/1.18 Texto, sans-serif; color: #fff; text-shadow: 0 3px 0 #0c2e25; }
-.boneco { position: absolute; width: 172px; }
+.boneco { position: absolute; width: 130px; }
 .boneco svg { width: 100%; height: auto; overflow: visible; }
 .mesa { position: absolute; left: 24px; right: 24px; bottom: 26px; height: 58px; background: #ffc83d; border: 7px solid #0c2e25; border-radius: 30px; }
 .celular { position: absolute; bottom: 38px; width: 50px; height: 72px; background: #fff; border: 7px solid #0c2e25; border-radius: 13px; box-shadow: 0 6px 0 #0c2e25; }
@@ -48,19 +48,20 @@ function convite() {
   const SKINS = {};
   // sem chapéu (nohat): a imagem vale o ano inteiro, não só no Natal ou no Réveillon
   const orn = new Function('CUTS', 'BODY', 'FACES', 'SKINS', `${desenhos}; return orn;`)(CUTS, BODY, FACES, SKINS);
-  // gente comum, dois de cada lado do título; o recorte quadrado da miniatura fica só com o nome e a frase
+  // gente comum, dois de cada lado do título. A miniatura quadrada corta o meio (x de 285 a 915):
+  // os quatro ficam fora dele, inteiros, para ninguém sair com meio rosto
   const turma = [
-    { g: 'f', lk: '1063', left: 34, bottom: 70, giro: -7, cel: '#4fbf86' },
-    { g: 'm', lk: '2011', left: 190, bottom: 60, giro: 5, cel: '#8fd0f0' },
-    { g: 'f', lk: '3035', left: 838, bottom: 60, giro: -5, cel: '#ff9dba' },
-    { g: 'm', lk: '0134', left: 994, bottom: 70, giro: 7, cel: '#ff5a4d' },
+    { g: 'f', lk: '1063', left: 18, bottom: 70, giro: -7, cel: '#4fbf86' },
+    { g: 'm', lk: '2011', left: 146, bottom: 60, giro: 5, cel: '#8fd0f0' },
+    { g: 'f', lk: '3035', left: 924, bottom: 60, giro: -5, cel: '#ff9dba' },
+    { g: 'm', lk: '0134', left: 1052, bottom: 70, giro: 7, cel: '#ff5a4d' },
   ];
   return `<div class="convite"><div class="raios"></div>
     <h1><span>Mesa</span><span>Cheia</span></h1>
     <p>Jogos para a mesa toda,<br>cada um no seu celular</p>
     ${turma.map((p) => `<div class="boneco" style="left:${p.left}px;bottom:${p.bottom}px;rotate:${p.giro}deg">${orn({ ...p, nohat: true })}</div>`).join('')}
     <div class="mesa"></div>
-    ${turma.map((p) => `<div class="celular" style="left:${p.left + 61}px;rotate:${-p.giro}deg;--c:${p.cel}"></div>`).join('')}</div>`;
+    ${turma.map((p) => `<div class="celular" style="left:${p.left + 40}px;rotate:${-p.giro}deg;--c:${p.cel}"></div>`).join('')}</div>`;
 }
 
 document.body.innerHTML = new URLSearchParams(location.search).get('q') === 'icone' ? icone() : convite();

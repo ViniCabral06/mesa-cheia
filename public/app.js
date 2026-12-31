@@ -133,6 +133,7 @@ function changed(prev, m) {
   if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
   if (m.phase === 'promotor' && !m.eq && m.prom === m.me && m.favor?.length > (prev?.favor?.length || 0)) buzz(60);
   if (m.phase === 'advogado' && m.adv === m.me && m.provas?.length > (prev?.provas?.length || 0)) buzz(60); // caiu mais uma prova
+  if (prev?.phase === 'lobby' && m.phase === 'lobby' && m.sorteio && m.sorteio.id !== prev.sorteio?.id && m.sorteio.kind === m.kind) sorteado(prev, m); // antes do return: o sorteio não muda a fase
   if (prev && key(prev) === key(m)) return;
   clearPops(); // o boneco saiu dali
   S.hold = false; S.pick = null; S.picks = []; S.val = 5; S.arm = null; S.fill = null; clearTimeout(fillT); S.suspense = false; S.drag = S.order = S.sel = null; S.closet = S.shelf = false; stopRoll();
@@ -221,8 +222,7 @@ function plan(prev, m) {
   }
 }
 const SPIN = 3300, HOLD = 1300;
-function startShow(prev, m) {
-  const p = plan(prev, m);
+function startShow(prev, m, p = plan(prev, m)) {
   if (!p) return false;
   if (p.kind === 'wheel') {
     let ids = p.ids.includes(p.id) ? p.ids : [...p.ids, p.id];
@@ -235,7 +235,7 @@ function startShow(prev, m) {
     while (strip.length < 20) strip.push(...p.items);
     p.strip = [...strip.slice(0, 20), p.last, p.items.find((t) => t !== p.last) ?? ''];
   }
-  p.key = `show${m.game}.${m.phase}.${m.round}.${m.notice?.id || ''}`;
+  p.key ||= `show${m.game}.${m.phase}.${m.round}.${m.notice?.id || ''}`;
   S.show = p;
   const ticks = []; // a vibração acompanha a roda perdendo velocidade
   for (let t = 0, gap = 55; t < SPIN - 300; t += gap + 10, gap *= 1.11) ticks.push(10, Math.round(gap));
@@ -250,6 +250,14 @@ function startShow(prev, m) {
     }, HOLD);
   }, SPIN + 450);
   return true;
+}
+function sorteado(prev, m) { // o servidor já escolheu o jogo: aqui só o rolo, e nada começa sozinho
+  const nome = GAMES[m.kind].name, on = m.players.filter((p) => p.on).length;
+  S.aba = null; // a prateleira abre na aba do sorteado
+  stopRoll();
+  if (calm.matches) { toast(`Sorteado: ${nome}`); som('revela'); return; }
+  const outros = Object.keys(GAMES).filter((k) => k !== m.kind && minDe(k) <= on).map((k) => GAMES[k].name).sort(() => Math.random() - 0.5);
+  startShow(prev, m, { kind: 'reel', key: `sorteio${m.sorteio.id}`, ask: 'O que a mesa vai jogar?', items: outros.length ? outros : DOODLES, end: nome, last: nome, sub: 'saiu no sorteio' });
 }
 function stopRoll() { clearTimeout(rollT); calaGiro?.(); calaGiro = null; S.show = null; } // quem pula não fica ouvindo os estalos
 const RAYS = `<svg class="rays" viewBox="-100 -100 200 200" aria-hidden="true"><g fill="#fff">${Array.from({ length: 12 }, (_, i) => `<path d="M0 0L-13-100H13z" transform="rotate(${i * 30})"/>`).join('')}</g></svg>`;
@@ -524,7 +532,7 @@ function lobby() {
       ${boss && n > 1 ? `<button class="link left" data-key="cobtn" data-a="menu">${s.co ? `Co-anfitrião: ${esc(P(s.co).name)}. Trocar` : 'Escolher um co-anfitrião'}</button>` : s.co ? `<p class="note">Co-anfitrião: ${esc(you(s.co))}</p>` : ''}
       ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}
       <div class="racks"><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
-    jogo: () => boss ? `<h2>Escolha o jogo</h2>${prateleira((k, g, x) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b>${x}</button></li>`, 'grid')}<p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
+    jogo: () => boss ? `<h2>Escolha o jogo</h2><button class="btn alt" data-key="sorteia" data-a="sorteia">Sortear um jogo</button>${prateleira((k, g, x) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b>${x}</button></li>`, 'grid')}<p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
       : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul><button class="btn alt tourb" data-a="tour">Conhecer os outros jogos</button>${how}${setup}`,
     ajustes: () => `<p class="picked"><b>${G.name}</b></p>${setup}`,
   }[tab]();
@@ -1039,6 +1047,7 @@ const A = {
     if (S.st.kind === d.k) return A.tab({ k: 'ajustes' }); // tocou de novo no jogo escolhido: abre a configuração
     S.st.kind = d.k; tell({ t: 'kind', kind: d.k });
   },
+  sorteia() { tell({ t: 'sorteia' }); },
   dir() { S.st.cfg = { ...S.st.cfg, dir: -S.st.cfg.dir }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   dot(d) {
     const p = S.st ? P(S.st.me) : { g: S.g, av: S.g === 'f' ? 26 : 5, lk: S.lk }, l = lookOf(p);

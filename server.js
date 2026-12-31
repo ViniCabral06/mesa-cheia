@@ -182,6 +182,14 @@ function later(r, ms, fn) {
 }
 const minGente = (k) => k === 'golpe' ? 2 : 3;
 const FEW = 'Precisa de pelo menos 3 pessoas conectadas.';
+// quanta gente cada jogo pede: a mesma conta vale para começar e para sortear
+const minimoDe = (r, k) => times.minimo(r, k) || { ...zoeira.MIN, ...festa.MIN, ...turma.MIN, cidade: city.MIN }[k] || minGente(k);
+// jogos que cabem em quem está na sala agora. begin() aceita até quem acabou de cair, então o que cabe aqui ele nunca recusa
+function cabem(r) {
+  const on = r.players.filter(online), kids = valid(r.cfg.packs).includes('criancas');
+  return Object.keys(START).filter((k) => minimoDe(r, k) <= (k === 'cidade' ? on.filter((p) => !p.cafe).length : on.length)
+    && !(kids && k === 'contatinho')); // paquera que pergunta a idade: com criança na mesa, só se alguém escolher
+}
 
 // jogos em que a mesa escreve os temas antes; tam = tamanho máximo, tira = começo que a pessoa repete sem querer
 const WRITE = {
@@ -426,7 +434,7 @@ function toFinal(r) {
   if (top > 0) for (const p of r.players) if (p.score === top) { p.wins = (p.wins || 0) + 1; count(r, p.id, 'vitorias'); }
 }
 function toLobby(r) {
-  r.phase = 'lobby'; r.r = null; r.round = 0; r.game++; r.pool = []; r.used = [];
+  r.phase = 'lobby'; r.r = null; r.round = 0; r.game++; r.pool = []; r.used = []; r.sorteio = null;
   for (const p of r.players) { p.score = 0; p.words = null; }
 }
 
@@ -717,7 +725,7 @@ function view(r, me) {
   if (ph === 'final' && times.has(r.kind)) Object.assign(v, times.after(r));
   if (me.admin) Object.assign(v, { isAdmin: true, botAuto: !!r.botAuto, botCount: r.players.filter((p) => p.bot).length });
   Object.assign(v, viewPrendas(r, me));
-  if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.chaves = times.CHAVE_NOMES; v.known = r.known || []; }
+  if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.chaves = times.CHAVE_NOMES; v.known = r.known || []; v.sorteio = r.sorteio || null; }
   if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
   if (r.rew) v.rew = rewView(r, me);
@@ -1134,6 +1142,13 @@ const hostActs = {
   cafe(r, p, m) { const q = get(r, m.id); if (q && r.phase === 'lobby') q.cafe = !q.cafe; }, // só assiste ao Cidade Dorme
   cfg(r, p, m) { if (r.phase === 'lobby') setCfg(r, m.cfg); },
   kind(r, p, m) { if (r.phase === 'lobby' && Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind; },
+  sorteia(r) { // só escolhe: quem comanda ainda toca em jogar
+    if (r.phase !== 'lobby') return;
+    const l = cabem(r), outros = l.filter((k) => k !== r.kind);
+    if (!l.length) return 'Precisa de mais gente para sortear.';
+    if (outros.length) r.kind = pick(outros);
+    r.sorteio = { id: id(4), kind: r.kind };
+  },
   seats(r, p, m) { // nova ordem da mesa, em sentido horário
     if (!Array.isArray(m.ids)) return;
     const list = [...new Set(m.ids)].map((i) => get(r, i)).filter(Boolean);
@@ -1149,7 +1164,8 @@ const hostActs = {
   },
   start(r, p, m) {
     if (r.phase !== 'lobby' && r.phase !== 'tutorial') return;
-    if (r.players.length < minGente(r.kind)) return `Precisa de pelo menos ${minGente(r.kind)} pessoas.`;
+    const min = minimoDe(r, r.kind);
+    if (r.players.length < min) return `Precisa de pelo menos ${min} pessoas.`;
     if (m.tut === true) return r.phase === 'lobby' ? tutStep(r, 0) : undefined;
     const e = begin(r);
     if (!e) learn(r);

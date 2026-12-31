@@ -11,7 +11,7 @@ function keyOk(given) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-module.exports = ({ pick, rnd, id, get, online, acts, hostActs, push, socks, newPlayer, removePlayer, golpe }) => {
+module.exports = ({ pick, rnd, id, get, online, acts, hostActs, push, socks, newPlayer, removePlayer, golpe, jogos }) => {
   const timers = new WeakMap();
 
   function isBot(p) { return !!p?.bot; }
@@ -66,6 +66,7 @@ module.exports = ({ pick, rnd, id, get, online, acts, hostActs, push, socks, new
       }
       if (!x || !x.ids?.includes(b.id)) return;
       if (ph === 'g_jogo') return jogaGolpe(r, b);
+      if (jogos.has(k)) return jogos.bot(r, b, acts);
       if (ph === 'reveal' && !x.seen?.includes(b.id)) return acts.seen(r, b, {});
       if (ph === 'vote' && !x.votes?.[b.id]) {
         const others = x.ids.filter((i) => i !== b.id);

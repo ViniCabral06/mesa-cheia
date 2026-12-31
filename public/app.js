@@ -145,7 +145,7 @@ function changed(prev, m) {
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
   if (startShow(prev, m)) return;
   if (m.phase === 'sorted') setTimeout(() => { if (S.st?.phase === 'sorted' && S.st.all) { buzz(200); confetti(); } }, 500 + m.list.length * 160);
-  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'mim_fim', 'ct_match', 'dz_fim', ...TU_SUSP].includes(m.phase)) {
+  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'mim_fim', 'ct_match', 'dz_fim', ...TU_SUSP, ...NEW_SUSP].includes(m.phase)) {
     if (prev.phase === 'guess') setTimeout(() => confetti(), 500);
     else {
       S.suspense = true;
@@ -391,6 +391,7 @@ const isImp = (w) => /impost[oô]r/i.test(w || '');
 const quoted = (w) => isImp(w) ? `“${w}”` : w;
 function secret() { // o que o papel do presente mostra para mim
   const s = S.st;
+  if (NEW_SECRET[s.kind]) return NEW_SECRET[s.kind]();
   if (s.kind === 'cidade') return citySecret();
   if (TU_KINDS.includes(s.kind)) return turmaSecret();
   if (s.kind === 'infiltrado') return s.role && s.role !== 'fora' ? spySecret() : null;
@@ -466,6 +467,7 @@ function packs() {
 }
 function options() {
   const s = S.st, c = s.cfg, n = s.players.length, R = stepper('rounds', 'Rodadas', 1, 20);
+  if (NEW_OPTIONS[s.kind]) return NEW_OPTIONS[s.kind](R);
   if (s.kind === 'cidade') return cityOptions();
   if (T_KINDS.includes(s.kind)) return teamOptions();
   if (Z_KINDS.includes(s.kind)) return zoaOptions(R);
@@ -839,7 +841,7 @@ const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, 
 function over() {
   const s = S.st;
   let h = '';
-  if (s && (['talk', 'more', 'vote', 'rate', 'missao', 'hint', 'sort', ...TU_ESPIA].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
+  if (s && (['talk', 'more', 'vote', 'rate', 'missao', 'hint', 'sort', ...TU_ESPIA, ...NEW_ESPIA].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
   if (s) {
     h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala"><div class="back" data-key="back"><button data-a="menu">Voltar</button></div>${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>

@@ -11,6 +11,11 @@ const NEW_GAMES = {
 };
 const NEW_PAYS = { disse: 'alguém que errou. No jeito da mesa, quem acertou menos.', ordem: 'alguém que ficou no lugar errado da fila.', desenho: 'quem recebeu menos votos.' };
 const NEW_RESULTS = ['quoted', 'owned', 'sorted', 'arted'];
+/* os jogos de public/jogos/ se registram aqui, e app.js consulta antes dos casos dele */
+const NEW_OPTIONS = {}; // kind -> (R) => os ajustes na sala; R é a linha de rodadas
+const NEW_SECRET = {}; // kind -> () => [título, palavra, nota] do papel, ou null
+const NEW_SUSP = []; // resultados que seguram um suspense antes de aparecer
+const NEW_ESPIA = []; // fases em que dá para rever o papel
 const face = (k) => orn({ skin: k, g: 'm', av: 0 });
 const rkey = (k) => `${k}${S.st.game}.${S.st.round}.${S.st.notice?.id || ''}`;
 const inPlay = () => S.st.players.filter((p) => p.playing);
@@ -29,6 +34,7 @@ function newOptions(R) {
       <p class="note">${c.fonte === 'mesa' ? 'Todos respondem à mesma pergunta. Saem até três respostas por rodada.' : c.packs.includes('criancas') ? 'O grupo Crianças está marcado: as frases adultas ficam de fora.' : 'Tem frase adulta no meio. Se houver criança jogando, marque Crianças em “Quem está na mesa?”.'}</p>`;
   }
   if (s.kind === 'ordem') return `<h2>Quem arruma a fila?</h2><div class="modes chips" role="group">${[['cada', 'Cada um faz a sua'], ['juntos', 'Todo mundo mexe']].map(([v, t]) => `<button data-key="om${v}" data-a="opta" data-k="ordemModo" data-v="${v}" aria-pressed="${(s.cfg.ordemModo || 'cada') === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div><ul class="cfg">${R}</ul><p class="note">Fica melhor com 5 pessoas ou mais. Ninguém pode falar o próprio número.</p>`;
+  if (s.kind !== 'desenho') return `<ul class="cfg">${R}</ul>`; // jogo de public/jogos/ sem ajuste próprio
   const dt = c.drawTempo ?? 60;
   return `<h2>Tempo para desenhar</h2><div class="modes chips" role="group">${[[45, '45 s'], [60, '1 min'], [90, '1 min e meio'], [120, '2 min'], [0, 'Livre']].map(([v, t]) => `<button data-key="dt${v}" data-a="opta" data-k="drawTempo" data-v="${v}" aria-pressed="${dt === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div><p class="note">Quando o tempo acaba, o desenho segue do jeito que estiver. Com ${n < 3 ? 3 : n} pessoas, cada caderno passa por ${Math.min(n < 3 ? 3 : n % 2 ? n : n - 1, n > 10 ? 5 : 7)} mãos.</p>`;
 }

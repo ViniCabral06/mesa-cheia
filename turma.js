@@ -1,8 +1,9 @@
 // Maria Vai com as Outras, Só Nós Dois, Dica Queimada, Traço Falso, Foi Alguém da Mesa e Festa Surpresa: as regras.
 // Mesma forma de zoeira.js; as telas ficam em public/turma.js e o conteúdo em acervo/turma.txt.
 const { MARIA, DUPLA, QUEIMADA, TRACO, FICHA, CRIMES } = require('./acervo/turma');
+const { raiz, juntas } = require('./jogos/iguais');
 
-module.exports = ({ pick, shuffle, rnd, clean, norm, same, get, valid, online, tableOrder, rotate, unheard, played, pay, clock, boss, later }) => {
+module.exports = ({ pick, shuffle, rnd, clean, same, get, valid, online, tableOrder, rotate, unheard, played, pay, clock, boss, later }) => {
   const KINDS = ['maria', 'dupla', 'queimada', 'traco', 'crime', 'surpresa'];
   const RESULTS = ['mar_fim', 'dup_fim', 'quei_fim', 'tra_fim', 'cri_fim', 'sur_fim'];
   const MIN = { maria: 4, dupla: 4, traco: 4, crime: 4, surpresa: 6 }, NO = { maria: 'Maria Vai com as Outras', dupla: 'Só Nós Dois', traco: 'Traço Falso', crime: 'Foi Alguém da Mesa', surpresa: 'Festa Surpresa' };
@@ -23,15 +24,6 @@ module.exports = ({ pick, shuffle, rnd, clean, norm, same, get, valid, online, t
   }
 
   /* ---------- respostas iguais: Maria, Só Nós Dois e Dica Queimada ---------- */
-  // "As coxinhas" e "coxinha" contam como a mesma; o resto quem comanda junta na tela
-  const raiz = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/^(o|a|os|as|um|uma) (?=\S)/, '').split(/\s+/).map((w) => w.length > 3 ? w.replace(/s$/, '') : w).join('') || norm(t);
-  const acentos = (t) => (t.match(/[à-úÀ-Ú]/g) || []).length; // a grafia mais caprichada representa o grupo
-  function juntas(list) { // [texto, dono] -> grupos
-    const l = [];
-    for (const [t, i] of list) { const k = raiz(t), g = l.find((o) => o.k === k); if (!g) l.push({ k, t, by: [i] }); else { if (acentos(t) > acentos(g.t)) g.t = t; if (!g.by.includes(i)) g.by.push(i); } }
-    for (const g of l) g.t = g.t[0].toUpperCase() + g.t.slice(1);
-    return l;
-  }
   const todas = (x) => shuffle(x.ids).flatMap((i) => [].concat(x.says[i] || []).map((t) => [t, i]));
   function mesa(r, ph) { const x = r.r; x.g = juntas(todas(x)).sort((a, b) => b.by.length - a.by.length); if (!x.g.length) return 'Ninguém respondeu ainda.'; r.phase = ph; }
 

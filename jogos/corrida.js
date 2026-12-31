@@ -1,4 +1,4 @@
-/* Corrida Maluca: cinco corredores que se empilham, e a mesa aposta neles ou atrapalha a pista. A partida é uma rodada só. */
+/* Corrida de Cavalinho: cinco corredores que se empilham, e a mesa aposta neles ou atrapalha a pista. A partida é uma rodada só. */
 const BICHOS = ['caramelo', 'pato', 'capivara', 'galinha', 'jegue'];
 const CASAS = 16, FIM = CASAS + 1, N = 5; // casa 0 é a largada; 17, a chegada
 const APOSTA = 25, PRIMEIRA = 40, LANCE = 1.4, PAGA = 12; // segundos; na primeira volta a mesa ainda está lendo
@@ -61,7 +61,7 @@ const jogo = (f) => {
   }
 
   return {
-    kind: 'corrida', nome: 'Corrida Maluca', min: 3, tut: 4,
+    kind: 'corrida', nome: 'Corrida de Cavalinho', min: 3, tut: 4,
     timed: ['cor_aposta', 'cor_corre', 'cor_paga'], results: ['cor_fim'], auto: ['cor_aposta', 'cor_paga'],
     rodadas: () => 1,
     start(r, list, ids) {

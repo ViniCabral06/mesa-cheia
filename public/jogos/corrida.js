@@ -1,5 +1,5 @@
 'use strict';
-/* Corrida Maluca: uma pista de terra em zigue-zague, com a mesa e os bichos da casa montados uns nos outros. Regras em jogos/corrida.js. */
+/* Corrida de Cavalinho: uma pista de terra em zigue-zague, com a mesa e os bichos da casa montados uns nos outros. Regras em jogos/corrida.js. */
 
 /* ---------- os bichos, na mesma moldura dos bonecos ---------- */
 const corBicho = (corpo, g) => `<svg class="orn" viewBox="0 0 80 88" aria-hidden="true">${dG(`${dP(BODY, corpo)}${g}`, 3)}</svg>`;
@@ -174,7 +174,7 @@ Object.assign(NEW_ACTS, {
 
 const corArte = `<svg viewBox="0 0 120 120" aria-hidden="true">${dG(`${dP('M4 92h112v20H4z', '#f3cf94')}${dL('M16 102h12M42 102h12M68 102h12M94 102h12', '#a8692c')}`, 4)}<g transform="translate(22 32) scale(.78)">${COR_BICHO.caramelo[1].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g><g transform="translate(34 -2) scale(.62)">${COR_BICHO.pato[1].replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>${dG(`${dL('M100 92V26')}${dP('M100 28H82v20h18z', '#fff')}${dP('M100 28h-9v10h9zM91 38h-9v10h9z', DK)}`, 3.5)}</svg>`;
 Object.assign(NEW_GAMES, {
-  corrida: { name: 'Corrida Maluca', line: 'Aposte em quem ganha e encha a pista de casca de banana.', art: corArte,
+  corrida: { name: 'Corrida de Cavalinho', line: 'Aposte em quem ganha e encha a pista de casca de banana.', art: corArte,
     how: ['Cinco corredores, da mesa e dos bichos da casa, disputam 16 casas. Eles andam sozinhos: a cada volta, cada um avança de 1 a 3.', 'Quem para numa casa ocupada sobe nas costas e pega carona. No alto da pilha é quem está na frente.', 'A cada volta, todos escolhem uma jogada em segredo: apostar em quem lidera, apostar no campeão, pôr uma casca ou pôr um turbo.', 'A corrida acaba quando alguém passa da casa 16.'],
     pts: 'Acertar o líder da volta vale 3, ou 5 se só você acertou. O campeão vale 8 na primeira volta e 2 a menos a cada volta, até 2. Aposta errada tira 1. Cada um que cai na sua casca ou no seu turbo dá 1.' },
 });

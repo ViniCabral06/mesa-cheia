@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Pôr no Mesa Cheia os cinco jogos recomendados na pesquisa: Stop (com categorias à escolha da mesa e biblioteca grande), Linha do Tempo, Palavra do Prefeito, Corrida Maluca e Central de Comando.
+**Goal:** Pôr no Mesa Cheia os cinco jogos recomendados na pesquisa: Stop (com categorias à escolha da mesa e biblioteca grande), Linha do Tempo, Palavra do Prefeito, Corrida de Cavalinho e Central de Comando.
 
 **Architecture:** Cada jogo novo é um arquivo em `jogos/` (regras) e um em `public/jogos/` (telas). `jogos/base.js` transforma a definição de cada um na forma que `server.js` já usa, então um jogo novo passa a ser uma linha em `jogos/index.js`. O servidor continua dono dos segredos: cada celular recebe só a própria visão.
 
@@ -260,7 +260,7 @@ test('toque atrasado numa carta que já passou é ignorado', …); // n diferent
 
 ---
 
-### Task 5: Palavra do Prefeito e Corrida Maluca
+### Task 5: Palavra do Prefeito e Corrida de Cavalinho
 
 Dois jogos pequenos, um commit para cada.
 
@@ -311,7 +311,7 @@ test('200 partidas com jogadas ao acaso terminam em até 12 voltas', …);
 test('quem não escolheu não ganha nem perde', …);
 ```
 
-- [ ] **Step 4: Implementar a Corrida,** com 4 cenas de tutorial. O servidor calcula a volta inteira e manda `lances: [{ c, casas, de, para, pilha }]`; o celular só anima. Com movimento reduzido, mostra o resultado direto. Run: `npm test`. Expected: PASS. Commit `git commit -m "Corrida Maluca: a mesa corre, se empilha e aposta em si mesma"`
+- [ ] **Step 4: Implementar a Corrida,** com 4 cenas de tutorial. O servidor calcula a volta inteira e manda `lances: [{ c, casas, de, para, pilha }]`; o celular só anima. Com movimento reduzido, mostra o resultado direto. Run: `npm test`. Expected: PASS. Commit `git commit -m "Corrida de Cavalinho: a mesa corre, se empilha e aposta em si mesma"`
 
 ---
 

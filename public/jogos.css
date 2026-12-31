@@ -157,7 +157,7 @@
 @media (max-height: 700px) { .prebotoes svg { width: 40px; } .preajuda { font-size: 16px; line-height: 1.3; margin-top: 6px; } .preplacar { margin-top: 8px; } .prefichas { margin-top: 8px; } .prefala { margin-top: 6px; min-height: 106px; } .prefala .predoll { width: 98px; } .prebalao { min-height: 88px; } .prebotoes { gap: 13px 8px; } }
 @media (prefers-reduced-motion: reduce) { .prefala .predoll, .prebalao, .prebalao.quente svg, .preplacar b, .prefichas .on { animation: none; } }
 
-/* ---------- Corrida Maluca ---------- */
+/* ---------- Corrida de Cavalinho ---------- */
 /* --u é a largura de uma casa: cabe na largura do celular e deixa --folga para o resto da tela */
 .cors .body { padding-bottom: 12px; } .cors .cta { padding-top: 8px; } .cors h2 { margin-top: 10px; }
 .cortopo { display: flex; align-items: center; gap: 14px; margin-top: 6px; min-height: 46px; } .cortopo strong { font: 400 25px/1 Festa, sans-serif; white-space: nowrap; } .cortopo .cron { flex: 1; margin: 0; grid-template-columns: 44px 1fr; } .cortopo .cron b { font-size: 32px; } .cortopo .cron p { height: 18px; }

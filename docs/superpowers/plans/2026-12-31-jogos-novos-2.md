@@ -259,5 +259,5 @@ test('servidor reiniciou no meio: volta para a sala com aviso', …);
 - [ ] **Step 1: Juntar o branch principal de trabalho** e resolver conflitos.
 - [ ] **Step 2: Uma partida de cada jogo com bots,** no mínimo e no máximo de pessoas. Expected: nenhum erro no console, nada cortado, pódio no fim.
 - [ ] **Step 3: Mesa de agentes** joga os oito e os dois modos. Média abaixo de 7 volta com a lista do que faltou.
-- [ ] **Step 4: Abas:** com 13 jogos a mais, nenhuma aba passa de 14. Se passar, propor ao usuário uma aba "Cartas e sorte" (Só Mais Uma, Fila do Boi, Corrida Maluca, Golpe de Estado).
+- [ ] **Step 4: Abas:** com 13 jogos a mais, nenhuma aba passa de 14. Se passar, propor ao usuário uma aba "Cartas e sorte" (Só Mais Uma, Fila do Boi, Corrida de Cavalinho, Golpe de Estado).
 - [ ] **Step 5:** `npm test`, `LEIAME.md` e commit `git commit -m "Mais oito jogos e dois modos conferidos"`

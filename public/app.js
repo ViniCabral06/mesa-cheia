@@ -76,7 +76,8 @@ function check(ms = 5000) {
   tell({ t: 'ping' });
   pongT = setTimeout(() => { pongT = null; connect(); }, ms);
 }
-const tell = (o) => { if (sock?.readyState === 1) { sock.send(JSON.stringify(o)); return true; } return false; };
+const tell = (o) => { if (sock?.readyState === 1) { sock.send(JSON.stringify(S.st?.gente ? { ...o, como: S.st.me } : o)); // como: num celular dividido, quem tocou
+ return true; } return false; };
 setInterval(() => { if (!document.hidden) check(); }, 8000);
 // o plano grátis do Render dorme sem visitas: com alguém na sala, faz uma visita a cada 5 min
 setInterval(() => { if (S.st) fetch('/saude').catch(() => {}); }, 300000);
@@ -155,16 +156,17 @@ function changed(prev, m) {
   if (m.phase === 'advogado' && m.adv === m.me && m.provas?.length > (prev?.provas?.length || 0)) buzz(60); // caiu mais uma prova
   if (S.show && prev && m.kind !== prev.kind) stopRoll(); // quem comanda trocou com o rolo girando: ele anunciaria o jogo antigo
   if (prev?.phase === 'lobby' && m.phase === 'lobby' && m.sorteio && m.sorteio.id !== prev.sorteio?.id && m.sorteio.kind === m.kind) sorteado(prev, m); // antes do return: o sorteio não muda a fase
-  if (prev && key(prev) === key(m)) return;
+  const passou = prev && prev.phase !== 'lobby' && m.gente && (prev.me !== m.me || prev.passa !== m.passa); // o celular trocou de mão
+  if (prev && !passou && key(prev) === key(m)) return;
   clearPops(); // o boneco saiu dali
   S.hold = false; S.pick = null; S.picks = []; S.val = 5; S.arm = null; S.fill = null; clearTimeout(fillT); S.suspense = false; S.drag = S.order = S.sel = null; S.closet = S.shelf = false; stopRoll();
   S.prendas = false;
   const kept = !prev && store.get('here'); // recarregou a página: volta também o que ainda não tinha enviado
-  if (kept && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
+  if (kept && !m.gente && kept.key === m.code + key(m)) { S.pick = m.players.some((p) => p.id === kept.pick) ? kept.pick : null; S.val = kept.val; S.peeked = kept.peeked; }
   S.jun = S.mostra = null; S.lib = null; S.brief = S.tour = false; document.querySelectorAll('.splat').forEach((x) => x.remove());
   if (prev && prev.phase !== 'lobby' && m.phase === 'lobby') S.tab = 'jogo'; // voltou de um jogo: já abre a escolha do próximo
-  if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game) || [];
-  if (!prev) return;
+  if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game + (m.gente ? m.me : '')) || [];
+  if (!prev || (passou && key(prev) === key(m))) return;
   somDaFase(prev, m);
   if (calm.matches) return;
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
@@ -405,17 +407,19 @@ const ABAS = {
   turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave', 'verdades']],
   palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos', 'dublagem']],
   times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'codigo', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal', 'central']],
+  um: ['Um celular', 'O celular passa de mão em mão. Com a TV ligada, ela mostra os resultados.', ['impostor', 'provavel', 'nunca', 'isso', 'disse', 'mentira', 'querendo', 'maria', 'dupla', 'queimada']],
   estrada: ['Estrada', 'Para jogar no carro, até sem internet.', []],
   todos: ['Todos', '', null],
 };
 const minDe = (k) => k === 'infiltrado' && S.st?.cfg?.times2 ? 6 : T_MIN[k] || 3;
-const abaDe = (k) => Object.keys(ABAS).find((a) => ABAS[a][2]?.includes(k)) || 'todos';
+const dividido = () => S.st.players.some((p) => p.dono), servePassar = (k) => !dividido() || ABAS.um[2].includes(k);
+const abaDe = (k) => S.st && dividido() ? 'um' : Object.keys(ABAS).find((a) => ABAS[a][2]?.includes(k)) || 'todos';
 const ESTRADA_ART = '<svg viewBox="0 0 64 64" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M4 60L24 8h16l20 52z" fill="#4a5a63"/><path d="M32 12v7M32 27v9M32 45v12" stroke="#fff" stroke-width="4"/><path d="M17 50v-9q0-4 4-4l4-9q1-2 4-2h8q3 0 4 2l4 9q4 0 4 4v9z" fill="#e23b3b"/><path d="M26 37l3-7h9l3 7z" fill="#d9f1fb"/><path d="M22 44h3M41 44h3" stroke="#ffc83d" stroke-width="4"/></g></svg>';
 const estradaCard = () => `<a class="rack topo estrada" data-key="estrada" href="/estrada${S.st ? '?v=' + S.st.code : ''}">${ESTRADA_ART}<span><b>Modo Estrada</b><small>11 jogos de viagem que funcionam sem internet</small></span></a>`;
 function prateleira(item, cls = '') { // item(k, jogo) desenha um jogo; as abas são as mesmas em todo lugar
   const cur = ABAS[S.aba] ? S.aba : S.st ? abaDe(S.st.kind) : 'misterio', n = S.st?.players.length || 0;
   const l = (ABAS[cur][2] || Object.keys(GAMES).sort((a, b) => GAMES[a].name.localeCompare(GAMES[b].name))).filter((k) => GAMES[k]);
-  return `<div class="abas" role="tablist" data-key="abas">${Object.entries(ABAS).map(([k, a]) => `<button type="button" role="tab" data-a="aba" data-k="${k}" aria-selected="${cur === k}">${a[0]}</button>`).join('')}</div>
+  return `<div class="abas" role="tablist" data-key="abas">${Object.entries(ABAS).filter(([k]) => k !== (S.st && dividido() ? 'estrada' : 'um')).map(([k, a]) => `<button type="button" role="tab" data-a="aba" data-k="${k}" aria-selected="${cur === k}">${a[0]}</button>`).join('')}</div>
     <div data-key="pr${cur}" class="prat"><p class="note">${ABAS[cur][1] || `${l.length} jogos em ordem alfabética.`}</p>${cur === 'estrada' ? estradaCard() + '<p class="note">Carro Vermelho, Minha Cor, Vaca do Meu Lado, Bingo da Estrada, Caçada, Alfabeto, Pôquer de Placa, Palpite, Palavra da Placa, Cantoria e Três Rápidas. Cada pessoa abre no próprio celular, ou usem um só.</p>' : `<ul class="games ${cls}">${l.map((k) => item(k, GAMES[k], n && n < minDe(k) ? `<em class="precisa">a partir de ${minDe(k)}</em>` : '')).join('')}</ul>`}</div>`;
 }
 const ballot = (list) => `<ul class="crowd vote ${S.pick || S.picks?.length ? 'has' : ''}">${list.map((p, i) => `<li data-key="v${p.id}" style="--i:${i}"><button data-a="pick" data-id="${p.id}" aria-pressed="${chosenOne(p.id)}">${orn(p)}<span>${you(p.id)}</span></button></li>`).join('')}</ul>`;
@@ -431,7 +435,8 @@ function bar() {
   const s = S.st;
   const t = s.vez && s.voltas && /^cas_/.test(s.phase) ? `Rodada ${s.vez} de ${s.voltas}` : s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : s.kind === 'golpe' && s.rounds === 1 ? 'Golpe' : s.kind === 'codigo' ? s.extra ? 'Rodada extra' : `Rodada ${s.n}/${s.de}` : ['proibida', 'tempos', 'linha', 'corrida', 'boi', 'verdades', 'nalata', 'quiz', 'fio'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
   const mine = s.sides && s.phase !== 'lobby' && meuT(); // nos jogos de times, a bolinha lembra a sua cor
-  return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : isHost() ? '' : '<button data-a="tour">Jogos</button>'}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
+  const menu = '<button data-a="menu" aria-label="Abrir menu da sala">Menu</button>', daMao = s.gente && !s.junto && !['lobby', 'final', 'tutorial'].includes(s.phase); // no celular dividido, com uma pessoa só
+  return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${daMao ? `<b>Com ${esc(P(s.me).name)}</b>` : s.passa ? menu : `${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : isHost() ? '' : '<button data-a="tour">Jogos</button>'}${s.junto ? '' : '<button data-a="closet">Fantasias</button>'}${menu}`}</nav></header>`;
 }
 const skipBtn = () => `<button class="link pula" data-key="pula" data-a="pular">${S.arm === 'pular' ? 'Toque de novo para sortear outra' : 'Essa já saiu? Pular'}</button>`; // só host e co-anfitrião recebem
 const adminBar = () => S.st?.isAdmin ? `<div class="admin-bar" data-key="adm"><b>Admin (${S.st.botCount || 0} bots)</b><button data-a="admAdd" data-n="1">+1 Bot</button><button data-a="admAdd" data-n="3">+3 Bots</button><button data-a="admAuto" aria-pressed="${!!S.st.botAuto}">Auto: ${S.st.botAuto ? 'ON' : 'OFF'}</button><button data-a="admClear">Limpar</button></div>` : '';
@@ -465,7 +470,7 @@ const rules = (k) => falta(k) ? `<p class="note">Abrindo as regras. ${telaAviso(
 function home() {
   return main('red', 'home', `
     <h1 class="big">Mesa Cheia</h1>
-    <p class="lead">${REVEILLON ? `Feliz ${ANO}! ` : ''}Jogos para a mesa toda, cada um no seu celular.</p>
+    <p class="lead">${REVEILLON ? `Feliz ${ANO}! ` : ''}Jogos para a mesa toda, cada um no seu celular ou todos em um só.</p>
     ${HERO}
     <form data-f="${S.invited ? 'join' : 'create'}" class="form" data-key="enter">
       <label for="name">Seu nome</label>
@@ -549,6 +554,19 @@ function options() {
       ${sw('guess', 'Impostor pego pode chutar a palavra')}</ul>
     <p class="note">${!c.write ? 'Ninguém escreve nada: as palavras saem dos temas marcados acima.' : `${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo tira dos temas marcados acima.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.`}${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
 }
+/* ---------- um celular só: quem não tem aparelho joga neste ---------- */
+function semCelular() {
+  const s = S.st, l = s.players.filter((p) => p.dono === s.me);
+  return `<div class="semcel" data-key="semcel"><h2>Alguém sem celular?</h2><p>Joga neste aqui: o celular passa de mão em mão e cada um vê só o seu.</p>
+    ${l.length ? `<ul>${l.map((p) => `<li data-key="sc${p.id}">${orn(p)}<b>${esc(p.name)}</b><button class="link" data-a="solta" data-id="${p.id}">${S.arm === 'solta' + p.id ? 'Toque de novo' : 'Tirar'}</button></li>`).join('')}</ul>` : ''}
+    <form data-f="adota" class="form"><label for="sc">Nome</label><input id="sc" name="sc" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Quem vai jogar aqui">
+      <div class="looks">${[['f', 'Mulher', 26], ['m', 'Homem', 5]].map(([g, t, av]) => `<button type="button" data-a="adota" data-g="${g}" aria-label="Pôr na mesa: ${t.toLowerCase()}">${orn({ g, av, lk: '' })}<span>${t}</span></button>`).join('')}</div></form></div>`;
+}
+function cortina() {
+  const p = P(S.st.passa), de = S.st.gente.filter((i) => P(i).done && P(i).playing).length, n = S.st.gente.filter((i) => P(i).playing).length;
+  return main('night', `passa${S.st.game}.${S.st.round}.${S.st.phase}.${p.id}`, `<div class="stage">${bust(p, 'passa' + p.id, true)}<p class="lead">Passe o celular para</p><h1 class="big pop" style="font-size:${fit(p.name, 340, 76)}px">${esc(p.name)}</h1><p>${de ? `${de} de ${n} já ${de === 1 ? 'foi' : 'foram'}. ` : ''}Os outros não olham.</p></div>`, btn('peguei', `Sou ${esc(p.name)}`));
+}
+
 function lobby() {
   NEW_SALA[S.st.kind]?.();
   const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'infiltrado' ? (s.cfg.times2 ? 6 : 4) : (T_MIN[s.kind] || 3), on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
@@ -563,13 +581,13 @@ function lobby() {
       <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
       ${table()}
       ${boss && n > 1 ? `<button class="link left" data-key="cobtn" data-a="menu">${s.co ? `Co-anfitrião: ${esc(P(s.co).name)}. Trocar` : 'Escolher um co-anfitrião'}</button>` : s.co ? `<p class="note">Co-anfitrião: ${esc(you(s.co))}</p>` : ''}
-      ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}
+      ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}${semCelular()}
       <div class="racks"><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
     jogo: () => boss ? `<h2>Escolha o jogo</h2><button class="btn alt" data-key="sorteia" data-a="sorteia">Sortear um jogo</button>${prateleira((k, g, x) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b>${x}</button></li>`, 'grid')}<p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
       : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul><button class="btn alt tourb" data-a="tour">Conhecer os outros jogos</button>${how}${setup}`,
     ajustes: () => `<p class="picked"><b>${G.name}</b></p>${setup}`,
   }[tab]();
-  const lack = on < min, play = falta(s.kind) ? btn('start', `Abrindo ${G.name}`, 'disabled') : btn('start', lack ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, lack ? 'disabled' : '');
+  const lack = on < min, play = !servePassar(s.kind) ? btn('start', 'Este jogo pede um celular para cada', 'disabled') : falta(s.kind) ? btn('start', `Abrindo ${G.name}`, 'disabled') : btn('start', lack ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, lack ? 'disabled' : '');
   return main('pink', `lobby${s.game}`, `<div class="tabs" role="tablist" data-key="tabs" style="--n:${tabs.length}">${tabs.map(([k, t]) => `<button role="tab" data-a="tab" data-k="${k}" aria-selected="${tab === k}">${t}</button>`).join('')}</div><div class="tabbox" data-key="tb${tab}">${box}</div>`,
   !boss ? `<p class="waiting">Esperando ${esc(P(s.host).name)} começar</p>` : tab === 'mesa' ? `<button class="btn" data-key="pickgame" data-a="tab" data-k="jogo">Escolher o jogo</button>` : (tab === 'jogo' ? `<button class="btn alt gear" data-key="adj" data-a="tab" data-k="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="9" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="3"/></svg>Configurar</button>` : '') + play, 'lobby');
 }
@@ -595,7 +613,7 @@ const undil = (d) => `${d.p ? 'pior ¦ ' : ''}${d.a.replace(/¦/g, ' ')} ¦ ${d.
 const duos = () => Array.from({ length: S.st.cfg.words }, (_, i) => ({ a: '', b: '', p: false, ...dil(S.draft[i]) }));
 function setDuo(i, d) {
   S.draft = duos(); Object.assign(S.draft[i], d); S.fill = null;
-  store.set('draft:' + S.st.code + S.st.game, S.draft);
+  store.set('draft:' + S.st.code + S.st.game + (S.st.gente ? S.st.me : ''), S.draft);
 }
 function duoCards() {
   return duos().map((d, i, all) => `<fieldset class="duo2" data-key="d${i}" style="--i:${i}"><legend>${all.length > 1 ? `Dilema ${i + 1}` : 'Seu dilema'}</legend>
@@ -1004,7 +1022,7 @@ const faltaTela = () => falta(S.st.kind) && !['lobby', 'final'].includes(S.st.ph
 function render() {
   const app = $('#app');
   const box = document.createElement('div');
-  box.innerHTML = S.tv !== null ? telaTv() : S.st ? (S.st.rew ? rewind() : S.show ? show() : faltaTela() ? abrindo() : SCREENS[S.st.phase]()) : home();
+  box.innerHTML = S.tv !== null ? telaTv() : S.st ? (S.st.rew ? rewind() : S.show ? show() : S.st.passa ? cortina() : faltaTela() ? abrindo() : SCREENS[S.st.phase]()) : home();
   const neu = box.firstElementChild;
   const olds = [...app.children].filter((c) => !c.classList.contains('bye'));
   const old = olds[olds.length - 1], was = flipFrom();
@@ -1118,6 +1136,9 @@ const A = {
     S.st.kind = d.k; tell({ t: 'kind', kind: d.k });
   },
   sorteia() { tell({ t: 'sorteia' }); },
+  peguei() { buzz(15); tell({ t: 'peguei', id: S.st.passa }); },
+  adota(d) { const el = $('#sc'); if (!el.value.trim()) return need('#sc', 'Escreva o nome da pessoa.'); tell({ t: 'adota', name: el.value, g: d.g }); el.value = ''; },
+  solta(d) { if (armed('solta' + d.id)) tell({ t: 'solta', id: d.id }); },
   dir() { S.st.cfg = { ...S.st.cfg, dir: -S.st.cfg.dir }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   dot(d) {
     const p = S.st ? P(S.st.me) : { g: S.g, av: S.g === 'f' ? 26 : 5, lk: S.lk }, l = lookOf(p);
@@ -1331,7 +1352,7 @@ function shake(el) {
 function draft(el) {
   if (S.fill) { S.fill = null; render(); }
   S.draft[el.dataset.w] = el.value;
-  store.set('draft:' + S.st.code + S.st.game, S.draft); // se a tela apagar no meio, nada se perde
+  store.set('draft:' + S.st.code + S.st.game + (S.st.gente ? S.st.me : ''), S.draft); // se a tela apagar no meio, nada se perde
 }
 document.addEventListener('input', (e) => {
   const t = e.target;

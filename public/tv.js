@@ -64,7 +64,7 @@ function tvMudou(prev, m) {
 // a roleta da TV: só com o que ela recebe. null (e não undefined) para o startShow não calcular a do celular
 function tvPlano(prev, m) {
   if (['talk', 'play'].includes(m.phase)) {
-    if (!m.vezDe || !['reveal', 'tutorial', 'writing', 'lobby'].includes(prev.phase)) return null;
+    if (!m.vezDe || m.passando || !['reveal', 'tutorial', 'writing', 'lobby'].includes(prev.phase)) return null;
     const ids = m.players.filter((p) => p.playing).map((p) => p.id);
     return { kind: 'wheel', ids, id: m.vezDe, ask: 'Quem começa?', end: m.players.find((p) => p.id === m.vezDe)?.name, sub: 'começa a rodada' };
   }
@@ -234,7 +234,7 @@ function tvMeio() {
   const s = S.st;
   if (s.phase === 'tutorial' && GAMES[s.kind]?.how) return `<div class="tvcomo" data-key="como"><h1>Como se joga</h1><ol>${GAMES[s.kind].how.slice(0, 5).map((t, i) => `<li style="--i:${i}">${t}</li>`).join('')}</ol></div>`;
   const p = s.vezDe && s.players.find((q) => q.id === s.vezDe);
-  if (p) return `<div class="tvvez" data-key="vez${p.id}">${RAYS}<div class="tvcara">${orn(p)}</div><div><small>Vez de</small><h1 style="font-size:${fit(p.name, 760, 180)}px">${esc(p.name)}</h1><p>${TV_VEZ[s.phase] || ''}</p></div></div>`;
+  if (p) return `<div class="tvvez" data-key="vez${p.id}">${RAYS}<div class="tvcara">${orn(p)}</div><div><small>Vez de</small><h1 style="font-size:${fit(p.name, 760, 180)}px">${esc(p.name)}</h1><p>${s.passando ? 'está com o celular' : TV_VEZ[s.phase] || ''}</p></div></div>`;
   const [t, sub] = TV_DICA[s.phase] || ['Olhem para o celular', 'Cada um joga no seu'];
   return `<div class="tvaguarde" data-key="ag${s.phase}">${s.phase === 'night' ? TV_LUA : ''}<h1 style="font-size:${fit(t, 1500, 150)}px">${t}</h1><p>${sub}</p></div>`;
 }

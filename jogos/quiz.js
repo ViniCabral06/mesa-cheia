@@ -4,14 +4,15 @@ const { PERGUNTAS, CORREDOR } = require('../acervo/quiz');
 const NQ = 8, PORTA = 11, VOLTAS = 12, VIVO = 2, FANTASMA = 0; // perguntas, casas do corredor, rodadas dele e onde cada um larga
 const PAREDE = 1; // casas a mais para o fantasma que acerta os 3: sem isso, em partidas simuladas, o vivo vencia 97 de cada 100 em que havia dos dois
 const ESCAPA = 10; // mais do que as 8 perguntas somadas: quem passa pela porta é sempre quem ganha a partida
-const T = { pergunta: 20, certa: 7, prova: 20, prova_fim: 8, largada: 10, corredor: 15, corre: 6 }; // segundos
-const MOSTRA = 7; // segundos da prova com os retratos à vista: 5 para decorar e 2 para a tela entrar
+const T = { pergunta: 20, certa: 7, prova: 14, prova_fim: 7, largada: 10, corredor: 15, corre: 6 }; // segundos
+const RETRATOS = 20, MOSTRA = 7; // a prova dos retratos é mais longa: segundos no total e com os retratos à vista: 5 para decorar e 2 para a tela entrar
+const TORCIDA = 1; // casas a mais na largada para quem mais acertou por quem torceu (empatou, todos levam). Com isso e a vez no empate, em partidas simuladas com 20 pessoas fortes, o fantasma passou de 1 para 9 vitórias em 100
 const PROVAS = ['tacas', 'sombras', 'retratos'], ROSTOS = ['ketchup', 'maionese', 'picles', 'cebola', 'queijo', 'sal']; // os de public/elenco.js
 const lugares = (n) => Math.min(20, Math.max(5, Math.ceil(n * 1.6))); // esconderijos: com 5 para muita gente, quase todos cairiam
 
 const jogo = (f) => {
   // cada tela tem um número: toque que chega atrasado traz o da tela anterior e não vale
-  function abre(r, fase) { const x = r.r; x.passo++; x.vai = {}; r.phase = `qui_${fase}`; f.due(r, T[fase]); }
+  function abre(r, fase, s = T[fase]) { const x = r.r; x.passo++; x.vai = {}; r.phase = `qui_${fase}`; f.due(r, s); }
   function sorteia(r, lista, txt) {
     const x = r.r, crianca = f.valid(r.cfg.packs).includes('criancas');
     const o = f.pick(f.unheard(r, lista.filter((o) => !x.saiu.includes(txt(o)) && !(crianca && o.adult)), txt));
@@ -27,14 +28,16 @@ const jogo = (f) => {
     const x = r.r;
     if (!x.saco.length) { x.saco = f.shuffle(PROVAS); if (x.saco.at(-1) === x.prova.tipo) x.saco.reverse(); }
     const tipo = x.saco.pop();
-    x.prova = { tipo, ruins: f.shuffle([0, 1, 2, 3]).slice(0, 2), luz: 1 + f.rnd(5), casas: lugares(x.reus.length), ordem: f.shuffle(ROSTOS).slice(0, 5) };
+    x.prova = { tipo, ruins: f.shuffle([0, 1, 2, 3]).slice(0, 1), luz: 1 + f.rnd(5), casas: lugares(x.reus.length), ordem: f.shuffle(ROSTOS).slice(0, 5) };
     x.prova.cartas = f.shuffle(x.prova.ordem); x.faz = {}; x.torce = {}; x.caiu = [];
-    abre(r, 'prova');
-    x.mostra = x.end - x.sec * 1000 * (1 - MOSTRA / T.prova);
+    abre(r, 'prova', tipo === 'retratos' ? RETRATOS : T.prova);
+    x.mostra = x.end - x.sec * 1000 * (1 - MOSTRA / RETRATOS);
   }
   function largada(r) {
     const x = r.r;
-    x.volta = 0; x.pos = Object.fromEntries(x.ids.map((i) => [i, x.alma[i] ? FANTASMA : VIVO]));
+    const m = Math.max(...x.ids.map((i) => x.palpites[i]));
+    x.volta = 0; x.frente = x.ids.filter((i) => m && x.palpites[i] === m);
+    x.pos = Object.fromEntries(x.ids.map((i) => [i, (x.alma[i] ? FANTASMA : VIVO) + (x.frente.includes(i) ? TORCIDA : 0)]));
     abre(r, 'largada');
   }
   const segue = (r) => r.r.num < NQ ? pergunta(r) : largada(r);
@@ -51,11 +54,11 @@ const jogo = (f) => {
     if (tipo === 'retratos') return v.every((k, n) => k === ordem[n]);
     return x.reus.length === 1 ? v !== luz : !x.reus.some((o) => o !== i && x.faz[o] === v);
   }
-  // quem passou pela porta nesta rodada; na última, quem está mais longe. Empate: vivo antes de fantasma, depois quem respondeu antes
+  // quem passou pela porta nesta rodada; na última, quem está mais longe. Empate: fantasma passa depois, menos o que torceu melhor; entre iguais, quem respondeu antes
   function venceu(x) {
     const m = Math.max(...x.ids.map((i) => x.pos[i]));
-    const l = x.ids.filter((i) => m >= PORTA ? x.pos[i] >= PORTA : x.volta >= VOLTAS && x.pos[i] === m), t = (i) => x.em[i] ?? Infinity;
-    return l.sort((a, b) => !!x.alma[a] - !!x.alma[b] || (t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0))[0] || null;
+    const l = x.ids.filter((i) => m >= PORTA ? x.pos[i] >= PORTA : x.volta >= VOLTAS && x.pos[i] === m), t = (i) => x.em[i] ?? Infinity, depois = (i) => !!x.alma[i] && !x.frente.includes(i);
+    return l.sort((a, b) => depois(a) - depois(b) || (t(a) < t(b) ? -1 : t(a) > t(b) ? 1 : 0))[0] || null;
   }
   const almas = (x) => x.ids.filter((i) => x.alma[i]);
   const pronta = (l) => !!l && l.every((v) => v !== null);
@@ -66,7 +69,7 @@ const jogo = (f) => {
     auto: Object.keys(T).filter((k) => k !== 'corre').map((k) => `qui_${k}`), // a corrida dura o tempo de os bonecos andarem
     rodadas: () => 1,
     start(r, list, ids) {
-      r.r = { ids, delta: {}, passo: 0, num: 0, saiu: [], saco: f.shuffle(PROVAS), alma: {}, tarde: {}, certas: Object.fromEntries(ids.map((i) => [i, 0])), chutes: Object.fromEntries(ids.map((i) => [i, []])) };
+      r.r = { ids, delta: {}, passo: 0, num: 0, saiu: [], saco: f.shuffle(PROVAS), alma: {}, tarde: {}, certas: Object.fromEntries(ids.map((i) => [i, 0])), palpites: Object.fromEntries(ids.map((i) => [i, 0])), chutes: Object.fromEntries(ids.map((i) => [i, []])) };
       pergunta(r);
     },
     close: {
@@ -85,6 +88,9 @@ const jogo = (f) => {
         if (!x.reus.length) return segue(r); // quem estava na prova saiu da sala
         x.caiu = x.reus.filter((i) => !salvo(x, i));
         for (const i of x.caiu) x.alma[i] = true;
+        for (const i in x.torce) if (!x.caiu.includes(x.torce[i])) x.palpites[i]++;
+        // onde a lanterna bateu: fica guardado, porque alguém pode sair da sala com o resultado na tela
+        if (x.prova.tipo === 'sombras') x.prova.acesos = x.reus.length === 1 ? [x.prova.luz] : [...new Set(x.caiu.map((i) => x.faz[i]).filter((v) => v !== undefined))];
         abre(r, 'prova_fim');
       },
       qui_prova_fim: segue,
@@ -109,7 +115,7 @@ const jogo = (f) => {
     // na 1ª pergunta ninguém perdeu nada: entra vivo. Depois, entra como fantasma: não passou pelas provas dos outros, então larga atrás
     entra(r, pid) {
       const x = r.r;
-      x.certas[pid] = 0; x.chutes[pid] = []; x.tarde[pid] = true; x.vai[pid] = true;
+      x.certas[pid] = 0; x.palpites[pid] = 0; x.chutes[pid] = []; x.tarde[pid] = true; x.vai[pid] = true;
       if (x.num > 1 || r.phase !== 'qui_pergunta') x.alma[pid] = true;
       if (x.pos) x.pos[pid] = FANTASMA;
       if (r.phase === 'qui_corre') x.anda[pid] = 0;
@@ -124,7 +130,7 @@ const jogo = (f) => {
     done(r, i) {
       const x = r.r;
       if (r.phase === 'qui_pergunta') return x.resp[i] !== undefined;
-      if (r.phase === 'qui_prova') return !x.reus.includes(i) || x.faz[i] !== undefined;
+      if (r.phase === 'qui_prova') return x.reus.includes(i) ? x.faz[i] !== undefined : !x.reus.length || !!x.torce[i] || !!x.vai[i]; // espera a torcida, que vale; quem acabou de chegar não segura ninguém
       return r.phase === 'qui_corredor' ? pronta(x.marca[i]) : !!x.vai[i];
     },
     pays(x) {
@@ -159,16 +165,16 @@ const jogo = (f) => {
     view(r, me) {
       const x = r.r, v = { passo: x.passo, num: x.num, nq: NQ, alma: almas(x), certas: x.certas };
       const corrida = { porta: PORTA, pos: x.pos, volta: x.volta, voltas: VOLTAS };
-      const pv = x.prova && { tipo: x.prova.tipo, reus: x.reus, casas: x.prova.casas, so: x.reus.length === 1, torce: x.torce };
+      const pv = x.prova && { tipo: x.prova.tipo, reus: x.reus, casas: x.prova.casas, torce: x.torce };
       switch (r.phase) {
         case 'qui_pergunta': return { ...v, q: { txt: x.q.txt, ops: x.q.ops }, meu: x.resp[me.id] ?? null };
         case 'qui_certa': return { ...v, q: { txt: x.q.txt, ops: x.q.ops }, certa: x.q.certa, resp: x.resp, reus: x.reus, vem: x.reus.length ? 'prova' : vem(x) };
         case 'qui_prova': {
           const ver = Math.max(0, x.mostra - Date.now());
-          return { ...v, ...pv, meu: x.faz[me.id] ?? null, ...(pv.tipo === 'retratos' && { cartas: x.prova.cartas, ver, ...(ver && { ordem: x.prova.ordem }) }) };
+          return { ...v, ...pv, so: x.reus.length === 1, meu: x.faz[me.id] ?? null, ...(pv.tipo === 'retratos' && { cartas: x.prova.cartas, ver, ...(ver && { ordem: x.prova.ordem }) }) };
         }
-        case 'qui_prova_fim': return { ...v, ...pv, faz: x.faz, caiu: x.caiu, vem: vem(x), ...(pv.tipo === 'tacas' ? { ruins: x.prova.ruins } : pv.tipo === 'retratos' ? { ordem: x.prova.ordem } : pv.so && { luz: x.prova.luz }) };
-        case 'qui_largada': return { ...v, ...corrida };
+        case 'qui_prova_fim': return { ...v, ...pv, faz: x.faz, caiu: x.caiu, palpites: x.palpites, vem: vem(x), ...(pv.tipo === 'tacas' ? { ruins: x.prova.ruins } : pv.tipo === 'retratos' ? { ordem: x.prova.ordem } : { acesos: x.prova.acesos }) };
+        case 'qui_largada': return { ...v, ...corrida, frente: x.frente };
         case 'qui_corredor': return { ...v, ...corrida, tema: x.tema.txt, itens: x.tema.itens.map((t) => t.txt), meu: x.marca[me.id] || null };
         case 'qui_corre': return { ...v, ...corrida, tema: x.tema.txt, itens: x.tema.itens, meu: x.marca[me.id] || null, anda: x.anda, venceu: x.venceu };
         default: return { ...v, ...corrida, venceu: x.venceu };

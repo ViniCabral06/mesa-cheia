@@ -91,7 +91,8 @@ test('o tempo acabou: o que já estava completo na tela vale, o incompleto não'
 
 test('dá para mudar de ideia enquanto a mesa escreve, e o texto volta', () => {
   const j = sozinho('verdades', 3); diz(j, 'a'); j.faz('a', 'ver_muda'); assert.ok(!j.m.done(j.r, 'a')); assert.deepEqual(j.ve('a').meu.l, frases('a'));
-  diz(j, 'b'); diz(j, 'c'); assert.equal(j.r.phase, 'ver_escreve'); diz(j, 'a', 2); assert.equal(j.r.phase, 'ver_vota'); assert.equal(j.r.r.ditas.a.falsa, 2);
+  diz(j, 'b'); j.faz('b', 'ver_rasc', { l: ['x', '', ''], falsa: null }); assert.deepEqual(j.ve('b').meu.l, frases('b')); // rascunho que chega depois do pronto
+  diz(j, 'c'); assert.equal(j.r.phase, 'ver_escreve'); diz(j, 'a', 2); assert.equal(j.r.phase, 'ver_vota'); assert.equal(j.r.r.ditas.a.falsa, 2);
   j.faz('a', 'ver_rasc', { l: ['x', 'y', 'z'], falsa: 0 }); assert.deepEqual(j.r.r.ditas.a.l, frases('a')); // rascunho atrasado
 });
 

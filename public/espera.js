@@ -6,8 +6,10 @@
 
 const jgPode = () => !!S.st && !S.st.rew && (S.st.phase === 'lobby' || !P(S.st.me).playing);
 const jgManda = (k, o) => tell({ t: 'esp', do: 'joga', k, ...o });
-// no Cidade Dorme um barulho no meio da partida chama atenção: fora do lobby, nada toca
-function jgToque() { buzz(12); if (S.st.kind !== 'cidade' || S.st.phase === 'lobby') som('pancada'); }
+// no Cidade Dorme um barulho ou uma vibração no meio da partida chama atenção: fora do lobby, nada toca nem treme
+const jgQuieto = () => S.st.kind === 'cidade' && S.st.phase !== 'lobby';
+const jgVibra = (v) => { if (!jgQuieto()) buzz(v); };
+function jgToque() { jgVibra(12); if (!jgQuieto()) som('pancada'); }
 // quem completa o elenco do Pega a Cara em sala pequena
 const JG_PENETRAS = { x1: { g: 'f', av: 41, name: 'Penetra' }, x2: { g: 'm', av: 30, name: 'Penetra' }, x3: { g: 'm', av: 19, name: 'Penetra' } };
 const JG_CAMPO = 5; // o verde do campo, em HUES
@@ -65,7 +67,7 @@ const jgBola = {
         para(); cai.hidden = true; com = null;
         const eu = d.caiu.quem === S.st.me, q = d.caiu.toques;
         bum.innerHTML = `<div class="jg-estouro">${CACOS}<b>PLOFT!</b></div><div class="jg-quem">${jgBoneco(d.caiu.quem)}<p><b>Caiu com ${jgNome(d.caiu.quem)}!</b>${q ? `${q} ${q === 1 ? 'toque' : 'toques'} antes de estourar.` : 'Nem um toque.'}${d.caiu.bateu ? ' Recorde da sala!' : ''}</p></div>`;
-        if (eu) buzz([120, 60, 200]);
+        if (eu) jgVibra([120, 60, 200]);
         return;
       }
       if (!meu) {
@@ -82,7 +84,7 @@ const jgBola = {
       com = null;
       if (minha.n === n) return;
       n = minha.n;
-      buzz(35); // a bexiga chegou
+      jgVibra(35); // a bexiga chegou
       para();
       cai.hidden = false; bex.classList.remove('foi');
       cai.style.left = `${10 + ((n * 37) % 61)}%`; // cada vez num canto, igual a cada redesenho
@@ -90,8 +92,9 @@ const jgBola = {
         relogio = $('circle', bex).animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 100 }], { duration: minha.dur, fill: 'forwards' });
         return;
       }
-      const chao = ar.clientHeight - cai.offsetHeight - 12;
-      queda = cai.animate([{ transform: 'translateY(-40px)' }, { transform: `translateY(${chao}px)` }], { duration: minha.dur, fill: 'forwards', easing: 'cubic-bezier(.35,.15,.75,.75)' });
+      const chao = ar.clientHeight - cai.offsetHeight - 12, placar = $('.jg-conta', palco);
+      const topo = placar.offsetTop + placar.offsetHeight; // começa abaixo do contador, sem tapar o número
+      queda = cai.animate([{ transform: `translateY(${topo}px)` }, { transform: `translateY(${chao}px)` }], { duration: minha.dur, fill: 'forwards', easing: 'cubic-bezier(.35,.15,.75,.75)' });
     };
   },
 };
@@ -183,6 +186,9 @@ const jgCara = {
 const JG_PARE = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#0c2e25" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M31 5h38l26 26v38L69 95H31L5 69V31z" fill="#ff5a4d"/><path d="M26 42l18 5M74 42l-18 5M37 72h26" fill="none"/></g><g fill="#0c2e25"><circle cx="36" cy="54" r="5"/><circle cx="64" cy="54" r="5"/></g></svg>';
 const JG_VAI = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#0c2e25" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><circle cx="50" cy="50" r="45" fill="#7ee08f"/><path d="M29 35q7-8 15-2M71 35q-7-8-15-2" fill="none"/><path d="M30 60q20 34 40 0z" fill="#fff"/></g><g fill="#0c2e25"><circle cx="36" cy="47" r="6"/><circle cx="64" cy="47" r="6"/></g></svg>';
 
+const jgSeg = (ms) => `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
+const jgApelido = (ms) => (ms < 250 ? 'Raio' : ms < 350 ? 'Ligeiro' : ms < 500 ? 'Tranquilo' : 'Tartaruga');
+
 const jgDedo = {
   nome: 'Dedo Rápido',
   como: 'Espere o verde e toque o mais rápido que puder.',
@@ -195,13 +201,13 @@ const jgDedo = {
       espera: () => ['ESPERE…', 'Toque só quando ficar verde'],
       ja: () => ['JÁ!', 'Toque!'],
       queimou: () => ['Queimou!', 'Calma: tem outra já já.'],
-      feito: () => [`${meu} ms`, 'Esperando os outros…'],
+      feito: () => [jgSeg(meu), `${jgApelido(meu)}! Esperando os outros…`],
       fora: () => ['Você é o próximo', 'A rodada seguinte já vem.'],
-      fim: () => [typeof meu === 'number' ? `${meu} ms` : meu ? 'Queimou!' : 'Fim!', ''],
+      fim: () => (typeof meu === 'number' ? [jgSeg(meu), d.subiu.includes(S.st.me) ? `${jgApelido(meu)}! Seu melhor tempo!` : `${jgApelido(meu)}!`] : [meu ? 'Queimou!' : 'Fim!', '']),
     };
     const mostra = () => {
       const e = d.fase === 'fim' ? 'fim' : !d.dentro ? 'fora' : meu === 'queimou' ? 'queimou' : meu ? 'feito' : d.fase, [a, b] = TEXTO[e]();
-      const agora = `${e} ${meu}`;
+      const agora = `${e} ${meu} ${b}`;
       if (agora !== estado) {
         estado = agora;
         palco.dataset.e = e;
@@ -210,8 +216,14 @@ const jgDedo = {
         jgAnima(placa, [{ transform: 'scale(.7)' }, { transform: 'scale(1.08)', offset: 0.6 }, { transform: 'none' }], 260);
       }
       podio.hidden = d.fase !== 'fim';
-      if (d.top) podio.innerHTML = d.top.length ? d.top.map((p, i) => `<li class="${p.id === S.st.me ? 'eu' : ''}" style="--i:${i}"><em>${i + 1}º</em>${jgBoneco(p.id, true)}<b>${jgNome(p.id)}</b><span>${p.ms} ms</span></li>`).join('') : '<li><b>Ninguém acertou essa.</b></li>';
-      melhor.textContent = d.recorde ? `${d.fase === 'fim' && d.bateu ? 'Recorde da sala! ' : 'Recorde da sala: '}${d.recorde} ms` : 'Quem tem o dedo mais rápido da mesa?';
+      if (d.top) {
+        const linha = (p, i) => `<li class="${p.id === S.st.me ? 'eu' : ''}" style="--i:${i}"><em>${i + 1}º</em>${jgBoneco(p.id, true)}<b>${jgNome(p.id)}${d.subiu.includes(p.id) ? '<small>melhorou!</small>' : ''}</b><span>${jgSeg(p.ms)}<small>${jgApelido(p.ms)}</small></span></li>`;
+        // quem melhorou o próprio tempo aparece mesmo fora do pódio
+        const resto = d.subiu.filter((id) => !d.top.some((p) => p.id === id));
+        podio.innerHTML = (d.top.length ? d.top.map(linha).join('') : '<li><b>Ninguém acertou essa.</b></li>')
+          + (resto.length ? `<li class="jg-subiu" style="--i:3">Melhorou o próprio tempo:${resto.slice(0, 6).map((id) => `${jgBoneco(id, true)}<b>${jgNome(id)}</b>`).join('')}</li>` : '');
+      }
+      melhor.textContent = d.recorde ? `${d.fase === 'fim' && d.bateu ? 'Recorde da sala! ' : 'Recorde da sala: '}${jgSeg(d.recorde)}` : 'Quem tem o dedo mais rápido da mesa?';
     };
     sinal.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
@@ -278,8 +290,10 @@ const jgPares = {
       if (eu && !top.includes(eu)) top[5] = eu;
       placar.innerHTML = top.map((p) => `<li class="${p.id === S.st.me ? 'eu' : ''}">${jgBoneco(p.id, true)}<b>${p.pares}</b></li>`).join('');
       if (d.fim && fim.hidden) {
-        const melhores = rank.filter((p) => p.pares && p.pares === rank[0].pares);
-        fim.innerHTML = `<div>${melhores.slice(0, 3).map((p) => jgBoneco(p.id)).join('')}</div><p><b>${melhores.length ? melhores.map((p) => jgNome(p.id)).join(' e ') : 'Mesa limpa!'}</b>${melhores.length ? `achou mais: ${rank[0].pares} ${rank[0].pares === 1 ? 'par' : 'pares'}` : ''}</p>`;
+        const melhores = rank.filter((p) => p.pares && p.pares === rank[0].pares), n = rank[0]?.pares;
+        const texto = rank.length === 1 && n ? `<b>Você achou ${n === 10 ? 'os 10' : n} ${n === 1 ? 'par' : 'pares'}</b>`
+          : `<b>${melhores.length ? melhores.map((p) => jgNome(p.id)).join(' e ') : 'Mesa limpa!'}</b>${melhores.length ? `achou mais: ${n} ${n === 1 ? 'par' : 'pares'}` : ''}<small>Já vem outra mesa…</small>`;
+        fim.innerHTML = `<div>${melhores.slice(0, 3).map((p) => jgBoneco(p.id)).join('')}</div><p>${texto}</p>`;
         jgAnima(fim, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 300);
       }
       fim.hidden = !d.fim;
@@ -404,7 +418,7 @@ const jgRabisco = {
     const quemDesenha = (tintas) => {
       cor = tintas[S.st.me] ?? cor;
       const ids = Object.keys(tintas).sort((a, b) => (b === S.st.me) - (a === S.st.me));
-      lista.innerHTML = ids.map((id) => `<li class="${id === S.st.me ? 'eu' : ''}">${jgBoneco(id, true)}<b>${jgNome(id)}</b><i data-t="${Math.floor(tintas[id] / 8)}" style="--c:${JG_TINTAS[tintas[id] % 8]}"></i></li>`).join('');
+      lista.innerHTML = ids.map((id) => `<li class="${id === S.st.me ? 'eu' : ''}">${jgBoneco(id, true)}<span><i data-t="${Math.floor(tintas[id] / 8)}" style="--c:${JG_TINTAS[tintas[id] % 8]}"></i><b>${jgNome(id)}</b></span></li>`).join('');
     };
     return (d) => {
       if (d.tintas) quemDesenha(d.tintas);
@@ -446,7 +460,8 @@ function jgFaixa() {
     const l = (S.jgGente?.[k] || []).filter((i) => S.st.players.some((p) => p.id === i)), cabem = l.length > 5 ? 4 : 5;
     return `<li data-key="jg${k}"><button type="button" data-a="jgAbre" data-k="${k}">${j.arte()}<b>${j.nome}</b><small>${l.length ? `${l.slice(0, cabem).map((i) => jgBoneco(i, true)).join('')}${l.length > cabem ? `<em>+${l.length - cabem}</em>` : ''}` : 'Ninguém ainda'}</small></button></li>`;
   };
-  return `<section class="jg-faixa" data-key="jgfaixa"><h2>Enquanto espera</h2><ul>${Object.entries(JG).map(cartao).join('')}</ul></section>`;
+  const jogos = Object.entries(JG); // o número no título avisa que há mais cartões para o lado
+  return `<section class="jg-faixa" data-key="jgfaixa"><h2>Enquanto espera <small>${jogos.length} jogos</small></h2><ul>${jogos.map(cartao).join('')}</ul></section>`;
 }
 
 /* ---------- a folha ---------- */

@@ -1,7 +1,9 @@
 /* Joguinhos da sala de espera: a faixa no lobby e a folha de cada jogo */
 
 /* ---------- faixa ---------- */
-.jg-faixa h2 { margin: 14px 0 8px; font-size: 20px; }
+.jg-faixa h2 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 8px; font-size: 20px; }
+.jg-faixa h2 small { flex: none; padding: 2px 10px; font-family: inherit; font-weight: 800; line-height: 1.5; font-size: 13px; color: var(--ink); background: #ffc83d; border: 2px solid var(--ink); border-radius: 12px; }
+.jg-faixa h2 small::after { content: ' ›'; }
 .jg-faixa ul { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 6px; scroll-padding: 0 14px; }
 .jg-faixa li { flex: 0 0 114px; scroll-snap-align: start; }
 .jg-faixa button { display: grid; justify-items: center; align-content: start; gap: 2px; width: 100%; height: 100%; padding: 6px 4px 5px; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); transition: transform 140ms var(--out), box-shadow 140ms var(--out); }
@@ -31,7 +33,7 @@
 /* ---------- Não Deixa Cair ---------- */
 .jg-palco[data-k=bola] { background: #b5dff5; }
 /* o placar fica no fundo: a bexiga passa por cima dele, sem ser cortada no meio do céu */
-.jg-conta { position: absolute; left: 0; right: 0; top: 6px; display: grid; justify-items: center; line-height: 1.2; pointer-events: none; }
+.jg-conta { position: absolute; left: 0; right: 0; top: 6px; z-index: 2; display: grid; justify-items: center; line-height: 1.2; pointer-events: none; }
 .jg-conta b { font: 400 54px/1 Festa, sans-serif; }
 .jg-conta span { font-weight: 800; font-size: 14px; }
 .jg-conta small { min-height: 18px; font-size: 13px; font-weight: 600; }
@@ -119,6 +121,12 @@
 .jg-palco[data-e=queimou] .jg-cara .ol { display: none; }
 .jg-sinal > b { font: 400 46px/1.1 Festa, sans-serif; }
 .jg-sinal > small { min-height: 22px; font-size: 17px; font-weight: 700; }
+.jg-podio span small, .jg-podio b small { display: block; font-family: inherit; font-weight: 800; line-height: 1.2; font-size: 12px; text-align: right; }
+.jg-podio b small { text-align: left; color: #16734d; }
+.jg-podio li.eu b small { color: var(--ink); }
+.jg-podio li.jg-subiu { flex-wrap: wrap; justify-content: center; gap: 4px; font-size: 13px; font-weight: 800; }
+.jg-podio li.jg-subiu b { flex: none; font-size: 15px; }
+.jg-podio li.jg-subiu .orn { width: 26px; height: 29px; }
 .jg-palco[data-e=fim] .jg-placa { display: none; }
 .jg-palco[data-e=fim] .jg-sinal { flex: 0 0 auto; }
 .jg-podio { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; justify-content: center; padding: 0 12px; }
@@ -136,7 +144,9 @@
 .jg-arte.pares > i:first-child { left: 6px; rotate: -10deg; background: #ff9dba; } .jg-arte.pares > i:first-child svg { width: 22px; height: 22px; }
 .jg-arte.pares > i:last-child { right: 5px; rotate: 9deg; }
 .jg-palco[data-k=pares] { background: #b5dff5; padding: 6px; gap: 6px; }
-.jg-palco[data-k=pares] .jg-placar { flex: none; justify-content: center; min-height: 52px; }
+.jg-palco[data-k=pares] .jg-placar { flex: none; justify-content: center; min-height: 70px; }
+.jg-palco[data-k=pares] .jg-placar .orn { width: 44px; height: 48px; }
+.jg-palco[data-k=pares] .jg-placar b { font-size: 24px; }
 .jg-mesa { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .jg-carta { position: relative; display: block; min-width: 0; min-height: 0; padding: 0; }
 .jg-face { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: #ff9dba; border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); pointer-events: none; }
@@ -151,6 +161,7 @@
 .jg-fim > div { display: flex; } .jg-fim .orn { width: 84px; height: 92px; }
 .jg-fim p { font-size: 16px; font-weight: 700; } .jg-fim p b { display: block; font: 400 24px/1.15 Festa, sans-serif; overflow-wrap: anywhere; }
 .jg-fim p b::first-letter { text-transform: uppercase; }
+.jg-fim p small { display: block; margin-top: 4px; font-size: 14px; }
 
 /* ---------- Rabisco da Mesa ---------- */
 .jg-arte.rabisco > svg { width: 60px; height: 48px; margin: 0 auto; display: block; }
@@ -164,14 +175,15 @@
 .jg-ideia b { display: block; font: 400 18px/1.15 Festa, sans-serif; }
 .jg-pe { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .jg-tintas { flex: 1; min-width: 0; display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
-.jg-tintas li { flex: none; display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 3px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; font-size: 13px; white-space: nowrap; }
+.jg-tintas li { flex: 0 0 58px; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 1px 2px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; font-size: 11px; white-space: nowrap; }
 .jg-tintas li.eu { background: #ffe9ad; }
-.jg-tintas .orn { width: 32px; height: 36px; }
-.jg-tintas b { max-width: 82px; overflow: hidden; text-overflow: ellipsis; }
-.jg-tintas i { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--c); border: 2px solid var(--ink); }
-.jg-tintas i[data-t="1"] { background: #fff; border: 5px dashed var(--c); }
-.jg-tintas i[data-t="2"] { background: #fff; border: 5px dotted var(--c); }
-.jg-nova { flex: none; min-height: 56px; max-width: 120px; padding: 0 12px; font: 400 17px/1.1 Festa, sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); }
+.jg-tintas .orn { width: 30px; height: 33px; }
+.jg-tintas span { display: flex; align-items: center; gap: 3px; max-width: 100%; }
+.jg-tintas b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.jg-tintas i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--c); border: 2px solid var(--ink); }
+.jg-tintas i[data-t="1"] { background: #fff; border: 4px dashed var(--c); }
+.jg-tintas i[data-t="2"] { background: #fff; border: 4px dotted var(--c); }
+.jg-nova { flex: none; min-height: 56px; max-width: 92px; padding: 0 8px; font: 400 17px/1.1 Festa, sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); }
 .jg-nova:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .jg-nova.certeza { background: #ffc83d; }
 

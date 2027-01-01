@@ -391,11 +391,11 @@ test('com a retrospectiva na tela, ninguém joga', (t) => {
   assert.equal(m.ve('p1'), undefined);
 });
 
-test('mesa grande: uma bexiga até 6 pessoas, duas até 12, três acima, cada uma com alguém diferente', (t) => {
+test('mesa grande: uma bexiga até 3 pessoas, duas até 12, três acima, cada uma com alguém diferente', (t) => {
   const m = bancada(t, 13), ids = m.r.players.map((p) => p.id);
   for (let i = 0; i < 13; i++) {
     m.entra('bola', ids[i]);
-    const v = m.ve('p0'), quantas = i + 1 > 12 ? 3 : i + 1 > 6 ? 2 : 1;
+    const v = m.ve('p0'), quantas = i + 1 > 12 ? 3 : i + 1 > 3 ? 2 : 1;
     assert.equal(v.baloes.length, quantas, `${i + 1} pessoas`);
     assert.equal(new Set(donos(v)).size, quantas);
   }
@@ -422,9 +422,9 @@ test('mesa grande: se uma bexiga cai, a rodada acaba e as outras somem', (t) => 
 test('mesa grande que esvazia volta a ter uma bexiga só', (t) => {
   const m = bancada(t, 7);
   m.todos('bola');
-  m.sai(donos(m.ve('p0'))[0], 'bola');
-  const fica = m.r.players.map((p) => p.id).find((id) => m.ve(id).baloes.length === 1);
-  assert.ok(fica);
+  for (const id of ['p6', 'p5', 'p4', 'p3']) m.sai(id, 'bola');
+  for (const b of m.ve('p0').baloes) m.joga(b.com, 'bola', { n: b.n });
+  assert.equal(m.ve('p0').baloes.length, 1);
 });
 
 test('"Recorde da sala!" só quando bate, não quando empata', (t) => {
@@ -473,7 +473,7 @@ test('Dedo Rápido: o aviso de verde só sai na hora, e a visão não conta quan
   const m = corrida(t, 2);
   m.todos('dedo');
   assert.equal(m.ve('p0').fase, 'espera');
-  assert.deepEqual(Object.keys(m.ve('p0')).sort(), ['bateu', 'dentro', 'fase', 'k', 'meu', 'n', 'recorde', 't', 'top']);
+  assert.deepEqual(Object.keys(m.ve('p0')).sort(), ['bateu', 'dentro', 'fase', 'k', 'meu', 'n', 'recorde', 'subiu', 't', 'top']);
   const antes = m.caixa.p0.length;
   m.anda(1900);
   assert.equal(m.caixa.p0.length, antes);
@@ -776,11 +776,11 @@ test('Rabisco: lotes que a rede atrasou passam juntos, mas a média continua em 
 
 /* ---------- o lado do celular ---------- */
 // roda public/espera.js fora do navegador, só para as contas que não dependem de tela
-function celular(nomes) {
+function celular(nomes, mais) {
   const solto = { addEventListener() {}, append() {}, setAttribute() {} };
   const ctx = require('vm').createContext({
     document: { createElement: () => ({ ...solto }), body: solto, addEventListener() {} }, calm: { matches: true },
-    HAIR: Array(8).fill(''), HUES: Array(6).fill(''),
+    HAIR: Array(8).fill(''), HUES: Array(6).fill(''), ...mais,
   });
   return require('vm').runInContext(`${fs.readFileSync(require.resolve('../public/espera.js'), 'utf8')}\n;({ ${nomes} })`, ctx);
 }
@@ -797,4 +797,64 @@ test('Pega a Cara: Penetra nunca tem a roupa nem o cabelo de quem está na sala,
       assert.ok(sala.every((v) => v[1] !== cabelo && v[3] !== roupa), JSON.stringify({ sala, penetras }));
     }
   }
+});
+
+test('Não Deixa Cair: de 4 a 6, duas bexigas que caem mais devagar, e dá para jogar', (t) => {
+  for (const n of [4, 5, 6]) {
+    const m = bancada(t, n);
+    m.todos('bola');
+    assert.equal(m.ve('p0').baloes.length, 2, `${n} pessoas`);
+    for (const b of m.ve('p0').baloes) m.joga(b.com, 'bola', { n: b.n });
+    assert.deepEqual(m.ve('p0').baloes.map((b) => b.dur).sort(), [2900, 3000], `${n} pessoas`);
+    // gente distraída: cada uma leva 1,3 s para tocar, e nada cai em 60 toques
+    const vista = new Map();
+    for (let ms = 0; m.ve('p0').toques < 60 && ms < 100000; ms += 100) {
+      for (const b of m.ve('p0').baloes) {
+        if (!vista.has(b.n)) vista.set(b.n, ms);
+        else if (ms - vista.get(b.n) >= 1300) m.joga(b.com, 'bola', { n: b.n });
+      }
+      m.anda(100);
+      assert.equal(m.ve('p0').caiu, null, `${n} pessoas, ${m.ve('p0').toques} toques`);
+    }
+    assert.ok(m.ve('p0').toques >= 60);
+    assert.ok(Math.min(...m.ve('p0').baloes.map((b) => b.dur)) >= 1500);
+    m.r.players.forEach((p) => m.sai(p.id, 'bola'));
+    t.mock.timers.reset();
+  }
+});
+
+test('Dedo Rápido: quem melhora o próprio tempo ganha destaque, mesmo sem ganhar', (t) => {
+  const m = corrida(t, 2);
+  m.todos('dedo');
+  const rodada = (a, b) => {
+    m.anda(2000);
+    responde(m, 'p0', { ms: a });
+    responde(m, 'p1', { ms: b });
+    const v = m.ve('p0');
+    m.anda(3000);
+    return v.subiu;
+  };
+  assert.deepEqual(rodada(200, 900), [], 'o primeiro tempo não é melhora');
+  assert.deepEqual(rodada(250, 600), ['p1']);
+  assert.deepEqual(rodada(210, 700), [], 'piorou ou só chegou perto');
+  assert.deepEqual(rodada(190, 500), ['p0', 'p1']);
+  m.sai('p0', 'dedo');
+  m.sai('p1', 'dedo');
+  m.todos('dedo');
+  assert.deepEqual(rodada(180, 900), ['p0'], 'o melhor tempo fica na sala');
+});
+
+test('Dedo Rápido: tempo em segundos com vírgula e um apelido por faixa', () => {
+  const { jgSeg, jgApelido } = celular('jgSeg, jgApelido');
+  assert.deepEqual([80, 310, 1500, 3000].map(jgSeg), ['0,08 s', '0,31 s', '1,50 s', '3,00 s']);
+  assert.deepEqual([80, 249, 250, 349, 350, 499, 500, 3000].map(jgApelido), ['Raio', 'Raio', 'Ligeiro', 'Ligeiro', 'Tranquilo', 'Tranquilo', 'Tartaruga', 'Tartaruga']);
+});
+
+test('no Cidade Dorme o celular não vibra com os joguinhos', () => {
+  const vibrou = [], S = { st: { kind: 'cidade', phase: 'night' } };
+  const { jgVibra } = celular('jgVibra', { S, buzz: (v) => vibrou.push(v) });
+  jgVibra(12);
+  S.st = { kind: 'impostor', phase: 'lobby' };
+  jgVibra(35);
+  assert.deepEqual(vibrou, [35]);
 });

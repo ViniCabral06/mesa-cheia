@@ -24,8 +24,10 @@ const pode = (r, id) => !r.rew && r.players.some((p) => p.id === id)
 const FOLGA = 300; // o que a rede pode atrasar um toque dado na hora
 const TEMPO = 2500, MINIMO = 900, PASSO = 100, RECOMECO = 2000;
 
-// uma bexiga para até 6 pessoas, duas até 12, três acima: com muita gente, ninguém fica só olhando
-const quantas = (x) => { const n = x.mesa.gente().length; return n > 12 ? 3 : n > 6 ? 2 : 1; };
+// uma bexiga para até 3 pessoas, duas até 12, três acima: com muita gente, ninguém fica só olhando
+const quantas = (x) => { const n = x.mesa.gente().length; return n > 12 ? 3 : n > 3 ? 2 : 1; };
+// de 4 a 6 sobra pouca gente livre para as duas: cada uma cai mais devagar
+const CALMA = 600, folgado = (x) => (x.mesa.gente().length <= 6 && quantas(x) === 2 ? CALMA : 0);
 // quem não está com nenhuma e não acabou de tocar; em mesa pequena, quem der
 function escolhe(x, fora) {
   const gente = x.mesa.gente(), ocupados = new Set(x.baloes.map((b) => b.com));
@@ -35,7 +37,7 @@ function escolhe(x, fora) {
 function lanca(x, b, com) {
   x.mesa.cancela(b.queda);
   b.com = com; b.n = ++x.n;
-  b.dur = Math.max(MINIMO, TEMPO - x.toques * PASSO);
+  b.dur = Math.max(MINIMO, TEMPO - x.toques * PASSO) + folgado(x);
   b.queda = x.mesa.depois(b.dur + FOLGA, () => cai(x, b));
 }
 // põe no ar as que faltam, a primeira para "prefere" se estiver de mãos vazias
@@ -142,7 +144,7 @@ const cara = {
 const VERDE = [2000, 5000], JANELA = 3000 + FOLGA, MOSTRA = 3000, HUMANO = 80, LERDO = 3000;
 
 function corre(x) {
-  x.n++; x.fase = 'espera'; x.top = null; x.bateu = false;
+  x.n++; x.fase = 'espera'; x.top = null; x.bateu = false; x.subiu = [];
   x.dentro = new Set(x.mesa.gente()); x.tempos = new Map(); // tempo de cada um; null é quem queimou
   // o verde só é avisado na hora: nada que o celular receba antes diz quando ele vem
   x.relogio = x.mesa.depois(VERDE[0] + rnd(VERDE[1] - VERDE[0] + 1), () => { x.fase = 'ja'; x.relogio = x.mesa.depois(JANELA, () => chega(x)); return true; });
@@ -151,6 +153,12 @@ function chega(x) {
   x.mesa.cancela(x.relogio);
   x.fase = 'fim';
   const na = new Set(x.mesa.sala());
+  for (const [id, ms] of x.tempos) {
+    if (!ms) continue;
+    const antes = x.mesa.melhor(id);
+    if (antes && ms < antes) x.subiu.push(id);
+    if (!antes || ms < antes) x.mesa.melhor(id, ms);
+  }
   x.top = [...x.tempos].filter(([id, ms]) => ms && na.has(id)).map(([id, ms]) => ({ id, ms })).sort((a, b) => a.ms - b.ms).slice(0, 3);
   const melhor = x.top[0]?.ms;
   x.bateu = !!melhor && (!x.mesa.recorde || melhor < x.mesa.recorde);
@@ -174,7 +182,7 @@ const dedo = {
   },
   visao: (x, id) => ({
     n: x.n, fase: x.fase, dentro: x.dentro.has(id), meu: x.tempos.has(id) ? x.tempos.get(id) ?? 'queimou' : null,
-    top: x.top && x.top.filter((p) => x.mesa.sala().includes(p.id)), bateu: x.bateu, recorde: x.mesa.recorde,
+    top: x.top && x.top.filter((p) => x.mesa.sala().includes(p.id)), bateu: x.bateu, subiu: x.subiu.filter((i) => x.mesa.sala().includes(i)), recorde: x.mesa.recorde,
   }),
 };
 
@@ -292,7 +300,7 @@ const JOGOS = { bola, cara, dedo, pares, rabisco };
 /* ---------- quem está em cada um ---------- */
 function sala(r, manda) {
   let s = salas.get(r.code);
-  if (!s) salas.set(r.code, s = { jogos: new Map(), recordes: {}, visto: new Map() });
+  if (!s) salas.set(r.code, s = { jogos: new Map(), recordes: {}, melhores: new Map(), visto: new Map() });
   s.r = r; s.manda = manda;
   return s;
 }
@@ -318,6 +326,8 @@ function abre(s, k) {
     sala: () => s.r.players.map((p) => p.id),
     get recorde() { return s.recordes[k] || 0; },
     set recorde(v) { s.recordes[k] = v; },
+    // o melhor de cada pessoa neste joguinho, guardado como o recorde
+    melhor(id, v) { if (v !== undefined) s.melhores.set(`${k} ${id}`, v); return s.melhores.get(`${k} ${id}`); },
   };
   s.jogos.set(k, j);
   j.x = JOGOS[k].nasce(mesa);

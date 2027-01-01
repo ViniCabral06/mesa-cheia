@@ -28,7 +28,7 @@ const jgBola = {
       <div class="jg-ar"><div class="jg-cai"><button type="button" class="jg-bexiga" aria-label="Tocar na bexiga"><svg class="jg-anel" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" pathLength="100"/></svg><span class="jg-balanca">${BEXIGA}</span></button></div>
       <div class="jg-fora" hidden></div><div class="jg-bum" hidden></div><i class="jg-chao"></i></div>`;
     const ar = $('.jg-ar', palco), cai = $('.jg-cai', palco), bex = $('.jg-bexiga', palco), fora = $('.jg-fora', palco), bum = $('.jg-bum', palco), conta = $('.jg-conta b', palco);
-    let n = 0, toques = 0, tocado = 0, queda = null, relogio = null, com = null;
+    let n = 0, toques = 0, tocado = -1, queda = null, relogio = null, com = null;
     const para = () => { queda?.cancel(); relogio?.cancel(); queda = relogio = null; };
     bex.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -44,40 +44,42 @@ const jgBola = {
     return (d) => {
       if (d.toques !== toques) { toques = d.toques; conta.textContent = toques; jgAnima(conta, [{ transform: 'scale(1.5)' }, { transform: 'none' }], 260); }
       $('.jg-conta small', palco).textContent = d.recorde ? `Recorde da sala: ${d.recorde}` : '';
-      const meu = !d.caiu && d.com === S.st.me;
+      const minha = d.baloes.find((b) => b.com === S.st.me), meu = !!minha;
       bum.hidden = !d.caiu;
       fora.hidden = meu || !!d.caiu;
       if (d.caiu) {
-        if (bum.dataset.n === String(d.n)) return;
-        bum.dataset.n = d.n;
+        if (bum.dataset.n === String(d.caiu.n)) return;
+        bum.dataset.n = d.caiu.n;
         para(); cai.hidden = true; com = null;
         const eu = d.caiu.quem === S.st.me, q = d.caiu.toques;
-        bum.innerHTML = `<div class="jg-estouro">${CACOS}<b>PLOFT!</b></div><div class="jg-quem">${jgBoneco(d.caiu.quem)}<p><b>Caiu com ${jgNome(d.caiu.quem)}!</b>${q ? `${q} ${q === 1 ? 'toque' : 'toques'} antes de estourar.` : 'Nem um toque.'}${q && q === d.recorde ? ' Recorde da sala!' : ''}</p></div>`;
+        bum.innerHTML = `<div class="jg-estouro">${CACOS}<b>PLOFT!</b></div><div class="jg-quem">${jgBoneco(d.caiu.quem)}<p><b>Caiu com ${jgNome(d.caiu.quem)}!</b>${q ? `${q} ${q === 1 ? 'toque' : 'toques'} antes de estourar.` : 'Nem um toque.'}${d.caiu.bateu ? ' Recorde da sala!' : ''}</p></div>`;
         if (eu) buzz([120, 60, 200]);
         return;
       }
       if (!meu) {
-        // acabei de tocar: deixa a bexiga terminar de subir
-        if (tocado !== n) { para(); cai.hidden = true; }
-        if (com !== d.com) {
-          com = d.com;
-          fora.innerHTML = `<span class="jg-longe">${BEXIGA}</span><div class="jg-olha">${jgBoneco(d.com)}</div><p>A bexiga está com <b>${jgNome(d.com)}</b></p>`;
+        // acabei de tocar: a bexiga termina de subir sozinha, para fora do céu
+        if (tocado !== n || calm.matches) { para(); cai.hidden = true; }
+        const donos = d.baloes.map((b) => b.com);
+        if (donos.length && com !== donos.join()) {
+          com = donos.join();
+          const nomes = donos.map(jgNome);
+          fora.innerHTML = `<span class="jg-longe">${BEXIGA}</span><div class="jg-olha" data-n="${donos.length}">${donos.map((id) => jgBoneco(id)).join('')}</div><p>${donos.length > 1 ? 'As bexigas estão' : 'A bexiga está'} com <b>${nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0]}</b></p>`;
         }
-        n = d.n;
         return;
       }
-      com = d.com;
-      if (d.n === n) return;
-      n = d.n;
+      com = null;
+      if (minha.n === n) return;
+      n = minha.n;
+      buzz(35); // a bexiga chegou
       para();
       cai.hidden = false; bex.classList.remove('foi');
       cai.style.left = `${10 + ((n * 37) % 61)}%`; // cada vez num canto, igual a cada redesenho
       if (calm.matches) { // sem queda: a bexiga fica parada e o anel mostra o tempo
-        relogio = $('circle', bex).animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 100 }], { duration: d.dur, fill: 'forwards' });
+        relogio = $('circle', bex).animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 100 }], { duration: minha.dur, fill: 'forwards' });
         return;
       }
       const chao = ar.clientHeight - cai.offsetHeight - 12;
-      queda = cai.animate([{ transform: 'translateY(-40px)' }, { transform: `translateY(${chao}px)` }], { duration: d.dur, fill: 'forwards', easing: 'cubic-bezier(.35,.15,.75,.75)' });
+      queda = cai.animate([{ transform: 'translateY(-40px)' }, { transform: `translateY(${chao}px)` }], { duration: minha.dur, fill: 'forwards', easing: 'cubic-bezier(.35,.15,.75,.75)' });
     };
   },
 };
@@ -96,7 +98,7 @@ const jgCara = {
       <div class="jg-furos">${Array.from({ length: 9 }, (_, i) => `<button type="button" class="jg-furo" data-i="${i}" aria-label="Buraco ${i + 1}"><i class="jg-cova"></i><i class="jg-janela"><i class="jg-pop"></i></i><i class="jg-borda"></i><em></em></button>`).join('')}</div>
       <p class="jg-ultima" role="status"></p>`;
     const furos = [...palco.querySelectorAll('.jg-furo')], placar = $('.jg-placar', palco), ultima = $('.jg-ultima', palco), tempo = $('.jg-tempo b', palco);
-    let golpe = null, rodada = null, fim = 0;
+    let golpe = null, rodada = null, recorde = 0, fim = 0;
     const voa = (el, html, ruim) => {
       const em = $('em', el);
       em.innerHTML = html; em.className = ruim ? 'ruim' : '';
@@ -152,13 +154,14 @@ const jgCara = {
         tempo.getAnimations().forEach((a) => a.cancel());
         tempo.animate([{ transform: `scaleX(${d.resta / RODADA_MS})` }, { transform: 'scaleX(0)' }], { duration: d.resta, fill: 'forwards' });
       }
-      const u = d.ultima;
-      if (u?.n !== rodada) {
-        const fresca = rodada !== null;
-        rodada = u?.n;
-        ultima.innerHTML = u?.top.length ? `Última rodada: ${u.top.map((p, i) => `<span>${i + 1}º <b>${jgNome(p.id)}</b> ${p.pts}</span>`).join('')}` : u ? 'Última rodada: ninguém pegou ninguém.' : 'Rodadas de 45 segundos.';
+      const u = d.ultima, nova = u?.n ?? 0;
+      if (nova !== rodada || d.recorde !== recorde) {
+        const fresca = rodada !== null && nova !== rodada;
+        rodada = nova; recorde = d.recorde;
+        const texto = u?.top.length ? `Última rodada: ${u.top.map((p, i) => `<span>${i + 1}º <b>${jgNome(p.id)}</b> ${p.pts}</span>`).join('')}` : u ? 'Última rodada: ninguém pegou ninguém.' : 'Rodadas de 45 segundos.';
+        ultima.innerHTML = `${texto}${recorde ? `<span class="jg-rec">Recorde da sala: ${recorde}</span>` : ''}`;
         if (fresca) jgAnima(ultima, [{ transform: 'scale(1.25)' }, { transform: 'none' }], 500);
-      } else if (!u) ultima.textContent = 'Rodadas de 45 segundos.';
+      }
     };
   },
 };

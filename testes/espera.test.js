@@ -21,6 +21,7 @@ const gente = (c) => c.msgs.findLast((x) => x.t === 'esp' && x.gente)?.gente;
 const ids = (c, k) => [...(gente(c)?.[k] || [])].sort();
 const de = (...cs) => cs.map(eu).sort();
 const manda = (c, k, o = {}) => c.manda({ t: 'esp', do: 'joga', k, ...o });
+const bex = (c) => ultimo(c, 'bola').baloes[0] || {}; // sem bexiga enquanto a rodada acabou
 
 // entra e espera a primeira visão chegar
 async function entra(c, k) {
@@ -40,8 +41,8 @@ async function fase(c, msg, pronto) {
 }
 // o celular que está com a bola, depois de todos receberem a mesma visão
 async function com(cs) {
-  await cs[0].espera(() => cs.every((c) => ultimo(c, 'bola')?.n === ultimo(cs[0], 'bola').n) && ultimo(cs[0], 'bola').com);
-  return cs.find((c) => eu(c) === ultimo(c, 'bola').com);
+  await cs[0].espera(() => cs.every((c) => ultimo(c, 'bola') && bex(c).n === bex(cs[0]).n) && bex(cs[0]).com);
+  return cs.find((c) => eu(c) === bex(c).com);
 }
 // Mais Provável em andamento, sem ninguém precisar escrever
 async function partida(a) {
@@ -53,17 +54,17 @@ async function partida(a) {
 test('entrar no meio: joga na hora, e quem já estava não perde nada', async () => {
   const { a, todos, sai } = await mesa(3), [, b, c] = todos;
   await entra(a, 'bola');
-  manda(a, 'bola', { n: ultimo(a, 'bola').n }); // sozinho: a bola volta
+  manda(a, 'bola', { n: bex(a).n }); // sozinho: a bola volta
   await a.espera(() => ultimo(a, 'bola').toques === 1);
   await entra(b, 'bola');
   assert.equal(ultimo(b, 'bola').toques, 1);
-  assert.equal(ultimo(b, 'bola').com, eu(a), 'a bola não muda de mão porque alguém chegou');
+  assert.equal(bex(b).com, eu(a), 'a bola não muda de mão porque alguém chegou');
   await a.espera(() => ids(a, 'bola').length === 2);
   await c.espera(() => ids(c, 'bola').length === 2); // quem só olha vê quem está jogando
   assert.deepEqual(ids(c, 'bola'), de(a, b));
   assert.equal(ultimo(c, 'bola'), undefined, 'o estado só vai para quem está no joguinho');
-  manda(a, 'bola', { n: ultimo(a, 'bola').n });
-  await b.espera(() => ultimo(b, 'bola').com === eu(b));
+  manda(a, 'bola', { n: bex(a).n });
+  await b.espera(() => bex(b).com === eu(b));
   assert.equal(ultimo(b, 'bola').toques, 2);
   await sai();
 });
@@ -74,11 +75,11 @@ test('sair ou perder a conexão não trava: a bola passa para outro', async () =
   assert.equal((await com(todos)), a);
   a.manda({ t: 'esp', do: 'sai', k: 'bola' });
   const resta = [b, c];
-  await b.espera(() => [eu(b), eu(c)].includes(ultimo(b, 'bola').com));
+  await b.espera(() => [eu(b), eu(c)].includes(bex(b).com));
   const dono = await com(resta), outro = resta.find((q) => q !== dono);
   assert.equal(ultimo(outro, 'bola').caiu, null);
   await dono.sai(); // caiu a conexão
-  await outro.espera(() => ultimo(outro, 'bola').com === eu(outro), 1000);
+  await outro.espera(() => bex(outro).com === eu(outro), 1000);
   await outro.espera(() => ids(outro, 'bola').length === 1);
   await sai();
 });
@@ -105,17 +106,17 @@ test('quem reconecta volta fora do joguinho e vê quem está jogando', async () 
 test('sozinho funciona: a bola volta, cai e recomeça', async () => {
   const { a, sai } = await mesa(1);
   await entra(a, 'bola');
-  const primeira = ultimo(a, 'bola');
+  const primeira = bex(a);
   assert.equal(primeira.com, eu(a));
   assert.equal(primeira.dur, 2500);
   manda(a, 'bola', { n: primeira.n });
-  await a.espera(() => ultimo(a, 'bola').n > primeira.n);
-  assert.equal(ultimo(a, 'bola').com, eu(a));
-  assert.ok(ultimo(a, 'bola').dur < 2500, 'cada toque encurta o tempo');
+  await a.espera(() => bex(a).n > primeira.n);
+  assert.equal(bex(a).com, eu(a));
+  assert.ok(bex(a).dur < 2500, 'cada toque encurta o tempo');
   await a.espera(() => ultimo(a, 'bola').caiu, 4000);
-  assert.deepEqual(ultimo(a, 'bola').caiu, { quem: eu(a), toques: 1 });
+  assert.partialDeepStrictEqual(ultimo(a, 'bola').caiu, { quem: eu(a), toques: 1 });
   assert.equal(ultimo(a, 'bola').recorde, 1);
-  await a.espera(() => !ultimo(a, 'bola').caiu && ultimo(a, 'bola').com === eu(a), 4000);
+  await a.espera(() => !ultimo(a, 'bola').caiu && bex(a).com === eu(a), 4000);
   assert.equal(ultimo(a, 'bola').toques, 0);
   assert.equal(ultimo(a, 'bola').recorde, 1);
   await sai();
@@ -125,16 +126,16 @@ test('o tempo da bola para em 0,9 s, e o servidor dá uma folga de rede', async 
   const { a, sai } = await mesa(1);
   await entra(a, 'bola');
   for (let i = 0; i < 18; i++) {
-    const { n } = ultimo(a, 'bola');
+    const { n } = bex(a);
     manda(a, 'bola', { n });
-    await a.espera(() => ultimo(a, 'bola').n > n);
+    await a.espera(() => bex(a).n > n);
     if (i % 8 === 7) await dorme(1000); // o freio é de 12 por segundo
   }
-  const { n, dur } = ultimo(a, 'bola');
+  const { n, dur } = bex(a);
   assert.equal(dur, 900);
   await dorme(1050); // já passou o tempo da tela, ainda não o da folga
   manda(a, 'bola', { n });
-  await a.espera(() => ultimo(a, 'bola').n > n);
+  await a.espera(() => bex(a).n > n);
   assert.equal(ultimo(a, 'bola').caiu, null);
   await sai();
 });
@@ -167,12 +168,12 @@ test('a partida começa: o joguinho fecha para quem entrou nela e continua para 
   for (const q of [a, b, cafe]) await entra(q, 'bola');
   await cafe.espera(() => ids(cafe, 'bola').length === 3);
   await fase(a, { t: 'start' }, (s) => s.phase === 'reveal');
-  await cafe.espera(() => ids(cafe, 'bola').length === 1 && ultimo(cafe, 'bola').com === eu(cafe));
+  await cafe.espera(() => ids(cafe, 'bola').length === 1 && bex(cafe).com === eu(cafe));
   assert.deepEqual(ids(cafe, 'bola'), de(cafe));
-  const { n } = ultimo(cafe, 'bola'), antes = a.msgs.filter((x) => x.t === 'esp').length;
+  const { n } = bex(cafe), antes = a.msgs.filter((x) => x.t === 'esp').length;
   manda(cafe, 'bola', { n });
-  await cafe.espera(() => ultimo(cafe, 'bola').n > n);
-  manda(a, 'bola', { n: ultimo(cafe, 'bola').n });
+  await cafe.espera(() => bex(cafe).n > n);
+  manda(a, 'bola', { n: bex(cafe).n });
   await passou(a);
   assert.equal(a.msgs.filter((x) => x.t === 'esp').length, antes);
   await sai();
@@ -217,7 +218,7 @@ test('nada muda no placar, na retrospectiva nem na cópia da sala', async () => 
   const antes = conta(), disco = () => [fs.readFileSync(process.env.DATA_FILE, 'utf8'), fs.statSync(process.env.DATA_FILE).mtimeMs], salvo = disco();
   await entra(a, 'bola');
   await entra(b, 'bola');
-  manda(a, 'bola', { n: ultimo(a, 'bola').n });
+  manda(a, 'bola', { n: bex(a).n });
   await b.espera(() => ultimo(b, 'bola').toques === 1);
   a.manda({ t: 'esp', do: 'sai', k: 'bola' });
   b.manda({ t: 'esp', do: 'sai', k: 'bola' });
@@ -230,7 +231,7 @@ test('nada muda no placar, na retrospectiva nem na cópia da sala', async () => 
 test('último sai: nenhum relógio fica rodando, e o recorde fica na sala', async () => {
   const { a, todos, sai } = await mesa(2), b = todos[1];
   await entra(a, 'bola');
-  manda(a, 'bola', { n: ultimo(a, 'bola').n });
+  manda(a, 'bola', { n: bex(a).n });
   await a.espera(() => ultimo(a, 'bola').toques === 1);
   await entra(b, 'cara');
   assert.ok(espera().relogios() > 0);
@@ -273,8 +274,9 @@ test('Pega a Cara: dois tocam no mesmo boneco, só o primeiro ganha', async () =
   await sai();
 });
 
-test('Pega a Cara: tocar no próprio boneco tira 1, uma vez só, e sozinho também dá para jogar', async () => {
+test('Pega a Cara: tocar no próprio boneco tira 1, uma vez só, e sozinho também dá para jogar', async (t) => {
   const { a, sai } = await mesa(1);
+  t.mock.method(require('crypto'), 'randomInt', () => 0); // sorteio viciado: o próprio boneco sai primeiro, no buraco 0
   await entra(a, 'cara');
   const meu = await furo(a, (f) => f.id === eu(a));
   manda(a, 'cara', { i: meu.i, n: meu.n });
@@ -299,7 +301,7 @@ test('mensagem estranha ou em excesso é ignorada sem derrubar a sala', async ()
   await entra(a, 'bola');
   await entra(a, 'cara');
   await entra(a, 'bola');
-  const { n } = ultimo(a, 'bola');
+  const { n } = bex(a);
   for (const v of [NaN, -1, 1e99, '1', [n], { n }, 'x'.repeat(9000), undefined]) manda(a, 'bola', { n: v, id: 'outro', __proto__: { n } });
   await dorme(1100);
   await entra(a, 'cara');
@@ -314,4 +316,146 @@ test('mensagem estranha ou em excesso é ignorada sem derrubar a sala', async ()
   assert.equal(a.msgs.some((x) => x.t === 'error'), false);
   assert.equal(a.st.players[0].score, 0);
   await sai();
+});
+
+/* ---------- sem servidor: a sala é de mentira e o relógio anda à mão ---------- */
+let salas = 0;
+function bancada(t, n) {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const r = { code: 'T' + ++salas, phase: 'lobby', players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i })) };
+  const caixa = {}, envia = (id, msg) => { if (msg.k) (caixa[id] ||= []).push(msg); };
+  const fala = (id, k, o) => espera().trata(r, { id }, { k, ...o }, envia);
+  t.after(() => espera().apaga(r.code));
+  return {
+    r, caixa,
+    anda: (ms) => { for (let i = 0; i < ms; i += 100) t.mock.timers.tick(100); }, // aos poucos, para os relógios se encadearem
+    entra: (k, ...quem) => quem.forEach((id) => fala(id, k, { do: 'entra' })),
+    todos: (k) => r.players.forEach((p) => fala(p.id, k, { do: 'entra' })),
+    joga: (id, k, o) => fala(id, k, { do: 'joga', ...o }),
+    sai: (id, k) => fala(id, k, { do: 'sai' }),
+    ve: (id) => caixa[id]?.at(-1),
+  };
+}
+const donos = (v) => v.baloes.map((b) => b.com);
+
+test('tocar na bexiga que não está com você não vale', (t) => {
+  const m = bancada(t, 2);
+  m.todos('bola');
+  const [b] = m.ve('p0').baloes;
+  m.joga('p1', 'bola', { n: b.n });
+  assert.equal(m.ve('p0').toques, 0);
+  assert.deepEqual(m.ve('p0').baloes, [b]);
+});
+
+test('toque atrasado não vale no lançamento seguinte', (t) => {
+  const m = bancada(t, 1);
+  m.todos('bola');
+  const { n } = m.ve('p0').baloes[0];
+  m.joga('p0', 'bola', { n });
+  m.joga('p0', 'bola', { n });
+  assert.equal(m.ve('p0').toques, 1);
+});
+
+test('toque em boneco antigo não acerta o novo do mesmo buraco', (t) => {
+  const m = bancada(t, 1);
+  t.mock.method(require('crypto'), 'randomInt', () => 0);
+  m.todos('cara');
+  const velho = m.ve('p0').furos[0];
+  m.anda(1500 + 300 + 600 * 2); // o primeiro some e outro sai do mesmo buraco
+  const novo = m.ve('p0').furos[0];
+  assert.ok(novo && novo.n !== velho.n);
+  m.joga('p0', 'cara', { i: 0, n: velho.n });
+  assert.equal(m.ve('p0').golpe, null);
+  assert.equal(m.ve('p0').placar[0].pts, 0);
+});
+
+test('a sala acaba: os relógios dos joguinhos param', (t) => {
+  const m = bancada(t, 2);
+  m.entra('bola', 'p0');
+  m.entra('cara', 'p1');
+  const antes = m.caixa.p0.length + m.caixa.p1.length;
+  espera().apaga(m.r.code);
+  m.anda(60000);
+  assert.equal(m.caixa.p0.length + m.caixa.p1.length, antes);
+});
+
+test('com a retrospectiva na tela, ninguém joga', (t) => {
+  const m = bancada(t, 2);
+  m.entra('bola', 'p0');
+  m.r.rew = { i: 0 };
+  espera().confere(m.r);
+  const antes = m.caixa.p0.length;
+  m.anda(60000);
+  assert.equal(m.caixa.p0.length, antes, 'o joguinho fechou');
+  m.entra('bola', 'p1');
+  assert.equal(m.ve('p1'), undefined);
+});
+
+test('mesa grande: uma bexiga até 6 pessoas, duas até 12, três acima, cada uma com alguém diferente', (t) => {
+  const m = bancada(t, 13), ids = m.r.players.map((p) => p.id);
+  for (let i = 0; i < 13; i++) {
+    m.entra('bola', ids[i]);
+    const v = m.ve('p0'), quantas = i + 1 > 12 ? 3 : i + 1 > 6 ? 2 : 1;
+    assert.equal(v.baloes.length, quantas, `${i + 1} pessoas`);
+    assert.equal(new Set(donos(v)).size, quantas);
+  }
+  for (let i = 0; i < 40; i++) { // quem já está com uma não recebe outra
+    const [b] = m.ve('p0').baloes;
+    m.joga(b.com, 'bola', { n: b.n });
+    assert.equal(new Set(donos(m.ve('p0'))).size, 3);
+    assert.ok(!donos(m.ve('p0')).includes(b.com), 'não volta para quem tocou');
+  }
+});
+
+test('mesa grande: se uma bexiga cai, a rodada acaba e as outras somem', (t) => {
+  const m = bancada(t, 7);
+  m.todos('bola');
+  assert.equal(m.ve('p0').baloes.length, 2);
+  m.anda(2500 + 300);
+  assert.deepEqual(m.ve('p0').baloes, []);
+  assert.ok(m.ve('p0').caiu);
+  m.anda(2000);
+  assert.equal(m.ve('p0').caiu, null);
+  assert.equal(m.ve('p0').baloes.length, 2);
+});
+
+test('mesa grande que esvazia volta a ter uma bexiga só', (t) => {
+  const m = bancada(t, 7);
+  m.todos('bola');
+  m.sai(donos(m.ve('p0'))[0], 'bola');
+  const fica = m.r.players.map((p) => p.id).find((id) => m.ve(id).baloes.length === 1);
+  assert.ok(fica);
+});
+
+test('"Recorde da sala!" só quando bate, não quando empata', (t) => {
+  const m = bancada(t, 1);
+  m.todos('bola');
+  const rodada = (toques) => {
+    for (let i = 0; i < toques; i++) m.joga('p0', 'bola', { n: m.ve('p0').baloes[0].n });
+    m.anda(2500 + 300);
+    const { caiu } = m.ve('p0');
+    m.anda(2000);
+    return caiu.bateu;
+  };
+  assert.equal(rodada(2), true);
+  assert.equal(rodada(2), false);
+  assert.equal(rodada(3), true);
+  assert.equal(rodada(0), false);
+});
+
+test('Pega a Cara: quem saiu da sala não aparece no resultado', (t) => {
+  const m = bancada(t, 2);
+  t.mock.method(require('crypto'), 'randomInt', () => 0);
+  m.todos('cara');
+  const pega = (id) => { // o primeiro boneco na tela que não é o dele
+    const furos = m.ve('p0').furos, i = furos.findIndex((f) => f && f.id !== id);
+    m.joga(id, 'cara', { i, n: furos[i].n });
+  };
+  m.anda(600); // um boneco de cada na tela
+  pega('p1');
+  pega('p0');
+  m.r.players.splice(1, 1);
+  espera().confere(m.r);
+  m.anda(45000);
+  assert.deepEqual(m.ve('p0').ultima.top, [{ id: 'p0', pts: 1 }]);
 });

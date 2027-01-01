@@ -24,30 +24,59 @@ const pode = (r, id) => !r.rew && r.players.some((p) => p.id === id)
 const FOLGA = 300; // o que a rede pode atrasar um toque dado na hora
 const TEMPO = 2500, MINIMO = 900, PASSO = 100, RECOMECO = 2000;
 
-function lanca(x, com) {
-  x.mesa.cancela(x.queda);
-  x.com = com; x.n++;
-  x.dur = Math.max(MINIMO, TEMPO - x.toques * PASSO);
-  x.queda = x.mesa.depois(x.dur + FOLGA, () => cai(x));
+// uma bexiga para até 6 pessoas, duas até 12, três acima: com muita gente, ninguém fica só olhando
+const quantas = (x) => { const n = x.mesa.gente().length; return n > 12 ? 3 : n > 6 ? 2 : 1; };
+// quem não está com nenhuma e não acabou de tocar; em mesa pequena, quem der
+function escolhe(x, fora) {
+  const gente = x.mesa.gente(), ocupados = new Set(x.baloes.map((b) => b.com));
+  const vagos = gente.filter((i) => !ocupados.has(i)), outros = vagos.filter((i) => i !== fora);
+  return pick(outros.length ? outros : vagos.length ? vagos : gente);
 }
-function cai(x) {
-  x.caiu = { quem: x.com, toques: x.toques }; x.com = null;
-  x.mesa.depois(RECOMECO, () => { x.caiu = null; x.toques = 0; lanca(x, pick(x.mesa.gente())); return true; });
+function lanca(x, b, com) {
+  x.mesa.cancela(b.queda);
+  b.com = com; b.n = ++x.n;
+  b.dur = Math.max(MINIMO, TEMPO - x.toques * PASSO);
+  b.queda = x.mesa.depois(b.dur + FOLGA, () => cai(x, b));
+}
+// põe no ar as que faltam, a primeira para "prefere" se estiver de mãos vazias
+function enche(x, prefere) {
+  while (x.baloes.length < quantas(x)) {
+    const b = { com: null };
+    const com = x.baloes.some((o) => o.com === prefere) || !prefere ? escolhe(x) : prefere;
+    x.baloes.push(b);
+    lanca(x, b, com);
+  }
+}
+const recolhe = (x, b) => { x.mesa.cancela(b.queda); x.baloes.splice(x.baloes.indexOf(b), 1); };
+function comeca(x) { x.caiu = null; x.toques = 0; x.antes = x.mesa.recorde; }
+// caiu uma, acabou a rodada para todas
+function cai(x, b) {
+  x.caiu = { quem: b.com, toques: x.toques, bateu: x.toques > x.antes, n: ++x.n };
+  for (const o of [...x.baloes]) recolhe(x, o);
+  x.mesa.depois(RECOMECO, () => { comeca(x); enche(x); return true; });
   return true;
 }
 const bola = {
-  nasce: (mesa) => ({ mesa, com: null, n: 0, toques: 0, dur: TEMPO, caiu: null }),
-  entra(x, id) { if (!x.com && !x.caiu) lanca(x, id); },
-  sai(x, id) { if (x.com === id && x.mesa.gente().length) lanca(x, pick(x.mesa.gente())); },
+  nasce(mesa) { const x = { mesa, baloes: [], n: 0 }; comeca(x); return x; },
+  entra(x, id) { if (!x.caiu) enche(x, id); },
+  sai(x, id) {
+    const b = x.baloes.find((o) => o.com === id);
+    if (!b || !x.mesa.gente().length) return;
+    if (x.baloes.length > quantas(x)) return recolhe(x, b);
+    b.com = null;
+    lanca(x, b, escolhe(x, id));
+  },
   joga(x, id, m) {
-    if (x.com !== id || m.n !== x.n) return; // "n" é o número do lançamento: toque atrasado não vale no seguinte
+    // "n" é o número do lançamento: toque atrasado não vale no seguinte
+    const b = x.baloes.find((o) => o.com === id && o.n === m.n);
+    if (!b) return;
     x.toques++;
     if (x.toques > x.mesa.recorde) x.mesa.recorde = x.toques;
-    const outros = x.mesa.gente().filter((i) => i !== id);
-    lanca(x, outros.length ? pick(outros) : id);
+    if (x.baloes.length > quantas(x)) recolhe(x, b); // a mesa esvaziou: esta vai embora
+    else { b.com = null; lanca(x, b, escolhe(x, id)); }
     return true;
   },
-  visao: (x) => ({ com: x.com, n: x.n, dur: x.dur, toques: x.toques, caiu: x.caiu, recorde: x.mesa.recorde }),
+  visao: (x) => ({ baloes: x.baloes.map(({ com, n, dur }) => ({ com, n, dur })), toques: x.toques, caiu: x.caiu, recorde: x.mesa.recorde }),
 };
 
 /* ---------- Pega a Cara: os bonecos da sala saem dos buracos ---------- */
@@ -72,7 +101,8 @@ function gira(x) { x.mesa.depois(SURGE, () => { const saiu = solta(x); gira(x); 
 function fecha45(x) {
   x.fim = Date.now() + RODADA;
   x.mesa.depois(RODADA, () => {
-    const top = Object.entries(x.placar).map(([id, pts]) => ({ id, pts })).filter((p) => p.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, 3);
+    const na = new Set(x.mesa.sala()); // quem saiu da sala não aparece no resultado
+    const top = Object.entries(x.placar).map(([id, pts]) => ({ id, pts })).filter((p) => p.pts > 0 && na.has(p.id)).sort((a, b) => b.pts - a.pts).slice(0, 3);
     x.ultima = { n: ++x.n, top };
     if (top[0]?.pts > x.mesa.recorde) x.mesa.recorde = top[0].pts;
     x.placar = {};
@@ -104,7 +134,7 @@ const cara = {
   visao: (x) => ({
     furos: x.furos.map((f) => (f && !f.sumiu ? { id: f.id, n: f.n } : null)),
     placar: x.mesa.gente().map((id) => ({ id, pts: x.placar[id] || 0 })),
-    golpe: x.golpe, ultima: x.ultima, resta: Math.max(0, x.fim - Date.now()), recorde: x.mesa.recorde,
+    golpe: x.golpe, ultima: x.ultima && { ...x.ultima, top: x.ultima.top.filter((p) => x.mesa.sala().includes(p.id)) }, resta: Math.max(0, x.fim - Date.now()), recorde: x.mesa.recorde,
   }),
 };
 

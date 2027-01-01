@@ -44,7 +44,7 @@ test('ninguém recebe o número de um fio fechado de outra pessoa', () => {
     }
     if (fase === 'fio_ve') j.passa();
     else if (fase === 'fio_vez') {
-      const de = x.vez, id = j.ids.find((i) => i !== de), meu = x.fios[de].find((o) => o.v % 1 === 0).v;
+      const de = x.vez, id = j.ids.find((i) => i !== de), meu = x.fios[de].find((o, k, l) => o.v % 1 === 0 && l.filter((q) => q.v === o.v).length < COPIAS).v;
       assert.equal(aponta(j, de, meu, id, x.fios[id].findIndex((o) => !o.m)), undefined);
       assert.equal(j.ve(id).lance.res, undefined, 'no suspense, nem o resultado sai daqui');
     }
@@ -53,7 +53,7 @@ test('ninguém recebe o número de um fio fechado de outra pessoa', () => {
 
 test('a dica do começo: um fio azul à escolha, e quem demora mostra um qualquer', () => {
   const j = sozinho('fio', 3, { fioNivel: 2 }), x = j.r.r;
-  x.fios.a[0] = { v: 1.5, c: false, m: false };
+  x.fios.a = [1.5, 2, 2, 3, 4, 5, 6, 7].map((v) => ({ v, c: false, m: false }));
   assert.match(j.faz('a', 'fio_vi', { at: 0 }), /vermelho/);
   j.faz('a', 'fio_vi', { at: 99 }); assert.ok(!j.ve('a').dei);
   const { v } = x.fios.a[2]; j.faz('a', 'fio_vi', { at: 2 }); j.faz('a', 'fio_vi', { at: 7 });
@@ -155,7 +155,7 @@ test('acabou o tempo: o detonador anda; com o celular apagado, só se a mesa int
   const j = mesa({ a: [1, 2], b: [1, 2], c: [1, 1, 2, 2] }), x = j.r.r;
   j.vence(); assert.equal(x.lance.res, 'tempo'); assert.equal(x.erros, 1); segue(j); assert.equal(x.vez, 'b');
   for (const p of j.r.players) p.away = 1;
-  j.vence(); assert.equal(x.lance.res, 'passou'); assert.equal(x.erros, 1); segue(j);
+  for (const i of ['b', 'c']) { assert.equal(x.vez, i); j.vence(); assert.equal(x.lance.res, 'passou'); assert.equal(x.erros, 1); segue(j); }
   let k = 0; while (j.r.phase !== 'fio_fim') { j.vence(); assert.ok(++k < 40, 'ninguém ligado, e a partida não acaba'); }
   assert.equal(x.venceu, false);
 });
@@ -182,7 +182,7 @@ test('dá para ganhar: 300 partidas de quem joga olhando tudo, nível 6, todas v
 
 test('vitória dá 3 a cada um e leva ao próximo nível; derrota não dá nada e fica no mesmo', () => {
   const j = mesa({ a: [1, 1], b: [1, 1], c: [] }, 'a', 2), x = j.r.r;
-  aponta(j, 'a', 1, 'b', 0); segue(j); assert.equal(x.vez, 'b'); aponta(j, 'b', 1, 'a', 1); segue(j);
+  aponta(j, 'a', 1, 'b', 0); segue(j); assert.equal(x.vez, 'b'); aponta(j, 'b', 1, 'a', x.fios.a.findIndex((o) => !o.c)); segue(j);
   assert.equal(j.r.phase, 'fio_fim'); assert.deepEqual(x.delta, { a: 3, b: 3, c: 3 }); assert.deepEqual(j.r.players.map((p) => p.score), [3, 3, 3]);
   assert.equal(j.ve('a').nivel, 2); assert.equal(j.ve('a').prox, 3); assert.deepEqual(j.m.PAYS.fio(x), []);
   j.m.start.fio(j.r, j.r.players, j.ids); assert.equal(j.r.r.nivel, 3);
@@ -315,7 +315,7 @@ test('fio cortado, vermelho usado como número e fio já visto não valem', () =
 
 test('a mira some quando a vez muda, e cada vez tem o próprio número', () => {
   const j = mesa({ a: [1, 2], b: [1, 2], c: [1, 1, 2, 2] }), x = j.r.r, n = x.n;
-  j.faz('a', 'fio_mira', { n, id: 'b', at: 1 }); x.mira && j.vence(); segue(j);
+  j.faz('a', 'fio_mira', { n, id: 'b', at: 1 }); assert.ok(x.mira); j.vence(); assert.equal(x.mira, null, 'e já no aviso do tempo'); segue(j);
   assert.equal(x.mira, null); assert.equal(x.n, n + 1);
 });
 
@@ -369,4 +369,21 @@ test('entre fios iguais, qual sai é sorteio: a posição não conta onde estão
     const d = sozinho('fio', 3); d.r.r.fios.a = [2, 2, 2].map((v) => ({ v, c: false, m: false })); d.faz('a', 'fio_vi', { at: 0 }); vistos.dica.add(d.r.r.fios.a.findIndex((o) => o.m));
   }
   for (const k in vistos) assert.equal(vistos[k].size, 3, k);
+});
+
+test('a vez segue a ordem da mesa quando sai quem estava jogando, no meio da fila', () => {
+  const j = mesa({ a: [1, 2], b: [1, 2], c: [1, 2], d: [1, 2], e: [] }, 'c'), x = j.r.r;
+  j.m.leave(j.r, 'c'); assert.equal(x.vez, 'd');
+});
+
+test('a dica do começo é uma só por pessoa', () => {
+  const j = sozinho('fio', 3), x = j.r.r;
+  for (let at = 0; at < x.fios.a.length; at++) j.faz('a', 'fio_vi', { at });
+  assert.equal(x.fios.a.filter((o) => o.m).length, 1);
+});
+
+test('quem começa é sorteado, e o vermelho pode cair entre quaisquer dois números', () => {
+  const quem = new Set(), onde = new Set();
+  for (let k = 0; k < 400; k++) { const { r: { r: x } } = sozinho('fio', 3, { fioNivel: 2 }); quem.add(x.ordem[0]); onde.add(Object.values(x.fios).flat().find((o) => o.v % 1).v); }
+  assert.equal(quem.size, 3); assert.deepEqual([...onde].sort(), [1.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5]);
 });

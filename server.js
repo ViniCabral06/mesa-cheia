@@ -107,7 +107,7 @@ function skip(r, p) {
     const by = [get(r, hostId(r)), get(r, r.co), get(r, x.fiscal)].find((q) => q && q !== p && !x.imps.includes(q.id));
     return by ? `Você não viu a palavra. Quem pode pular agora é ${by.name}.` : 'Você não viu a palavra. Peça para alguém que viu pular.';
   }
-  const e = falta(r); if (e) return e; // antes de devolver a vez de alguém
+  const e = falta(r, escala(r, true)); if (e) return e; // antes de devolver a vez de alguém
   // corta da fila todas as cópias estruturais (ignorando espaços, acentos e maiúsculas) e registra na memória
   const drop = (w) => { if (!w) return; memo.played(r, w); r.pool = r.pool.filter((o) => !same(o.w, w)); };
   if (r.kind === 'impostor') drop(x.word);
@@ -335,10 +335,9 @@ const presentes = (r) => r.players.filter((p) => (online(p) || Date.now() - p.aw
 // jogo com limite de gente: com a noite andando, joga quem cabe, e quem ficou de fora entra na frente na próxima. Na sala não corta ninguém: lá sai o aviso do limite
 const cheia = (r) => jogos.has(r.kind) && !!r.r && r.r.ids.length >= jogos.MAX[r.kind];
 function escala(r, redo, quer) { // redo: a rodada recomeça, e quem já jogava continua; quer: quem vai entrar nela
-  const list = presentes(r), max = jogos.MAX[r.kind], jogava = (p) => !r.r || r.r.ids.includes(p.id);
+  const list = presentes(r), max = jogos.MAX[r.kind], jogava = (p) => r.r?.ids.includes(p.id);
   if (!(list.length > max) || ['lobby', 'tutorial', 'writing'].includes(r.phase)) return list;
-  if (!redo) for (const p of list) if (!jogava(p)) p.sobrou = (p.sobrou || 0) + 1;
-  const peso = (p) => redo ? (jogava(p) ? 2 : 0) + (p.id === quer) : (jogava(p) ? 0 : 1e6) + (p.sobrou || 0);
+  const peso = (p) => redo ? (jogava(p) ? 2 : 0) + (p.id === quer) : -(p.seguidas || 0); // seguidas: rodadas sem ficar de fora
   const vai = new Set([...list].sort((a, b) => peso(b) - peso(a)).slice(0, max));
   return list.filter((p) => vai.has(p));
 }
@@ -353,7 +352,7 @@ function startRound(r, redo, quer, lista) {
   r.cfg = { ...jogos.DEF, ...r.cfg }; // quem começa sem abrir os Ajustes joga com o padrão
   const list = lista || escala(r, redo, quer), e = falta(r, list);
   if (e) return e;
-  if (!redo) r.round++;
+  if (!redo) { r.round++; for (const p of r.players) p.seguidas = list.includes(p) ? (p.seguidas || 0) + 1 : 0; }
   else if (['proibida', 'tempos'].includes(r.kind)) r.tp = { a: 0, b: 0 }; // a rodada é a partida inteira
   START[r.kind](r, list, list.map((p) => p.id));
 }

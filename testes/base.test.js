@@ -283,7 +283,7 @@ test('rodadas, a vez de cada um ao pular, quem entra no meio e o recomeço', asy
   await a.espera((x) => x.st.phase === 'lobby' && x.st.kind === 'outra' && x.st.rounds === 1); // rodadas() do jogo, e não o ajuste
 });
 
-test('recusa por gente demais: o pódio fica como estava', async () => {
+test('gente demais no pódio: a partida seguinte começa com quem cabe, e quem esperava está nela', async () => {
   const l = await mesa('mentirinha', 5, { rounds: 1 }), [a] = l, m = await abre();
   a.manda({ t: 'start' });
   await a.espera((x) => x.st.phase === 'men_toca');
@@ -293,30 +293,29 @@ test('recusa por gente demais: o pódio fica como estava', async () => {
   a.manda({ t: 'force' }); await a.espera((x) => x.st.phase === 'men_fim');
   a.manda({ t: 'next' }); await a.espera((x) => x.st.phase === 'final');
   a.manda({ t: 'again' });
-  await a.espera((x) => x.msgs.some((e) => e.text === 'Mentirinha vai até 5 pessoas.'));
-  assert.equal(a.st.phase, 'final');
-  assert.deepEqual(a.st.players.map((p) => p.score), [1, 1, 1, 1, 1, 0, 0]);
+  await a.espera((x) => x.st.phase === 'men_toca');
+  assert.deepEqual(a.st.players.map((p) => p.playing), [true, true, true, false, false, true, true]);
 });
 
-test('alguém sai, a rodada não pode recomeçar por excesso, e o aviso diz isso', async () => {
+test('alguém sai, a rodada recomeça com gente demais na sala: entra quem cabe', async () => {
   const l = await mesa('mentirinha', 3), [a, b] = l, m = await abre();
   a.manda({ t: 'start' });
   await a.espera((x) => x.st.phase === 'men_toca');
   for (const n of ['Gil', 'Hugo', 'Ivo', 'Júlia']) await m.entra(n, a.code);
   b.manda({ t: 'leave' });
-  await a.espera((x) => x.st.phase === 'lobby');
-  assert.equal(a.st.notice.text, 'Mentirinha vai até 5 pessoas.');
+  await a.espera((x) => x.st.notice && x.st.phase === 'men_toca');
+  assert.deepEqual(a.st.players.map((p) => p.playing), [true, true, true, true, true, false]);
 });
 
-test('pular recusado não mexe na vez de ninguém', async () => {
+test('pular com gente demais na sala: recomeça com quem já jogava, e a vez não anda', async () => {
   const [a] = await mesa('mentirinha', 3), m = await abre();
   a.manda({ t: 'start' });
   await a.espera((x) => x.st.phase === 'men_toca');
   for (const n of ['Gil', 'Hugo', 'Ivo']) await m.entra(n, a.code);
-  a.manda({ t: 'pular' });
-  await a.espera((x) => x.msgs.some((e) => e.text === 'Mentirinha vai até 5 pessoas.'));
   await a.espera((x) => x.st.players.length === 6);
-  assert.equal(a.st.vez, 1);
+  a.manda({ t: 'pular' });
+  await a.espera((x) => x.st.notice);
+  assert.equal(a.st.vez, 1); assert.deepEqual(a.st.players.slice(0, 3).map((p) => p.playing), [true, true, true]);
 });
 
 test('gente demais: o servidor avisa e a sala continua onde está', async () => {

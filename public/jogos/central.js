@@ -62,8 +62,9 @@ function cenComanda() {
   const o = S.st.ordem;
   if (!o) return `<div class="cenord vazia" data-key="o0"><p class="cennome" style="font-size:34px">Respire: já vem outra ordem.</p></div>`;
   const p = cenPrazo(o), selo = o.por === 'fez' ? '<em class="censelo boa">Cumprida!</em>' : o.por === 'venceu' ? '<em class="censelo ruim">Queimou!</em>' : o.por === 'troca' ? '<em class="censelo">Trocou!</em>' : '';
+  const maior = innerHeight >= 700 ? 60 : !o.depois ? 52 : S.st.cozinhas.length > 1 ? 40 : 46; // tela baixa: o nome em duas linhas e o número da roda precisam caber juntos
   return `<div class="cenord ${o.por}" data-key="o${o.n}" aria-live="assertive"><div class="cenprazo" role="timer" aria-label="Prazo da ordem"><i data-key="p${p.k}" style="animation-duration:${p.t}ms;animation-delay:-${Math.max(0, p.corrido).toFixed(0)}ms"></i></div>
-    <p class="cenverbo">${esc(o.antes)}</p><p class="cennome" style="font-size:${fit(o.nome, Math.min(innerWidth, 460) - 76, innerHeight < 700 ? 52 : 60)}px">${esc(o.nome)}</p>${o.depois ? `<p class="cennum">${esc(o.depois)}</p>` : ''}${selo}</div>`;
+    <p class="cenverbo">${esc(o.antes)}</p><p class="cennome" style="font-size:${fit(o.nome, Math.min(innerWidth, 460) - 76, maior)}px">${esc(o.nome)}</p>${o.depois ? `<p class="cennum">${esc(o.depois)}</p>` : ''}${selo}</div>`;
 }
 if (typeof setInterval !== 'undefined') setInterval(() => { // com movimento reduzido, a barra anda de meio em meio segundo
   if (typeof S === 'undefined' || S.st?.phase !== 'cen_joga' || !S.cenO || !calm.matches) return;
@@ -90,7 +91,7 @@ function cenSente() {
 const cenGente = (z) => z.ids.map(you);
 function cenPlacar(fim) { // todas as cozinhas, para quem está só olhando e para o resultado
   const s = S.st, l = s.cozinhas.map((z, i) => ({ ...z, i })).filter((z) => z.ids.length);
-  return `<ul class="cencoz" data-key="coz">${l.map((z) => `<li data-key="z${z.i}" class="${z.caiu ? 'caiu' : ''}" style="--c:${CEN_COZ[z.i][1]}"><div><b>${s.cozinhas.length > 1 ? CEN_COZ[z.i][0] : 'A cozinha'}</b><span>${z.salva ? 'Salvou a ceia!' : z.caiu ? `Caiu no nível ${z.nivel}` : `${fim ? 'Parou no' : 'Está no'} nível ${z.nivel}`}</span></div>${z.salva || z.caiu ? '' : cenBaldes(z.vida, s.vidas)}<p>${z.ids.map((i) => orn(P(i), '', true)).join('')}</p></li>`).join('')}</ul>`;
+  return `<ul class="cencoz" data-key="coz">${l.map((z) => `<li data-key="z${z.i}" class="${z.caiu ? 'caiu' : ''}" style="--c:${CEN_COZ[z.i][1]}"><div><b>${s.cozinhas.length > 1 ? CEN_COZ[z.i][0] : 'A cozinha'}</b><span>${z.salva ? 'Salvou a ceia!' : z.caiu ? `Caiu no nível ${z.nivel}` : `${fim ? 'Parou no' : 'Está no'} nível ${z.nivel}`}${fim && !z.salva ? ` (${z.feitos}/${z.meta})` : ''}</span></div>${z.salva || z.caiu ? '' : cenBaldes(z.vida, s.vidas)}<p>${z.ids.map((i) => orn(P(i), '', true)).join('')}</p></li>`).join('')}</ul>`;
 }
 function cenPronto() {
   const s = S.st, key = rkey('cenP'), z = s.cozinhas[s.coz], varias = s.cozinhas.length > 1;
@@ -114,11 +115,11 @@ function cenFim() {
   const s = S.st, key = rkey('cenF'), l = s.cozinhas.filter((z) => z.ids.length), varias = l.length > 1, minha = s.cozinhas[s.coz ?? s.cozinhas.findIndex((z) => z.ids.includes(s.me))], um = l[0];
   if (S.cenFimK !== key) { S.cenFimK = key; if (!l.some((z) => z.salva) && l.some((z) => z.caiu)) buzz([400, 90, 400]); else confetti(); }
   const boa = varias ? s.melhor.some((i) => s.cozinhas[i] === minha) : um.salva, m = s.melhor.map((i) => CEN_COZ[i][0]);
-  const t = !varias ? um.salva ? 'A ceia está salva!' : um.caiu ? 'A cozinha caiu!' : 'Fogo apagado!' : m.length > 1 ? 'Empate no fogão!' : `${m[0]} foi mais longe!`;
-  const sub = !varias ? um.salva ? `Vocês passaram os ${s.niveis} níveis. A vó está orgulhosa.` : `Vocês chegaram ao nível ${um.nivel}, com ${um.feitos} de ${um.meta} ordens dele cumpridas.` : 'Cada um ganha o nível da própria cozinha. Quem foi mais longe leva mais 3.';
+  const t = l.every((z) => z.salva) ? 'A ceia está salva!' : !varias ? um.caiu ? 'A cozinha caiu!' : 'Fogo apagado!' : m.length > 1 ? 'Empate no fogão!' : `${m[0]} foi mais longe!`;
+  const sub = !varias ? um.salva ? `Vocês passaram os ${s.niveis} níveis. A vó está orgulhosa.` : `Vocês chegaram ao nível ${um.nivel}, com ${um.feitos} de ${um.meta} ordens dele cumpridas.` : 'Cada um ganha o nível da própria cozinha. Quem foi mais longe leva mais 3; no mesmo nível, valem as ordens cumpridas nele.';
   const topo = (o) => { const v = Math.max(0, ...Object.values(o)); return v ? [Object.keys(o).filter((i) => o[i] === v), v] : null; }, f = topo(s.fez), q = topo(s.queima);
   const nota = (r, nome, arte, texto) => r ? `<li>${arte}<p><b>${nome}</b>${r[0].length > 3 ? `${r[0].length} pessoas` : lista(r[0].map(you))}: ${texto(r[1])}.</p></li>` : '';
-  return main(boa ? 'green' : 'red', key, `${boa || um.salva ? '' : cenFogo(0.9)}<div class="stage tight">${cenPeru(boa)}<h1 class="big pop" style="font-size:${fit(t, 330, 46)}px">${t}</h1><p class="lead">${sub}</p></div>
+  return main(boa ? 'green' : 'red', key, `${boa || um.salva ? '' : cenFogo(0.9)}<div class="stage tight">${cenPeru(boa && !(minha || um).caiu)}<h1 class="big pop" style="font-size:${fit(t, 330, 46)}px">${t}</h1><p class="lead">${sub}</p></div>
     ${prendaCard()}${varias ? `<h2>As cozinhas</h2>${cenPlacar(true)}` : ''}${f || q ? `<ul class="cennotas">${nota(f, 'Mão mais rápida', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1L4 14h7l-2 9 11-14h-7z" fill="#ffc83d" stroke="#0c2e25" stroke-width="2.500" stroke-linejoin="round"/></svg>', (n) => n === 1 ? 'cumpriu 1 ordem' : `${n} ordens cumpridas`)}${nota(q, 'Deixou queimar', CEN_BRASA, (n) => n === 1 ? '1 ordem vencida no painel' : `${n} ordens vencidas no painel`)}</ul>` : ''}
     <h2>Placar</h2>${scores()}`, onward(), 'result cenfim');
 }

@@ -3,7 +3,10 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const { sozinho } = require('./jogo');
-const { abre } = require('./mesa');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const { abre, conecta } = require('./mesa');
 const { abreApp, estado } = require('./tela');
 const D = require('../jogos/dublagem');
 
@@ -176,8 +179,8 @@ test('o som não está em nada que se guarda: nem no estado da sala, nem na mem�
 });
 
 const em = (st) => ({ phase: st.phase, n: st.n });
-async function sala(n = 3) {
-  const m = await abre(), a = await m.entra('Ana'), l = [a]; for (let i = 1; i < n; i++) l.push(await m.entra('P' + i, a.code));
+async function sala(n = 3, url) {
+  const m = await abre(url), a = await m.entra('Ana'), l = [a]; for (let i = 1; i < n; i++) l.push(await m.entra('P' + i, a.code));
   await a.espera((x) => x.st.players.length === n); a.manda({ t: 'lobby', kind: 'dublagem' }); a.manda({ t: 'start' });
   await a.espera((x) => x.st.phase === 'tutorial' || x.st.phase === 'dub_grava'); if (a.st.phase === 'tutorial') a.manda({ t: 'force' });
   for (const x of l) await x.espera((y) => y.st.phase === 'dub_grava');
@@ -205,8 +208,74 @@ test('a sala fecha com todo mundo saindo, e nenhum som fica', async () => {
   assert.equal(D.peso(), 0); for (const x of l) await x.sai();
 });
 
-test('servidor reiniciou no meio: volta para a sala com aviso', () => {
-  const s = fs.readFileSync(require.resolve('../server.js'), 'utf8'); assert.match(s, /function load\(\)[\s\S]{0,400}semSons\(r\)/); assert.match(s, /function restore\(r\) \{\s*semSons\(r\)/);
+// um servidor à parte, que dá para derrubar e subir de novo
+async function sobe(pasta) {
+  const p = spawn(process.execPath, ['-e', "const s = require('./server.js'); s.ready.then(() => console.log('porta ' + s.PORT))"], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: '0', DATA_FILE: path.join(pasta, 'salas.json') } });
+  const porta = await new Promise((ok, no) => { p.stdout.on('data', (d) => { const m = /porta (\d+)/.exec(d); if (m) ok(m[1]); }); p.once('exit', no); });
+  return { porta, cai: () => new Promise((ok) => { p.removeAllListeners('exit'); p.once('exit', ok); p.kill(); }) };
+}
+test('servidor reiniciou no meio: volta para a sala com aviso, pelo arquivo de salas ou pela cópia do celular', async () => {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'mesa-dub-')), arq = path.join(pasta, 'salas.json');
+  try {
+    let s = await sobe(pasta); const [a, b, c] = await sala(3, `ws://localhost:${s.porta}`), d = d64(1);
+    for (const x of [a, b, c]) for (const k of [0, 1, 2]) x.manda({ t: 'dub_som', k, tipo: 'audio/wav', d, n: a.st.n });
+    for (const x of [a, b, c]) x.manda({ t: 'dub_pronto', n: a.st.n });
+    await a.espera((x) => x.st.phase === 'dub_passa' && x.msgs.some((m) => m.t === 'save'), 9000); const id = a.st.versoes[0].s[0].id; await new Promise((ok) => setTimeout(ok, 700));
+    const disco = fs.readFileSync(arq, 'utf8'); assert.equal(JSON.parse(disco)[0].phase, 'dub_passa'); assert.ok(!disco.includes(d.slice(100, 160)));
+    const { token } = a.msgs.find((m) => m.t === 'hello'), { blob, rev } = a.msgs.findLast((m) => m.t === 'save');
+    for (const some of [false, true]) { // na segunda volta o arquivo também se perdeu
+      await s.cai(); fs.writeFileSync(arq, some ? '[]' : disco); s = await sobe(pasta);
+      const v = await conecta(`ws://localhost:${s.porta}`); v.manda({ t: 'resume', code: a.code, token, rev, blob });
+      await v.espera((x) => x.st); assert.equal(v.st.phase, 'lobby'); assert.match(v.st.notice.text, /sons se perderam/);
+      v.manda({ t: 'audios', ids: [id] }); await v.espera((x) => x.msgs.some((m) => m.t === 'audios')); assert.deepEqual(v.msgs.find((m) => m.t === 'audios').audios, {}); await v.sai();
+    }
+    await s.cai(); for (const x of [a, b, c]) await x.sai();
+  } finally { fs.rmSync(pasta, { recursive: true, force: true }); }
+});
+
+test('ninguém grava no momento do colega de dupla', () => {
+  const j = sozinho('dublagem', 10), [a, b] = j.r.r.versoes[0].q; som(j, b, 1); const id = j.ve(b).sons[1].id;
+  som(j, a, 1); pronto(j, a, 1); assert.equal(j.ve(b).sons[1].id, id); assert.equal(D.peso(), 8044); limpa();
+});
+
+test('som de rodada velha não é entregue, e a faxina o leva quando outra rodada começa', () => {
+  const j = sozinho('dublagem', 3); som(j, 'a', 0); const { id } = j.ve('a').sons[0], velha = j.r.r;
+  j.m.start.dublagem(j.r, j.r.players, j.ids); assert.notEqual(j.r.r, velha); assert.equal(j.r.phase, 'dub_grava');
+  assert.ok(D.peso()); assert.deepEqual(j.m.audios(j.r, { id: 'a' }, [id]), {});
+  D.faxina(() => true); assert.equal(D.peso(), 0);
+});
+
+test('uma resposta leva no máximo 400 KB de som', () => {
+  const j = passaTudo(mesa(8, (q, i, k) => som(q, i, k, d64(3)))), ids = j.r.r.versoes.flatMap((v) => v.s.map((s) => s.id)); assert.equal(ids.length, 24);
+  let soma = 0; for (const d of Object.values(j.m.audios(j.r, { id: 'a' }, ids))) soma += Buffer.from(d, 'base64').length; assert.ok(soma > 300000 && soma <= 400000, String(soma)); limpa();
+});
+
+test('sai alguém cuja versão já passou: a da vez continua a mesma', () => {
+  const j = mesa(5); j.vence(); j.vence(); j.vence(); const x = j.r.r, vez = x.versoes[2].id, n = x.n; assert.equal(j.ve('a').versoes[0].id, vez);
+  j.m.leave(j.r, x.versoes[0].q[0]); assert.equal(j.ve('a').versoes[0].id, vez); assert.equal(j.ve('a').qual, 1); assert.equal(x.n, n); // e a cena não recomeça
+  passaTudo(j); assert.equal(j.r.phase, 'dub_vota'); limpa();
+});
+
+test('a prenda é só de quem subiu ao palco', () => {
+  const j = sozinho('dublagem', 4); for (const i of ['a', 'b', 'c']) grava(j, i); j.vence(); passaTudo(j);
+  for (const [i, k] of [['a', 'b'], ['b', 'a'], ['c', 'a'], ['d', 'b']]) vota(j, i, de(j, k).id);
+  assert.equal(j.r.phase, 'dub_fim'); assert.deepEqual(j.m.PAYS.dublagem(j.r.r), ['c']);
+  const u = sozinho('dublagem', 4); som(u, 'a', 0); u.vence(); passaTudo(u); assert.deepEqual(u.m.PAYS.dublagem(u.r.r), []); limpa(); // uma versão só: ninguém perdeu
+});
+
+test('votação sem escolha se fecha: sobrou uma versão, ou nenhuma', () => {
+  const j = sozinho('dublagem', 6); grava(j, 'a'); grava(j, 'b'); j.vence(); passaTudo(j); assert.equal(j.r.phase, 'dub_vota');
+  j.m.leave(j.r, 'b'); assert.equal(j.r.phase, 'dub_fim'); assert.equal(j.r.r.delta.a, 2); assert.equal(D.peso(), 0);
+  const k = sozinho('dublagem', 5); grava(k, 'a'); k.vence(); k.m.leave(k.r, 'a'); assert.equal(k.r.phase, 'dub_fim'); assert.equal(k.ve('b').nada, true); assert.deepEqual(k.m.PAYS.dublagem(k.r.r), []); limpa();
+});
+
+test('quem comanda caiu: a cena espera e volta do começo, sem passar versão em silêncio', () => {
+  const j = mesa(4); j.vence(); j.vence(); assert.equal(j.ve('b').qual, 1); const dono = j.r.players[0], { n } = j.r.r;
+  dono.away = 1; for (let i = 0; i < 10; i++) j.vence();
+  assert.equal(j.ve('b').qual, 1); assert.equal(j.ve('b').ja, null); assert.ok(j.r.r.n > n); assert.ok(j.r.r.sec <= 5); // pergunta de novo logo
+  dono.away = 0; j.vence(); assert.equal(j.ve('b').ja, null); assert.ok(j.r.r.sec >= 20); // voltou: tem tempo para o toque que solta o som
+  j.passa(); assert.equal(j.ve('b').qual, 1); assert.ok(j.ve('b').ja <= 0); j.vence(); assert.equal(j.ve('b').qual, 2);
+  dono.away = 1; j.vence(); j.passa(); assert.ok(j.ve('b').ja <= 0); limpa(); // um toque em seguir vale sempre
 });
 
 /* ---------- o celular ---------- */
@@ -247,7 +316,94 @@ test('o som gravado vira o formato que o servidor aceita', () => {
   const c = noJogo(app()), d = c.roda('dubWav(Float32Array.from({ length: 16000 }, (_, i) => Math.sin(i / 9) * 0.5), 16000)');
   const j = sozinho('dublagem', 3); assert.equal(som(j, 'a', 0, d), undefined);
   const volta = c.roda(`Array.from(dubLe(${JSON.stringify(d)})).slice(0, 400)`); // ida e volta: a onda é a mesma
-  let erro = 0; volta.forEach((v, i) => { erro = Math.max(erro, Math.abs(v - 0.9 * Math.sin(i / 9))); }); assert.ok(erro < 0.06, `erro ${erro}`);
+  let erro = 0; volta.forEach((v, i) => { erro = Math.max(erro, Math.abs(v - 0.8 * Math.sin(i / 9))); }); assert.ok(erro < 0.06, `erro ${erro}`);
   assert.equal(c.roda('dubWav(new Float32Array(16000), 16000)'), ''); // silêncio não é som
   const longo = c.roda('dubWav(Float32Array.from({ length: 48000 * 5 }, (_, i) => Math.sin(i / 20)), 48000)'); assert.equal(Buffer.from(longo, 'base64').length, 48044); limpa();
+});
+
+/* ---------- o microfone: cada trilha aberta tem que ser parada ---------- */
+function estudio() {
+  const c = app(); c.roda(`var __hora = 1e6, __abriu = 0, __parou = 0, __ordem = [], __tocou = [], __calou = 0, __cada = [], __no, __quebra = false, __nega = '', __estado = 'running', isSecureContext = true;
+    performance = { now: () => __hora }; setInterval = (fn) => __cada.push(fn); navigator.vibrate = () => __ordem.push('vibra');
+    navigator.mediaDevices = { async getUserMedia() { __ordem.push('mic'); if (__nega) throw Object.assign(new Error(), { name: __nega }); __abriu++; let viva = true; return { getTracks: () => [{ stop() { if (viva) __parou++; viva = false; } }] }; } };
+    var AudioContext = function () { const no = () => ({ gain: {}, connect() {}, disconnect() {} }); return { get state() { return __estado; }, sampleRate: 48000, currentTime: 0, destination: {}, resume() { __ordem.push('resume'); return Promise.resolve(); }, createGain: no, createMediaStreamSource: no,
+      createScriptProcessor() { if (__quebra) throw new Error(); return __no = no(); }, createBuffer: (_, n, taxa) => ({ duration: n / taxa, getChannelData: () => new Float32Array(n) }), createBufferSource: () => ({ connect() {}, start() { __tocou.push(this.buffer.duration); }, stop() { __calou++; } }) }; };`);
+  noJogo(c);
+  const respira = () => new Promise((ok) => setImmediate(ok)), vale = (js) => c.roda(js);
+  return Object.assign(c, { respira, vale, grava: async () => { vale('void A.dubGrava()'); await respira(); }, fala: (seg = 1, amp = 0.4) => vale(`for (let i = 0; i < ${seg} * 48000 / 4096; i++) __no.onaudioprocess({ inputBuffer: { getChannelData: () => Float32Array.from({ length: 4096 }, (_, k) => Math.sin(k / 20) * ${amp}) } })`),
+    micro: () => [vale('__abriu'), vale('__parou'), vale('!!dub.rec')], foi: () => c.enviados.filter((m) => m.t === 'dub_som'), zela: () => vale('__cada.forEach((fn) => fn())') });
+}
+
+test('microfone solto ao esconder e ao fechar a página, e a gravação não é enviada', async () => {
+  for (const ev of ['visibilitychange', 'pagehide']) {
+    const c = estudio(); await c.grava(); c.fala(); assert.deepEqual(c.micro(), [1, 0, true]);
+    c.c.document.hidden = ev !== 'pagehide'; c.evento(ev); assert.deepEqual(c.micro(), [1, 1, false], ev); c.anda(9999); assert.equal(c.foi().length, 0);
+  }
+});
+
+test('Parar solta o microfone, depois de um instante para o fim da fala', async () => {
+  const c = estudio(); await c.grava(); c.fala(); c.vale('void A.dubGrava()'); assert.deepEqual(c.micro(), [1, 0, true]);
+  c.anda(149); assert.deepEqual(c.micro(), [1, 0, true]); c.fala(0.5); c.anda(150); assert.deepEqual(c.micro(), [1, 1, false]); assert.equal(c.foi().length, 1);
+  assert.ok(Buffer.from(c.foi()[0].d, 'base64').length > 44 + 16000 * 1.3); // o pedaço dito depois do toque entrou
+});
+
+test('sozinho, o microfone é solto pouco depois dos 3 segundos', async () => {
+  const c = estudio(); await c.grava(); c.fala(4); c.anda(3000); assert.deepEqual(c.micro(), [1, 0, true]); c.anda(3500); assert.deepEqual(c.micro(), [1, 1, false]); assert.equal(Buffer.from(c.foi()[0].d, 'base64').length, 48044);
+});
+
+test('o gravador não montou: microfone solto e sons prontos na tela', async () => {
+  const c = estudio(); c.vale('__quebra = true'); await c.grava(); assert.deepEqual(c.micro(), [1, 1, false]); assert.match(c.tela(), /não foi liberado/); assert.match(c.tela(), /data-a="dubUsa"/);
+});
+
+test('toque duplo em Gravar abre um microfone só', async () => {
+  const c = estudio(); c.vale('void A.dubGrava()'); c.vale('void A.dubGrava()'); await c.respira(); assert.equal(c.vale('__abriu'), 1); c.fala(); c.vale('void A.dubGrava(); void A.dubGrava()'); c.anda(150); await c.respira(); assert.deepEqual(c.micro(), [1, 1, false]); assert.equal(c.foi().length, 1);
+});
+
+test('a rodada trocou, abriu em outra aba ou a internet sumiu: o zelador roda sozinho, solta o microfone e apaga tudo', async () => {
+  const c = estudio(); await c.grava(); noJogo2(c); c.zela(); assert.deepEqual(c.micro(), [1, 1, false]); // outra rodada
+  const guarda = 'Object.keys(dub.som).length + Object.keys(dub.meus || {}).length', enche = () => c.vale("dub.som.x = Promise.resolve(1); dub.meus = { 0: 1 }; dub.fontes = [{ stop() { __calou++; } }]; dub.usou = true");
+  await c.grava(); enche(); c.zela(); assert.ok(c.vale(guarda)); c.ouve({ t: 'replaced' }); c.zela(); assert.deepEqual(c.micro(), [2, 2, false]); assert.equal(c.vale(guarda), 0); assert.equal(c.vale('__calou'), 1);
+  const d = estudio(); d.zela(); await d.grava(); d.vale("dub.som.x = Promise.resolve(1); lost = true; __hora += 5000"); d.zela(); assert.ok(d.vale(guarda)); // um soluço não apaga nada
+  d.vale('__hora += 9000'); d.zela(); assert.deepEqual(d.micro(), [1, 1, false]); assert.equal(d.vale(guarda), 0);
+  const e = estudio(); e.vale("dub.som.x = Promise.resolve(1); dub.meus = { 0: 1 }; dub.usou = true"); e.ouve(estado({ kind: 'dublagem', phase: 'dub_fim', n: 9, cena: 0, versoes: [], venceu: [], nada: true })); e.zela(); assert.equal(e.vale(guarda), 0); // a rodada acabou
+});
+
+test('o mudo do app cala a Dublagem', () => {
+  const c = estudio(); c.vale('dubAcorda()'); c.zela(); assert.equal(c.vale('dub.sai.gain.value'), 1); c.vale("store.set('semSom', true)"); c.zela(); assert.equal(c.vale('dub.sai.gain.value'), 0);
+});
+
+test('a vibração vem antes do microfone, e gravação sem amostra avisa', async () => {
+  const c = estudio(); c.vale("dubAcorda(); __estado = 'suspended'; __ordem = []"); await c.grava();
+  const o = JSON.parse(c.vale('JSON.stringify(__ordem)')); assert.ok(o.includes('vibra') && o.indexOf('vibra') < o.indexOf('mic')); assert.ok(!o.slice(o.indexOf('mic')).includes('vibra')); assert.ok(o.slice(o.indexOf('mic')).includes('resume')); // o iPhone pausa o áudio quando abre o microfone
+  c.vale('var __aviso = ""; toast = (t) => { __aviso = t; }'); c.anda(3350); assert.match(c.vale('__aviso'), /Não deu para gravar/); assert.deepEqual(c.micro(), [1, 1, false]); assert.equal(c.foi().length, 0);
+});
+
+test('depois de gravar e ouvir, a tela passa ao momento seguinte; dá para voltar', async () => {
+  const c = estudio(); assert.match(c.tela(), /Faça com a boca: <b>Nhééééc/); await c.grava(); c.fala(); c.vale('void A.dubGrava()'); c.anda(150); c.anda(200); assert.equal(c.vale('dubK()'), 0);
+  assert.equal(c.vale('__tocou.length'), 0); await c.respira(); assert.equal(c.vale('__tocou.length'), 1); c.anda(2000); assert.equal(c.vale('dubK()'), 1); assert.match(c.tela(), /QUÁ!/);
+  c.vale("A.dubK({ k: '0' })"); assert.match(c.tela(), /<b>Nhééééc/);
+});
+
+const onda = (fn, n = 48000) => `Float32Array.from({ length: ${n} }, (_, i) => ${fn})`;
+test('corta o silêncio das pontas, e um estalo não abaixa a voz', () => {
+  const c = noJogo(app()), faz = (fn) => c.roda(`{ const d = dubWav(${onda(fn)}, 16000); d && Array.from(dubLe(d)); }`), forte = (l) => Math.sqrt(l.reduce((s, v) => s + v * v, 0) / l.length);
+  const meio = faz('i > 16000 && i < 32000 ? Math.sin(i / 9) * 0.3 : 0'); assert.ok(Math.abs(meio.length - 16000 * 1.13) < 400, String(meio.length)); // 1 s de voz e uma folguinha
+  const limpa = faz('Math.sin(i / 9) * 0.05'), estalo = faz('i > 20000 && i < 20200 ? (i % 2 ? 1 : -1) : Math.sin(i / 9) * 0.2'); assert.ok(forte(limpa) > 0.5); assert.ok(forte(estalo) > 0.5, String(forte(estalo)));
+  assert.ok(Math.max(...estalo.map(Math.abs)) <= 1); assert.equal(faz('0.01 * Math.sin(i)'), '');
+});
+
+const passa = (c, mais) => c.ouve(estado({ kind: 'dublagem', phase: 'dub_passa', n: 8, cena: 0, qual: 0, quantas: 2, ja: null, caixa: false, host: 'b', versoes: [{ id: 'v0', q: ['a', 'a', 'a'], s: [{ id: 'x1' }, { id: 'x2' }, { p: 3 }] }], ...mais }));
+test('só baixa os sons quem vai tocar, e o pedido repetido espera bem mais', () => {
+  const c = estudio(), pediu = () => c.enviados.filter((m) => m.t === 'audios').length; passa(c); c.tela(); c.zela(); assert.equal(pediu(), 0);
+  c.vale('A.dubAqui()'); c.tela(); assert.equal(pediu(), 1); assert.deepEqual([...c.enviados.at(-1).ids], ['x1', 'x2']);
+  c.vale('__hora += 12000'); c.zela(); assert.equal(pediu(), 1); c.vale('__hora += 4000'); c.zela(); assert.equal(pediu(), 2); c.vale('__hora += 40000'); c.zela(); assert.equal(pediu(), 2);
+  c.vale('lost = true'); c.c.sock.readyState = 3; c.zela(); const antes = pediu(); c.vale('lost = false'); c.c.sock.readyState = 1; c.zela(); assert.equal(pediu(), antes + 1); // a internet voltou: pede já
+});
+
+test('"Toque aqui para ligar o som" liga, e não troca a escolha de ouvir neste celular', () => {
+  const c = estudio(); c.vale("dubAcorda(); __estado = 'suspended'; dub.aqui = true"); passa(c, { ja: 100 }); assert.match(c.tela(), /data-a="dubLiga"/); c.vale("__ordem = []; A.dubLiga()"); assert.equal(c.vale('dub.aqui'), true); assert.ok(c.vale("__ordem.includes('resume')"));
+});
+
+test('o barulho do dedo no botão, no comecinho, não conta como som', async () => {
+  const c = estudio(); await c.grava(); c.fala(0.05, 1); c.vale('for (let i = 0; i < 9; i++) __no.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(4096) } })'); c.anda(3350); assert.equal(c.foi().length, 0); assert.deepEqual(c.micro(), [1, 1, false]);
 });

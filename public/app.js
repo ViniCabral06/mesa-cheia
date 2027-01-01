@@ -27,7 +27,7 @@ const S = {
   name: store.get('name') || '',
   code: (url.searchParams.get('s') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4),
   invited: false, busy: false, draft: [], hold: false, peeked: '', pick: null, menu: false, arm: null,
-  roll: null, suspense: false, how: false, g: store.get('g'), skin: store.get('skin') || '', lk: store.get('lk') || '', closet: false, set: 'Pessoas', shelf: false, val: 5, order: null, drag: null,
+  roll: null, suspense: false, how: false, g: store.get('g'), skin: store.get('skin') || '', lk: store.get('lk') || '', nohat: !!store.get('semChapeu'), closet: false, set: 'Pessoas', shelf: false, val: 5, order: null, drag: null,
 };
 S.invited = S.code.length === 4;
 // convite para outra sala vale mais que a sala guardada
@@ -96,6 +96,7 @@ function hear(m) {
     const prev = S.st;
     if (prev && (prev.phase !== m.phase || prev.turn !== m.turn || prev.round !== m.round || prev.game !== m.game)) moved = performance.now();
     S.st = m; S.busy = false;
+    abreTelas();
     changed(prev, m);
     rewound(prev, m);
     render();
@@ -105,6 +106,7 @@ function hear(m) {
   else if (m.t === 'need') { if (S.sess) resume(true); } else if (m.t === 'hello') {
     if (S.ver && m.ver && S.ver !== m.ver) { store.set('sess', { code: m.code, token: m.token }); return location.reload(); }
     S.ver = m.ver;
+    jgZera(); // conexão nova: nenhum joguinho aberto
     S.sess = { code: m.code, token: m.token }; resuming = true;
     store.set('sess', S.sess); store.set('name', S.name);
     history.replaceState(null, '', '/?s=' + m.code);
@@ -112,16 +114,19 @@ function hear(m) {
     awake();
     if (store.get('dry')) tell({ t: 'dry', v: true });
   } else if (m.t === 'gone') {
+    jgZera();
     const had = S.st || resuming;
     S.sess = null; resuming = false; S.st = null; S.busy = false; S.menu = false; stopRoll();
     store.set('sess', null); store.set('copy', null);
     mourn(null, null);
+    S.gdJ = S.gdK = null; // o que já aconteceu no Golpe não se repete em quem voltar
     if (m.left) { S.code = ''; S.invited = false; history.replaceState(null, '', '/'); }
     if (m.kicked) toast('Você foi tirado da sala. Dá para entrar de novo.');
     else if (had && !m.left) toast('Essa sala não existe mais.');
     render();
   } else if (m.t === 'error') { S.busy = false; toast(m.text); render(); }
   else if (m.t === 'toss') tossed(m); else if (m.t === 'emote') emoted(m); else if (m.t === 'pics') { Object.assign(PICS, m.pics); render(); } else if (m.t === 'lib') { LIB = m; render(); }
+  else if (m.t === 'esp') jgOuve(m);
   else if (m.t === 'replaced') { parked = true; over(); }
 }
 
@@ -129,9 +134,14 @@ function hear(m) {
 function changed(prev, m) {
   const key = (x) => `${x.game}:${x.phase}:${x.round}:${x.notice?.id || ''}`;
   if (S.adminKey && !m.isAdmin) { const k = S.adminKey; S.adminKey = ''; tell({ t: 'adminAuth', key: k }); }
-  if (m.notice && prev && m.notice.id !== prev.notice?.id) toast(m.notice.text);
+  if (m.notice && prev && m.notice.id !== prev.notice?.id) {
+    if (m.notice.kind) S.aba = null; // a prateleira abre na aba do jogo que a mesa votou
+    toast(m.notice.kind ? `A mesa escolheu: ${GAMES[m.notice.kind].name}` : m.notice.text);
+  }
   if (m.phase === 'promotor' && !m.eq && m.prom === m.me && m.favor?.length > (prev?.favor?.length || 0)) buzz(60);
   if (m.phase === 'advogado' && m.adv === m.me && m.provas?.length > (prev?.provas?.length || 0)) buzz(60); // caiu mais uma prova
+  if (S.show && prev && m.kind !== prev.kind) stopRoll(); // quem comanda trocou com o rolo girando: ele anunciaria o jogo antigo
+  if (prev?.phase === 'lobby' && m.phase === 'lobby' && m.sorteio && m.sorteio.id !== prev.sorteio?.id && m.sorteio.kind === m.kind) sorteado(prev, m); // antes do return: o sorteio não muda a fase
   if (prev && key(prev) === key(m)) return;
   clearPops(); // o boneco saiu dali
   S.hold = false; S.pick = null; S.picks = []; S.val = 5; S.arm = null; S.fill = null; clearTimeout(fillT); S.suspense = false; S.drag = S.order = S.sel = null; S.closet = S.shelf = false; stopRoll();
@@ -141,16 +151,20 @@ function changed(prev, m) {
   S.jun = S.mostra = null; S.lib = null; S.brief = S.tour = false; document.querySelectorAll('.splat').forEach((x) => x.remove());
   if (prev && prev.phase !== 'lobby' && m.phase === 'lobby') S.tab = 'jogo'; // voltou de um jogo: já abre a escolha do próximo
   if (m.phase === 'writing') S.draft = m.words || store.get('draft:' + m.code + m.game) || [];
-  if (!prev || calm.matches) return;
+  if (!prev) return;
+  somDaFase(prev, m);
+  if (calm.matches) return;
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
   if (startShow(prev, m)) return;
   if (m.phase === 'sorted') setTimeout(() => { if (S.st?.phase === 'sorted' && S.st.all) { buzz(200); confetti(); } }, 500 + m.list.length * 160);
-  if (['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'mim_fim', 'ct_match', 'dz_fim', ...TU_SUSP, ...NEW_SUSP].includes(m.phase)) {
+  if (comSuspense(m.phase)) {
     if (prev.phase === 'guess') setTimeout(() => confetti(), 500);
     else {
+      const toca = virou(prev, m); // um aviso no meio refaz o suspense, mas não o rufar
+      if (toca) som('suspense');
       S.suspense = true;
       buzz([40, 160, 40, 160, 40, 160, 40]);
-      setTimeout(() => { if (!S.suspense) return; S.suspense = false; render(); buzz(200); confetti(); }, m.phase === 'rated' ? 1700 : m.phase === 'det_fim' ? 7000 : m.phase === 'ct_match' ? 3600 : 2400);
+      setTimeout(() => { if (!S.suspense) return; S.suspense = false; render(); buzz(200); confetti(); if (toca) som('revela'); }, m.phase === 'rated' ? 1700 : m.phase === 'det_fim' ? 7000 : m.phase === 'ct_match' ? 3600 : 2400);
     }
   }
   if (m.phase === 'bum') buzz([500, 80, 300]);
@@ -160,6 +174,17 @@ function changed(prev, m) {
   if (m.phase === 'ended') { buzz([80, 60, 200]); setTimeout(() => confetti(150), 700); }
   if (m.phase === 'day' && m.news.length) buzz([200, 80, 200]);
   if (m.phase === 'final') setTimeout(() => confetti(180), 900);
+}
+
+/* ---------- os sons da fase ---------- */
+const comSuspense = (phase) => ['result', 'rated', 'tally', 'chosen', 'quoted', 'owned', 'arted', 'exposto', 'campeao', 'tossiu', 'verdade', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'mim_fim', 'ct_match', 'dz_fim', ...TU_SUSP, ...NEW_SUSP].includes(phase);
+const virou = (prev, m) => prev.phase !== m.phase || prev.round !== m.round || prev.game !== m.game;
+// antes do "movimento reduzido": quem não quer animação continua ouvindo, o som só se desliga no mudo
+function somDaFase(prev, m) {
+  if (virou(prev, m) && m.phase === 'final') som('podio');
+  if (virou(prev, m) && m.phase === 'bum') som('estouro');
+  // sem animação não há roleta nem suspense: só a revelação
+  if (calm.matches && (plan(prev, m) || (virou(prev, m) && prev.phase !== 'guess' && comSuspense(m.phase)))) som('revela');
 }
 
 /* ---------- roletas ---------- */
@@ -175,7 +200,7 @@ const DOODLES = [
   doodle('<path d="M22 44c14-30 24-30 22-8s16 14 24-6 16-8 14 6 18 14 24-6 18-10 16 6 18 10 24-6 12-8 16 4"/>', 'none'),
   doodle('<path d="M68 60L62 16l22 18L100 8l16 26 22-18-6 44z"/>', '#ff5a4d'),
 ];
-let rollT;
+let rollT, calaGiro;
 function plan(prev, m) {
   const who = (id) => id === m.me ? 'Você!' : m.players.find((p) => p.id === id)?.name;
   const all = m.order || m.players.filter((p) => p.playing).map((p) => p.id);
@@ -205,8 +230,7 @@ function plan(prev, m) {
   }
 }
 const SPIN = 3300, HOLD = 1300;
-function startShow(prev, m) {
-  const p = plan(prev, m);
+function startShow(prev, m, p = plan(prev, m)) {
   if (!p) return false;
   if (p.kind === 'wheel') {
     let ids = p.ids.includes(p.id) ? p.ids : [...p.ids, p.id];
@@ -219,13 +243,14 @@ function startShow(prev, m) {
     while (strip.length < 20) strip.push(...p.items);
     p.strip = [...strip.slice(0, 20), p.last, p.items.find((t) => t !== p.last) ?? ''];
   }
-  p.key = `show${m.game}.${m.phase}.${m.round}.${m.notice?.id || ''}`;
+  p.key ||= `show${m.game}.${m.phase}.${m.round}.${m.notice?.id || ''}`;
   S.show = p;
   const ticks = []; // a vibração acompanha a roda perdendo velocidade
   for (let t = 0, gap = 55; t < SPIN - 300; t += gap + 10, gap *= 1.11) ticks.push(10, Math.round(gap));
   buzz(ticks);
+  calaGiro = som('giro', ticks);
   rollT = setTimeout(() => {
-    p.done = true; buzz(160); render(); sparks(innerWidth / 2, innerHeight * 0.45);
+    p.done = true; buzz(160); som('revela'); render(); sparks(innerWidth / 2, innerHeight * 0.45);
     rollT = setTimeout(() => {
       S.show = null; render();
       if (['result', 'rated', 'tally', 'chosen'].includes(m.phase)) confetti();
@@ -234,7 +259,15 @@ function startShow(prev, m) {
   }, SPIN + 450);
   return true;
 }
-function stopRoll() { clearTimeout(rollT); S.show = null; }
+function sorteado(prev, m) { // o servidor já escolheu o jogo: aqui só o rolo, e nada começa sozinho
+  const nome = GAMES[m.kind].name, on = m.players.filter((p) => p.on).length;
+  S.aba = null; // a prateleira abre na aba do sorteado
+  stopRoll();
+  if (calm.matches) { toast(`Sorteado: ${nome}`); som('revela'); return; }
+  const outros = Object.keys(GAMES).filter((k) => k !== m.kind && minDe(k) <= on).map((k) => GAMES[k].name).sort(() => Math.random() - 0.5);
+  startShow(prev, m, { kind: 'reel', key: `sorteio${m.sorteio.id}`, ask: 'O que a mesa vai jogar?', items: outros.length ? outros : DOODLES, end: nome, last: nome, sub: 'saiu no sorteio' });
+}
+function stopRoll() { clearTimeout(rollT); calaGiro?.(); calaGiro = null; S.show = null; } // quem pula não fica ouvindo os estalos
 const RAYS = `<svg class="rays" viewBox="-100 -100 200 200" aria-hidden="true"><g fill="#fff">${Array.from({ length: 12 }, (_, i) => `<path d="M0 0L-13-100H13z" transform="rotate(${i * 30})"/>`).join('')}</g></svg>`;
 const BULB = (x, y, i, r) => `<circle class="bulb ${i % 2 ? 'odd' : ''}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>`;
 function wheelArt(p) {
@@ -350,10 +383,10 @@ const chosenOne = (id) => S.pick === id || !!S.picks?.includes(id);
 const ABAS = {
   misterio: ['Mistério', 'Papéis secretos, pistas e desconfiança.', ['cidade', 'impostor', 'golpe', 'infiltrado', 'detetive', 'crime', 'traco', 'prefeito', 'quiz']],
   palavra: ['Palavras', 'Dicas, adivinhação e rapidez.', ['quemsou', 'proibida', 'tempos', 'agentes', 'queimada', 'bomba', 'impostor', 'nota', 'stop', 'linha', 'prefeito']],
-  zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['stop', 'contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca', 'corrida']],
+  zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['stop', 'central', 'contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca', 'corrida', 'maisuma', 'boi']],
   turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave']],
   palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos']],
-  times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal']],
+  times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal', 'central']],
   estrada: ['Estrada', 'Para jogar no carro, até sem internet.', []],
   todos: ['Todos', '', null],
 };
@@ -378,13 +411,13 @@ function onward() { // rodapé dos resultados
 const suspense = (ids, text) => `<div class="stage"><div class="parade">${ids.slice(0, 7).map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div><h1 class="big">${text}</h1></div>`;
 function bar() {
   const s = S.st;
-  const t = s.vez && s.voltas && /^cas_/.test(s.phase) ? `Rodada ${s.vez} de ${s.voltas}` : s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : s.kind === 'golpe' && s.rounds === 1 ? 'Golpe' : ['proibida', 'tempos', 'linha', 'corrida', 'quiz'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
+  const t = s.vez && s.voltas && /^cas_/.test(s.phase) ? `Rodada ${s.vez} de ${s.voltas}` : s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : s.kind === 'golpe' && s.rounds === 1 ? 'Golpe' : ['proibida', 'tempos', 'linha', 'corrida', 'boi', 'quiz'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
   const mine = s.sides && s.phase !== 'lobby' && meuT(); // nos jogos de times, a bolinha lembra a sua cor
   return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : isHost() ? '' : '<button data-a="tour">Jogos</button>'}<button data-a="closet">Fantasias</button><button data-a="menu" aria-label="Abrir menu da sala">Menu</button></nav></header>`;
 }
 const skipBtn = () => `<button class="link pula" data-key="pula" data-a="pular">${S.arm === 'pular' ? 'Toque de novo para sortear outra' : 'Essa já saiu? Pular'}</button>`; // só host e co-anfitrião recebem
 const adminBar = () => S.st?.isAdmin ? `<div class="admin-bar" data-key="adm"><b>Admin (${S.st.botCount || 0} bots)</b><button data-a="admAdd" data-n="1">+1 Bot</button><button data-a="admAdd" data-n="3">+3 Bots</button><button data-a="admAuto" aria-pressed="${!!S.st.botAuto}">Auto: ${S.st.botAuto ? 'ON' : 'OFF'}</button><button data-a="admClear">Limpar</button></div>` : '';
-const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${FESTA && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? tomFesta(tone) : tone}" data-key="${key}">${!S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? CEU : ''}${S.st ? bar() : ''}${adminBar()}<div class="body">${body}${S.st?.pula && !S.show ? skipBtn() : ''}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
+const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${FESTA && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? tomFesta(tone) : tone}" data-key="${key}">${!S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? CEU : ''}${S.st ? bar() : ''}${adminBar()}<div class="body">${S.st && S.st.phase !== 'lobby' && !S.show && jgPode() ? jgFaixa() : ''}${body}${S.st?.pula && !S.show ? skipBtn() : ''}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
 
 // a mesa pode escrever “impostor” como palavra: aí ela vai entre aspas e o papel diz que a pessoa não é
 const isImp = (w) => /impost[oô]r/i.test(w || '');
@@ -408,7 +441,7 @@ function paper(small = false) {
 }
 const gift = (title, text, calmly) => `<div class="gift ${S.hold ? 'open' : ''} ${calmly ? 'calm' : ''}" data-hold role="button" tabindex="0" aria-label="Segure para espiar"><div class="gtext"><h1 class="big">${title}</h1><p>${text}</p></div>${paper()}<div class="gbox">${BOX}</div><div class="glid">${LID}</div></div>`;
 const peekBtn = (t = 'Segure para rever sua palavra') => secret() ? `<button class="link hold" data-key="peek" data-hold>${t}</button>` : '';
-const rules = (k) => `<button class="btn alt tsee" data-a="solo" data-k="${k}">Ver o tutorial</button><ol class="how">${GAMES[k].how.map((t) => `<li>${t}</li>`).join('')}</ol><p>${GAMES[k].pts}</p>`;
+const rules = (k) => falta(k) ? `<p class="note">Abrindo as regras. ${telaAviso(k)}</p>` : `<button class="btn alt tsee" data-a="solo" data-k="${k}">Ver o tutorial</button><ol class="how">${GAMES[k].how.map((t) => `<li>${t}</li>`).join('')}</ol><p>${GAMES[k].pts}</p>`;
 
 /* ---------- entrada ---------- */
 function home() {
@@ -419,7 +452,7 @@ function home() {
     <form data-f="${S.invited ? 'join' : 'create'}" class="form" data-key="enter">
       <label for="name">Seu nome</label>
       <input id="name" name="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Como te chamam" value="${esc(S.name)}">
-      <div class="looks" role="radiogroup" aria-label="Seu boneco">${[['f', 'Mulher', 26], ['m', 'Homem', 5]].map(([g, l, av]) => `<button type="button" role="radio" data-a="gender" data-g="${g}" aria-checked="${S.g === g}">${orn({ g, av, lk: S.lk })}<span>${l}</span></button>`).join('')}</div>
+      <div class="looks" role="radiogroup" aria-label="Seu boneco">${[['f', 'Mulher', 26], ['m', 'Homem', 5]].map(([g, l, av]) => `<button type="button" role="radio" data-a="gender" data-g="${g}" aria-checked="${S.g === g}">${orn({ g, av, lk: S.lk, nohat: S.nohat })}<span>${l}</span></button>`).join('')}</div>
       ${S.g ? dots({ g: S.g, av: S.g === 'f' ? 26 : 5, lk: S.lk }, [0, 1]) : ''}
       <button class="btn" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Entrando…' : S.invited ? `Entrar na sala ${S.code}` : 'Criar uma sala'}</button>
     </form>
@@ -500,21 +533,22 @@ function lobby() {
   const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'infiltrado' ? (s.cfg.times2 ? 6 : 4) : (T_MIN[s.kind] || 3), on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
   const tab = boss ? S.tab || 'mesa' : S.tab === 'mesa' || !S.tab ? 'mesa' : 'jogo', tabs = boss ? [['mesa', 'Mesa'], ['jogo', 'Jogo'], ['ajustes', 'Ajustes']] : [['mesa', 'Mesa'], ['jogo', 'Jogo']];
   const how = `<button class="link left" data-a="how" aria-expanded="${S.how}">${S.how ? 'Fechar' : `Como se joga ${G.name}`}</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}`;
-  const setup = `<div class="opts" data-key="o${s.kind}">${s.sides && boss ? teamBox() : ''}${T_NOPACK.includes(s.kind) || s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
+  const setup = falta(s.kind) ? `<p class="note" data-key="abre">Abrindo os ajustes. ${telaAviso(s.kind)}</p>` : `<div class="opts" data-key="o${s.kind}">${s.sides && boss ? teamBox() : ''}${T_NOPACK.includes(s.kind) || s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
   const box = {
     mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" data-a="adminTap" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
       <button class="rack topo" data-key="fanttopo" data-a="closet"><span class="trio">${orn(P(s.me))}${orn({ skin: 'aranha', name: '' })}</span><span><b>Fantasias e visual</b><small>Escolha seu boneco antes de começar</small></span></button>
+      ${jgPode() ? jgFaixa() : ''}
       <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
       <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
       ${table()}
       ${boss && n > 1 ? `<button class="link left" data-key="cobtn" data-a="menu">${s.co ? `Co-anfitrião: ${esc(P(s.co).name)}. Trocar` : 'Escolher um co-anfitrião'}</button>` : s.co ? `<p class="note">Co-anfitrião: ${esc(you(s.co))}</p>` : ''}
       ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}
       <div class="racks"><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
-    jogo: () => boss ? `<h2>Escolha o jogo</h2>${prateleira((k, g, x) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b>${x}</button></li>`, 'grid')}<p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
+    jogo: () => boss ? `<h2>Escolha o jogo</h2><button class="btn alt" data-key="sorteia" data-a="sorteia">Sortear um jogo</button>${prateleira((k, g, x) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b>${x}</button></li>`, 'grid')}<p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
       : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul><button class="btn alt tourb" data-a="tour">Conhecer os outros jogos</button>${how}${setup}`,
     ajustes: () => `<p class="picked"><b>${G.name}</b></p>${setup}`,
   }[tab]();
-  const lack = on < min, play = btn('start', lack ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, lack ? 'disabled' : '');
+  const lack = on < min, play = falta(s.kind) ? btn('start', `Abrindo ${G.name}`, 'disabled') : btn('start', lack ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, lack ? 'disabled' : '');
   return main('pink', `lobby${s.game}`, `<div class="tabs" role="tablist" data-key="tabs" style="--n:${tabs.length}">${tabs.map(([k, t]) => `<button role="tab" data-a="tab" data-k="${k}" aria-selected="${tab === k}">${t}</button>`).join('')}</div><div class="tabbox" data-key="tb${tab}">${box}</div>`,
   !boss ? `<p class="waiting">Esperando ${esc(P(s.host).name)} começar</p>` : tab === 'mesa' ? `<button class="btn" data-key="pickgame" data-a="tab" data-k="jogo">Escolher o jogo</button>` : (tab === 'jogo' ? `<button class="btn alt gear" data-key="adj" data-a="tab" data-k="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="9" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="3"/></svg>Configurar</button>` : '') + play, 'lobby');
 }
@@ -818,6 +852,20 @@ function chosen() {
 }
 
 /* ---------- pódio ---------- */
+// o rodapé guarda um botão só, para não cobrir o pódio: os outros caminhos vêm no corpo
+const atalhos = (outro) => isHost() ? `<div class="depois" data-key="depois">${rewBtn()}<button class="link" data-a="lobby">${outro}</button></div>` : '';
+const denovo = () => isHost() ? btn('again', `Jogar ${GAMES[S.st.kind].name} de novo`) : `<p class="waiting">Esperando ${esc(P(S.st.host).name)} escolher o próximo</p>`;
+// o próximo jogo sai do voto de todos; os rostos vão sem data-p para os emotes não pousarem em cima dos cartões
+function votacao() {
+  const s = S.st, x = s.prox;
+  if (!x) return '';
+  const quem = (k) => Object.keys(x.votos).filter((i) => x.votos[i] === k);
+  const card = (k) => {
+    const l = quem(k), cabem = l.length > 5 ? 4 : 5; // passou disso, o resto vira número
+    return `<li data-key="o${k}"><button data-a="voto" data-k="${k}" aria-pressed="${x.votos[s.me] === k}" aria-label="${esc(GAMES[k].name)}, ${wait(l.length, '1 voto', '# votos')}">${GAMES[k].art}<b>${GAMES[k].name}</b><i>${l.slice(0, cabem).map((i) => `<span data-key="q${i}">${orn({ ...P(i), id: '' }, '', true)}</span>`).join('')}${l.length > cabem ? `<em data-key="mais">+${l.length - cabem}</em>` : ''}</i></button></li>`;
+  };
+  return `<div class="votacao" data-key="votacao"><h2>O que a gente joga agora?</h2><ul class="prox">${x.ops.filter((k) => GAMES[k]).map(card).join('')}</ul>${isHost() ? `<button class="btn alt" data-key="ir" data-a="prox" ${Object.keys(x.votos).length ? '' : 'disabled'}>Ir com o mais votado</button>` : ''}</div>`;
+}
 function final() {
   if (S.st.whole) return finalT();
   const s = S.st, rank = [...s.players].sort((a, b) => b.score - a.score), top = rank[0].score;
@@ -826,14 +874,16 @@ function final() {
   const place = (p) => rank.filter((q) => q.score > p.score).length;
   const pod = [rank[1], rank[0], rank[2]].filter(Boolean);
   const cups = s.players.filter((p) => p.wins).sort((a, b) => b.wins - a.wins);
-  return main('pink', `f${s.game}`, `<h1 class="big" style="font-size:${fit(title, 350, 60)}px">${esc(title)}</h1><p class="lead">${win.length > 1 && top ? win.map((p) => esc(p.name)).join(', ') + ' dividem a coroa.' : `Fim de ${GAMES[s.kind].name}`}</p>
+  return main('pink', `f${s.game}`, `<h1 class="big" style="font-size:${fit(title, 330, innerHeight > 740 ? 56 : 40)}px">${esc(title)}</h1><p class="lead">${win.length > 1 && top ? win.map((p) => esc(p.name)).join(', ') + ' dividem a coroa.' : `Fim de ${GAMES[s.kind].name}`}</p>
     <div class="podium">${RAYS}${pod.map((p) => `<div class="p${Math.min(2, place(p))}" data-key="p${p.id}"><div class="who">${orn(p)}<span>${esc(p.name)}</span></div><div class="col"><b>${p.score}</b><small>${p.score === 1 ? 'ponto' : 'pontos'}</small></div></div>`).join('')}</div>
+    ${votacao()}
+    ${atalhos('Escolher outro jogo')}
     ${prendaCard()}
     ${rank.length > 3 ? `<ul class="score">${rank.slice(3).map((p, i) => `<li data-key="s${p.id}" style="--i:${i + 6}">${orn(p)}<span>${esc(p.name)}</span><em></em><b>${p.score}</b></li>`).join('')}</ul>` : ''}
     ${s.titles && Object.keys(s.titles).some((i) => s.players.some((p) => p.id === i)) ? `<h2>Os títulos da mesa</h2><ul class="votes titulos">${Object.keys(s.titles).filter((i) => s.players.some((p) => p.id === i)).map((i) => `<li><span>${orn(P(i))}${esc(P(i).name)}</span><b>${s.titles[i].map((t) => `<span>Mais provável de ${esc(t)}</span>`).join('')}</b></li>`).join('')}</ul>` : ''}
     ${s.names ? `<h2>Quem era quem</h2><ul class="votes">${Object.keys(s.names).map((i) => `<li><span>${esc(P(i).name)}</span><b>${esc(s.names[i])}</b></li>`).join('')}</ul>` : ''}
     ${cups.length ? `<h2>Vitórias nesta sala</h2><ul class="votes">${cups.map((p) => `<li><span>${esc(p.name)}</span><b>${p.wins}</b></li>`).join('')}</ul>` : ''}`,
-  rewBtn() + (isHost() ? btn('again', `Jogar ${GAMES[s.kind].name} de novo`) + '<button class="link" data-a="lobby">Escolher outro jogo</button>' : `<p class="waiting">Esperando ${esc(P(s.host).name)} escolher o próximo</p>`), 'final');
+  denovo(), 'final');
 }
 
 const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, rate, rated, play, likely, tally, choose, chosen, final, tutorial, ...CITY_SCREENS, ...NEW_SCREENS };
@@ -851,6 +901,7 @@ function over() {
       ${isHost() && s.players.length > 1 ? '<button class="btn alt" data-a="mesa">Mexer nos lugares</button>' : ''}
       ${isHost() && s.players.length > 1 ? `<h2>Co-anfitrião</h2><p>Também pode pular a rodada quando a palavra ou a pergunta já saiu, e assume a sala se você cair.</p><div class="modes chips cos" role="group" aria-label="Co-anfitrião">${s.players.filter((p) => p.id !== s.me).map((p) => `<button data-key="co${p.id}" data-a="co" data-id="${p.id}" aria-pressed="${s.co === p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
       <div class="line emoset"><span>Emotes da mesa<small>Aparecem só enquanto você espera</small></span><button class="sw" role="switch" aria-checked="${!muted()}" aria-label="Emotes da mesa" data-a="emotes"><i></i></button></div>
+      <div class="line emoset"><span>Sons<small>A mesa toca no celular de quem comanda; a sua vez, no seu</small></span><button class="sw" role="switch" aria-checked="${!mudo()}" aria-label="Sons" data-a="sons"><i></i></button></div>
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
       <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button>`}</section></div>`;
   }
@@ -858,6 +909,7 @@ function over() {
     const mine = P(s.me), sets = [...new Set(Object.values(SKINS).map((k) => k.set))];
     h += `<div class="sheet ${S.closet ? 'open' : ''}" data-key="closet" ${S.closet ? '' : 'inert'}><button class="shade" data-a="closet" aria-label="Fechar fantasias"></button><section role="dialog" aria-label="Fantasias"><div class="back" data-key="back"><button data-a="closet">Voltar</button></div>${!S.closet ? '' : `
       <div class="mirror ${S.lucky ? 'fast' : ''}"><div data-key="m${mine.skin}${mine.g}${mine.av}">${orn(mine)}</div><div><h2>${SKINS[mine.skin]?.name || 'Seu boneco'}</h2><button class="link left" data-a="lucky">Sortear</button>${mine.skin ? '<button class="link left" data-a="skin" data-k="">Usar meu boneco</button>' : ''}</div></div>
+      ${FESTA && !mine.skin ? `<div class="line emoset" data-key="chapeu"><span>${NATAL ? 'Gorro de Natal' : 'Chapéu de Ano Novo'}<small>Só no seu boneco; a mesa toda vê</small></span><button class="sw" role="switch" aria-checked="${!mine.nohat}" aria-label="${NATAL ? 'Gorro de Natal' : 'Chapéu de Ano Novo'}" data-a="chapeu"><i></i></button></div>` : ''}
       ${dots(mine)}
       <div class="sets" role="tablist">${sets.map((k) => `<button role="tab" data-a="set" data-k="${k}" aria-selected="${S.set === k}">${k}</button>`).join('')}</div>
       <ul class="wardrobe" data-key="w${S.set}">${Object.entries(SKINS).filter(([, k]) => k.set === S.set).map(([id, k]) => `<li><button data-a="skin" data-k="${id}" aria-pressed="${mine.skin === id}">${orn({ ...mine, skin: id })}<span>${k.name}</span></button></li>`).join('')}</ul>
@@ -926,10 +978,12 @@ function tint(el) {
   $('meta[name=theme-color]').content = c;
   document.documentElement.style.backgroundColor = c;
 }
+// a sala e o pódio abrem sem o arquivo do jogo; a partida e o tutorial esperam por ele
+const faltaTela = () => falta(S.st.kind) && !['lobby', 'final'].includes(S.st.phase);
 function render() {
   const app = $('#app');
   const box = document.createElement('div');
-  box.innerHTML = S.st ? (S.st.rew ? rewind() : S.show ? show() : SCREENS[S.st.phase]()) : home();
+  box.innerHTML = S.st ? (S.st.rew ? rewind() : S.show ? show() : faltaTela() ? abrindo() : SCREENS[S.st.phase]()) : home();
   const neu = box.firstElementChild;
   const olds = [...app.children].filter((c) => !c.classList.contains('bye'));
   const old = olds[olds.length - 1], was = flipFrom();
@@ -951,23 +1005,38 @@ function render() {
       scrollTo(0, 0);
       if (!calm.matches && !document.hidden) {
         neu.classList.add('rise');
-        neu.addEventListener('animationend', (e) => { if (e.target === neu) { neu.classList.remove('rise'); old.remove(); } });
-        setTimeout(() => old.remove(), 900);
+        neu.addEventListener('animationend', (e) => { if (e.target === neu) { neu.classList.remove('rise'); old.remove(); hintMore(); } }); // a tela antiga ainda contava na altura
+        setTimeout(() => { old.remove(); hintMore(); }, 900);
       } else old.remove();
     }
     tint(neu);
   }
   if (S.st) store.set('here', { key: S.st.code + `${S.st.game}:${S.st.phase}:${S.st.round}:${S.st.notice?.id || ''}`, pick: S.pick, val: S.val, peeked: S.peeked });
   ceu();
+  jgSync();
   over();
   cues();
   sheetBack();
+  avisaVoto();
   setTimeout(hintMore, 60);
 }
 
+// só aparece se a votação começar abaixo da primeira tela; offsetTop não muda com a rolagem nem com a animação de entrada
+function avisaVoto() {
+  const tela = $('main:not(.bye)'), b = tela && $('.irvoto', tela), v = b && $('.votacao', tela);
+  if (!v) return;
+  b.hidden = true; // medido sem o atalho, senão ele mesmo empurraria a votação
+  let y = 0;
+  for (let e = v; e && e !== tela; e = e.offsetParent) y += e.offsetTop;
+  // precisa caber o título e a primeira fileira de cartões acima do rodapé
+  b.hidden = y + 110 <= innerHeight - ($('.cta', tela)?.offsetHeight || 0);
+}
+addEventListener('resize', avisaVoto);
+document.fonts?.ready.then(avisaVoto);
+
 /* ---------- não se perder: voltar e "tem mais embaixo" ---------- */
 // o Voltar do celular fecha a folha branca em vez de sair do jogo
-const SHEETS = ['mesa', 'tour', 'menu', 'closet', 'shelf', 'lib', 'prendas', 'brief'];
+const SHEETS = ['mesa', 'tour', 'menu', 'closet', 'shelf', 'lib', 'prendas', 'brief', 'jg'];
 const homeUrl = () => S.sess ? '/?s=' + S.sess.code : S.invited && S.code ? '/?s=' + S.code : '/';
 let pushed = false, skipPop = false;
 function sheetBack() {
@@ -990,7 +1059,8 @@ const scroller = () => $('.sheet.open section') || document.documentElement;
 function hintMore() {
   const el = scroller(), sheet = el !== document.documentElement, foot = $(sheet ? '.sheet.open .dock' : 'main:not(.bye) .cta'), solo = S.solo || S.ask || $('.tsolo');
   const left = el.scrollHeight - (sheet ? el.clientHeight : innerHeight) - (sheet ? el.scrollTop : scrollY);
-  const quiet = S.show || $('main:not(.bye) .casa, main:not(.bye) .cperg') || S.hold || S.st?.rew || solo || vez.el || grave.on || lost || parked || document.activeElement?.matches?.('input, textarea');
+  // no pódio a seta fica de fora: o que aparece cortado embaixo já mostra que há mais
+  const quiet = (!sheet && S.st?.phase === 'final') || S.show || $('main:not(.bye) .casa, main:not(.bye) .cperg') || S.hold || S.st?.rew || solo || vez.el || grave.on || lost || parked || document.activeElement?.matches?.('input, textarea');
   const at = sheet ? el.closest('.sheet').dataset.key : $('main:not(.bye)')?.dataset.key + (S.tab || ''), y = sheet ? el.scrollTop : scrollY;
   if (y > 90) seenMore = at; // já rolou nesta tela: não precisa mais avisar
   if (moreEl.at !== at) { moreEl.at = at; moreEl.desde = Date.now(); }
@@ -1019,11 +1089,16 @@ const A = {
     if (S.st.kind === d.k) return A.tab({ k: 'ajustes' }); // tocou de novo no jogo escolhido: abre a configuração
     S.st.kind = d.k; tell({ t: 'kind', kind: d.k });
   },
+  sorteia() { tell({ t: 'sorteia' }); },
   dir() { S.st.cfg = { ...S.st.cfg, dir: -S.st.cfg.dir }; tell({ t: 'cfg', cfg: S.st.cfg }); },
   dot(d) {
     const p = S.st ? P(S.st.me) : { g: S.g, av: S.g === 'f' ? 26 : 5, lk: S.lk }, l = lookOf(p);
     l[d.k] = Number(d.v); S.lk = p.lk = l.join(''); store.set('lk', S.lk); buzz(10);
     if (S.st) tell({ t: 'look', lk: S.lk });
+  },
+  chapeu() {
+    const p = P(S.st.me);
+    S.nohat = p.nohat = !p.nohat; store.set('semChapeu', S.nohat ? '1' : ''); buzz(12); tell({ t: 'look', nohat: S.nohat });
   },
   cat() { tell({ t: 'cat' }); },
   goRate() { buzz(20); tell({ t: 'turn', at: S.st.turn, go: 'rate' }); },
@@ -1077,6 +1152,7 @@ const A = {
   how() { S.how = !S.how; },
   nocode() { S.invited = false; S.code = ''; history.replaceState(null, '', '/'); },
   emotes() { store.set('semEmotes', muted() ? null : true); },
+  sons() { const liga = mudo(); store.set('semSom', liga ? null : true); if (liga) som('vez'); },
   menu() { S.menu = !S.menu; S.arm = null; },
   mesa() { S.mesa = !S.mesa; S.menu = false; S.arm = null; S.drag = S.order = null; },
   deixa() { S.deixa = [...(S.deixa || []), ...novatos().map((i) => S.st.game + i)]; },
@@ -1137,6 +1213,9 @@ const A = {
   next() { tell({ t: 'next' }); },
   finish() { if (armed('finish')) tell({ t: 'finish' }); },
   again() { tell({ t: 'again' }); },
+  voto(d) { buzz(10); tell({ t: 'voto', kind: d.k }); },
+  prox() { tell({ t: 'prox' }); },
+  irVoto() { $('main:not(.bye) .votacao')?.scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); },
   kick(d) { if (armed('kick' + d.id)) tell({ t: 'kick', id: d.id }); },
   leave() { if (armed('leave')) tell({ t: 'leave' }); },
   adminTap() {
@@ -1152,6 +1231,7 @@ const A = {
   ...CITY_ACTS,
   ...NEW_ACTS,
   ...THROW_ACTS, // jogar coisas nos outros
+  ...JG_ACTS, // joguinhos da sala de espera
 };
 document.addEventListener('click', (e) => {
   if (dragged) { dragged = false; return; }
@@ -1170,13 +1250,13 @@ const F = {
   create() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    enter({ t: 'create', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, name: S.name }); 
+    enter({ t: 'create', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, nohat: S.nohat, name: S.name }); 
   },
   join() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (S.code.length !== 4) return need('#code', 'O código tem 4 letras.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    enter({ t: 'join', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, name: S.name, code: S.code }); 
+    enter({ t: 'join', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, nohat: S.nohat, name: S.name, code: S.code }); 
   },
   words() {
     if (S.st.kind === 'isso') {
@@ -1488,6 +1568,8 @@ function cues() {
   const seen = vez.seen = { at, step, cue, who, phase: m.phase, found: m.found || [], done: P(m.me).done, score: who ? P(who).score : 0 };
   const wheel = vez.wheel; vez.wheel = null;
   if (!old) return; // entrou agora ou recarregou: vê a tela parada
+  // quem a roleta apresentou não vê a tela da vez, mas precisa ouvir que é a sua
+  if (wheel === m.me && who === m.me && ['talk', 'play'].includes(m.phase)) som('vez');
   if (old.step === step && !old.done && seen.done && live()) react(m.phase);
   let hit = null; // acertou no Quem Sou Eu?; o último acerto já chega com a fase final
   if (old.at === at && old.phase === 'play') hit = m.phase === 'play' ? m.found.find((i) => !old.found.includes(i)) : m.phase === 'final' && old.who && P(old.who).score > old.score ? old.who : null;
@@ -1498,7 +1580,7 @@ function cues() {
     list.push({ mine, id: who, title: mine ? 'Sua vez!' : P(who).name, sub: { talk: mine ? 'fale uma palavra' : 'fala agora', ask: mine ? 'invente a pergunta' : 'faz a pergunta', play: mine ? 'quem é você?' : 'pergunta agora' }[m.phase], ms: mine ? 1700 : 1400 });
   }
   if (list.length) {
-    if (!live()) { endVez(); if (list[list.length - 1].mine && !document.hidden) buzz([70, 50, 70]); return; }
+    if (!live()) { endVez(); if (list[list.length - 1].mine && !document.hidden) { buzz([70, 50, 70]); som('vez'); } return; }
     if (vez.now?.hit && !hit) { vez.next = list[0]; return; } // não corta a comemoração, mostra a vez nova em seguida
     vez.next = list[1] || null;
     startVez(list[0]);
@@ -1515,7 +1597,7 @@ function startVez(c) {
   el.innerHTML = `<div class="vfundo"></div><div class="vluz">${RAYS}</div><div class="vcara"><div class="vivo">${orn(P(c.id))}</div></div><div class="vnome"><b style="font-size:${size.toFixed(0)}px">${esc(c.title)}</b><span>${esc(c.sub)}</span></div>${Array.from({ length: 6 }, (_, i) => `<i class="vstar" style="--i:${i}">${STAR}</i>`).join('')}`;
   document.body.append(el); document.body.classList.add('vez-on');
   vez.el = el; vez.now = c;
-  if (c.mine) buzz([80, 50, 80, 50, 260]); else if (c.hit) buzz([50, 40, 120]);
+  if (c.mine) { buzz([80, 50, 80, 50, 260]); som('vez'); } else if (c.hit) buzz([50, 40, 120]);
   if (c.mine || c.hit) setTimeout(() => { if (vez.el === el) sparks(innerWidth / 2, innerHeight * 0.6, c.hit ? 30 : 16); }, 260);
   if (c.hit) confetti(50);
   vez.t = setTimeout(() => { const n = vez.next; vez.next = null; if (n) startVez(n); else settle(); }, c.ms);
@@ -1561,5 +1643,7 @@ function react(phase) { // seu boneco pula na borda da tela quando você termina
 
 render();
 connect();
+// as telas dos jogos novos: depois da tela inicial, ou já, para quem está voltando a uma sala
+if (resuming) abreTelas(); else addEventListener('load', () => setTimeout(abreTelas, 0));
 // deixa o Modo Estrada guardado no celular, para abrir sem internet
 if (navigator.serviceWorker) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

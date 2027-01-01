@@ -515,6 +515,41 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .p1 .col { background: #0f5a41; height: 136px; } .p0 .col { background: #ffc83d; color: var(--ink); height: 190px; animation-delay: 600ms; }
 .col b { display: block; font: 400 38px/1 Festa, sans-serif; } .col small { font-size: 15px; font-weight: 600; }
 @keyframes grow { from { transform: scaleY(.02); } }
+.depois { display: flex; flex-direction: column; }
+.emo-on .final .depois, .emo-on .final .votes:not(.titulos) { padding-inline: 56px; } /* o botão de emote flutua ao lado, sem cobrir os atalhos nem as vitórias */
+.emo-on .final .score { padding-inline: 8px 48px; } /* a lista folga mais do lado do botão, para o nome de 14 letras não quebrar */
+@media (min-width: 520px) { .emo-on .final .depois, .emo-on .final .score, .emo-on .final .votes:not(.titulos) { padding-inline: 68px; } } /* na tela larga o emote entra mais na coluna */
+.depois .btn { min-height: 52px; font-size: 19px; text-wrap: balance; }
+.irvoto { min-height: 44px; font-size: 18px; margin-top: 10px; }
+.irvoto[hidden] { display: none; } /* o .btn é bloco: sem isto o hidden não vale */
+.votacao h2 { margin: 4px 0 8px; font-size: 21px; text-wrap: balance; }
+.prox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0 0 8px; padding: 0; }
+.prox button { display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 2px 6px; align-items: center; width: 100%; height: 100%; padding: 5px 8px; text-align: left; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; }
+.prox button[aria-pressed="true"] { background: #ffc83d; }
+.prox button > svg { grid-area: 2 / 1; width: 30px; height: 30px; }
+.prox b { grid-area: 1 / 1 / 2 / -1; font: 400 17px/1.15 Festa, sans-serif; min-width: 0; }
+.prox i { grid-area: 2 / 2; display: flex; flex-wrap: wrap; align-items: center; min-width: 0; font-style: normal; }
+.prox i { row-gap: 6px; padding-top: 3px; } .prox i span { width: 20px; margin-right: -4px; } .prox i .orn { display: block; width: 100%; height: 22px; }
+.prox i em { margin-left: 4px; font-style: normal; font-weight: 800; font-size: 14px; }
+.votacao .btn { min-height: 52px; font-size: 19px; }
+.emo-on .final .votacao { padding-right: 46px; } /* o botão de emote flutua à direita, sem cobrir cartões nem rostos */
+@media (min-width: 520px) { .emo-on .final .votacao { padding-inline: 68px; } }
+@media (max-width: 360px) { .prox button { padding-inline: 4px; } .prox b { font-size: 14px; } } /* em 320 px o nome cabe sem partir palavra */
+@media (max-height: 860px) {
+  .final .col { height: 60px; padding-top: 3px; }
+  .final .p1 .col { height: 92px; padding-top: 12px; }
+  .final .p0 .col { height: 128px; padding-top: 16px; }
+  .final .col small { display: block; line-height: 17px; }
+  .final .podium { margin-top: 24px; }
+  .final .who { margin-bottom: 6px; }
+  .final .p0 .who .orn { width: min(100%, 110px); margin: 0 auto 6px; }
+}
+@media (max-height: 740px) {
+  .final .lead { margin-top: 6px; }
+  .final .podium { margin-top: 14px; }
+  .final .who .orn { width: 56px; margin-bottom: 4px; }
+  .final .p0 .who .orn { width: 76px; margin: 0 auto 4px; }
+}
 
 /* menu */
 .sheet { position: fixed; inset: 0; z-index: 40; visibility: hidden; transition: visibility 0s 260ms; }
@@ -771,8 +806,10 @@ input { scroll-margin-bottom: 110px; }
 .tsegs .ok::after { transform: none; }
 .tsegs .now::after { transform: none; animation: tseg 400ms var(--out) both; }
 @keyframes tseg { from { transform: scaleX(0); } }
-.tart { flex: 1; display: flex; align-items: center; min-height: 0; }
-.tart > svg { width: 100%; max-height: calc(100vh - 290px); max-height: calc(100dvh - 290px); min-height: 280px; overflow: visible; }
+/* a tela tem a altura do celular, e o desenho fica com o que sobra: a legenda nunca vai para trás dos botões */
+.tut:not(.tsolo) { height: max(100vh, 500px); height: max(100dvh, 500px); }
+.tart { position: relative; flex: 1 1 0; min-height: 180px; }
+.tart > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .tcap { font: 400 28px/1.08 Festa, sans-serif; text-align: center; text-wrap: balance; min-height: 2.16em; display: grid; place-content: center; margin-top: 8px; flex: none; }
 .tctl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tctl button { min-height: 48px; border-radius: 24px; background: var(--low); font: 400 21px/1 Festa, sans-serif; transition: transform 160ms var(--out), opacity 160ms ease; }
@@ -806,9 +843,12 @@ input { scroll-margin-bottom: 110px; }
 @keyframes ttype { to { transform: scaleX(0); } }
 @keyframes tneedle { from { transform: rotate(81deg); } 35% { transform: rotate(-81deg); } 65% { transform: rotate(40deg); } }
 @media (max-height: 630px) { /* navegador com a barra de endereço aberta */
-  .tart > svg { max-height: calc(100vh - 274px); max-height: calc(100dvh - 274px); min-height: 200px; }
   .tcap { margin-top: 2px; } .tctl button { min-height: 44px; } .tut .btn { min-height: 48px; padding: 4px 22px; } .tut .cta { padding: 8px 0; } .tut .waiting { padding: 8px 0; }
 }
+
+/* o arquivo do jogo ainda não chegou (telas.js): o aviso só aparece se demorar */
+.abre .body { justify-content: center; align-items: center; text-align: center; } .abre .body svg { width: 96px; margin-bottom: 18px; } .abre .big { font-size: 40px; }
+.abre .body > * { animation: up 320ms var(--out) 500ms both; }
 
 /* emotes: só para quem espera, pequenos e no máximo dois por vez */
 .emote { display: block; width: 100%; overflow: visible; stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }

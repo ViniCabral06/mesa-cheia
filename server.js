@@ -13,6 +13,7 @@ const retrospectiva = require('./retrospectiva');
 const { serve, aquece } = require('./arquivos');
 const { PARES } = require('./frases');
 const memo = require('./memoria');
+const espera = require('./espera');
 
 let PORT = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 3000; // '0' (testes): o sistema escolhe, e o número certo só existe depois do ready
 const estrada = require('./estrada');
@@ -133,8 +134,8 @@ function freeLook(r, from) {
   for (let i = 0; i < LOOKS; i++) { const a = (from + i) % LOOKS; if (!used.has(a)) return a; }
   return from % LOOKS;
 }
-function newPlayer(r, name, g, skin, lk) {
-  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), skin: skinId(skin), lk: lookId(lk), score: 0, wins: 0, words: null, away: 0, ...Object.fromEntries(jogos.zera.map((k) => [k, 0])) };
+function newPlayer(r, name, g, skin, lk, nohat) {
+  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), skin: skinId(skin), lk: lookId(lk), nohat: nohat === true, score: 0, wins: 0, words: null, away: 0, ...Object.fromEntries(jogos.zera.map((k) => [k, 0])) };
   r.players.push(p);
   return p;
 }
@@ -186,6 +187,17 @@ function later(r, ms, fn) {
 }
 const minGente = (k) => k === 'golpe' ? 2 : 3;
 const FEW = 'Precisa de pelo menos 3 pessoas conectadas.';
+// quanta gente cada jogo pede: a mesma conta vale para começar e para sortear
+const minimoDe = (r, k) => times.minimo(r, k) || { ...zoeira.MIN, ...festa.MIN, ...turma.MIN, ...jogos.MIN, cidade: city.MIN }[k] || minGente(k);
+// a mesma recusa para "Jogar" e "Jogar de novo"
+const poucos = (r) => { const min = minimoDe(r, r.kind); return r.players.length < min ? `Precisa de pelo menos ${min} pessoas.` : undefined; };
+// jogos que cabem em quem está na sala agora. begin() aceita até quem acabou de cair, então o que cabe aqui ele nunca recusa
+function cabem(r) {
+  const on = r.players.filter(online), kids = valid(r.cfg.packs).includes('criancas');
+  return Object.keys(START).filter((k) => minimoDe(r, k) <= (k === 'cidade' ? on.filter((p) => !p.cafe).length : on.length)
+    && !(jogos.has(k) && jogos.few({ kind: k }, on.length)) // alguns têm limite de gente
+    && !(kids && k === 'contatinho')); // paquera que pergunta a idade: com criança na mesa, só se alguém escolher
+}
 
 // jogos em que a mesa escreve os temas antes; tam = tamanho máximo, tira = começo que a pessoa repete sem querer
 const WRITE = {
@@ -217,7 +229,9 @@ function tidy(kind, raw) {
 const totalRounds = (r) => jogos.has(r.kind) ? jogos.rodadas(r) : r.kind === 'golpe' ? r.cfg.gPartidas || 1 : r.kind === 'dupla' && r.cfg.dupModo === 'cartela' ? 3 : ['desenho', 'proibida', 'tempos', 'detetive', 'surpresa'].includes(r.kind) ? 1 : r.kind === 'perolas' ? 3 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false || r.kind === 'contatinho' && r.cfg.ctModo === 'dez' ? r.players.length : r.cfg.rounds;
 
 function begin(r) {
-  const e = !writes(r) && falta(r); if (e) return e; // antes de limpar: a recusa não pode apagar o placar do pódio
+  // a recusa vem antes de apagar o pódio: pontos e votos de quem está olhando ficam como estavam
+  const e = !writes(r) && falta(r); if (e) return e;
+  delete r.prox;
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
   for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = p.leitor = p.pal = p.esp = p.ent = p.mim = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; for (const k of jogos.zera) p[k] = 0; }
   r.titles = {};
@@ -318,15 +332,16 @@ function draw(r, avoid = []) {
 }
 
 const presentes = (r) => r.players.filter((p) => (online(p) || Date.now() - p.away < AWAY_LIMIT) && !(r.kind === 'cidade' && p.cafe));
-function falta(r) { // por que a rodada não pode começar com quem está aqui; vazio se pode
-  const list = presentes(r);
+// por que a rodada não pode começar com quem está aqui, ou vazio; só olha, não mexe na sala
+function falta(r, list = presentes(r)) {
   if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas jogando, sem contar café com leite.';
   if (list.length < minGente(r.kind)) return FEW;
   return modOf(r.kind).few?.(r, list.length) || '';
 }
+
 function startRound(r, redo) {
   r.cfg = { ...jogos.DEF, ...r.cfg }; // quem começa sem abrir os Ajustes joga com o padrão
-  const e = falta(r), list = presentes(r);
+  const list = presentes(r), e = falta(r, list);
   if (e) return e;
   if (!redo) r.round++;
   else if (['proibida', 'tempos'].includes(r.kind)) r.tp = { a: 0, b: 0 }; // a rodada é a partida inteira
@@ -430,12 +445,21 @@ function toFinal(r) {
   if (r.phase === 'play') { noteRound(r); charge(r); }
   total(r, 'partidas');
   r.phase = 'final';
+  r.prox = { ops: opcoes(r), votos: {} };
   if (times.WHOLE.includes(r.kind)) { for (const p of times.winners(r)) { p.wins = (p.wins || 0) + 1; count(r, p.id, 'vitorias'); } return; } // vence o time inteiro
   const top = Math.max(...r.players.map((p) => p.score));
   if (top > 0) for (const p of r.players) if (p.score === top) { p.wins = (p.wins || 0) + 1; count(r, p.id, 'vitorias'); }
 }
+// votação do próximo: o jogo que acabou e até três que cabem, primeiro os que a noite ainda não viu
+function opcoes(r) {
+  const saiu = r.night?.ordem || [], outros = shuffle(cabem(r).filter((k) => k !== r.kind));
+  return [r.kind, ...outros.sort((a, b) => saiu.includes(a) - saiu.includes(b)).slice(0, 3)];
+}
+// só vale o voto de quem ainda está na sala
+const votos = (r) => Object.fromEntries(Object.entries(r.prox.votos).filter(([i]) => get(r, i)));
 function toLobby(r) {
-  r.phase = 'lobby'; r.r = null; r.round = 0; r.game++; r.pool = []; r.used = [];
+  delete r.prox;
+  r.phase = 'lobby'; r.r = null; r.round = 0; r.game++; r.pool = []; r.used = []; r.sorteio = null;
   for (const p of r.players) { p.score = 0; p.words = null; }
 }
 
@@ -520,7 +544,7 @@ function removePlayer(r, pid) {
   r.players = r.players.filter((q) => q !== p);
   // se a pessoa voltar, terá outro id: os temas dela não podem mais ser sorteados
   if (r.kind === 'impostor' || r.kind === 'quemsou') r.pool = r.pool.filter((w) => !w.by.includes(pid) || !r.used.push(w.w));
-  if (!r.players.length) { rooms.delete(r.code); return; }
+  if (!r.players.length) { espera.apaga(r.code); rooms.delete(r.code); return; }
   if (r.owner === pid) r.owner = (r.players.find((q) => q.id === r.co && online(q)) || r.players.find(online) || r.players[0]).id;
   if (r.co === pid || r.co === r.owner) r.co = null;
   const x = r.r;
@@ -722,14 +746,14 @@ function view(r, me) {
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, rounds: totalRounds(r), cfg: { ...city.DEF, ...NEW_CFG, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
-    me: me.id, host: hostId(r), co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
-    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
+    me: me.id, host: hostId(r), caixa: hostId(r) === me.id, co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
+    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', nohat: !!p.nohat, cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
   if (ph === 'final' && times.has(r.kind)) Object.assign(v, times.after(r));
   if (me.admin) Object.assign(v, { isAdmin: true, botAuto: !!r.botAuto, botCount: r.players.filter((p) => p.bot).length });
   Object.assign(v, viewPrendas(r, me));
-  if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.chaves = times.CHAVE_NOMES; v.known = r.known || []; Object.assign(v, jogos.sala(r, me)); }
+  if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.chaves = times.CHAVE_NOMES; v.known = r.known || []; v.sorteio = r.sorteio || null; Object.assign(v, jogos.sala(r, me)); }
   if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
   if (r.rew) v.rew = rewView(r, me);
@@ -744,6 +768,7 @@ function view(r, me) {
   }
   if (ph === 'final' && r.kind === 'quemsou' && x) v.names = x.names;
   if (ph === 'final' && r.kind === 'provavel') v.titles = r.titles || {};
+  if (ph === 'final' && r.prox) v.prox = { ops: r.prox.ops, votos: votos(r) };
   if (!inGame) return v;
   if (hostId(r) === me.id) { const modo = entraModo(r); if (modo) v.entra = { modo, ids: r.players.filter((p) => !x.ids.includes(p.id) && online(p) && !(r.kind === 'cidade' && p.cafe)).map((p) => p.id) }; }
   v.fora = !x.ids.includes(me.id);
@@ -792,11 +817,18 @@ function view(r, me) {
 }
 
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const mandaEsp = (pid, msg) => send(socks.get(pid), msg);
 const backups = new Map();
 function push(r) {
   r.touched = Date.now(); r.rev = (r.rev || 0) + 1;
   mark(r); rewTick(r);
-  for (const p of r.players) if (online(p)) send(socks.get(p.id), view(r, p));
+  const calado = jogos.calado(r);
+  for (const p of r.players) if (online(p)) {
+    const ws = socks.get(p.id), v = view(r, p), visto = calado ? JSON.stringify(v, (k, o) => k === 'ms' ? undefined : o) : null;
+    if (!calado || ws.visto !== visto) send(ws, v); // jogo de tempo real: quem não teve mudança não redesenha nada
+    ws.visto = visto;
+  }
+  espera.confere(r); // todo caminho que põe gente na partida passa por aqui: o joguinho dela fecha
   adminBots.schedule(r);
   save();
   if (!backups.has(r.code)) backups.set(r.code, setTimeout(() => { backups.delete(r.code); if (rooms.get(r.code) === r) backup(r); }, 900));
@@ -851,9 +883,10 @@ function restore(r) {
 function attach(ws, r, p) {
   const old = socks.get(p.id);
   if (old && old !== ws) { old.player = old.room = null; send(old, { t: 'replaced' }); old.close(); }
-  ws.player = p; ws.room = r;
+  ws.player = p; ws.room = r; ws.visto = null;
   socks.set(p.id, ws);
   p.away = 0; p.back = Date.now();
+  espera.volta(r, p.id);
   if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
   if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
   if (r.kind === 'agentes' && r.phase === 'dica' && !nightT.has(r)) times.armHint(r);
@@ -871,6 +904,7 @@ function detach(ws) {
   if (!p || socks.get(p.id) !== ws) return;
   socks.delete(p.id);
   p.away = Date.now();
+  espera.sai(r, p.id);
   push(r);
   setTimeout(() => { if (rooms.get(r.code) === r && !online(p) && r.owner === p.id) push(r); }, HOST_GRACE + 200);
 }
@@ -917,7 +951,7 @@ const entry = {
       code: newCode(), kind: 'impostor', phase: 'lobby', round: 0, game: 1, rev: 0, players: [], pool: [], used: [], r: null, touched: Date.now(),
       cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, write: true, own: false, packs: ['geral'], dir: 1 },
     };
-    const p = newPlayer(r, name, m.g, m.skin, m.lk);
+    const p = newPlayer(r, name, m.g, m.skin, m.lk, m.nohat);
     r.owner = p.id; remember(r, m.heard);
     rooms.set(r.code, r);
     attach(ws, r, p);
@@ -942,7 +976,7 @@ const entry = {
     if (twin) return void attach(ws, r, twin); // mesmo nome e desconectado: é a pessoa voltando por outro navegador
     if (r.players.length >= MAX_PLAYERS) return 'A sala está cheia (20 pessoas).';
     remember(r, m.heard);
-    attach(ws, r, newPlayer(r, name, m.g, m.skin, m.lk));
+    attach(ws, r, newPlayer(r, name, m.g, m.skin, m.lk, m.nohat));
   },
   resume(ws, m) {
     const code = String(m.code || '').toUpperCase();
@@ -1065,6 +1099,9 @@ const acts = {
     (x.bets ||= {})[p.id] = v; auto(r);
   },
   ...novos.acts,
+  voto(r, p, m) { // no próximo jogo: qualquer um vota, e votar de novo troca
+    if (r.phase === 'final' && r.prox?.ops.includes(m.kind)) r.prox.votos[p.id] = m.kind;
+  },
   choose(r, p, m) {
     const x = r.r;
     if (r.phase !== 'choose' || !x.ids.includes(p.id) || x.votes[p.id] || !['a', 'b'].includes(m.v)) return;
@@ -1106,7 +1143,8 @@ const acts = {
     g.ok = !!m.ok; guessDone(r);
   },
   look(r, p, m) {
-    if (typeof m.lk === 'string') p.lk = lookId(m.lk); else if (typeof m.skin === 'string') p.skin = skinId(m.skin); else if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
+    if (typeof m.nohat === 'boolean') p.nohat = m.nohat; // sem o chapéu de festa
+    else if (typeof m.lk === 'string') p.lk = lookId(m.lk); else if (typeof m.skin === 'string') p.skin = skinId(m.skin); else if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
   },
   dry(r, p, m) { // "não vou beber": vale na hora, até para a prenda que já saiu
     p.dry = m.v === true;
@@ -1145,6 +1183,13 @@ const hostActs = {
   cafe(r, p, m) { const q = get(r, m.id); if (q && r.phase === 'lobby') q.cafe = !q.cafe; }, // só assiste ao Cidade Dorme
   cfg(r, p, m) { if (r.phase === 'lobby') setCfg(r, m.cfg); },
   kind(r, p, m) { if (r.phase === 'lobby' && Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind; },
+  sorteia(r) { // só escolhe: quem comanda ainda toca em jogar
+    if (r.phase !== 'lobby') return;
+    const l = cabem(r), outros = l.filter((k) => k !== r.kind);
+    if (!l.length) return 'Precisa de mais gente para sortear.';
+    if (outros.length) r.kind = pick(outros);
+    r.sorteio = { id: id(4), kind: r.kind };
+  },
   seats(r, p, m) { // nova ordem da mesa, em sentido horário
     if (!Array.isArray(m.ids)) return;
     const list = [...new Set(m.ids)].map((i) => get(r, i)).filter(Boolean);
@@ -1160,7 +1205,8 @@ const hostActs = {
   },
   start(r, p, m) {
     if (r.phase !== 'lobby' && r.phase !== 'tutorial') return;
-    if (r.players.length < minGente(r.kind)) return `Precisa de pelo menos ${minGente(r.kind)} pessoas.`;
+    const e0 = poucos(r);
+    if (e0) return e0;
     if (m.tut === true) return r.phase === 'lobby' ? tutStep(r, 0) : undefined;
     const e = begin(r);
     if (!e) learn(r);
@@ -1194,10 +1240,20 @@ const hostActs = {
     return startRound(r);
   },
   finish(r) { if (RESULTS.includes(r.phase)) { if (novos.has(r.kind)) novos.settle(r); toFinal(r); } },
-  again(r) { if (r.phase === 'final') { if (r.players.length < minGente(r.kind)) return FEW; const e = begin(r); if (e) return e; r.game++; } },
+  again(r) { if (r.phase === 'final') { const e = poucos(r) || begin(r); if (e) return e; r.game++; } },
   lobby(r, p, m) { // troca de jogo sem ninguém sair da sala
     if (r.phase !== 'lobby') toLobby(r);
     if (Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind;
+  },
+  prox(r) { // fecha a votação: leva ao lobby com o vencedor escolhido, para dar tempo de ajustar
+    if (r.phase !== 'final' || !r.prox) return;
+    const n = {};
+    for (const k of Object.values(votos(r))) n[k] = (n[k] || 0) + 1;
+    const topo = Math.max(0, ...Object.values(n));
+    if (!topo) return 'Ninguém votou ainda.';
+    const kind = pick(Object.keys(n).filter((k) => n[k] === topo));
+    toLobby(r); r.kind = kind;
+    r.notice = { id: id(4), kind }; // o nome do jogo quem sabe é o celular
   },
   kick(r, p, m) {
     if (m.id === p.id || !get(r, m.id)) return;
@@ -1243,6 +1299,8 @@ function handle(ws, m) {
     for (const q of r.players) if (q !== p && !(dorme && out(p) && !out(q))) send(socks.get(q.id), { t: 'emote', from: p.id, k, to }); // quem morreu só fala com quem morreu
     return;
   }
+  // joguinhos de espera: não passam por push() nem save()
+  if (m.t === 'esp') return espera.freio(ws, m) ? espera.trata(r, p, m, mandaEsp) : undefined;
   if (m.t === 'sketch') return novos.sketch(r, p, m); // rascunho do desenho: só guarda, caso a mesa siga sem esperar
   if (m.t === 'pics') return send(ws, { t: 'pics', pics: novos.pics(r, m.ids) }); // cada desenho viaja uma vez por celular
   if (m.t === 'lib') return r.phase === 'writing' && LIB_KINDS.includes(r.kind) ? send(ws, { t: 'lib', key: r.game + r.kind, packs: shelf(r, p) }) : undefined;
@@ -1263,8 +1321,10 @@ const pub = (f) => path.join(__dirname, 'public', f);
 const HTML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const comSite = (texto) => texto.replaceAll('{{SITE}}', () => publicUrl.replace(/\/+$/, '').replace(/[&<>"]/g, (c) => HTML[c]));
 const telas = fs.existsSync(pub('jogos')) ? fs.readdirSync(pub('jogos')).filter((n) => n.endsWith('.js')) : []; // uma tela por jogo de jogos/
+// o nome e o mínimo de cada jogo novo vão na página; o arquivo de cada um chega depois (public/telas.js)
+const TELAS = JSON.stringify(Object.fromEntries(jogos.KINDS.map((k) => [k, [jogos.NOMES[k], jogos.MIN[k]]]))).replace(/</g, '\\u003c');
 const FILES = {
-  '/': [pub('index.html'), 'text/html; charset=utf-8', comSite],
+  '/': [pub('index.html'), 'text/html; charset=utf-8', (texto) => comSite(texto).replace('{{TELAS}}', () => TELAS)],
   '/style.css': [pub('style.css'), 'text/css; charset=utf-8'],
   '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
   '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],
@@ -1288,8 +1348,12 @@ const FILES = {
   '/deco.woff2': [nm('@fontsource/limelight/files/limelight-latin-400-normal.woff2'), 'font/woff2'],
   '/contatinho.js': [pub('contatinho.js'), 'text/javascript; charset=utf-8'],
   '/turma.js': [pub('turma.js'), 'text/javascript; charset=utf-8'],
+  '/telas.js': [pub('telas.js'), 'text/javascript; charset=utf-8'],
   '/jogos.css': [pub('jogos.css'), 'text/css; charset=utf-8'],
   ...Object.fromEntries(telas.map((n) => ['/jogos/' + n, [pub('jogos/' + n), 'text/javascript; charset=utf-8']])),
+  '/sons.js': [pub('sons.js'), 'text/javascript; charset=utf-8'],
+  '/espera.js': [pub('espera.js'), 'text/javascript; charset=utf-8'],
+  '/espera.css': [pub('espera.css'), 'text/css; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/estrada': [pub('estrada.html'), 'text/html; charset=utf-8'],
   '/estrada.js': [pub('estrada.js'), 'text/javascript; charset=utf-8'],
@@ -1310,8 +1374,8 @@ const VER = crypto.createHash('sha1').update(Object.keys(FILES).filter((k) => /j
 // Modo Estrada: abre sem internet. O celular guarda estes arquivos juntos; mudou um, muda a versão e ele troca todos de uma vez
 const ROAD = ['/estrada', '/estrada.js', '/estrada-listas.js', '/estrada.css', '/display.woff2', '/text.woff2', '/icon.svg'];
 const SW = `const V = '${crypto.createHash('sha1').update(ROAD.map((k) => fs.readFileSync(FILES[k][0])).join()).digest('hex').slice(0, 8)}', L = ${JSON.stringify(ROAD)};\n` + fs.readFileSync(pub('sw.js'), 'utf8');
-// a primeira visita depois do sono já acha a página e o que ela cita compactados
-const PRIMEIROS = ['/', ...[...fs.readFileSync(pub('index.html'), 'utf8').matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1])];
+// a primeira visita depois do sono já acha a página e o que ela cita compactados; por último, as telas que ela traz depois
+const PRIMEIROS = ['/', ...[...fs.readFileSync(pub('index.html'), 'utf8').matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]), '/jogos.css', ...telas.map((n) => '/jogos/' + n)];
 function body(req, max) {
   return new Promise((ok, no) => { let n = 0; const l = []; req.on('data', (d) => { n += d.length; if (n > max) { no(new Error('grande')); req.destroy(); } else l.push(d); }); req.on('end', () => ok(Buffer.concat(l).toString())); req.on('error', no); });
 }
@@ -1355,7 +1419,7 @@ wss.on('connection', (ws) => {
 });
 setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
-  for (const [c, r] of rooms) if (Date.now() - r.touched > ROOM_TTL && !r.players.some(online)) { rooms.delete(c); save(); }
+  for (const [c, r] of rooms) if (Date.now() - r.touched > ROOM_TTL && !r.players.some(online)) { espera.apaga(c); rooms.delete(c); save(); }
 }, 15000).unref();
 
 function lanUrl() {
@@ -1370,5 +1434,5 @@ process.on('SIGINT', () => { saveNow(); process.exit(0); });
 process.on('SIGTERM', () => { saveNow(); process.exit(0); });
 const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { PORT = server.address().port; if (!publicUrl) publicUrl = lanUrl(); ok(); aquece(PRIMEIROS.map((k) => FILES[k]).filter(Boolean)); }); });
 
-module.exports = { ready, get PORT() { return PORT; }, lanUrl, setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
+module.exports = { ready, get PORT() { return PORT; }, lanUrl, jogos: Object.keys(START), cabem: (code) => cabem(rooms.get(code)), setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
 if (require.main === module) ready.then(() => console.log(`Mesa Cheia em ${publicUrl}`), (e) => { console.error(e.message); process.exit(1); });

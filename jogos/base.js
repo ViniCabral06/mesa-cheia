@@ -6,11 +6,12 @@
      skip: ['fase'],                             // fases em que "Essa já saiu? Pular" vale
      timed: ['fase'], results: ['fase'],
      auto: ['fase'],                             // fecha sozinha quando todos terminaram
+     calado: ['fase'],                           // tempo real: o celular só recebe a visão quando ela muda (ms não conta como mudança)
      zera: ['campo'],                            // campos de cada pessoa que voltam a 0 quando a partida começa
      cfgPadrao: {}, cfg(atual, c),               // cfg devolve só as chaves deste jogo, já validadas
      rodadas(r),                                 // o normal é r.cfg.rounds
      start(r, list, ids),
-     close: { fase: (r) => {} },                 // o fim do relógio e o "seguir sem esperar". Um texto devolvido é a recusa; fase com relógio não pode recusar
+     close: { fase: (r, mao) => {} },            // o fim do relógio e o "seguir sem esperar" (neste, mao é true). Um texto devolvido é a recusa; fase com relógio não pode recusar
      done(r, i), leave(r, pid), note(r, tried, count), pays(x), volta(r),
      acts: { nome(r, p, m) {} }, view(r, me), bot(r, b, acts),
      entra(r, pid),                              // opcional: alguém chegou no meio e joga já, sem a rodada recomeçar. pid já está em x.ids; aqui o jogo dá o que falta a essa pessoa (cartas, papel). Vale em qualquer fase menos nas de results, e respeita max. Também é usado quando alguém sai e quem esperava fica com o lugar
@@ -61,7 +62,7 @@ function monta(lista, ajuda) {
     if (religa) x.end = Math.max(x.end, Date.now() + RELIGA);
     f.later(r, Math.max(0, x.end - Date.now()), () => { if (r.r === x && x.k === k && correndo(r)) fecha(r); });
   }
-  const fecha = (r) => por.get(r.kind).close[r.phase]?.(r);
+  const fecha = (r, mao = false) => por.get(r.kind).close[r.phase]?.(r, mao);
   const done = (r, i) => !RESULTS.includes(r.phase) && r.r.ids.includes(i) && !!por.get(r.kind).done(r, i);
   function auto(r) { if (por.get(r.kind).auto?.includes(r.phase) && r.r.ids.every((i) => done(r, i))) fecha(r); }
   // dá para alguém entrar agora sem recomeçar? Só nos jogos com o gancho entra, e enquanto couber gente
@@ -81,10 +82,10 @@ function monta(lista, ajuda) {
   };
 
   return {
-    QUIETO, KINDS: defs.map((d) => d.kind), RESULTS, TIMED, MIN: mapa((d) => d.min), SKIP: mapa((d) => d.skip || []), TUT: mapa((d) => d.tut),
+    QUIETO, KINDS: defs.map((d) => d.kind), NOMES: mapa((d) => d.nome), RESULTS, TIMED, MIN: mapa((d) => d.min), SKIP: mapa((d) => d.skip || []), TUT: mapa((d) => d.tut),
     DEF: Object.assign({}, ...defs.map((d) => d.cfgPadrao)), PAYS: mapa((d) => d.pays || menores), zera: junta('zera'),
-    has: (k) => por.has(k), start: mapa((d) => d.start), settle() {}, next: () => false,
-    done, auto, arm, force: fecha, vivo, entra,
+    has: (k) => por.has(k), calado: (r) => !!por.get(r.kind)?.calado?.includes(r.phase), start: mapa((d) => d.start), settle() {}, next: () => false,
+    done, auto, arm, vence: (r) => fecha(r), force: (r) => fecha(r, true), vivo, entra, // vence: o que o relógio faz; force: alguém tocou em seguir
     few(r, n) {
       const d = por.get(r.kind); if (!d) return '';
       return n < d.min ? `${d.nome} precisa de pelo menos ${d.min} pessoas.` : n > d.max ? `${d.nome} vai até ${d.max} pessoas.` : '';

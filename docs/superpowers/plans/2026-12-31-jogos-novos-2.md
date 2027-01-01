@@ -63,6 +63,8 @@ test('sem mexer no modo, os dois jogos continuam como antes', …);
 
 **Regras:** todos decidem ao mesmo tempo: puxar ou parar. Quem puxou recebe uma carta. Repetiu um número que já tem, perde tudo da rodada. Cartas de 1 a 10, com tantas cópias quanto o número (55), mais 3 Segunda Chance (salva de uma repetida) e 3 Dobro (dobra a soma). Um baralho a cada 6 pessoas. Sete números diferentes: ganha 15 a mais e a rodada acaba para todos. Quem não escolheu a tempo para. Pontos: a soma das cartas. Prenda: quem estourou.
 
+**Aceito na revisão:** o resultado chega ao celular um segundo antes de a tela mostrar; quem espiar a rede ganha só isso, e já não dá para mudar a escolha.
+
 - [ ] **Step 1: Escrever os testes**
 
 ```js
@@ -83,9 +85,11 @@ test('o baralho não vai para nenhuma visão', …);
 
 **Files:** Create `jogos/boi.js`, `public/jogos/boi.js`, `testes/boi.test.js`. Aba `zoeira`. Tutorial: 4 cenas.
 
-**Interfaces:** fases `boi_escolhe` (30 s), `boi_mesa` e `boi_fim`; ação `boi_carta { c }`; `bois(carta): number`; `poe(filas, carta): { filas, levou }`, função pura.
+**Interfaces:** fases `boi_escolhe` (30 s), `boi_mesa` e `boi_fim`; ação `boi_carta { c, n }`; `bois(carta): number`; `poe(filas, carta): { filas, levou }`, função pura.
 
-**Regras:** cada um recebe 8 cartas, de um baralho de 1 a `8 × pessoas + filas`. São 4 filas até 10 pessoas e 6 acima disso. Todos escolhem uma carta em segredo; elas entram da menor para a maior, cada uma na fila cuja última carta é a maior abaixo dela. A sexta carta de uma fila faz a pessoa levar as cinco. Carta menor que todas as filas: leva sozinha a fila com menos bois, sem perguntar. Bois: terminada em 5 vale 2, em 0 vale 3, dois algarismos iguais vale 5, 55 vale 7, o resto 1. Pontos no fim das 8 cartas: `mais bois da mesa − seus bois`. Prenda: quem levou mais. Quem não escolheu a tempo joga a menor carta da mão.
+**Regras:** cada um recebe 8 cartas, de um baralho de 1 a `8 × pessoas + filas + 8` (a mão de reserva é de quem chegar no meio). São 4 filas até 10 pessoas e 6 acima disso. Todos escolhem uma carta em segredo; elas entram da menor para a maior, cada uma na fila cuja última carta é a maior abaixo dela. A sexta carta de uma fila faz a pessoa levar as cinco. Carta menor que todas as filas: leva sozinha a fila com menos bois, sem perguntar. Bois: terminada em 5 vale 2, em 0 vale 3, dois algarismos iguais vale 5, 55 vale 7, o resto 1. Pontos no fim das 8 cartas: `mais bois da mesa − seus bois`. Prenda: quem levou mais. Quem não escolheu a tempo joga a menor carta da mão.
+
+**Aceito na revisão:** o resultado chega ao celular um segundo antes de a tela mostrar; quem espiar a rede ganha só isso, e já não dá para mudar a escolha.
 
 - [ ] **Step 1: Escrever os testes**
 

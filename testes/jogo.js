@@ -29,7 +29,7 @@ function sozinho(kind, n = 4, cfg = {}, jogos = require('../jogos')) {
   const players = ids.map((id) => ({ id, name: id.toUpperCase(), score: 0, away: 0, ...Object.fromEntries(m.zera.map((k) => [k, 0])) }));
   const r = { code: 'TEST', kind, phase: 'lobby', round: 1, game: 1, players, r: null, cfg: { rounds: 5, packs: ['geral'], dir: 1, ...cfg, ...m.setCfg({}, cfg) } };
   m.start[kind](r, players, ids);
-  return { r, m, ids, faz: (id, acao, msg = {}) => m.acts[acao](r, get(r, id), msg), passa: () => m.force(r), ve: (id) => m.view(r, get(r, id) || { id }) };
+  return { r, m, ids, faz: (id, acao, msg = {}) => m.acts[acao](r, get(r, id), msg), passa: () => m.force(r), vence: () => m.vence(r), ve: (id) => m.view(r, get(r, id) || { id }) };
 }
 
 module.exports = { sozinho, ajuda };

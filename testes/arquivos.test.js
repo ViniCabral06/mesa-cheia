@@ -171,6 +171,7 @@ test('o servidor, ao subir, aquece a página e tudo o que ela cita', () => {
   assert.equal(aquecidos.length, 1);
   const [lista] = aquecidos, nomes = lista.map(([caminho]) => path.basename(caminho));
   for (const f of ['index.html', 'app.js', 'style.css']) assert.ok(nomes.includes(f), f);
+  for (const f of ['jogos.css', ...fs.readdirSync(path.join(raiz, 'public/jogos'))]) assert.ok(nomes.indexOf(f) > nomes.indexOf('app.js'), `${f}: depois da página, antes de alguém pedir`);
   assert.equal(typeof lista[0][2], 'function'); // a página vai aquecida já com o endereço do site
 });
 
@@ -205,15 +206,27 @@ test('aquecer deixa a versão br pronta, já com a troca, e a falha de um não p
   assert.equal(brotli.mock.callCount(), 2); // nada foi compactado de novo na hora do pedido
 });
 
-test('a página inteira cabe em 330 KB', async () => {
-  const html = disco('index.html').toString();
-  const lista = [...html.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
-  assert.ok(lista.length > 20);
+const pesa = async (lista) => {
   let soma = 0;
   for (const p of lista) {
     const r = await pega(p, br);
     assert.equal(r.headers['content-encoding'], 'br', p);
     soma += r.corpo.length;
   }
+  return soma;
+};
+
+// o que a tela inicial espera para aparecer
+test('a página inteira cabe em 330 KB', async () => {
+  const html = disco('index.html').toString();
+  const lista = [...html.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+  assert.ok(lista.length > 20);
+  const soma = await pesa(lista);
   assert.ok(soma < 330 * 1024, `deu ${soma} bytes`);
+});
+
+// chegam logo depois, sem ninguém esperar, mas todo celular baixa: também têm teto
+test('as telas dos jogos novos, juntas, cabem em 110 KB', async () => {
+  const soma = await pesa(['/jogos.css', ...fs.readdirSync(path.join(raiz, 'public/jogos')).map((f) => '/jogos/' + f)]);
+  assert.ok(soma < 110 * 1024, `deu ${soma} bytes`);
 });

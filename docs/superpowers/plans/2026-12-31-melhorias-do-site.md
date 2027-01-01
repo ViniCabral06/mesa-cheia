@@ -19,6 +19,7 @@
 | Pódio no celular sem nada por cima | 6 |
 | Sortear um jogo, respeitando o número de pessoas | 7 |
 | Todos votam no próximo jogo | 8 |
+| Joguinhos simples na sala de espera, em que qualquer um entra no meio | 8A e 8B |
 | Modo TV, por último: QR code, mesa, relógio, revelações e placar, sem segredos | 9, 10 e 11 |
 
 ## Global Constraints
@@ -46,6 +47,7 @@
 |---|---|
 | `arquivos.js` (novo) | Ler, compactar, guardar em memória e servir arquivos com ETag |
 | `public/sons.js` (novo) | Sons, mudo e a regra de quem toca |
+| `espera.js`, `public/espera.js`, `public/espera.css` (novos) | Joguinhos da sala de espera |
 | `tv.js` (novo) | Monta a visão da TV, por lista do que é permitido |
 | `public/tv.js`, `public/tv.css` (novos) | Telas da TV |
 | `ferramentas/imagens.html`, `ferramentas/imagens.ps1` (novos) | Geram os ícones e a imagem do convite |
@@ -369,6 +371,95 @@ test('convidado não fecha a votação', …);
 - [ ] **Step 5: Rodar e repetir a medição da Tarefa 6.** Run: `npm test`. Expected: PASS, e a medição continua `false`.
 
 - [ ] **Step 6: Commit** `git commit -m "A mesa vota no próximo jogo"`
+
+---
+
+### Task 8A: Joguinhos da sala de espera: base e dois jogos
+
+Pedido do usuário em 31/12/2026: "jogo simples que as pessoas podem jogar na sala de espera e qualquer um pode entrar no meio, vários".
+
+**Files:**
+- Create: `espera.js`, `public/espera.js`, `public/espera.css`, `testes/espera.test.js`
+- Modify: `server.js` (repasse da mensagem `esp`, `detach`, `begin`, `FILES`), `public/index.html`, `public/app.js` (`lobby`, `hear`, `SHEETS`)
+
+**Regras que valem para todos os joguinhos:**
+- Nenhum tem começo que a pessoa possa perder, vez nem eliminação. Quem entra joga na hora; quem sai não trava ninguém.
+- Funciona com uma pessoa só e com 20.
+- Pode jogar: todo mundo no lobby e, com uma partida andando, só quem chegou depois e espera a próxima (fora de `r.r.ids`). Quem foi eliminado continua assistindo ao jogo dele.
+- Vários joguinhos podem estar abertos ao mesmo tempo na mesma sala, cada um com a sua turma.
+- Nada soma no placar nem na retrospectiva. Cada joguinho guarda só o recorde da sala, em memória.
+- Quando a partida começa, a tela do joguinho fecha sozinha para quem entrou nela.
+- Quem comanda também joga, sem perder os botões do lobby: o joguinho é uma folha com "Voltar".
+
+**Interfaces:**
+- Produces, em `espera.js`: `trata(r, p, m, manda)`, `sai(r, id)`, `fecha(r, ids?)` e `JOGOS`. `manda(id, msg)` envia a um jogador. O estado fica num `Map` por código da sala, fora de `r`: não vai para a cópia da sala, não passa por `push(r)` nem por `save()`. Todo relógio usa `unref()` e para quando o último jogador sai.
+- Mensagens do celular: `{ t: 'esp', do: 'entra' | 'sai' | 'joga', k, ... }`. Do servidor: `{ t: 'esp', k, ...estado }` só para quem está naquele joguinho, e `{ t: 'esp', gente: { [k]: ids[] } }` para quem pode jogar, só quando muda.
+- Limite de 12 mensagens por segundo por conexão. Valor desconhecido ou fora da faixa é ignorado em silêncio.
+- Cada jogo é um objeto `{ nasce(), entra(x, id), sai(x, id), joga(x, id, m), visao(x, id) }` em `JOGOS`, e uma função de tela do mesmo nome em `public/espera.js`. Um jogo novo é só mais uma entrada em cada lado.
+
+**Os dois primeiros:**
+- **`bola`, Não Deixa Cair:** a mesa contra o chão. Uma bexiga aparece num celular por vez, e a pessoa toca nela antes de cair para mandar a outra ao acaso. O tempo começa em 2,5 s e encurta até 0,9 s. Caiu: mostra quantos toques deu e quem deixou cair, e recomeça sozinha em 2 s. Sozinho, ela volta para a própria pessoa.
+- **`cara`, Pega a Cara:** nove buracos, iguais em todas as telas, de onde saem os bonecos de quem está na sala. O primeiro a tocar ganha 1. De vez em quando sai o próprio boneco de quem olha: tocar nele tira 1. Placar da última rodada de 45 s, que emenda na seguinte; quem entra no meio começa com 0.
+
+- [ ] **Step 1: Escrever os testes**
+
+```js
+test('entrar no meio: joga na hora, e quem já estava não perde nada', …);
+test('sair ou perder a conexão não trava: a bola passa para outro', …);
+test('sozinho funciona', …);
+test('na partida, só quem chegou depois pode jogar', …);
+test('a partida começa: o joguinho fecha para quem entrou nela e continua para quem ficou de fora', …);
+test('dois joguinhos abertos ao mesmo tempo não se misturam', …);
+test('nada muda no placar, na retrospectiva nem na cópia da sala', …);
+test('último sai: nenhum relógio fica rodando', …);
+test('Pega a Cara: dois tocam no mesmo boneco, só o primeiro ganha', …);
+test('mensagem estranha ou em excesso é ignorada sem derrubar a sala', …);
+```
+
+- [ ] **Step 2: Rodar e ver falhar.**
+
+- [ ] **Step 3: Implementar.** Quem cai da conexão sai do joguinho em `detach`, na hora.
+
+- [ ] **Step 4: Tela.** Na aba Mesa do lobby, para todos, uma faixa "Enquanto espera", com um cartão por joguinho: desenho próprio, nome e os rostos de quem está jogando. O mesmo acesso para quem espera a próxima rodada. A folha do joguinho redesenha só a si mesma, não chama `render()`. Emote e arremesso ficam escondidos com ela aberta (`SHEETS`). Alvos de toque de pelo menos 56 px, sem zoom por toque duplo. Com `prefers-reduced-motion`, a bexiga mostra um anel de tempo em vez de cair. Sons: só `pancada`, no próprio celular, e nenhum enquanto a sala estiver no Cidade Dorme.
+
+- [ ] **Step 5: Conferir no navegador**, 375 x 812 e 375 x 667, com três abas: entrar no meio, sair no meio, começar a partida com o joguinho aberto.
+
+- [ ] **Step 6: Commit** `git commit -m "Joguinhos na sala de espera: Não Deixa Cair e Pega a Cara"`
+
+---
+
+### Task 8B: Mais três joguinhos
+
+**Files:**
+- Modify: `espera.js`, `public/espera.js`, `public/espera.css`, `testes/espera.test.js`
+
+**Interfaces:**
+- Consumes: `JOGOS` e as regras da Tarefa 8A.
+
+**Jogos:**
+- **`dedo`, Dedo Rápido:** a tela fica vermelha e, entre 2 e 5 s depois, verde. O celular mede o tempo do verde até o toque; o servidor aceita de 80 a 3000 ms, uma vez por rodada. Tocar antes queima a rodada. Mostra os três mais rápidos por 3 s e emenda na próxima. Quem entra no meio pega a rodada seguinte, no máximo 8 s depois.
+- **`pares`, Pares da Mesa:** 20 cartas viradas, iguais em todas as telas, com os desenhos do próprio site. Qualquer um vira, sem vez: cada pessoa tem o seu par de viradas, e a carta que alguém está virando fica com o rosto dessa pessoa e ninguém mais mexe nela. Par certo fica com quem achou. Acabou: mostra quem achou mais e embaralha de novo em 4 s. Quem sai solta as cartas dele.
+- **`rabisco`, Rabisco da Mesa:** uma folha só, todos desenham juntos, cada um com a cor do seu boneco. Sem ponto. Traços em coordenadas de 0 a 1, no máximo 400 na folha, saindo o mais antigo. "Folha nova" pede dois toques. Quem entra recebe o desenho como está.
+
+- [ ] **Step 1: Escrever os testes**
+
+```js
+test('Dedo Rápido: tocar antes queima, e tempo impossível não vale', …);
+test('Dedo Rápido: quem entra no meio pega a rodada seguinte', …);
+test('Pares: carta que outro está virando não muda de dono', …);
+test('Pares: quem sai com uma carta virada solta a carta', …);
+test('Pares: a carta fechada chega ao celular sem dizer qual é', …);
+test('Rabisco: quem entra vê o que já foi desenhado', …);
+test('Rabisco: traço gigante ou fora da folha é cortado', …);
+```
+
+- [ ] **Step 2: Rodar e ver falhar.**
+
+- [ ] **Step 3: Implementar e desenhar as telas**, com as mesmas conferências da Tarefa 8A.
+
+- [ ] **Step 4: Mesa de agentes.** Regra da casa para jogo novo: um grupo de agentes joga os cinco, lê as telas e dá nota de 1 a 10 para graça, clareza sem explicação e facilidade de entrar no meio. Média abaixo de 7 volta para ajuste ou sai.
+
+- [ ] **Step 5: Commit** `git commit -m "Mais três joguinhos de espera: Dedo Rápido, Pares da Mesa e Rabisco"`
 
 ---
 

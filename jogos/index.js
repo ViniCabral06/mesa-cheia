@@ -4,4 +4,5 @@ module.exports = [
   require('./linha'),
   require('./prefeito'),
   require('./corrida'),
+  require('./quiz'),
 ];

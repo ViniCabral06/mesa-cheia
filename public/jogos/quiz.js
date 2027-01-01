@@ -119,12 +119,12 @@ function quiCorrida() {
   const viu = ph === 'qui_corre', l = viu ? s.meu || [] : s.fora ? [] : quiEsc([null, null, null]).v, n = s.anda?.[s.me];
   const itens = s.itens.map((o, k) => {
     const txt = o.txt ?? o, b = (v, t) => `<button data-a="quiMarca" data-k="${k}" data-v="${v ? 1 : ''}" aria-pressed="${l[k] === v}" aria-label="${esc(txt)}: ${t}" class="${viu ? o.ok === v ? 'certa' : l[k] === v ? 'errada' : 'apaga' : ''}" ${viu || s.fora ? 'disabled' : ''}>${v ? QUI_V : QUI_X}${t}</button>`;
-    return `<li data-key="i${k}"><span>${esc(txt)}</span>${b(true, 'Sim')}${b(false, 'Não')}</li>`;
+    return `<li data-key="i${k}"><span>${esc(txt)}</span>${s.fora && !viu ? '' : b(true, 'Sim') + b(false, 'Não')}</li>`;
   }).join('');
   if (viu) quiUmaVez(quiChave('a', s.passo), () => { buzz(s.venceu === s.me ? [60, 40, 60, 40, 200] : n ? 30 : 60); if (s.venceu === s.me) sparks(innerWidth / 2, innerHeight * 0.25, 60); });
   const topo = viu ? s.venceu ? 'A porta!' : s.fora ? 'Correndo!' : n ? `Andou ${n}!` : 'Ficou parado!' : s.fora ? `Rodada ${s.volta}` : quiFaltam();
   const chegou = viu && s.venceu && (s.pos[s.venceu] >= s.porta ? `${you(s.venceu)} chegou na porta!` : `Acabou o tempo: ${vc(s.venceu)} ficou mais perto!`);
-  return main('night', key, `${quiTopo(topo)}${quiPista()}<div class="quipainel" data-key="p1"><h1 data-key="t${s.volta}${chegou ? 'f' : ''}" role="status"><b style="font-size:${Math.max(16, Math.min(22, Math.round(560 / (chegou || s.tema).length)))}px">${chegou || esc(s.tema)}</b><small>${chegou ? esc(s.tema) : !viu ? 'Faz parte?' : n === 4 ? 'Você atravessou a parede!' : 'A resposta'}</small></h1><ul class="quiitens" data-key="l${s.volta}">${itens}</ul></div>${s.fora ? quiFora() : ''}`,
+  return main('night', key, `${quiTopo(topo)}${quiPista()}<div class="quipainel" data-key="p1"><h1 data-key="t${s.volta}${chegou ? 'f' : ''}" role="status"><b style="font-size:${Math.max(16, Math.min(22, Math.round(560 / (chegou || s.tema).length)))}px">${chegou || esc(s.tema)}</b><small>${chegou ? esc(s.tema) : !viu ? 'Faz parte?' : n === 4 ? 'Você atravessou a parede!' : 'A resposta'}</small></h1><ul class="quiitens" data-key="l${s.volta}">${itens}</ul></div>${s.fora && !viu ? quiFora() : ''}`,
     viu ? force(s.venceu ? 'Ver o final' : 'Seguir sem esperar') : force('Correr sem esperar'), 'quit quicor');
 }
 

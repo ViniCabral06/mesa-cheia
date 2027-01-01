@@ -45,3 +45,11 @@ Quem comanda a sala pode escolher um co-anfitrião no Menu. Os dois podem pular 
 Quem não comanda pode abrir "Jogos" na barra de cima e ver a explicação e o tutorial animado de qualquer jogo, só no próprio celular.
 
 `public/ceu.js` cuida do visual de festa pela data do celular: neve fina de 10 a 28 de dezembro; de 29 de dezembro a 6 de janeiro, noite com fogos e chapéu de festa. O desenho fica atrás dos textos e só aparece na abertura, na sala e no pódio.
+
+`arquivos.js` serve os arquivos do site: compacta (br ou gzip) quando o navegador aceita, guarda em memória, responde com ETag e já deixa tudo compactado quando o servidor sobe. Arquivo novo em `public/` precisa entrar em `FILES` (`server.js`) e no `index.html`.
+
+Os sons são feitos em código, em `public/sons.js`. Cada um é “de mesa” (sai só do aparelho que é a caixa de som: a TV ligada há mais tempo ou, sem TV, o celular de quem comanda) ou “meu” (toca no próprio celular). No Cidade Dorme em andamento não toca nada, para ninguém se entregar.
+
+No lobby, quem comanda pode sortear o próximo jogo entre os que cabem naquela mesa; o sorteio só escolhe, e ainda é preciso tocar em jogar. No pódio, qualquer um vota no próximo jogo (votar de novo troca); quem comanda fecha a votação e o empate sai na sorte.
+
+Modo TV (`/tv` mais o código da sala): a televisão só assiste. O que vai para ela é decidido em `tv.js`, por lista do que é permitido, e as telas ficam em `public/tv.js` e `public/tv.css`. Fase nova de jogo só aparece na TV se for um resultado (entra em `RESULTADOS`) ou for acrescentada à lista em `tv.js`; sem isso, ela mostra a tela de espera. `npm test` joga uma partida de cada jogo e confere que nada secreto chega à TV antes da hora.

@@ -4,7 +4,7 @@
    Tudo é desenhado num palco de 1920 x 1080, que o navegador estica ou encolhe até caber (visual em tv.css). */
 
 const EH_TV = location.pathname === '/tv';
-let tvRetry;
+let tvRetry, tvFitT;
 
 /* ---------- o que chega do servidor ---------- */
 function tvLiga() {
@@ -177,6 +177,76 @@ function tvEsperaJogo() {
   return tvMain(tvTom(s), `tvj${s.game}.${s.kind}.${s.phase}.${s.round}`, `${tvTopo()}<div class="tvmeio ${s.ms === undefined ? '' : 'comrel'}" data-key="meio">${tvMeio()}${tvRelogio()}</div>${tvFila()}`, 'tvjogando');
 }
 
+/* ---------- Golpe ao vivo ---------- */
+function tvGolpe() {
+  const s = S.st, mostraT = !['prova', 'queda', 'efeito'].includes(s.et) && s.tempo;
+  gdNovos(); // os lances viram animação e som também aqui
+  const pr = mostraT ? (restaMs() / (s.tempo * 1000)).toFixed(3) : 0;
+  return tvMain('golpe', `tvgd${s.game}.${s.round}.${s.notice?.id || ''}`, `${tvTopo()}<div class="tvgd gd" data-key="gd"><div class="gd-pavio ${mostraT ? '' : 'some'} ${restaMs() < 8000 ? 'fim' : ''}" data-key="pavio"><i style="transform:scaleX(${pr})"></i><u style="left:${(pr * 100).toFixed(1)}%"></u></div>${gdSala()}<div class="tvbanco" data-key="banco">${gdMonte()}</div></div>`, 'gd');
+}
+
+/* ---------- resultados: a tela do celular, aberta em colunas ---------- */
+// o celular já sabe desenhar cada resultado; aqui o miolo dele vai para uma folha larga, sem barra nem botões
+function tvFolha(html) {
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  const main = box.firstElementChild, body = main.querySelector('.body');
+  const cls = [...main.classList].filter((c) => c !== 's').join(' ');
+  return tvMain(main.dataset.tone, 'tv' + main.dataset.key, `${tvTopo()}<div class="tvarea" data-key="area"><div class="tvfolha body ${cls}" data-key="folha">${body.innerHTML}</div></div>`, cls.includes('gd') ? 'gd' : '');
+}
+// experimenta de 1 a 4 colunas e fica com a que deixa as letras maiores sem cortar nada.
+// As letras miúdas do celular sobem até o piso de leitura a 3 metros antes de medir.
+const TV_COL = 372, TV_VAO = 44, TV_PISO = 28;
+function tvPiso(folha, px) {
+  for (const el of folha.querySelectorAll('[data-piso]')) { el.style.fontSize = ''; el.removeAttribute('data-piso'); }
+  if (!px) return;
+  const miudos = [...folha.querySelectorAll('*')].filter((el) => !el.closest('svg') && [...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()) && parseFloat(getComputedStyle(el).fontSize) < px);
+  for (const el of miudos) { el.style.fontSize = `${px}px`; el.setAttribute('data-piso', ''); }
+}
+// com mesa cheia o resultado pode não caber nem em 28 px: a TV mostra o principal e deixa o resto no celular
+function tvSome(el) { el.style.display = 'none'; el.setAttribute('data-cortado', ''); }
+function tvCorta(folha) {
+  const placar = folha.querySelector(':scope > ul.score');
+  const resto = [...(placar?.children || [])].slice(8).filter((li) => li.offsetHeight);
+  if (resto.length) { resto.forEach(tvSome); return true; }
+  // de trás para a frente: o que vem no fim é o detalhe. A lista em ordem (ol) é o próprio resultado: antes dela sai o placar
+  const sobra = [...folha.children].slice(1).filter((el) => el.tagName !== 'H2' && el.tagName !== 'OL' && el.offsetHeight);
+  const vai = sobra.filter((el) => el !== placar).at(-1) || sobra.at(-1);
+  if (!vai) return false;
+  if (vai.previousElementSibling?.tagName === 'H2') tvSome(vai.previousElementSibling);
+  tvSome(vai);
+  return true;
+}
+function tvEncaixa() {
+  const folha = document.querySelector('main:not(.bye) .tvfolha'), area = folha?.parentNode;
+  if (!folha) return;
+  for (const el of folha.querySelectorAll('[data-cortado]')) { el.style.display = ''; el.removeAttribute('data-cortado'); }
+  for (const h of folha.querySelectorAll(':scope > h2')) if (!h.nextElementSibling?.offsetHeight) tvSome(h); // título de lista vazia
+  const W = area.clientWidth, H = area.clientHeight;
+  const mede = (n, px) => {
+    folha.style.width = `${n * TV_COL + (n - 1) * TV_VAO}px`; folha.style.columnCount = n;
+    tvPiso(folha, px);
+    return Math.min(W / folha.offsetWidth, H / folha.scrollHeight, 2.2);
+  };
+  // a maior escala em que tudo cabe com a letra no piso; abaixo de 0,8 a letra já estoura a coluna
+  const tenta = (n) => {
+    let melhor = null;
+    for (let baixo = 0.8, alto = 2.2, k = baixo, volta = 0; volta < 7; volta++, k = (baixo + alto) / 2) {
+      const px = Math.ceil(TV_PISO / k);
+      if (mede(n, px) >= k) { melhor = { k, n, px }; baixo = k; } else if (volta) alto = k; else break;
+    }
+    return melhor;
+  };
+  let melhor;
+  do {
+    melhor = null;
+    for (let n = 1; n <= 5; n++) { const m = tenta(n); if (m && (!melhor || m.k > melhor.k * 1.03)) melhor = m; }
+  } while (!melhor && tvCorta(folha));
+  melhor ||= { n: 1, px: 0 };
+  const k = mede(melhor.n, melhor.px);
+  folha.style.transform = `translate(-50%, -50%) scale(${k.toFixed(3)})`;
+}
+
 /* ---------- pódio ---------- */
 function tvPodio() {
   const s = S.st, rank = [...s.players].sort((a, b) => b.score - a.score), top = rank[0]?.score;
@@ -196,9 +266,11 @@ function telaTv() {
   const s = S.st;
   if (!s) return tvEntrada();
   try {
+    if (s.rew) return tvFolha(rewind());
     if (S.show) return tvShow();
     if (s.phase === 'lobby') return tvLobby();
-    if (s.phase === 'final' && s.resultado && !s.whole) return tvPodio();
+    if (s.resultado) return s.phase === 'final' && !s.whole ? tvPodio() : tvFolha(SCREENS[s.phase]());
+    if (s.kind === 'golpe' && s.phase === 'g_jogo' && s.cartas) return tvGolpe();
   } catch (e) { console.error(e); } // tela que estourar vira a de espera: a TV nunca fica quebrada
   return tvEsperaJogo();
 }
@@ -206,6 +278,8 @@ function telaTv() {
 function tvDepois() {
   document.body.classList.add('tv');
   tvEscala();
+  tvEncaixa();
+  clearTimeout(tvFitT); tvFitT = setTimeout(tvEncaixa, 500); // fotos e desenhos chegam depois
   const b = $('#tvsom');
   if (!b && !S.tvSom) document.body.insertAdjacentHTML('beforeend', '<button id="tvsom" data-a="tvSom">Toque ou aperte OK para ligar o som e a tela cheia</button>');
   else if (b && S.tvSom) b.remove();
@@ -214,7 +288,8 @@ function tvDepois() {
 function tvEscala() { document.documentElement.style.setProperty('--z', Math.min(innerWidth / 1920, innerHeight / 1080)); }
 if (EH_TV) {
   document.documentElement.classList.add('tv');
-  addEventListener('resize', () => { tvEscala(); });
+  addEventListener('resize', () => { tvEscala(); tvEncaixa(); });
+  document.fonts?.ready.then(() => tvEncaixa());
   document.addEventListener('input', (e) => { if (e.target.id === 'tvcode') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); });
 }
 

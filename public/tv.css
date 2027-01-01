@@ -12,7 +12,7 @@ body.tv { user-select: none; -webkit-user-select: none; }
 .tvs .btn { width: auto; min-height: 96px; padding: 0 56px; border-radius: 50px; font-size: 48px; pointer-events: auto; }
 
 /* ---------- topo de todo jogo ---------- */
-.tvtopo { position: absolute; left: 56px; right: 56px; top: 52px; height: 136px; display: flex; align-items: center; gap: 28px; }
+.tvtopo { position: absolute; z-index: 2; left: 56px; right: 56px; top: 52px; height: 136px; display: flex; align-items: center; gap: 28px; }
 .tvtopo > svg { width: 120px; height: 120px; flex: none; }
 .tvtopo h2 { font-size: 76px; white-space: nowrap; }
 .tvtopo > p { flex: 1; font-size: 40px; font-weight: 800; white-space: nowrap; }
@@ -124,6 +124,34 @@ body.tv { user-select: none; -webkit-user-select: none; }
 @keyframes tvpulo { 40% { transform: translateY(-26px); } }
 .tvfila li.fora { opacity: .4; }
 .tvfila li.davez i { animation: tvpula 1.4s ease-in-out infinite; }
+
+/* ---------- Golpe ao vivo: a sala do celular, grande ---------- */
+.tvs.gd .tvtopo { color: #f3d58a; }
+.tvgd { position: absolute; left: 580px; top: 190px; width: 760px; height: 434px; transform: scale(2.05); transform-origin: 50% 0; color: #f6e8cf; }
+.tvgd .gd-pavio { width: 480px; margin: 0 auto; }
+.tvgd .gd-sala { width: 100%; height: 408px; margin: 20px 0 0; transition: none; }
+.tvgd .gd-sala .gd-fumo { display: none; }
+/* na TV sobra espaço e ninguém toca: o boneco cresce, e as cartas e as moedas saem de cima do rosto */
+.tvgd .gd-sala .gd-l { width: 96px; margin-left: -48px; scale: 1; }
+.tvgd .gd-sala .gd-av { width: 60px; height: 60px; }
+.tvgd .gd-sala .gd-av .orn { left: 4px; width: 46px; height: 51px; }
+.tvgd .gd-sala .gd-mini { margin-top: -3px; }
+.tvgd .gd-sala .gd-nome { font-size: 14px; max-width: 96px; }
+.tvgd .gd-sala .gd-l > .gd-din { right: -10px; top: -2px; font-size: 15px; }
+.tvbanco { position: absolute; left: 50%; bottom: 0; translate: -50% 0; }
+
+/* ---------- resultados: a tela do celular aberta em colunas ---------- */
+.tvarea { position: absolute; left: 56px; right: 56px; top: 206px; bottom: 30px; }
+.tvfolha.body { position: absolute; left: 50%; top: 50%; display: block; flex: none; height: auto; min-height: 0; max-width: none; margin: 0; overflow: visible; padding: 0; column-gap: 56px; pointer-events: none; }
+.tvfolha.body > * { break-inside: avoid; }
+.tvfolha.body > h2 { break-after: avoid; }
+/* lista comprida (Quem era quem, placar de mesa cheia) continua na coluna ao lado */
+.tvfolha.body > :is(ul, ol):has(> li:nth-child(7)) { break-inside: auto; }
+.tvfolha.body > :is(ul, ol) > li { break-inside: avoid; }
+.tvfolha > :first-child { margin-top: 0; }
+.tvfolha h2:first-child { margin-top: 0; }
+.tvfolha h2 { break-after: avoid; margin: 18px 0 10px; }
+.tvfolha .btn, .tvfolha .link, .tvfolha .ammo, .tvfolha .depois, .tvfolha .waiting, .tvfolha .rwbar, .tvfolha .tourb { display: none; }
 
 /* ---------- pódio ---------- */
 .tvfim { position: absolute; left: 56px; right: 56px; top: 206px; bottom: 30px; display: grid; grid-template-columns: 1fr 680px; gap: 56px; }

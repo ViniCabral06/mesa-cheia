@@ -83,7 +83,7 @@ function monta(lista, ajuda) {
   };
 
   return {
-    QUIETO, KINDS: defs.map((d) => d.kind), NOMES: mapa((d) => d.nome), RESULTS, TIMED, MIN: mapa((d) => d.min), SKIP: mapa((d) => d.skip || []), TUT: mapa((d) => d.tut),
+    QUIETO, KINDS: defs.map((d) => d.kind), NOMES: mapa((d) => d.nome), RESULTS, TIMED, MIN: mapa((d) => d.min), MAX: mapa((d) => d.max), SKIP: mapa((d) => d.skip || []), TUT: mapa((d) => d.tut),
     DEF: Object.assign({}, ...defs.map((d) => d.cfgPadrao)), PAYS: mapa((d) => d.pays || menores), zera: junta('zera'),
     has: (k) => por.has(k), calado: (r) => !!por.get(r.kind)?.calado?.includes(r.phase), start: mapa((d) => d.start), settle() {}, next: () => false,
     done, auto, arm, vence: (r) => fecha(r), force: (r) => fecha(r, true), vivo, entra, // vence: o que o relógio faz; force: alguém tocou em seguir

@@ -112,7 +112,7 @@ function skip(r, p) {
     const by = [get(r, hostId(r)), get(r, r.co), get(r, x.fiscal)].find((q) => q && q !== p && !x.imps.includes(q.id));
     return by ? `Você não viu a palavra. Quem pode pular agora é ${by.name}.` : 'Você não viu a palavra. Peça para alguém que viu pular.';
   }
-  const e = falta(r); if (e) return e; // antes de devolver a vez de alguém
+  const e = falta(r, escala(r, true)); if (e) return e; // antes de devolver a vez de alguém
   // corta da fila todas as cópias estruturais (ignorando espaços, acentos e maiúsculas) e registra na memória
   const drop = (w) => { if (!w) return; memo.played(r, w); r.pool = r.pool.filter((o) => !same(o.w, w)); };
   if (r.kind === 'impostor') drop(x.word);
@@ -235,13 +235,13 @@ const totalRounds = (r) => jogos.has(r.kind) ? jogos.rodadas(r) : r.kind === 'go
 
 function begin(r) {
   // a recusa vem antes de apagar o pódio: pontos e votos de quem está olhando ficam como estavam
-  const e = !writes(r) && falta(r); if (e) return e;
+  const list = escala(r), e = !writes(r) && falta(r, list); if (e) return e;
   delete r.prox;
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
   for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = p.leitor = p.pal = p.esp = p.ent = p.mim = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; for (const k of jogos.zera) p[k] = 0; }
   r.titles = {};
   if (writes(r)) { r.phase = 'writing'; return; }
-  return startRound(r);
+  return startRound(r, false, null, list);
 }
 
 /* ---------- estatísticas da noite (ficam na sala, somando todas as partidas) ---------- */
@@ -337,6 +337,15 @@ function draw(r, avoid = []) {
 }
 
 const presentes = (r) => r.players.filter((p) => (online(p) || Date.now() - p.away < AWAY_LIMIT) && !(r.kind === 'cidade' && p.cafe));
+// jogo com limite de gente: com a noite andando, joga quem cabe, e quem ficou de fora entra na frente na próxima. Na sala não corta ninguém: lá sai o aviso do limite
+const cheia = (r) => jogos.has(r.kind) && !!r.r && r.r.ids.length >= jogos.MAX[r.kind];
+function escala(r, redo, quer) { // redo: a rodada recomeça, e quem já jogava continua; quer: quem vai entrar nela
+  const list = presentes(r), max = jogos.MAX[r.kind], jogava = (p) => r.r?.ids.includes(p.id);
+  if (!(list.length > max) || ['lobby', 'tutorial', 'writing'].includes(r.phase)) return list;
+  const peso = (p) => redo ? (jogava(p) ? 2 : 0) + (p.id === quer) : -(p.seguidas || 0); // seguidas: rodadas sem ficar de fora
+  const vai = new Set([...list].sort((a, b) => peso(b) - peso(a)).slice(0, max));
+  return list.filter((p) => vai.has(p));
+}
 // por que a rodada não pode começar com quem está aqui, ou vazio; só olha, não mexe na sala
 function falta(r, list = presentes(r)) {
   if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas jogando, sem contar café com leite.';
@@ -344,11 +353,11 @@ function falta(r, list = presentes(r)) {
   return modOf(r.kind).few?.(r, list.length) || '';
 }
 
-function startRound(r, redo) {
+function startRound(r, redo, quer, lista) {
   r.cfg = { ...jogos.DEF, ...r.cfg }; // quem começa sem abrir os Ajustes joga com o padrão
-  const list = presentes(r), e = falta(r, list);
+  const list = lista || escala(r, redo, quer), e = falta(r, list);
   if (e) return e;
-  if (!redo) r.round++;
+  if (!redo) { r.round++; for (const p of r.players) p.seguidas = list.includes(p) ? (p.seguidas || 0) + 1 : 0; }
   else if (['proibida', 'tempos'].includes(r.kind)) r.tp = { a: 0, b: 0 }; // a rodada é a partida inteira
   START[r.kind](r, list, list.map((p) => p.id));
 }
@@ -618,6 +627,7 @@ function reseat(r) {
 function entraModo(r) {
   const x = r.r; if (!x || ['lobby', 'writing', 'final', 'tutorial'].includes(r.phase) || RESULTS.includes(r.phase)) return '';
   if (r.kind === 'golpe') return golpe.cabe(r) ? 'vivo' : '';
+  if (cheia(r)) return '';
   if (r.kind === 'quemsou') return r.phase === 'play' && !x.found.length ? 'vivo' : '';
   if (jogos.vivo(r)) return 'vivo';
   if (r.kind === 'cidade') return (x.day || 0) <= 1 && r.phase !== 'ended' ? 'refaz' : '';
@@ -782,6 +792,7 @@ function view(r, me) {
   if (!inGame) return v;
   if (hostId(r) === me.id) { const modo = entraModo(r); if (modo) v.entra = { modo, ids: r.players.filter((p) => !x.ids.includes(p.id) && online(p) && !(r.kind === 'cidade' && p.cafe)).map((p) => p.id) }; }
   v.fora = !x.ids.includes(me.id);
+  if (cheia(r)) v.cheia = true;
   if (r.kind === 'cidade') Object.assign(v, city.view(r, me));
   else if (novos.has(r.kind)) Object.assign(v, novos.view(r, me));
   else if (r.kind === 'impostor') {
@@ -1270,7 +1281,7 @@ const hostActs = {
     const q = get(r, m.id), modo = entraModo(r);
     if (!q || !modo || modo !== m.modo || r.r.ids.includes(q.id)) return 'Agora não dá mais. Essa pessoa entra na próxima.';
     if (modo === 'vivo') { r.kind === 'golpe' ? golpe.entra(r, q.id) : jogos.has(r.kind) ? jogos.entra(r, q.id) : entraQuem(r, q); r.notice = null; return; }
-    const e = startRound(r, true); if (e) return e;
+    const e = startRound(r, true, q.id); if (e) return e;
     r.notice = { id: id(4), text: `${q.name} entrou, e a rodada recomeçou.` };
   },
   start(r, p, m) {

@@ -101,10 +101,11 @@ test('ordem vencida tira 1 de vida e vem outra', () => {
   assert.equal(j.r.phase, 'cen_joga');
 });
 
+// prazo que venceu sem o alarme tocar: o relógio marca o mínimo, 50 ms, e k === 4 força esse caso
 test('o relógio aponta para o prazo mais próximo, em todas as cozinhas', () => {
-  const j = joga(12), certo = () => { const m = Math.min(...zs(j).flatMap((z) => z.folga ? [z.folga] : Object.values(z.ordens).map((o) => o.fim))); assert.ok(Math.abs(j.r.r.end - m) <= 60, `${j.r.r.end - m}`); };
+  const j = joga(12), certo = () => { const m = Math.max(Math.min(...zs(j).flatMap((z) => z.folga ? [z.folga] : Object.values(z.ordens).map((o) => o.fim))), Date.now() + 50); assert.ok(Math.abs(j.r.r.end - m) <= 60, `${j.r.r.end - m}`); };
   certo();
-  for (let k = 0; k < 30; k++) { if (k % 3) { anda(200); const z = zs(j)[k % 2]; if (!z.folga && !z.caiu) cumpre(j, z.ids[0]); } else vence(j); if (j.r.phase !== 'cen_joga') break; certo(); }
+  for (let k = 0; k < 30; k++) { if (k % 3) { anda(k === 4 ? Math.max(200, j.r.r.end - Date.now() + 150) : 200); const z = zs(j)[k % 2]; if (!z.folga && !z.caiu) cumpre(j, z.ids[0]); } else vence(j); if (j.r.phase !== 'cen_joga') break; certo(); }
 });
 
 test('nunca pede o valor que já está, nem dois pedidos do mesmo controle, nem controle de quem caiu', () => {

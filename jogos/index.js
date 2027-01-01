@@ -11,4 +11,5 @@ module.exports = [
   require('./nalata'),
   require('./quiz'),
   require('./codigo'),
+  require('./fio'),
 ];

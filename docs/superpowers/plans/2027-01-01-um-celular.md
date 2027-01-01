@@ -76,3 +76,7 @@ O botão "Sons" do menu já existe, mas só cala o próprio celular, e a TV toca
 
 - [x] Quem comanda liga "Mesa sem som", na sala e no menu, a qualquer hora: cala todos os celulares e a TV.
 - [x] Teste: só quem comanda muda, a TV recebe, e a escolha continua na partida seguinte.
+
+## Revisão: só os jogos que andam
+
+Pedido de quem usa: jogo em que os outros esperam muito é ruim. Ficam 21, de toque rápido ou de conversa. Saíram deste modo (e continuam com um celular por pessoa) os que fazem cada um escrever, desenhar, gravar ou pensar em silêncio: linha, mentira, querendo, maria, dupla, queimada, perolas, mimica, verdades, boi, corrida, codigo, fio, contatinho, dublagem, stop, desenho e crime. O tipo `fila` saiu junto.

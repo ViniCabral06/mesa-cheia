@@ -32,7 +32,7 @@ function boiCurral(filas, o = {}) {
   }).join('')}</ol>`;
 }
 const boiConta = (b) => `<h2 data-key="hb">Bois de cada um</h2><ul class="boiconta" data-key="conta">${inPlay().filter((p) => p.id in b).map((p) => `<li data-key="b${p.id}" class="${p.id === S.st.me ? 'eu' : ''}"><i>${orn(p, '', true)}</i><span>${you(p.id)}</span><b data-key="n${b[p.id]}">${b[p.id]}</b></li>`).join('')}</ul>`;
-const boiChave = () => chaveDe('bM');
+const boiChave = () => `bM${S.st.code}${S.st.game}.${S.st.round}`;
 
 /* ---------- escolher ---------- */
 function boiEsc() {

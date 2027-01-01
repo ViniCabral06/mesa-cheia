@@ -9,7 +9,7 @@ for (const [k, [name, min]] of Object.entries(TELAS)) {
   NEW_PAYS[k] = 'abrindo…'; T_MIN[k] = min;
 }
 
-const tela = { css: false, pedida: false, falhou: new Set(), espera: new Map() }; // espera: o que vai tentar de novo -> [relógio, função]
+const tela = { css: false, pedida: false, todas: false, falhou: new Set(), espera: new Map() }; // espera: o que vai tentar de novo -> [relógio, função]
 // jogo novo que ainda não dá para mostrar: falta o arquivo dele ou o visual
 const falta = (k) => k in TELAS && !(tela.css && NEW_TUT[k]);
 
@@ -26,20 +26,33 @@ function traz(k, vez = 0) { // k: 'css' ou o jogo. Insiste até chegar
   const acabou = () => { // respondeu, falhou ou demorou demais
     if (fim) return;
     fim = true; clearTimeout(prazo);
-    if (tem(k)) { tela.falhou.delete(k); juntaTelas(); } else {
-      tela.falhou.add(k);
-      const denovo = () => { clearTimeout(tela.espera.get(k)?.[0]); tela.espera.delete(k); if (!tem(k)) traz(k, vez + 1); };
-      tela.espera.set(k, [setTimeout(denovo, Math.min(8000, 1000 * 2 ** vez)), denovo]);
-    }
+    if (tem(k)) return chegou(k);
+    tela.falhou.add(k);
+    const denovo = () => { clearTimeout(tela.espera.get(k)?.[0]); tela.espera.delete(k); if (!tem(k)) traz(k, vez + 1); };
+    tela.espera.set(k, [setTimeout(denovo, Math.min(8000, 1000 * 2 ** vez)), denovo]);
     if (S.st) render();
   };
   const prazo = setTimeout(acabou, 20000);
-  el.onload = () => { if (css) tela.css = true; if (fim && tem(k)) { tela.falhou.delete(k); juntaTelas(); if (S.st) render(); } else acabou(); }; // pode chegar depois do prazo
+  el.onload = () => { if (css) tela.css = true; if (fim && tem(k)) chegou(k); else acabou(); }; // pode chegar depois do prazo
   el.onerror = () => { el.remove(); acabou(); };
   if (css) { el.rel = 'stylesheet'; el.href = '/jogos.css'; document.querySelector('link[href="/espera.css"]').before(el); } // no lugar de sempre: a ordem do visual importa
   else { el.src = `/jogos/${k}.js`; document.body.append(el); }
 }
 addEventListener('online', () => { for (const [, denovo] of [...tela.espera.values()]) denovo(); });
+
+function chegou(k) {
+  tela.falhou.delete(k); juntaTelas();
+  const todas = !tela.todas && ['css', ...Object.keys(TELAS)].every(tem);
+  if (todas) tela.todas = true;
+  // na sala, cada chegada aparece; na tela inicial, uma vez só, quando a lista está completa
+  if (S.st) render(); else if (todas) semPular(render);
+}
+// as descrições que entram mudam a altura da lista: o que a pessoa está lendo fica no lugar (o iPhone não segura sozinho)
+function semPular(desenha) {
+  const li = scrollY > 0 && [...document.querySelectorAll('#app .games li, #app h2, #app form')].find((e) => e.getBoundingClientRect().bottom > 0), y = li && li.getBoundingClientRect().top;
+  desenha();
+  if (li?.isConnected) { const d = li.getBoundingClientRect().top - y; if (d) scrollBy({ top: d, behavior: 'instant' }); }
+}
 
 // o app.js copiou os NEW_* ao carregar; o que chegou depois entra aqui. Só completa: o que já era do app não muda
 function juntaTelas() {

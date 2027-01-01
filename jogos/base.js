@@ -15,6 +15,7 @@
      done(r, i), leave(r, pid), note(r, tried, count), pays(x), volta(r),
      acts: { nome(r, p, m) {} }, view(r, me), bot(r, b, acts),
      entra(r, pid),                              // opcional: alguém chegou no meio e joga já, sem a rodada recomeçar. pid já está em x.ids; aqui o jogo dá o que falta a essa pessoa (cartas, papel). Vale em qualquer fase menos nas de results, e respeita max. Também é usado quando alguém sai e quem esperava fica com o lugar
+     faxina(viva), audios(r, me, ids),           // opcionais: um jogo que guarda som fora do estado da sala. faxina roda a cada mudança, para soltar o que não serve mais; audios devolve { id: base64 } do que esta pessoa já pode ouvir
      sala(r, me),                                // o que esse celular recebe na sala, com este jogo escolhido e antes de começar
    }
    São obrigatórios: kind, nome, min, tut, results, start, close, done, acts, view e bot.
@@ -93,6 +94,7 @@ function monta(lista, ajuda) {
     leave: (r, pid) => (por.get(r.kind).leave || tira)(r, pid), // devolve false quando a rodada precisa recomeçar
     note: (r, tried, count) => por.get(r.kind).note?.(r, tried, count),
     sala: (r, me) => por.get(r.kind)?.sala?.(r, me),
+    faxina: (viva) => { for (const d of defs) d.faxina?.(viva); }, audios: (r, me, ids) => por.get(r.kind)?.audios?.(r, me, ids) || {},
     volta: (r) => por.get(r.kind).volta?.(r),
     rodadas: (r) => por.get(r.kind).rodadas?.(r) ?? r.cfg.rounds,
     setCfg: (atual, c) => Object.assign({}, ...defs.map((d) => d.cfg?.({ ...d.cfgPadrao, ...atual }, c))),

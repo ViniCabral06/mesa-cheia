@@ -135,7 +135,7 @@ function hear(m) {
     else if (had && !m.left) toast('Essa sala não existe mais.');
     render();
   } else if (m.t === 'error') { S.busy = false; toast(m.text); render(); }
-  else if (m.t === 'toss') tossed(m); else if (m.t === 'emote') emoted(m); else if (m.t === 'pics') { Object.assign(PICS, m.pics); render(); } else if (m.t === 'lib') { LIB = m; render(); }
+  else if (m.t === 'toss') tossed(m); else if (m.t === 'emote') emoted(m); else if (m.t === 'pics') { Object.assign(PICS, m.pics); render(); } else if (m.t === 'audios') dubChega(m.audios); else if (m.t === 'lib') { LIB = m; render(); }
   else if (m.t === 'esp') jgOuve(m);
   else if (m.t === 'replaced') { parked = true; over(); }
 }
@@ -395,7 +395,7 @@ const ABAS = {
   palavra: ['Palavras', 'Dicas, adivinhação e rapidez.', ['quemsou', 'proibida', 'tempos', 'agentes', 'queimada', 'bomba', 'impostor', 'nota', 'stop', 'linha', 'prefeito', 'nalata']],
   zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['stop', 'central', 'contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca', 'corrida', 'maisuma', 'boi']],
   turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave', 'verdades']],
-  palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos']],
+  palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos', 'dublagem']],
   times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'codigo', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal', 'central']],
   estrada: ['Estrada', 'Para jogar no carro, até sem internet.', []],
   todos: ['Todos', '', null],

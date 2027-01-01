@@ -10,4 +10,5 @@ module.exports = [
   require('./verdades'),
   require('./nalata'),
   require('./quiz'),
+  require('./codigo'),
 ];

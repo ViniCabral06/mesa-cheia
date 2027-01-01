@@ -8,7 +8,7 @@ const WebSocket = require('ws');
 const { sozinho } = require('./jogo');
 const { abre } = require('./mesa');
 const { CONTROLES } = require('../acervo/central');
-const { prazo, VIDA, NIVEIS } = require('../jogos/central');
+const { RITMOS, VIDA, NIVEIS, TRAVAS: [TRAVA, ...MAIS], PERDAO, MEMORIA } = require('../jogos/central');
 
 const relogio = Date.now;
 let passou = 0;
@@ -19,10 +19,16 @@ const zs = (j) => j.r.r.cozinhas, z0 = (j) => zs(j)[0];
 const da = (j, i) => zs(j).find((z) => z.ids.includes(i));
 const dono = (z, c) => z.ids.find((i) => z.paineis[i].some((o) => o.id === c));
 // espera o próximo prazo, seja qual for, e fecha
-const vence = (j) => { anda(Math.max(0, j.r.r.end - Date.now()) + 1); j.passa(); };
+const vence = (j) => { anda(Math.max(0, j.r.r.end - Date.now()) + 1); j.vence(); };
 // da mesa montada até as primeiras ordens
-function joga(n) { const j = sozinho('central', n); for (const i of j.ids) j.faz(i, 'cen_ok'); while (zs(j).some((z) => z.folga)) vence(j); return j; }
-const cumpre = (j, i) => { const z = da(j, i), o = z.ordens[i], d = dono(z, o.c); j.faz(d, 'cen_mexe', { c: o.c, v: o.v }); return d; };
+function joga(n, cfg) { const j = sozinho('central', n, cfg); for (const i of j.ids) j.faz(i, 'cen_ok'); while (zs(j).some((z) => z.folga)) vence(j); return j; }
+const cumpre = (j, i) => { j.r.r.rajada = {}; const z = da(j, i), o = z.ordens[i], d = dono(z, o.c); j.faz(d, 'cen_mexe', { c: o.c, v: o.v }); return d; };
+const bonus = (j, i) => zs(j).reduce((s, z) => s + z.mao.includes(i) + z.goela.includes(i), 0);
+const longe = (j, i) => { const z = da(j, i); return z.nivel * 100 + z.feitos / z.ids.length; };
+const pedido = (z, c) => Object.values(z.ordens).some((o) => o.c === c.id);
+const solto = (z, i) => z.paineis[i].find((c) => c.tipo !== 'botao' && !pedido(z, c)); // um controle que ninguém pediu
+const erra = (j, i) => { const c = solto(da(j, i), i); j.faz(i, 'cen_mexe', { c: c.id, v: c.v ? 0 : 1 }); return c; };
+const ordemDe = (z, i, d) => { const c = z.paineis[d][z.ids.indexOf(i)]; z.ordens[i] = { ...z.ordens[i], c: c.id, v: c.tipo === 'botao' ? 1 : c.v ? 0 : 1 }; }; // a ordem de i passa a ser de um controle de d
 const sai = (j, i) => { j.r.players.find((p) => p.id === i).away = Date.now(); };
 const volta = (j, i) => { j.r.players.find((p) => p.id === i).away = 0; };
 const passaNivel = (j, z = z0(j)) => { const n = z.nivel; while (z.nivel === n && !z.salva) cumpre(j, z.ids.find((i) => z.ordens[i])); };
@@ -61,7 +67,7 @@ test('todos prontos: a contagem corre, e então cada um recebe uma ordem', () =>
   assert.equal(j.ve('a').phase, 'cen_nivel'); assert.ok(j.ve('a').ms > 4000);
   vence(j);
   assert.equal(j.ve('a').phase, undefined); // a tela volta a ser a fase da sala
-  for (const i of j.ids) { const { ordem } = j.ve(i); assert.ok(ordem.nome && ordem.antes && ordem.ms > 11000, i); }
+  for (const i of j.ids) { const { ordem } = j.ve(i); assert.ok(ordem.nome && ordem.antes && ordem.ms > 17000, i); }
 });
 
 /* ---------- ordens ---------- */
@@ -104,7 +110,7 @@ test('o relógio aponta para o prazo mais próximo, em todas as cozinhas', () =>
 test('nunca pede o valor que já está, nem dois pedidos do mesmo controle, nem controle de quem caiu', () => {
   const j = joga(6), z = z0(j); let outros = 0, n = 0;
   sai(j, 'f'); anda(6000); z.vida = 99;
-  for (const i of j.ids) if (i !== 'f') while (z.ordens[i].fim < Date.now()) j.passa();
+  for (const i of j.ids) if (i !== 'f') while (z.ordens[i].fim < Date.now()) j.vence();
   cumpre(j, 'a');
   while (n < 500) {
     const l = Object.entries(z.ordens);
@@ -119,9 +125,9 @@ test('nunca pede o valor que já está, nem dois pedidos do mesmo controle, nem 
   assert.ok(outros > 340 && outros < 460, `${outros} de 500 eram de outra pessoa`);
 });
 
-test('prazos: 12, 11, 10… até 5; o painel muda e a vida volta 1, sem passar do começo', () => {
-  assert.deepEqual(Array.from({ length: NIVEIS }, (_, k) => prazo(k + 1)), [12, 11, 10, 9, 8, 7, 6, 5]);
-  const j = joga(3), z = z0(j), nomes = Object.values(z.paineis).flat().map((c) => c.nome);
+test('nível novo: painel novo, menos tempo e baldes de volta, sem passar do começo', () => {
+  for (const k of ['tranquilo', 'ligeiro']) assert.equal(RITMOS[k].prazos.length, NIVEIS);
+  const j = joga(3, { cenRitmo: 'ligeiro' }), z = z0(j), nomes = Object.values(z.paineis).flat().map((c) => c.nome);
   z.vida = 3; passaNivel(j);
   assert.equal(z.nivel, 2); assert.equal(z.vida, 4); assert.equal(z.feitos, 0);
   assert.ok(!Object.values(z.paineis).flat().some((c) => nomes.includes(c.nome)));
@@ -131,12 +137,121 @@ test('prazos: 12, 11, 10… até 5; o painel muda e a vida volta 1, sem passar d
   z.vida = VIDA; passaNivel(j); assert.equal(z.vida, VIDA);
 });
 
+test('ritmo tranquilo é o padrão: prazos da família, 2 baldes por nível e 4 + 2 x pessoas', () => {
+  assert.deepEqual(RITMOS.tranquilo.prazos, [18, 16, 15, 14, 13, 12, 10, 8]); assert.deepEqual(RITMOS.ligeiro.prazos, [12, 11, 10, 9, 8, 7, 6, 5]);
+  const j = joga(5), z = z0(j); z.vida = 2; assert.equal(j.ve('a').meta, 14);
+  passaNivel(j); assert.equal(z.vida, 4); assert.equal(j.ve('a').prazo, 16);
+  vence(j); z.vida = 5; passaNivel(j); assert.equal(z.vida, VIDA);
+  const l = joga(5, { cenRitmo: 'ligeiro' }), y = z0(l); y.vida = 2; assert.equal(l.ve('a').meta, 15);
+  passaNivel(l); assert.equal(y.vida, 3); assert.equal(l.ve('a').prazo, 11);
+});
+
+test('a partida tem 3 rodadas de padrão, só na Central, e o ajuste vale', () => {
+  const j = sozinho('central', 3); assert.equal(j.m.rodadas(j.r), 3); assert.equal(j.r.cfg.rounds, 5);
+  assert.equal(j.m.rodadas(sozinho('central', 3, { cenRodadas: 7 }).r), 7); assert.equal(j.m.rodadas(sozinho('stop', 3, { cenRodadas: 7 }).r), 5);
+  assert.equal(j.m.setCfg({ cenRitmo: 'ligeiro', cenRodadas: 4 }, { cenRitmo: 'toString', cenRodadas: 99 }).cenRodadas, 20);
+  assert.equal(j.m.setCfg({ cenRitmo: 'ligeiro' }, { cenRitmo: 'toString' }).cenRitmo, 'ligeiro');
+});
+
+/* ---------- apertar tudo ---------- */
+test('mexer no que ninguém pediu trava só aquele painel, por pouco tempo e sem custar balde', () => {
+  const j = joga(4), z = z0(j); erra(j, 'b');
+  const v = j.ve('b'); assert.ok(v.trava.ms > TRAVA - 100 && v.trava.ms <= TRAVA); assert.equal(j.ve('a').trava, undefined); assert.equal(z.vida, VIDA);
+  const c = solto(z, 'b'), antes = c.v; j.faz('b', 'cen_mexe', { c: c.id, v: antes ? 0 : 1, q: 9 });
+  assert.equal(c.v, antes); assert.equal(j.ve('b').toque, 9); assert.equal(j.r.r.trava.b.n, 1); // travado: nada mexe, e insistir não aumenta
+  z.ordens.a = { ...z.ordens.a, c: c.id, v: antes ? 0 : 1 }; const mexe = () => j.faz('b', 'cen_mexe', { c: c.id, v: antes ? 0 : 1 });
+  mexe(); assert.equal(z.feitos, 0); anda(TRAVA + 1); assert.equal(j.ve('b').trava, undefined); mexe(); assert.equal(z.feitos, 1);
+});
+
+test('errar de novo em seguida trava por mais tempo; depois de um tempo sem errar, volta ao começo', () => {
+  const j = joga(3), z = z0(j), erro = () => { for (const i of z.ids) z.ordens[i].c = -1; erra(j, 'b'); return j.ve('b').trava.t; };
+  assert.equal(erro(), TRAVA);
+  for (const t of [...MAIS, MAIS.at(-1)]) { anda(j.r.r.trava.b.ate - Date.now() + 1); assert.equal(erro(), t); }
+  anda(MEMORIA + 1); assert.equal(erro(), TRAVA);
+  for (const i of z.ids) ordemDe(z, i, 'a'); z.feitos = j.ve('a').meta - 1; erra(j, 'b'); j.r.r.trava.b.ate = Date.now() + 60000;
+  cumpre(j, 'a'); assert.equal(z.nivel, 2); vence(j); assert.equal(j.ve('b').trava, undefined); // nível novo destrava
+});
+
+test('controle que acabou de ser pedido ou cumprido não trava ninguém; depois da folga, trava', () => {
+  for (const [espera, trava] of [[PERDAO - 200, false], [PERDAO + 50, true]]) {
+    const j = joga(4), z = z0(j), id = z.ordens.a.c, d = cumpre(j, 'a'); // cumprido
+    for (const i of z.ids) if (z.ordens[i].c === id) z.ordens[i].c = -1;
+    const c = z.paineis[d].find((q) => q.id === id); anda(espera); j.faz(d, 'cen_mexe', { c: id, v: c.tipo === 'botao' ? 1 : c.v ? 0 : 1 });
+    assert.equal(!!j.ve(d).trava, trava, `cumprido há ${espera}`);
+  }
+  const j = joga(4), z = z0(j), [i, o] = Object.entries(z.ordens).sort((a, b) => a[1].fim - b[1].fim)[0], d = dono(z, o.c); vence(j); // venceu agora mesmo
+  for (const q of z.ids) if (z.ordens[q].c === o.c) z.ordens[q].c = -1;
+  j.faz(d, 'cen_mexe', { c: o.c, v: o.v }); assert.ok(!j.ve(d).trava, i);
+});
+
+test('roda pedida passando por outros números, e valor que já está, não são erro', () => {
+  const j = joga(3), z = z0(j), c = z.paineis.b.find((q) => q.tipo === 'roda'); c.v = 0;
+  for (const i of z.ids) z.ordens[i].c = -1; z.ordens.a = { ...z.ordens.a, c: c.id, v: 4 };
+  for (const v of [1, 2, 3]) j.faz('b', 'cen_mexe', { c: c.id, v });
+  assert.ok(!j.ve('b').trava); j.faz('b', 'cen_mexe', { c: c.id, v: 4 }); assert.equal(z.feitos, 1);
+  const q = solto(z, 'c'); j.faz('c', 'cen_mexe', { c: q.id, v: q.v }); assert.ok(!j.ve('c').trava);
+});
+
+test('mais de 15 mexidas por segundo da mesma pessoa são ignoradas', () => {
+  const j = joga(3), z = z0(j), c = z.paineis.b.find((q) => q.tipo === 'roda'); c.v = 0;
+  for (const i of z.ids) z.ordens[i].c = -1; z.ordens.a = { ...z.ordens.a, c: c.id, v: 5 };
+  for (let k = 0; k < 15; k++) j.faz('b', 'cen_mexe', { c: c.id, v: 1 + k % 4 });
+  const antes = c.v; j.faz('b', 'cen_mexe', { c: c.id, v: 5 }); assert.equal(c.v, antes); assert.equal(z.feitos, 0);
+  anda(1001); j.faz('b', 'cen_mexe', { c: c.id, v: 5 }); assert.equal(z.feitos, 1);
+});
+
+test('a mesa que aperta tudo sem parar, 4 vezes por segundo, não salva a ceia', () => {
+  for (const cenRitmo of ['tranquilo', 'ligeiro']) for (const n of [3, 8]) for (let g = 0; g < 4; g++) {
+    const j = joga(n, { cenRitmo }), z = z0(j), k = {};
+    for (let t = 0; j.r.phase === 'cen_joga' && t < 4000; t++) {
+      anda(250); for (let u = 0; u < 9 && j.r.phase === 'cen_joga' && j.r.r.end <= Date.now(); u++) j.vence();
+      for (const i of j.ids) { if (j.r.phase !== 'cen_joga') break; k[i] = (k[i] || 0) + 1; const c = z.paineis[i][k[i] % 4]; j.faz(i, 'cen_mexe', { c: c.id, v: c.tipo === 'botao' ? 1 : c.tipo === 'chave' ? 1 - c.v : (c.v + 1) % 6 }); }
+    }
+    assert.ok(!z.salva, `${cenRitmo}, ${n} pessoas`);
+  }
+});
+
+/* ---------- o que já passou despercebido ---------- */
+test('na folga e com a cozinha caída, mexer não muda nada', () => {
+  const j = joga(9), [a, b] = zs(j), c = a.paineis[a.ids[0]].find((q) => q.tipo === 'chave'), antes = c.v, mexe = () => j.faz(a.ids[0], 'cen_mexe', { c: c.id, v: 1 - antes });
+  a.folga = Date.now() + 4000; mexe(); assert.equal(c.v, antes); a.folga = 0;
+  a.vida = 0; a.caiu = true; const o = a.ordens[a.ids[1]]; o.c = c.id; o.v = 1 - antes; mexe();
+  assert.equal(c.v, antes); assert.equal(a.feitos, 0); assert.deepEqual(j.r.r.trava, {}); assert.ok(!b.caiu);
+});
+
+test('quem ficou sem ordem recebe outra em 1 segundo, sem ninguém mexer em nada', () => {
+  const j = joga(3), z = z0(j); z.vida = 99;
+  for (const i of z.ids) z.paineis[i] = z.paineis[i].slice(0, 1); // só 3 controles: se dois estão com a mesma pessoa fora, falta ordem para alguém
+  sai(j, 'c'); anda(5001); for (const i of z.ids) z.ordens[i].fim = Date.now() + 9000; z.ordens.a.fim = Date.now(); j.r.r.end = Date.now(); j.vence();
+  for (const i of ['a', 'b']) for (const p of z.paineis[i]) p.tipo = 'chave';
+  delete z.ordens.b; z.paineis.a.push({ id: 900, nome: 'Extra', art: 'o', verbos: ['Ligue', 'Desligue'], tipo: 'chave', v: 0 }, { id: 901, nome: 'Outro', art: 'o', verbos: ['Ligue', 'Desligue'], tipo: 'chave', v: 0 });
+  volta(j, 'c'); z.ordens.a.fim = Date.now() + 9000; z.paineis.c = []; z.paineis.b = []; const guarda = z.paineis.a; z.paineis.a = guarda.filter((c) => c.id === z.ordens.a.c);
+  if (!z.paineis.a.length) { z.paineis.a = [guarda[1]]; z.ordens.a.c = 900; z.ordens.a.v = 1; }
+  j.vence(); assert.ok(!z.ordens.b); assert.ok(j.r.r.end - Date.now() <= 1100, 'o relógio foi só para o próximo prazo'); // não havia controle livre
+  z.paineis.a = guarda; vence(j); assert.ok(z.ordens.b); assert.ok(z.ordens.c);
+});
+
+test('os pedidos se espalham: menos de 1 em 4 fica sem nenhum pedido no painel (ao acaso, seriam 30%)', () => {
+  let vazios = 0, n = 0;
+  for (let g = 0; g < 300; g++) { const z = z0(joga(6)), d = Object.values(z.ordens).map((o) => dono(z, o.c)); for (const i of z.ids) { n++; vazios += !d.includes(i); } }
+  assert.ok(vazios / n < 0.25, `${(100 * vazios / n).toFixed(1)}% sem pedido`);
+});
+
+test('a meta só conta quem está com a tela ligada quando o nível começa', () => {
+  const j = joga(5), z = z0(j); assert.equal(j.ve('a').meta, 14);
+  sai(j, 'e'); assert.equal(j.ve('a').meta, 14); // no meio do nível não muda
+  anda(6000); while (j.r.r.end < Date.now()) j.vence(); z.vida = VIDA;
+  const n = z.nivel; while (z.nivel === n) cumpre(j, 'a'); vence(j);
+  assert.equal(j.ve('a').meta, 12); volta(j, 'e'); assert.equal(j.ve('a').meta, 12);
+  j.m.leave(j.r, 'e'); assert.equal(j.ve('a').meta, 12); j.m.leave(j.r, 'd'); assert.equal(j.ve('a').meta, 10);
+});
+
 /* ---------- fim ---------- */
-test('oito níveis: a ceia está salva e cada um leva 8 pontos', () => {
+test('oito níveis: a ceia está salva e cada um leva 8 pontos, fora os bônus', () => {
   const j = joga(3);
   while (j.r.phase === 'cen_joga') { if (z0(j).folga) vence(j); else passaNivel(j); }
   assert.equal(j.r.phase, 'cen_fim'); assert.ok(j.ve('a').cozinhas[0].salva);
-  assert.deepEqual(j.r.players.map((p) => p.score), [8, 8, 8]);
+  assert.deepEqual(j.r.players.map((p) => p.score - bonus(j, p.id)), [8, 8, 8]); assert.deepEqual(j.m.PAYS.central(j.r.r), []); // ninguém caiu, ninguém paga
 });
 
 test('uma cozinha cai e as outras continuam; quem foi mais longe leva mais 3', () => {
@@ -145,21 +260,57 @@ test('uma cozinha cai e as outras continuam; quem foi mais longe leva mais 3', (
   assert.equal(j.r.phase, 'cen_joga'); assert.equal(j.ve(a.ids[0]).ordem, undefined); assert.ok(j.ve(b.ids[0]).ordem);
   b.vida = 99; c.vida = 99; if (!b.folga) passaNivel(j, b); // b chega ao 2
   b.vida = 1; c.vida = 1; while (j.r.phase === 'cen_joga') vence(j);
-  const pts = (z) => new Set(z.ids.map((i) => j.r.players.find((p) => p.id === i).score));
+  const pts = (z) => new Set(z.ids.map((i) => j.r.players.find((p) => p.id === i).score - bonus(j, i)));
   assert.deepEqual([...pts(b)], [5]); assert.deepEqual([...pts(a)], [1]); assert.deepEqual([...pts(c)], [1]);
+  assert.deepEqual(j.m.PAYS.central(j.r.r).sort(), [...a.ids, ...c.ids].filter((i) => longe(j, i) === Math.min(...[a, c].map((z) => longe(j, z.ids[0])))).sort());
   assert.deepEqual(j.ve('a').melhor, [1]);
 });
 
-test('uma cozinha só: ninguém ganha os 3 a mais; quem deixou queimar paga a prenda', () => {
+test('uma cozinha só: ninguém ganha os 3 a mais, e a prenda sai entre todos', () => {
   const j = joga(4); while (j.r.phase === 'cen_joga') vence(j);
   assert.deepEqual(j.r.players.map((p) => p.score), [1, 1, 1, 1]);
-  const { PAYS } = j.m, x = { ids: ['a', 'b', 'c'], delta: { a: 1, b: 1, c: 1 }, queima: { b: 2, c: 1 } };
-  assert.deepEqual(PAYS.central(x), ['b']); assert.deepEqual(PAYS.central({ ...x, queima: {} }), []);
+  assert.deepEqual(j.m.PAYS.central(j.r.r).sort(), ['a', 'b', 'c', 'd']);
 });
 
-test('quem comanda encerra antes da hora: vale o nível em que a cozinha está', () => {
-  const j = joga(4); passaNivel(j); vence(j); j.passa();
-  assert.equal(j.r.phase, 'cen_fim'); assert.deepEqual(j.r.players.map((p) => p.score), [2, 2, 2, 2]);
+test('mesmo nível: ganha quem cumpriu mais dele, e a prenda sai da outra cozinha', () => {
+  const j = joga(9), [a, b] = zs(j); cumpre(j, a.ids[0]); cumpre(j, a.ids[1]); cumpre(j, b.ids[0]); j.passa();
+  assert.deepEqual(j.ve('a').melhor, [0]); assert.deepEqual(j.m.PAYS.central(j.r.r).sort(), [...b.ids].sort());
+  for (const i of a.ids) assert.equal(j.r.r.delta[i], 4 + bonus(j, i));
+  for (const i of b.ids) assert.equal(j.r.r.delta[i], 1 + bonus(j, i));
+});
+
+test('bônus: 1 para quem mais atendeu os outros, 1 para quem teve mais ordens cumpridas, e empate leva todos', () => {
+  const j = joga(4), z = z0(j), da_ = (i, c, v) => { z.ordens[i] = { ...z.ordens[i], c: z.paineis[c][0].id, v: 1 }; z.paineis[c][0].tipo = 'chave'; z.paineis[c][0].v = 0; };
+  const pede = (i, c) => { for (const q of z.ids) z.ordens[q].c = -1; da_(i, c); j.r.r.trava = {}; j.faz(c, 'cen_mexe', { c: z.paineis[c][0].id, v: 1 }); };
+  pede('a', 'b'); pede('a', 'c'); pede('d', 'd'); pede('d', 'd'); // b e c atenderam 1 cada; d só atendeu a si mesmo
+  assert.equal(z.feitos, 4); j.passa();
+  assert.deepEqual([...z.mao].sort(), ['b', 'c']); assert.deepEqual([...z.goela].sort(), ['a', 'd']);
+  assert.deepEqual(j.r.players.map((p) => p.score), [2, 2, 2, 2]);
+  const v = j.ve('a'); assert.deepEqual(v.cozinhas[0].mao, z.mao); assert.deepEqual(v.cracha, {});
+});
+
+test('quem não levou bônus ganha um crachá de brincadeira, sem ponto', () => {
+  const j = joga(20), [z] = zs(j); cumpre(j, z.ids[0]); j.passa();
+  const v = j.ve('a'), com = new Set(zs(j).flatMap((q) => [...q.mao, ...q.goela]));
+  assert.ok(com.size > 0 && com.size < 3); assert.deepEqual(Object.keys(v.cracha).sort(), j.ids.filter((i) => !com.has(i)).sort());
+  assert.equal(new Set(Object.values(v.cracha)).size, 20 - com.size); // nenhum repetido
+  for (const i of Object.keys(v.cracha)) assert.equal(v.delta[i], da(j, i) === z ? 4 : 1);
+});
+
+test('a culpa da ordem que queimou é do dono do controle, não de quem gritou', () => {
+  let n = 0;
+  for (let k = 0; k < 20; k++) {
+    const j = joga(4), z = z0(j), [i, o] = Object.entries(z.ordens).sort((a, b) => a[1].fim - b[1].fim)[0], d = dono(z, o.c);
+    vence(j); assert.deepEqual(j.r.r.queima, { [d]: 1 }); n += d !== i;
+  }
+  assert.ok(n > 5);
+});
+
+test('quem comanda encerra antes da hora, ou a 20 ms do fim de uma ordem: vale o nível em que a cozinha está', () => {
+  for (const falta of [9000, 20]) {
+    const j = joga(4); passaNivel(j); vence(j); if (falta < 100) anda(j.r.r.end - Date.now() - falta);
+    j.passa(); assert.equal(j.r.phase, 'cen_fim'); assert.deepEqual(j.r.players.map((p) => p.score - bonus(j, p.id)), [2, 2, 2, 2]);
+  }
 });
 
 /* ---------- o que cada celular vê ---------- */
@@ -178,11 +329,11 @@ test('alguém sai: os controles dela somem e as ordens deles são trocadas, sem 
   assert.equal(j.m.leave(j.r, s), true);
   assert.ok(!z.ids.includes(s) && !z.paineis[s] && !z.ordens[s]); assert.equal(z.vida, VIDA);
   for (const i of z.ids) assert.ok(z.ordens[i] && !dela.includes(z.ordens[i].c));
-  assert.equal(j.ve(z.ids[0]).meta, 12);
+  assert.equal(j.ve(z.ids[0]).meta, 12); // 4 + 2 x 4
 });
 
 test('sair pode completar o nível, e a cozinha que esvazia não segura as outras', () => {
-  const j = joga(4), z = z0(j); z.feitos = 9;
+  const j = joga(4), z = z0(j); z.feitos = 10;
   j.m.leave(j.r, 'd'); assert.equal(z.nivel, 2);
   const g = joga(9), menor = zs(g).find((q) => q.ids.length === 4);
   for (const i of [...menor.ids]) assert.equal(g.m.leave(g.r, i), true);
@@ -192,17 +343,17 @@ test('sair pode completar o nível, e a cozinha que esvazia não segura as outra
 test('quem apaga a tela não custa vida; ao voltar, recebe ordem de novo', () => {
   const j = joga(4), z = z0(j); sai(j, 'd');
   const dele = () => z.ids.filter((i) => z.ordens[i] && dono(z, z.ordens[i].c) === 'd');
-  z.ordens.a.c = z.paineis.d[0].id; z.ordens.a.fim = Math.min(...Object.values(z.ordens).map((o) => o.fim)) - 200; anda(z.ordens.a.fim - Date.now() + 1); j.r.r.end = z.ordens.a.fim; j.passa();
+  z.ordens.a.c = z.paineis.d[0].id; z.ordens.a.fim = Math.min(...Object.values(z.ordens).map((o) => o.fim)) - 200; anda(z.ordens.a.fim - Date.now() + 1); j.r.r.end = z.ordens.a.fim; j.vence();
   assert.equal(z.vida, VIDA); assert.ok(!z.ordens.d); assert.deepEqual(dele(), []);
   volta(j, 'd'); cumpre(j, 'a'); assert.ok(z.ordens.d);
 });
 
 test('todas as telas apagadas: a cozinha espera, e volta sem castigo', () => {
   const j = joga(3), z = z0(j); for (const i of j.ids) sai(j, i);
-  vence(j); const { k } = j.r.r; j.passa(); assert.equal(j.r.r.k, k); // parou de marcar
+  vence(j); const { k } = j.r.r; j.vence(); assert.equal(j.r.r.k, k); // parou de marcar
   anda(600000); for (const i of j.ids) volta(j, i); j.m.arm(j.r, true);
   assert.ok(j.ve('a').ordem.ms > 1500); vence(j);
-  assert.equal(z.vida, VIDA); for (const i of j.ids) assert.ok(z.ordens[i].fim > Date.now() + 11000);
+  assert.equal(z.vida, VIDA); for (const i of j.ids) assert.ok(z.ordens[i].fim > Date.now() + 17000);
 });
 
 test('o servidor voltou muito depois: as ordens vencidas não derrubam a cozinha', () => {
@@ -211,13 +362,13 @@ test('o servidor voltou muito depois: as ordens vencidas não derrubam a cozinha
   j.m.arm(j.r, true); assert.ok(j.r.r.end - Date.now() > 1900);
   const o = w.ordens.a; j.m.acts.cen_mexe(j.r, { id: dono(w, o.c) }, { c: o.c, v: o.v }); // alguém ainda cumpre uma nesse instante
   assert.equal(w.feitos, 1);
-  anda(100); j.m.force(j.r);
+  anda(100); j.m.vence(j.r);
   assert.equal(w.vida, 1); assert.equal(j.r.phase, 'cen_joga'); for (const i of w.ids) assert.ok(w.ordens[i].fim > Date.now());
 });
 
 test('partida inteira só de bots chega ao fim', () => {
   const j = sozinho('central', 9);
-  for (let k = 0; k < 4000 && j.r.phase !== 'cen_fim'; k++) { for (const p of j.r.players) j.m.bot(j.r, p, j.m.acts); anda(900); while (j.r.phase === 'cen_joga' && j.r.r.end <= Date.now()) j.passa(); }
+  for (let k = 0; k < 4000 && j.r.phase !== 'cen_fim'; k++) { for (const p of j.r.players) j.m.bot(j.r, p, j.m.acts); anda(900); while (j.r.phase === 'cen_joga' && j.r.r.end <= Date.now()) j.vence(); }
   assert.equal(j.r.phase, 'cen_fim'); assert.ok(j.r.players.every((p) => p.score >= 1));
 });
 
@@ -243,6 +394,7 @@ test('no servidor: mexer sem ninguém pedir só avisa quem mexeu; cumprir avisa 
   await new Promise((ok) => setTimeout(ok, 120));
   assert.deepEqual([estados(beto), estados(caio)], antes);
   const { ordem } = beto.st, quem = l.find((c) => c.st.painel.some((o) => o.nome === ordem.nome)), c = quem.st.painel.find((o) => o.nome === ordem.nome);
+  if (quem === ana) { assert.ok(ana.st.trava.ms > 1000); await dorme(TRAVA + 50); } // mexeu no que ninguém pediu: o painel dela travou
   quem.manda({ t: 'cen_mexe', c: c.id, v: c.tipo === 'botao' ? 1 : c.tipo === 'chave' ? 1 - c.v : Number(ordem.depois.match(/\d/)[0]), q: 2 });
   for (const x of l) await x.espera((y) => y.st.feitos === 1);
   assert.notEqual(beto.st.ordem.n, ordem.n);

@@ -178,7 +178,58 @@ const dedo = {
   }),
 };
 
-const JOGOS = { bola, cara, dedo };
+/* ---------- Pares da Mesa: memória sem vez, cada um com o seu par de viradas ---------- */
+const DESENHOS = 10, ERRADO = 1000, LARGADA = 8000, DE_NOVO = 4000;
+
+function embaralha(x) {
+  x.n++; x.fim = false; x.maos = new Map(); // de cada um: as cartas que está virando e o relógio que as devolve
+  x.cartas = Array.from({ length: DESENHOS * 2 }, (_, i) => ({ d: i >> 1 }));
+  for (let i = x.cartas.length - 1; i > 0; i--) {
+    const j = rnd(i + 1);
+    [x.cartas[i], x.cartas[j]] = [x.cartas[j], x.cartas[i]];
+  }
+}
+function devolve(x, id) {
+  const mao = x.maos.get(id);
+  if (!mao) return false;
+  x.mesa.cancela(mao.relogio);
+  for (const c of mao.cartas) c.vez = null;
+  x.maos.delete(id);
+  return true;
+}
+const pares = {
+  nasce(mesa) { const x = { mesa, n: 0 }; embaralha(x); return x; },
+  entra() {},
+  sai(x, id) { devolve(x, id); },
+  joga(x, id, m) {
+    const c = m.n === x.n && Number.isInteger(m.i) ? x.cartas[m.i] : null;
+    const mao = x.maos.get(id) || { cartas: [] };
+    if (!c || c.dono || c.vez || mao.cartas.length > 1) return;
+    x.mesa.cancela(mao.relogio);
+    c.vez = id; mao.cartas.push(c); x.maos.set(id, mao);
+    const [a, b] = mao.cartas;
+    if (b && a.d === b.d) {
+      devolve(x, id);
+      a.dono = b.dono = id;
+      if (x.cartas.every((o) => o.dono)) {
+        x.fim = true;
+        x.mesa.depois(DE_NOVO, () => { embaralha(x); return true; });
+      }
+    } else mao.relogio = x.mesa.depois(b ? ERRADO : LARGADA, () => devolve(x, id)); // quem largou uma virada devolve sozinho
+    return true;
+  },
+  visao(x) {
+    const sala = x.mesa.sala(), achou = (id) => x.cartas.filter((c) => c.dono === id).length / 2;
+    return {
+      n: x.n, fim: x.fim,
+      // carta fechada viaja como "null": o celular não tem como saber o que há embaixo
+      cartas: x.cartas.map((c) => (c.dono ? { d: c.d, dono: sala.includes(c.dono) ? c.dono : '' } : c.vez ? { d: c.d, vez: c.vez } : null)),
+      placar: sala.map((id) => ({ id, pares: achou(id) })).filter((p) => p.pares || x.mesa.gente().includes(p.id)),
+    };
+  },
+};
+
+const JOGOS = { bola, cara, dedo, pares };
 
 /* ---------- quem está em cada um ---------- */
 function sala(r, manda) {

@@ -129,6 +129,27 @@
 @keyframes jg-sobe { from { opacity: 0; transform: translateY(24px); } }
 .jg-melhor { flex: none; padding: 8px; font-size: 14px; font-weight: 800; text-align: center; }
 
+/* ---------- Pares da Mesa ---------- */
+.jg-arte.pares > i { position: absolute; top: 2px; width: 36px; height: 44px; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.jg-arte.pares > i:first-child { left: 6px; rotate: -10deg; background: #ff9dba; } .jg-arte.pares > i:first-child svg { width: 22px; height: 22px; }
+.jg-arte.pares > i:last-child { right: 5px; rotate: 9deg; }
+.jg-palco[data-k=pares] { background: #b5dff5; padding: 6px; gap: 6px; }
+.jg-palco[data-k=pares] .jg-placar { flex: none; justify-content: center; min-height: 52px; }
+.jg-mesa { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.jg-carta { position: relative; display: block; min-width: 0; min-height: 0; padding: 0; }
+.jg-face { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: #ff9dba; border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); pointer-events: none; }
+.jg-face > svg { width: 55%; height: 55%; }
+.jg-face > svg.sart { width: 100%; height: 100%; border-radius: 0; margin: 0; }
+.jg-carta.aberta .jg-face { box-shadow: 0 0 0 3px #fff, 0 3px 0 3px var(--ink); }
+.jg-carta.aberta.eu .jg-face { box-shadow: 0 0 0 3px #ffc83d, 0 3px 0 3px var(--ink); }
+.jg-carta.achada .jg-face { box-shadow: none; opacity: .55; }
+.jg-carta em { position: absolute; right: -4px; bottom: -5px; z-index: 1; pointer-events: none; }
+.jg-carta em .orn { display: block; width: 32px; height: 35px; }
+.jg-fim { position: absolute; left: 14px; right: 14px; top: 28%; z-index: 2; display: grid; justify-items: center; padding: 12px; text-align: center; background: #fff; border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 6px 0 var(--ink); pointer-events: none; }
+.jg-fim > div { display: flex; } .jg-fim .orn { width: 84px; height: 92px; }
+.jg-fim p { font-size: 16px; font-weight: 700; } .jg-fim p b { display: block; font: 400 24px/1.15 Festa, sans-serif; overflow-wrap: anywhere; }
+.jg-fim p b::first-letter { text-transform: uppercase; }
+
 @media (prefers-reduced-motion: reduce) {
   .jg-podio li { animation: none; }
   .jg-balanca svg, .jg-longe, .jg-estouro, .jg-estouro i { animation: none; }

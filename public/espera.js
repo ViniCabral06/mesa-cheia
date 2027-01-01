@@ -223,7 +223,59 @@ const jgDedo = {
   },
 };
 
-const JG = { bola: jgBola, cara: jgCara, dedo: jgDedo };
+/* ---------- Pares da Mesa ---------- */
+// dez desenhos do site (desenhos.js) que não se confundem, cada um com o fundo dele
+const JG_PARES = [['capivara', '#c9efd6'], ['pizza_abacaxi', '#ff9dba'], ['aviao_papel', '#8fd0f0'], ['fantasma_cafe', '#45327a'], ['banana_fita', '#f3efe6'],
+  ['dinossauro', '#ffe9ad'], ['ovnis', '#232a5c'], ['robo_triste', '#c7cdd6'], ['cachorro_oculos', '#ffc83d'], ['fogo_lixo', '#ffe0c2']];
+const JG_VERSO = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4l4.7 10 11 1.3-8.1 7.5 2.2 10.9L20 28.2l-9.8 5.5 2.2-10.9-8.1-7.5 11-1.3z" fill="#ffc83d" stroke="#0c2e25" stroke-width="3" stroke-linejoin="round"/></svg>';
+
+const jgPares = {
+  nome: 'Pares da Mesa',
+  como: 'Vire duas cartas iguais. Não tem vez: é quem achar.',
+  arte: () => `<span class="jg-arte pares"><i>${JG_VERSO}</i><i style="background:${JG_PARES[0][1]}">${SLIDE_SVGS.capivara}</i></span>`,
+  monta(palco) {
+    palco.innerHTML = `<ol class="jg-placar"></ol><div class="jg-mesa">${Array.from({ length: 20 }, (_, i) => `<button type="button" class="jg-carta" data-i="${i}" aria-label="Carta ${i + 1}, fechada"><i class="jg-face">${JG_VERSO}</i><em></em></button>`).join('')}</div><div class="jg-fim" hidden></div>`;
+    const cartas = [...palco.querySelectorAll('.jg-carta')], placar = $('.jg-placar', palco), fim = $('.jg-fim', palco);
+    let jogo = 0;
+    $('.jg-mesa', palco).addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.jg-carta');
+      if (!el) return;
+      e.preventDefault();
+      if (el.dataset.ve || !jgManda('pares', { n: jogo, i: Number(el.dataset.i) })) return;
+      jgToque();
+      jgAnima(el, [{ transform: 'none' }, { transform: 'translateY(-6px) scale(1.06)' }, { transform: 'none' }], 220); // qual desenho é, só o servidor sabe
+    });
+    return (d) => {
+      const novo = d.n !== jogo;
+      jogo = d.n;
+      d.cartas.forEach((c, i) => {
+        const el = cartas[i], face = $('.jg-face', el), quem = c ? c.dono ?? c.vez : '';
+        const ve = c ? `${c.d} ${c.dono === undefined ? 'vez' : 'dono'} ${quem}` : '';
+        if (!novo && (el.dataset.ve || '') === ve) return;
+        const virou = !!el.dataset.ve !== !!c;
+        el.dataset.ve = ve;
+        el.className = `jg-carta${c ? c.dono === undefined ? ' aberta' : ' achada' : ''}${quem === S.st.me ? ' eu' : ''}`;
+        el.setAttribute('aria-label', `Carta ${i + 1}, ${c ? JG_PARES[c.d][0].replaceAll('_', ' ') : 'fechada'}`);
+        face.style.background = c ? JG_PARES[c.d][1] : '';
+        face.innerHTML = c ? SLIDE_SVGS[JG_PARES[c.d][0]] : JG_VERSO;
+        $('em', el).innerHTML = quem ? jgBoneco(quem, true) : '';
+        if (virou && !novo) jgAnima(face, [{ transform: 'scaleX(.08)' }, { transform: 'none' }], 200);
+      });
+      const rank = [...d.placar].sort((a, b) => b.pares - a.pares), top = rank.slice(0, 6);
+      const eu = rank.find((p) => p.id === S.st.me);
+      if (eu && !top.includes(eu)) top[5] = eu;
+      placar.innerHTML = top.map((p) => `<li class="${p.id === S.st.me ? 'eu' : ''}">${jgBoneco(p.id, true)}<b>${p.pares}</b></li>`).join('');
+      if (d.fim && fim.hidden) {
+        const melhores = rank.filter((p) => p.pares && p.pares === rank[0].pares);
+        fim.innerHTML = `<div>${melhores.slice(0, 3).map((p) => jgBoneco(p.id)).join('')}</div><p><b>${melhores.length ? melhores.map((p) => jgNome(p.id)).join(' e ') : 'Mesa limpa!'}</b>${melhores.length ? `achou mais: ${rank[0].pares} ${rank[0].pares === 1 ? 'par' : 'pares'}` : ''}</p>`;
+        jgAnima(fim, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 300);
+      }
+      fim.hidden = !d.fim;
+    };
+  },
+};
+
+const JG = { bola: jgBola, cara: jgCara, dedo: jgDedo, pares: jgPares };
 
 /* ---------- a faixa ---------- */
 function jgFaixa() {

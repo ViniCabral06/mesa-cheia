@@ -561,3 +561,92 @@ test('Dedo Rápido: sair não trava a rodada, e ninguém tocando ela acaba sozin
   m.anda(3000 + 2000 + 3300);
   assert.equal(m.ve('p0').fase, 'fim', 'rodada sem ninguém tocar também fecha');
 });
+
+/* ---------- Pares da Mesa ---------- */
+const vira = (m, id, i) => m.joga(id, 'pares', { n: m.ve(id).n, i });
+const carta = (m, i) => m.ve('p0').cartas[i];
+// vira de duas em duas até saber o que há embaixo de cada uma
+function decora(m) {
+  const baralho = [];
+  for (let i = 0; i < 20; i += 2) {
+    for (const k of [i, i + 1]) { vira(m, 'p0', k); baralho[k] = carta(m, k).d; }
+    m.anda(1000);
+  }
+  return baralho;
+}
+
+test('Pares: a carta fechada chega ao celular sem dizer qual é', (t) => {
+  const m = bancada(t, 2);
+  m.todos('pares');
+  assert.deepEqual(m.ve('p0').cartas, Array(20).fill(null));
+  vira(m, 'p0', 3);
+  const v = m.ve('p1');
+  assert.deepEqual(v.cartas.map((c, i) => (c ? i : null)).filter((i) => i !== null), [3]);
+  assert.equal(v.cartas[3].vez, 'p0');
+  assert.deepEqual(Object.keys(v).sort(), ['cartas', 'fim', 'k', 'n', 'placar', 't'], 'nada além do que está virado para cima');
+});
+
+test('Pares: são dez desenhos, dois de cada', (t) => {
+  const m = bancada(t, 1);
+  m.todos('pares');
+  const baralho = decora(m);
+  assert.deepEqual(baralho.slice().sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i >> 1));
+});
+
+test('Pares: carta que outro está virando não muda de dono', (t) => {
+  const m = bancada(t, 2);
+  m.todos('pares');
+  vira(m, 'p0', 0);
+  vira(m, 'p1', 0);
+  assert.equal(carta(m, 0).vez, 'p0');
+  vira(m, 'p1', 1);
+  assert.equal(carta(m, 1).vez, 'p1', 'cada um com o seu par de viradas');
+});
+
+test('Pares: par certo fica com quem achou; par errado volta, e até lá ninguém vira a terceira', (t) => {
+  const m = bancada(t, 2);
+  m.todos('pares');
+  const baralho = decora(m), livres = () => m.ve('p0').cartas.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0);
+  const [i] = livres(), par = livres().find((j) => j !== i && baralho[j] === baralho[i]), outra = livres().find((j) => baralho[j] !== baralho[i]);
+  vira(m, 'p1', i);
+  vira(m, 'p1', outra);
+  vira(m, 'p1', par);
+  assert.equal(carta(m, par), null);
+  m.anda(1000);
+  assert.deepEqual([carta(m, i), carta(m, outra)], [null, null]);
+  vira(m, 'p1', i);
+  vira(m, 'p1', par);
+  assert.deepEqual([carta(m, i).dono, carta(m, par).dono], ['p1', 'p1']);
+  vira(m, 'p0', i);
+  assert.equal(carta(m, i).vez, undefined, 'carta achada não vira de novo');
+});
+
+test('Pares: quem sai com uma carta virada solta a carta, e carta largada também volta', (t) => {
+  const m = bancada(t, 3);
+  m.todos('pares');
+  vira(m, 'p1', 4);
+  vira(m, 'p2', 5);
+  m.sai('p1', 'pares');
+  assert.equal(carta(m, 4), null);
+  assert.equal(carta(m, 5).vez, 'p2');
+  m.anda(8000);
+  assert.equal(carta(m, 5), null);
+});
+
+test('Pares: acabou, mostra quem achou mais e embaralha de novo em 4 s; toque do jogo anterior não vale', (t) => {
+  const m = bancada(t, 2);
+  m.todos('pares');
+  const baralho = decora(m), n = m.ve('p0').n;
+  for (let i = 0; i < 20; i++) {
+    if (carta(m, i)) continue;
+    const par = baralho.findIndex((d, j) => j !== i && d === baralho[i]);
+    vira(m, 'p1', i);
+    vira(m, 'p1', par);
+  }
+  assert.equal(m.ve('p0').fim, true);
+  assert.equal(m.ve('p0').placar.reduce((s, p) => s + p.pares, 0), 10);
+  m.anda(4000);
+  assert.deepEqual([m.ve('p0').fim, m.ve('p0').n, m.ve('p0').cartas.filter(Boolean).length], [false, n + 1, 0]);
+  m.joga('p0', 'pares', { n, i: 0 });
+  assert.equal(carta(m, 0), null);
+});

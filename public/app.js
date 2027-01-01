@@ -27,7 +27,7 @@ const S = {
   name: store.get('name') || '',
   code: (url.searchParams.get('s') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4),
   invited: false, busy: false, draft: [], hold: false, peeked: '', pick: null, menu: false, arm: null,
-  roll: null, suspense: false, how: false, g: store.get('g'), skin: store.get('skin') || '', lk: store.get('lk') || '', closet: false, set: 'Pessoas', shelf: false, val: 5, order: null, drag: null,
+  roll: null, suspense: false, how: false, g: store.get('g'), skin: store.get('skin') || '', lk: store.get('lk') || '', nohat: !!store.get('semChapeu'), closet: false, set: 'Pessoas', shelf: false, val: 5, order: null, drag: null,
 };
 S.invited = S.code.length === 4;
 // convite para outra sala vale mais que a sala guardada
@@ -450,7 +450,7 @@ function home() {
     <form data-f="${S.invited ? 'join' : 'create'}" class="form" data-key="enter">
       <label for="name">Seu nome</label>
       <input id="name" name="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Como te chamam" value="${esc(S.name)}">
-      <div class="looks" role="radiogroup" aria-label="Seu boneco">${[['f', 'Mulher', 26], ['m', 'Homem', 5]].map(([g, l, av]) => `<button type="button" role="radio" data-a="gender" data-g="${g}" aria-checked="${S.g === g}">${orn({ g, av, lk: S.lk })}<span>${l}</span></button>`).join('')}</div>
+      <div class="looks" role="radiogroup" aria-label="Seu boneco">${[['f', 'Mulher', 26], ['m', 'Homem', 5]].map(([g, l, av]) => `<button type="button" role="radio" data-a="gender" data-g="${g}" aria-checked="${S.g === g}">${orn({ g, av, lk: S.lk, nohat: S.nohat })}<span>${l}</span></button>`).join('')}</div>
       ${S.g ? dots({ g: S.g, av: S.g === 'f' ? 26 : 5, lk: S.lk }, [0, 1]) : ''}
       <button class="btn" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Entrando…' : S.invited ? `Entrar na sala ${S.code}` : 'Criar uma sala'}</button>
     </form>
@@ -905,6 +905,7 @@ function over() {
     const mine = P(s.me), sets = [...new Set(Object.values(SKINS).map((k) => k.set))];
     h += `<div class="sheet ${S.closet ? 'open' : ''}" data-key="closet" ${S.closet ? '' : 'inert'}><button class="shade" data-a="closet" aria-label="Fechar fantasias"></button><section role="dialog" aria-label="Fantasias"><div class="back" data-key="back"><button data-a="closet">Voltar</button></div>${!S.closet ? '' : `
       <div class="mirror ${S.lucky ? 'fast' : ''}"><div data-key="m${mine.skin}${mine.g}${mine.av}">${orn(mine)}</div><div><h2>${SKINS[mine.skin]?.name || 'Seu boneco'}</h2><button class="link left" data-a="lucky">Sortear</button>${mine.skin ? '<button class="link left" data-a="skin" data-k="">Usar meu boneco</button>' : ''}</div></div>
+      ${FESTA && !mine.skin ? `<div class="line emoset" data-key="chapeu"><span>${NATAL ? 'Gorro de Natal' : 'Chapéu de Ano Novo'}<small>Só no seu boneco; a mesa toda vê</small></span><button class="sw" role="switch" aria-checked="${!mine.nohat}" aria-label="${NATAL ? 'Gorro de Natal' : 'Chapéu de Ano Novo'}" data-a="chapeu"><i></i></button></div>` : ''}
       ${dots(mine)}
       <div class="sets" role="tablist">${sets.map((k) => `<button role="tab" data-a="set" data-k="${k}" aria-selected="${S.set === k}">${k}</button>`).join('')}</div>
       <ul class="wardrobe" data-key="w${S.set}">${Object.entries(SKINS).filter(([, k]) => k.set === S.set).map(([id, k]) => `<li><button data-a="skin" data-k="${id}" aria-pressed="${mine.skin === id}">${orn({ ...mine, skin: id })}<span>${k.name}</span></button></li>`).join('')}</ul>
@@ -1089,6 +1090,10 @@ const A = {
     l[d.k] = Number(d.v); S.lk = p.lk = l.join(''); store.set('lk', S.lk); buzz(10);
     if (S.st) tell({ t: 'look', lk: S.lk });
   },
+  chapeu() {
+    const p = P(S.st.me);
+    S.nohat = p.nohat = !p.nohat; store.set('semChapeu', S.nohat ? '1' : ''); buzz(12); tell({ t: 'look', nohat: S.nohat });
+  },
   cat() { tell({ t: 'cat' }); },
   goRate() { buzz(20); tell({ t: 'turn', at: S.st.turn, go: 'rate' }); },
   sim() { buzz(20); tell({ t: 'sim', at: S.st.turn }); },
@@ -1239,13 +1244,13 @@ const F = {
   create() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    enter({ t: 'create', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, name: S.name }); 
+    enter({ t: 'create', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, nohat: S.nohat, name: S.name }); 
   },
   join() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (S.code.length !== 4) return need('#code', 'O código tem 4 letras.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
-    enter({ t: 'join', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, name: S.name, code: S.code }); 
+    enter({ t: 'join', heard: store.get('heard') || undefined, g: S.g, skin: S.skin, lk: S.lk, nohat: S.nohat, name: S.name, code: S.code }); 
   },
   words() {
     if (S.st.kind === 'isso') {

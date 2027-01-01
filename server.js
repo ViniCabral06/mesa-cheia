@@ -134,8 +134,8 @@ function freeLook(r, from) {
   for (let i = 0; i < LOOKS; i++) { const a = (from + i) % LOOKS; if (!used.has(a)) return a; }
   return from % LOOKS;
 }
-function newPlayer(r, name, g, skin, lk) {
-  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), skin: skinId(skin), lk: lookId(lk), score: 0, wins: 0, words: null, away: 0 };
+function newPlayer(r, name, g, skin, lk, nohat) {
+  const p = { id: id(5), token: id(16), name, g: g === 'f' ? 'f' : 'm', av: freeLook(r, rnd(LOOKS)), skin: skinId(skin), lk: lookId(lk), nohat: nohat === true, score: 0, wins: 0, words: null, away: 0 };
   r.players.push(p);
   return p;
 }
@@ -741,7 +741,7 @@ function view(r, me) {
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, rounds: totalRounds(r), cfg: { ...city.DEF, ...NEW_CFG, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
     me: me.id, host: hostId(r), caixa: hostId(r) === me.id, co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
-    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
+    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', nohat: !!p.nohat, cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
   if (ph === 'final' && times.has(r.kind)) Object.assign(v, times.after(r));
@@ -941,7 +941,7 @@ const entry = {
       code: newCode(), kind: 'impostor', phase: 'lobby', round: 0, game: 1, rev: 0, players: [], pool: [], used: [], r: null, touched: Date.now(),
       cfg: { rounds: 5, words: 3, laps: 2, impostors: 1, asks: 3, guess: true, write: true, own: false, packs: ['geral'], dir: 1 },
     };
-    const p = newPlayer(r, name, m.g, m.skin, m.lk);
+    const p = newPlayer(r, name, m.g, m.skin, m.lk, m.nohat);
     r.owner = p.id; remember(r, m.heard);
     rooms.set(r.code, r);
     attach(ws, r, p);
@@ -966,7 +966,7 @@ const entry = {
     if (twin) return void attach(ws, r, twin); // mesmo nome e desconectado: é a pessoa voltando por outro navegador
     if (r.players.length >= MAX_PLAYERS) return 'A sala está cheia (20 pessoas).';
     remember(r, m.heard);
-    attach(ws, r, newPlayer(r, name, m.g, m.skin, m.lk));
+    attach(ws, r, newPlayer(r, name, m.g, m.skin, m.lk, m.nohat));
   },
   resume(ws, m) {
     const code = String(m.code || '').toUpperCase();
@@ -1133,7 +1133,8 @@ const acts = {
     g.ok = !!m.ok; guessDone(r);
   },
   look(r, p, m) {
-    if (typeof m.lk === 'string') p.lk = lookId(m.lk); else if (typeof m.skin === 'string') p.skin = skinId(m.skin); else if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
+    if (typeof m.nohat === 'boolean') p.nohat = m.nohat; // sem o chapéu de festa
+    else if (typeof m.lk === 'string') p.lk = lookId(m.lk); else if (typeof m.skin === 'string') p.skin = skinId(m.skin); else if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
   },
   dry(r, p, m) { // "não vou beber": vale na hora, até para a prenda que já saiu
     p.dry = m.v === true;

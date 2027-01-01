@@ -5,7 +5,7 @@ const { PACKS } = require('./temas');
 
 module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid, online, unheard, played, pay, clock, boss, later, toFinal }) => {
   const KINDS = ['agentes', 'proibida', 'tempos', 'infiltrado', 'chave'];
-  const TEAMS = ['agentes', 'proibida', 'tempos', 'infiltrado'], WHOLE = ['agentes', 'proibida', 'tempos']; // WHOLE: quem vence a partida é o time inteiro
+  const TEAMS = ['agentes', 'proibida', 'tempos', 'infiltrado', 'codigo'], WHOLE = ['agentes', 'proibida', 'tempos', 'codigo']; // WHOLE: quem vence a partida é o time inteiro
   const RESULTS = ['espiado', 'exposto', 'campeao'];
   const MIN = { agentes: 4, proibida: 4, tempos: 4, infiltrado: 6 };
   const NO = { agentes: 'Agentes na Mesa', proibida: 'Palavra Proibida', tempos: 'Três Tempos', infiltrado: 'Infiltrado' };

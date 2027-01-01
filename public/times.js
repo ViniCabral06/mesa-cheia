@@ -48,7 +48,7 @@ function teamOptions() {
     <h2>Tamanho da copa</h2>${chips('tamanho', [[4, 'Rápida (4)'], [8, 'Completa (8)']])}<ul class="cfg">${stepper('voltas', 'Chaves na partida', 1, 5)}</ul><p class="note">${c.chaveOwn ? 'Cada pessoa escreve seus competidores em segredo. Se faltar para fechar a chave, o jogo completa.' : c.tamanho === 4 ? 'Copa rápida: 4 nomes e 3 duelos.' : 'Copa Completa: 8 nomes, 7 duelos e repescagem na semifinal.'} Antes de apostar, todos podem trocar itens que não conhecem.</p>`;
 }
 function finalT() { // o pódio dos jogos em que o time inteiro vence
-  const s = S.st, { a, b } = s.sides, win = a.n === b.n ? null : a.n > b.n ? 'a' : 'b', title = win ? `${nomeT(win)} venceu!` : 'Empate!', unit = (n) => s.kind === 'agentes' ? (n === 1 ? 'quadro' : 'quadros') : n === 1 ? 'ponto' : 'pontos';
+  const s = S.st, { a, b } = s.sides, win = a.n === b.n ? null : a.n > b.n ? 'a' : 'b', title = win ? `${nomeT(win)} venceu!` : 'Empate!', unit = (n) => s.kind === 'codigo' ? (n === 1 ? 'vitória' : 'vitórias') : s.kind === 'agentes' ? (n === 1 ? 'quadro' : 'quadros') : n === 1 ? 'ponto' : 'pontos';
   const cups = s.players.filter((p) => p.wins).sort((x, y) => y.wins - x.wins), voz = s.voz && P(s.voz[0]);
   // a arena pode empurrar a votação para fora da tela: um atalho avisa que ela existe (quem decide se aparece é avisaVoto, medindo)
   const atalhoVoto = s.prox ? '<button class="btn alt irvoto" data-key="irvoto" data-a="irVoto" hidden>Vote no próximo jogo</button>' : '';

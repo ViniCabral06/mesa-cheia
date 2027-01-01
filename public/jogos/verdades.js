@@ -34,9 +34,9 @@ function verFolhinha(i) {
 function verEscreve() {
   const s = S.st, key = rkey('vE');
   if (s.fora) return outside(key, force('Seguir sem esperar'));
-  if (P(s.me).done) return main('green', key + 'ok', `<h1 class="big q">Guardado!</h1>${cron()}<p class="lead">${missing()} Vá treinando a cara de paisagem: as três frases aparecem misturadas.</p>${s.vezes && inPlay().length > s.vezes ? `<p class="note">A mesa está cheia: ${s.vezes} pessoas sorteadas têm a vez. Quem ficar sem começa na frente na próxima partida.</p>` : ''}${crowd(inPlay())}<button class="link" data-key="muda" data-a="verMuda">Mudar minhas frases</button>`, force('Seguir sem esperar'));
+  if (P(s.me).done) return main('green', key + 'ok', `<h1 class="big q">Guardado!</h1>${cron()}<p class="lead">${missing()} Vá treinando a cara de paisagem: as três frases aparecem misturadas.</p>${s.vezes && inPlay().length > s.vezes ? `<p class="note">A mesa está cheia: ${s.vezes} pessoas sorteadas têm a vez. Quem ficar sem começa na frente na próxima partida.</p>` : ''}<button class="link" data-key="muda" data-a="verMuda">Mudar minhas frases</button>${crowd(inPlay())}`, force('Seguir sem esperar'));
   const falta = verFalta();
-  return main('pink', key, `<div class="vertopo" data-key="topo"><h1 class="big q">Duas verdades e uma mentira sobre você</h1>${cron()}</div>
+  return main('pink', key, `<div class="vertopo" data-key="topo"><h1 class="big q">Três frases sobre você</h1>${cron()}</div>
     <ol class="verfolha" data-key="folha">${[0, 1, 2].map(verFolhinha).join('')}</ol><p class="note" data-key="nota">Mentira boa parece verdade. Verdade boa parece mentira.</p>`,
   `<button class="btn" data-key="ok" data-a="verDiz" ${falta ? 'disabled' : ''}>${falta || 'Guardar as três'}</button>${force('Seguir sem esperar')}`, 'verescreve');
 }
@@ -60,7 +60,7 @@ function verVota() {
 
 /* ---------- a revelação ---------- */
 const VER_PERGUNTA = ['Quando foi isso?', 'Quem estava junto?', 'E como terminou?', 'Tem foto? Tem prova?', 'Quem mais sabe disso?', 'Faria de novo?'];
-const verCaras = (l) => `<i class="vercaras">${l.slice(0, 9).map((i) => orn(P(i), '', true)).join('')}${l.length > 9 ? `<b>+${l.length - 9}</b>` : ''}</i>`;
+const verCaras = (l, cabem = 9) => `<i class="vercaras">${l.slice(0, cabem).map((i) => orn(P(i), '', true)).join('')}${l.length > cabem ? `<b>+${l.length - cabem}</b>` : ''}</i>`;
 function verGente(l) { return l.length > 3 ? `${l.slice(0, 2).map(vc).join(', ')} e mais ${l.length - 2}` : lista(l.map(vc)); }
 function verRevela() {
   const s = S.st, key = verChave('vR'), eu = s.autor === s.me, quem = (i) => Object.keys(s.votos).filter((v) => s.votos[v] === i);
@@ -70,9 +70,9 @@ function verRevela() {
   const sub = eu ? caiu.length ? `Mais ${ponto} para você. ${primeira(verGente(caiu))} ${caiu.length > 1 ? 'acreditaram' : 'acreditou'}.` : 'A mesa conhece você bem demais.' : `${s.meu === s.falsa ? 'Mais 2. ' : ''}${caiu.length ? `${primeira(verGente(caiu))} ${caiu.length > 1 ? 'caíram' : 'caiu'}.` : acertou.length ? 'Ninguém caiu nessa.' : 'Ninguém votou.'}`;
   // a verdade em que menos gente acreditou é a que rende história
   const vs = [0, 1, 2].filter((i) => i !== s.falsa).sort((a, b) => quem(b).length - quem(a).length || s.frases[b].length - s.frases[a].length)[0];
-  return main(eu ? caiu.length ? 'green' : 'sky' : s.meu === s.falsa ? 'green' : s.meu === null ? 'sky' : 'red', key, `<div class="verplaca" data-key="placa" role="status"><h1 style="font-size:${fit(t, 335, 40)}px">${t}</h1><p>${sub}</p></div>
-    <div class="verlista" data-key="l">${s.frases.map((f, i) => `<div class="verfrase ${i === s.falsa ? 'falsa' : 'certa'}" data-key="t${i}" style="--c:${VER_COR[i]}"><span>${esc(f)}</span><em>${i === s.falsa ? 'Mentira' : 'Verdade'}</em>${quem(i).length ? verCaras(quem(i)) : ''}</div>`).join('')}</div>
-    <div class="verconta" data-key="conta">${orn(P(s.autor), '', true)}<p><b>${eu ? 'Agora conte a verdadeira!' : `${esc(P(s.autor).name)}, conte essa!`}</b><span>“${esc(s.frases[vs])}” ${VER_PERGUNTA[(s.n + s.frases[vs].length) % VER_PERGUNTA.length]}</span></p></div>`,
+  return main(eu ? caiu.length ? 'green' : 'sky' : s.meu === s.falsa ? 'green' : s.meu === null ? 'sky' : 'red', key, `<div class="verplaca" data-key="placa" role="status"><h1 style="font-size:${Math.min(40, Math.floor(335 / (t.length * 0.56)))}px">${t}</h1><p>${sub}</p></div>
+    <div class="verlista" data-key="l">${s.frases.map((f, i) => `<div class="verfrase ${i === s.falsa ? 'falsa' : 'certa'}" data-key="t${i}" style="--c:${VER_COR[i]}"><span>${esc(f)}</span><div><em>${i === s.falsa ? 'Mentira' : i === vs ? 'Verdade: conte essa!' : 'Verdade'}</em>${quem(i).length ? verCaras(quem(i), i === vs ? 3 : 6) : ''}</div></div>`).join('')}</div>
+    <div class="verconta" data-key="conta">${orn(P(s.autor), '', true)}<p><b>${eu ? 'Conte a história!' : `Conta, ${esc(P(s.autor).name)}!`}</b><span>${VER_PERGUNTA[(s.n + s.frases[vs].length) % VER_PERGUNTA.length]}</span></p></div>`,
   eu ? btn('verSegue', s.n < s.de ? 'Contei! Próxima pessoa' : 'Contei! Ver os pontos', 'data-key="ok"') : isHost() ? force('Seguir para a próxima') : `<p class="waiting">${esc(P(s.autor).name)} conta e passa a vez</p>`, 'vervota verfinal');
 }
 
@@ -115,12 +115,15 @@ document.addEventListener('input', (e) => {
   if (!e.target.dataset?.ver) return;
   const i = Number(e.target.dataset.ver); verMeu().l[i] = e.target.value.replace(/\s*\n\s*/g, ' '); verGuarda(); render();
 });
+document.addEventListener('focusin', (e) => { // depois que o teclado subiu, o campo fica no meio do que sobrou da tela
+  if (e.target.dataset?.ver) setTimeout(() => { if (document.activeElement === e.target) e.target.scrollIntoView({ block: 'center' }); }, 320);
+});
 document.addEventListener('keydown', (e) => { // o Enter vai para a frase seguinte
   if (e.key !== 'Enter' || e.isComposing || !e.target.dataset?.ver) return;
   e.preventDefault(); const nx = verCampo(Number(e.target.dataset.ver) + 1); if (nx) nx.focus(); else e.target.blur();
 });
 NEW_OPTIONS.verdades = () => {
-  const v = S.st.cfg.verVezes, n = S.st.players.length, vao = v ? Math.min(v, n) : n, min = Math.round((150 + vao * (n > 8 ? 62 : 55)) / 60);
+  const v = S.st.cfg.verVezes, n = S.st.players.length, vao = v ? Math.min(v, n) : n, min = Math.round((150 + vao * 65) / 60);
   return `${n > 6 || v !== 10 ? `<h2>Quantas pessoas têm a vez?</h2><div class="modes chips" role="group" aria-label="Quantas pessoas têm a vez">${[[6, '6 sorteadas'], [10, '10 sorteadas'], [0, 'Todo mundo']].map(([k, t]) => `<button data-key="vz${k}" data-a="verVezes" data-v="${k}" aria-pressed="${v === k}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div>` : ''}<p class="note">Todos escrevem e todos votam. ${n > 2 ? `Com ${n} pessoas, a partida leva uns ${min} minutos.` : ''}${vao < n ? ' Quem ficar sem a vez começa na frente na próxima.' : ''}</p>`;
 };
 
@@ -136,8 +139,8 @@ NEW_PAYS.verdades = 'quem fez menos pontos.';
 const tVerPapel = (x, y, w, t, c) => `${tBox(x, y, w, 50, c, 8)}${tText(t, x + w / 2, y + 34, 25)}`;
 Object.assign(NEW_TUT, {
   verdades: (c) => [
-    ['pink', 'Escreva três frases sobre você. Uma é mentira.', `${['Dormi num barco', 'Caí do palco', 'Tive um pavão'].map((t, i) => tPop(250 + i * 450, tVerPapel(20, 4 + i * 60, 220, t, VER_COR[i]))).join('')}${tPop(1900, tCard(262, 130, 108, 'Mentira', '#d3222a', '#fff'))}${tDoll(c[0], 112, 190, 96)}`],
-    ['yellow', 'A mesa pergunta e vota na falsa.', `${tDoll(c[0], 104, 0, 112)}${tPop(300, tSay(76, 128, 148, 'Que barco?', 60))}${tPop(1100, tSay(236, 128, 156, 'Duvido!', 262))}${c.slice(1).map((p, i) => tDoll(p, 22 + i * 102, 214, 76)).join('')}`],
+    ['pink', 'Três frases, uma mentira.', `${['Dormi num barco', 'Caí do palco', 'Tive um pavão'].map((t, i) => tPop(250 + i * 450, tVerPapel(2, 4 + i * 60, 204, t, VER_COR[i]))).join('')}${tPop(1900, tCard(264, 128, 104, 'Mentira', '#d3222a', '#fff'))}${tDoll(c[0], 112, 190, 96)}`],
+    ['yellow', 'A mesa vota na mentira.', `${tDoll(c[0], 104, 0, 112)}${tPop(300, tSay(76, 128, 148, 'Que barco?', 60))}${tPop(1100, tSay(236, 128, 156, 'Duvido!', 262))}${c.slice(1).map((p, i) => tDoll(p, 22 + i * 102, 214, 76)).join('')}`],
     ['green', 'Achou a mentira, 2. Enganou alguém, 1 por pessoa.', `${tPop(200, tVerPapel(50, 4, 220, 'Tive um pavão', VER_COR[2]))}${tPop(900, `<g transform="rotate(-8 160 66)">${tCard(160, 48, 150, 'Mentira!', '#d3222a', '#fff')}</g>`)}${[0, 1, 2].map((i) => tDoll(c[i], 14 + i * 102, 178, 88)).join('')}${tPop(1500, tPts(58, 144, '+1'))}${tPop(1900, tPts(160, 144, '+2'))}`],
   ],
 });

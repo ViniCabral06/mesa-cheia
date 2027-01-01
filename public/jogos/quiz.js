@@ -158,10 +158,11 @@ Object.assign(NEW_GAMES, {
 });
 NEW_PAYS.quiz = 'quem ficar mais longe da porta.';
 
+const QUI_EX = ['Que bicho faz o mel?', 'Vespa', 'Abelha', 'Mosca', 'Grilo']; // fora do acervo, para o tutorial não entregar resposta
 const tAlma = (p, x, y, w) => `${tDoll(p, x, y, w)}<g transform="translate(${x} ${y}) scale(${w / 80})">${QUI_LENCOL}</g>`;
 Object.assign(NEW_TUT, {
   quiz: (c) => [
-    ['night', 'Responda no seu celular.', `${tPop(200, tSay(160, 4, 300, 'Capital da Austrália?', 160))}${[['Sydney', '#fff'], ['Camberra', '#7ed3a8'], ['Perth', '#fff'], ['Melbourne', '#fff']].map(([t, cor], i) => tPop(600 + i * 150, tCard(i % 2 ? 240 : 80, 86 + (i >> 1) * 56, 146, t, cor))).join('')}${tRow(c, 214)}`],
+    ['night', 'Responda no seu celular.', `${tPop(200, tSay(160, 4, 300, QUI_EX[0], 160))}${QUI_EX.slice(1).map((t, i) => tPop(600 + i * 150, tCard(i % 2 ? 240 : 80, 86 + (i >> 1) * 56, 146, t, i === 1 ? '#7ed3a8' : '#fff'))).join('')}${tRow(c, 214)}`],
     ['red', 'Errou? Tem prova!', `${QUI_CORES.map(([, cor], i) => tPop(300 + i * 150, `<g transform="translate(${8 + i * 78} 26) scale(1.08)">${quiTaca(cor, i === 1 || i === 2).replace(/<\/?svg[^>]*>/g, '')}</g>`)).join('')}${tPop(1100, tCard(160, 128, 250, 'Duas têm veneno!', '#ffc83d'))}${tDoll(c[1], 104, 184, 108)}`],
     ['pink', 'Perdeu? Jogue de fantasma!', `${tDoll(c[0], 4, 96, 96)}${tDoll(c[2], 220, 96, 96)}${tDoll(c[1], 100, 76, 120)}${tFly(900, 0, -120, `<g transform="translate(100 76) scale(1.5)">${QUI_LENCOL}</g>`)}${tPop(1700, tSay(160, 8, 190, 'Buuu!', 160))}`],
     ['night', 'Corram para a porta!', `<path d="M116 92h88l96 206H20z" fill="#8a2f3a" stroke="${INK}" stroke-width="4"/><path d="M95 140h130M70 192h180" stroke="#c9566a" stroke-width="4"/><g transform="translate(104 -6) scale(1.4)">${QUI_PORTA.replace(/<\/?svg[^>]*>/g, '')}</g>${tFly(400, 0, 60, tDoll(c[0], 92, 112, 76))}${tFly(700, 0, 90, tDoll(c[2], 166, 130, 76))}${tFly(1200, 0, 120, tAlma(c[1], 122, 196, 84))}`],

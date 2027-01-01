@@ -1,6 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs'), { join } = require('node:path');
 const { sozinho } = require('./jogo');
 const { abre } = require('./mesa');
 const { PERGUNTAS, CORREDOR } = require('../acervo/quiz');
@@ -45,6 +46,28 @@ test('60 temas do corredor, com 3 itens que fazem parte e 3 que não', () => {
     assert.equal(new Set(o.itens.map((i) => norma(i.txt))).size, 6, o.tema);
     assert.equal(o.itens.filter((i) => i.ok).length, 3, o.tema); assert.match(o.fonte, /^https:\/\/\S+$/, o.tema);
   }
+});
+
+test('grupo Crianças: nada de álcool nem de série ou filme para adultos', () => {
+  const adulto = PERGUNTAS.filter((o) => o.adult);
+  for (const t of ['tequila', 'Breaking Bad', 'Poderoso Chefão', 'Psicose', 'La Casa de Papel', 'Stranger Things', 'Pasteur', 'Indianápolis']) assert.ok(adulto.some((o) => o.q.includes(t)), t);
+  for (const o of PERGUNTAS) if (/tequila|cerveja|vinho|cacha[çc]a|champanhe|cigarro/i.test([o.q, o.v, ...o.m].join(' '))) assert.ok(o.adult, o.q);
+  const sai = (packs) => { const l = new Set(); for (let p = 0, j = sozinho('quiz', 3, { packs }); p < 45; p++) { for (let k = 0; k < NQ; k++) { l.add(j.ve('a').q.txt); j.passa(); while (j.r.phase !== 'qui_pergunta' && j.r.phase !== 'qui_largada') j.passa(); } j.m.start.quiz(j.r, j.r.players, [...j.ids]); } return l; };
+  const crianca = sai(['criancas']), geral = sai(['geral']);
+  assert.ok(crianca.size > 250); assert.deepEqual(adulto.filter((o) => crianca.has(o.q)), []); assert.ok(adulto.some((o) => geral.has(o.q)));
+});
+
+test('grupo Crianças: o corredor também respeita a marca', () => {
+  const l = CORREDOR.slice(20); for (const o of l) o.adult = true;
+  try {
+    for (let t = 0; t < 30; t++) { const j = sozinho('quiz', 3, { packs: ['criancas'] }); for (let k = 0; k < NQ; k++) pergunta(j); j.passa(); assert.ok(!l.some((o) => o.tema === j.ve('a').tema)); }
+  } finally { for (const o of l) delete o.adult; }
+});
+
+test('a pergunta do tutorial não está no acervo', () => {
+  const [, l] = readFileSync(join(__dirname, '../public/jogos/quiz.js'), 'utf8').match(/const QUI_EX = \[(.+?)\];/) || [];
+  assert.ok(l); const [q] = l.split("', '").map((t) => norma(t));
+  assert.ok(!PERGUNTAS.some((o) => norma(o.q) === q)); assert.ok(!CERTA.has('Que bicho faz o mel?'));
 });
 
 /* ---------- as perguntas ---------- */

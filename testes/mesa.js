@@ -40,12 +40,17 @@ function conecta(url) {
   return new Promise((ok, no) => { ws.once('open', () => ok(c)); ws.once('error', no); });
 }
 
-async function abre() {
+// fora: o endereço de um servidor que já está de pé, em outro processo
+async function abre(fora) {
+  if (fora) return mesa('', fora);
   process.env.PORT = '0'; // o sistema escolhe a porta na hora de abrir: achar uma livre antes deixava outro teste pegá-la no meio
   const servidor = require('../server.js');
   await servidor.ready;
   const { PORT } = servidor;
   const url = `http://localhost:${PORT}`, sockUrl = `ws://localhost:${PORT}`;
+  return mesa(url, sockUrl);
+}
+function mesa(url, sockUrl) {
   return {
     url,
     async entra(nome, code) {
@@ -65,4 +70,4 @@ async function abre() {
   };
 }
 
-module.exports = { abre };
+module.exports = { abre, conecta };

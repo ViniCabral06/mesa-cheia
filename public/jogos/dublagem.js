@@ -67,7 +67,7 @@ function dubFaz(p) {
 /* ---------- gravar, guardar, tocar ---------- */
 const dub = { ctx: null, sai: null, som: {}, rec: null, fontes: [], vez: 0, sem: '', aqui: false, pal: null, t0: {} }; // som: id ou "p3" -> promessa
 const dubFase = (...l) => S.st?.kind === 'dublagem' && l.includes(S.st.phase);
-const dubSessao = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch { /* sem isso */ } }; // no iPhone, 'playback' toca mesmo no silencioso, como um vídeo
+const dubSessao = (t) => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch { /* sem isso */ } }; // no iPhone, 'playback' toca até no silencioso
 function dubAcorda() {
   try {
     if (!dub.ctx) { dub.ctx = new AudioContext(); dub.sai = dub.ctx.createGain(); dub.sai.connect(dub.ctx.destination); }
@@ -115,7 +115,7 @@ function dubCala() { dub.vez++; for (const f of dub.fontes) try { f.stop(); } ca
 function dubToca(l, t0 = performance.now()) {
   dubCala(); const vez = dub.vez; dubSessao('playback');
   for (const [s, t] of l) dubBusca(s)?.then((u) => {
-    if (!u || vez !== dub.vez || document.hidden) return;
+    if (!u || !dub.ctx || vez !== dub.vez || document.hidden) return;
     const f = dub.ctx.createBufferSource(), em = t - (performance.now() - t0) / 1000; f.buffer = u; f.connect(dub.sai);
     if (em > 0) f.start(dub.ctx.currentTime + em); else if (-em < u.duration) f.start(0, -em);
     dub.fontes.push(f);
@@ -158,7 +158,7 @@ function dubGravaT() {
   for (const k of s.momentos) { const i = s.sons[k]?.id; if (i && !dub.som[i]) { if (dub.meus?.[k]) { dub.som[i] = Promise.resolve(dub.meus[k]); delete dub.meus[k]; } else dubBusca(s.sons[k]); } }
   if (!s.momentos.length) return main('green', key + 'v', `<h1 class="big q">A mesa está gravando</h1>${cron()}<p class="lead">Nesta rodada, assista e vote.</p>${crowd(inPlay())}`, pe);
   if (P(s.me).done) return main('green', key + 'ok', `<h1 class="big q">Som na lata!</h1>${cron()}<p class="lead">${missing()}</p><button class="link" data-key="muda" data-a="dubMuda">Mudar meus sons</button>${crowd(inPlay())}`, pe);
-  const k = dubK(), m = DUB_C[s.cena][3], rec = dub.rec, mic = dubMic(), lista = dub.lista || !mic, falta = s.momentos.filter((i) => !s.sons[i]).length, par = [...new Set(s.quem)].filter((i) => i !== s.me);
+  const k = dubK(), m = DUB_C[s.cena][3], rec = dub.rec, mic = dubMic(), lista = dub.lista || !mic, falta = s.momentos.filter((i) => !s.sons[i]).length;
   if (dub.pal?.n !== s.n) dubMostra(null);
   const porque = dub.sem === 'nada' ? 'Não achei microfone neste aparelho.' : dub.sem ? 'O microfone não foi liberado.' : 'Este endereço não abre o microfone.';
   const mais = `<div class="dubmais" data-key="mais"><button data-a="dubOuve" ${s.sons[k] && !rec ? '' : 'disabled'}>Ouvir</button><button data-a="dubVer" ${rec ? 'disabled' : ''}>Ver a cena</button>${mic ? `<button data-a="dubLista" ${rec ? 'disabled' : ''}>${lista ? 'Gravar' : 'Sons prontos'}</button>` : dub.sem ? '<button data-a="dubTenta">Tentar microfone</button>' : ''}</div>`;
@@ -168,7 +168,7 @@ function dubGravaT() {
     ${lista ? mais + `<p class="dubaviso" data-key="av">${mic ? 'Toque para ouvir e usar:' : `${porque} Sem problema: use os 12 sons prontos.`}</p><div class="dublista" data-key="li">${DUB_S.map((o, i) => `<button data-a="dubUsa" data-p="${i}" aria-pressed="${s.sons[k]?.p === i}">${o[0]}</button>`).join('')}</div>`
       : `<p class="dubaviso" data-key="av">O microfone só liga quando você toca em Gravar e desliga em seguida. O som some no fim da rodada.</p>
     <button class="dubrec ${rec?.no ? 'on' : ''}" data-key="rec" data-a="dubGrava"><i></i>${rec ? rec.no ? 'Parar' : 'Abrindo…' : s.sons[k] ? 'Gravar de novo' : 'Gravar'}</button>${mais}`}
-    ${dubMudo()}${par.length ? `<p class="dubaviso" data-key="par">Sua equipe: ${lista2(par)}.</p>` : ''}`,
+    ${dubMudo()}`,
   btn('dubOk', falta ? falta > 1 ? `Faltam ${falta} sons` : 'Falta 1 som' : 'Está pronto!', `data-key="ok" ${falta || rec ? 'disabled' : ''}`) + pe, lista ? 'dub dubmao' : 'dub');
 }
 const lista2 = (l) => lista(l.map((i) => esc(P(i).name)));
@@ -198,7 +198,7 @@ function dubVotaT() {
   return main('pink', `dubV${s.n}`, `<div class="dubtopo" data-key="topo"><h1>${s.fora ? 'A mesa vota' : 'Qual foi a melhor?'}</h1>${cron()}</div><ul class="dubvoto" data-key="l">${s.versoes.map((v) => {
     const de = dubDe(v), meu = de.includes(s.me);
     return `<li data-key="${v.id}"><button data-a="dubVota" data-id="${v.id}" aria-pressed="${s.meu === v.id}" ${meu || s.fora ? 'disabled' : ''}>${de.map((i) => orn(P(i), '', true)).join('')}<span>${de.map((i) => esc(P(i).name)).join(', ')}${meu ? '<small>a sua</small>' : ''}</span></button><button class="dubplay" data-a="dubEscuta" data-id="${v.id}" aria-label="Ouvir neste celular"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg></button></li>`;
-  }).join('')}</ul><p class="dubaviso" data-key="n">${s.meu ? missing('Falta 1 voto.', 'Faltam # votos.') : 'O triângulo toca de novo, neste celular.'}</p>${dubMudo()}`, force('Fechar a votação'), 'dub');
+  }).join('')}</ul><p class="dubaviso" data-key="n">${s.meu ? missing('Falta 1 voto.', 'Faltam # votos.') : 'O triângulo toca de novo.'}</p>${dubMudo()}`, force('Fechar a votação'), 'dub');
 }
 function dubFim() {
   const s = S.st, m = s.versoes.filter((v) => s.venceu.includes(v.id)), gente = m.flatMap(dubDe), eu = gente.includes(s.me);
@@ -216,11 +216,11 @@ Object.assign(NEW_ACTS, {
     if (dub.rec) { if (dub.rec.no) dubPara(); return; }
     dubAcorda(); dubCala(); const k = dub.k = dubK(), r = dub.rec = { k, n: S.st.n, p: [] }; render();
     dubSessao('play-and-record');
-    try { r.fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } // o filtro de ruído comeria os barulhos
+    try { r.fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); } // o filtro comeria os barulhos
     catch (e) { if (dub.rec === r) { dubSolta(); dub.sem = e?.name === 'NotFoundError' ? 'nada' : 'nao'; render(); } return; }
     if (dub.rec !== r || !dubFase('dub_grava') || S.st.n !== r.n) { r.fluxo.getTracks().forEach((t) => t.stop()); if (dub.rec === r) dub.rec = null; return; } // a permissão chegou tarde
     try {
-      const c = dub.ctx; r.fonte = c.createMediaStreamSource(r.fluxo); r.no = c.createScriptProcessor(4096, 1, 1); // antigo, mas existe em todo celular
+      const c = dub.ctx; r.fonte = c.createMediaStreamSource(r.fluxo); r.no = c.createScriptProcessor(4096, 1, 1);
       r.no.onaudioprocess = (e) => r.p.push(new Float32Array(e.inputBuffer.getChannelData(0)));
       r.fonte.connect(r.no); r.no.connect(c.destination);
     } catch { dubSolta(); dub.sem = 'nao'; return render(); }

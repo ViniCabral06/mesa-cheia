@@ -275,7 +275,134 @@ const jgPares = {
   },
 };
 
-const JG = { bola: jgBola, cara: jgCara, dedo: jgDedo, pares: jgPares };
+/* ---------- Rabisco da Mesa ---------- */
+// uma tinta por cor de roupa, na ordem de HUES; roupa branca rabisca de preto, para aparecer no papel
+const JG_TINTAS = ['#ff5a4d', '#f29b00', '#0c2e25', '#2f8fd0', '#ff5fa2', '#249a63'];
+const JG_LAPIS = '<svg viewBox="0 0 72 60" aria-hidden="true"><path d="M5 47c10-18 18 8 27-6s12-2 16-4" fill="none" stroke="#2f8fd0" stroke-width="5" stroke-linecap="round"/><g stroke="#0c2e25" stroke-width="3.5" stroke-linejoin="round"><path d="M46 36l-2 12 12-3 13-30-10-8z" fill="#ffc83d"/><path d="M59 7l10 8 2-5q0-4-4-6t-6 0z" fill="#ff9dba"/><path d="M44 48l4-1-3-3z" fill="#0c2e25"/></g></svg>';
+
+const jgRabisco = {
+  nome: 'Rabisco da Mesa',
+  como: 'Desenhem juntos na mesma folha, cada um na sua cor.',
+  arte: () => `<span class="jg-arte rabisco">${JG_LAPIS}</span>`,
+  monta(palco) {
+    const cor = lookOf(jgQuem(S.st.me))[3];
+    palco.innerHTML = `<div class="jg-mesona"><div class="jg-papel"><canvas aria-label="Folha de desenho"></canvas></div></div>
+      <div class="jg-pe"><span class="jg-tinta" style="--c:${JG_TINTAS[cor]}">${jgBoneco(S.st.me, true)}<b>sua cor</b></span><button type="button" class="jg-nova">Folha nova</button></div>`;
+    const papel = $('.jg-papel', palco), tela = $('canvas', palco), tinta = tela.getContext('2d'), nova = $('.jg-nova', palco);
+    let tracos = [], folha = 0, fila = [], agendado = 0, dedo = null, traco = null, certeza = 0, serie = Date.now() % 1e9;
+    const penas = new Map(); // o rosto que anda na ponta do traço de cada um
+    const linha = (p, c, de = 0) => { // desenha o traço p a partir do número "de"
+      const w = tela.width, h = tela.height, i0 = Math.max(0, de - 2);
+      tinta.strokeStyle = tinta.fillStyle = JG_TINTAS[c] || JG_TINTAS[2];
+      tinta.lineWidth = w / 70; tinta.lineCap = tinta.lineJoin = 'round';
+      if (p.length - i0 === 2) { tinta.beginPath(); tinta.arc(p[i0] * w, p[i0 + 1] * h, w / 140, 0, 7); tinta.fill(); return; }
+      tinta.beginPath(); tinta.moveTo(p[i0] * w, p[i0 + 1] * h);
+      for (let i = i0 + 2; i < p.length; i += 2) tinta.lineTo(p[i] * w, p[i + 1] * h);
+      tinta.stroke();
+    };
+    const tudo = () => {
+      tinta.clearRect(0, 0, tela.width, tela.height);
+      for (const t of tracos) linha(t.p, t.c);
+      for (const [, p] of fila) linha(p, cor); // o que ainda não foi para o servidor
+      if (traco) linha(traco.p, cor);
+    };
+    // a folha é sempre 3 por 4, para o desenho sair igual em todos os celulares
+    const mede = () => {
+      const w = Math.round(papel.clientWidth * (devicePixelRatio || 1)), h = Math.round(papel.clientHeight * (devicePixelRatio || 1));
+      if (w && (w !== tela.width || h !== tela.height)) { tela.width = w; tela.height = h; tudo(); }
+    };
+    new ResizeObserver(mede).observe(papel);
+    // traços vão em lotes, para caber no limite de mensagens
+    const manda = () => {
+      agendado = 0;
+      let cabem = 240;
+      const lote = [];
+      while (fila.length && lote.length < 8 && cabem >= 2) {
+        const [s, p] = fila[0], parte = p.splice(0, cabem);
+        cabem -= parte.length;
+        lote.push([s, parte]);
+        if (!p.length) fila.shift();
+      }
+      if (lote.length && palco.isConnected) jgManda('rabisco', { f: folha, c: cor, l: lote });
+      if (fila.length) agenda();
+    };
+    const agenda = () => { agendado ||= setTimeout(manda, 130); };
+    const ponto = (e) => {
+      const r = tela.getBoundingClientRect();
+      return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000);
+    };
+    const guarda = (xy) => {
+      traco.p.push(...xy);
+      linha(traco.p, cor, traco.p.length - 2);
+      const ultimo = fila.at(-1);
+      if (ultimo?.[0] === traco.s) ultimo[1].push(...xy); else fila.push([traco.s, [...xy]]);
+      agenda();
+    };
+    tela.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (dedo !== null) return; // um dedo por vez
+      dedo = e.pointerId; traco = { s: ++serie, p: [] };
+      try { tela.setPointerCapture(dedo); } catch { /* o dedo já saiu */ }
+      guarda(ponto(e));
+      jgToque();
+    });
+    tela.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== dedo) return;
+      const xy = ponto(e), p = traco.p;
+      if (Math.hypot(xy[0] - p.at(-2), xy[1] - p.at(-1)) < 0.006) return;
+      guarda(xy);
+      if (p.length >= 1000) { traco = { s: ++serie, p: [] }; guarda(xy); } // traço sem fim vira dois
+    });
+    const solta = (e) => { if (e.pointerId === dedo) dedo = traco = null; };
+    tela.addEventListener('pointerup', solta);
+    tela.addEventListener('pointercancel', solta);
+    nova.addEventListener('click', () => { // dois toques: apaga o desenho de todo mundo
+      if (!certeza) {
+        nova.textContent = 'Apagar de todos?'; nova.classList.add('certeza');
+        certeza = setTimeout(volta, 3000);
+      } else { volta(); jgManda('rabisco', { f: folha, limpa: true }); }
+    });
+    function volta() { clearTimeout(certeza); certeza = 0; nova.textContent = 'Folha nova'; nova.classList.remove('certeza'); }
+    const pena = (de, x, y) => {
+      let p = penas.get(de);
+      if (!p) {
+        const el = document.createElement('span');
+        el.className = 'jg-pena';
+        el.innerHTML = jgBoneco(de, true);
+        papel.append(el);
+        penas.set(de, p = { el });
+      }
+      p.el.style.left = `${x * 100}%`; p.el.style.top = `${y * 100}%`;
+      p.el.hidden = false;
+      clearTimeout(p.some);
+      p.some = setTimeout(() => { p.el.hidden = true; }, 900);
+    };
+    return (d) => {
+      if (d.tracos) {
+        if (d.f !== folha) {
+          fila = []; traco = dedo = null;
+          jgAnima(papel, [{ transform: 'translateY(-14px) rotate(-3deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], 260);
+        }
+        folha = d.f; tracos = d.tracos;
+        mede(); tudo();
+        return;
+      }
+      if (d.f !== folha) return;
+      for (const m of d.mais) {
+        let t = tracos.findLast((o) => o.s === m.s && o.de === m.de);
+        const antes = t?.p.length || 0;
+        if (!t) tracos.push(t = { de: m.de, s: m.s, c: m.c, p: [] });
+        t.p.push(...m.p);
+        if (m.de === S.st.me) continue; // o meu já está na tela
+        linha(t.p, t.c, antes);
+        pena(m.de, m.p.at(-2), m.p.at(-1));
+      }
+      if (d.sai) { tracos.splice(0, d.sai); tudo(); }
+    };
+  },
+};
+
+const JG = { bola: jgBola, cara: jgCara, dedo: jgDedo, pares: jgPares, rabisco: jgRabisco };
 
 /* ---------- a faixa ---------- */
 function jgFaixa() {

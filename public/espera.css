@@ -7,7 +7,7 @@
 .jg-faixa button { display: grid; justify-items: center; align-content: start; gap: 2px; width: 100%; height: 100%; padding: 6px 4px 5px; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); transition: transform 140ms var(--out), box-shadow 140ms var(--out); }
 .jg-faixa button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
 .jg-faixa b { font: 400 15px/1.1 Festa, sans-serif; text-align: center; }
-.jg-faixa small { display: flex; align-items: center; justify-content: center; min-height: 24px; margin-top: auto; font-size: 12px; font-weight: 600; }
+.jg-faixa small { display: flex; align-items: center; justify-content: center; min-height: 24px; margin-top: auto; padding-top: 5px; font-size: 12px; font-weight: 600; }
 .jg-faixa small .orn { width: 24px; height: 26px; margin-right: -3px; }
 .jg-faixa small em { margin-left: 6px; font-style: normal; font-weight: 800; }
 .jg-arte { display: block; position: relative; width: 72px; height: 48px; }
@@ -149,6 +149,22 @@
 .jg-fim > div { display: flex; } .jg-fim .orn { width: 84px; height: 92px; }
 .jg-fim p { font-size: 16px; font-weight: 700; } .jg-fim p b { display: block; font: 400 24px/1.15 Festa, sans-serif; overflow-wrap: anywhere; }
 .jg-fim p b::first-letter { text-transform: uppercase; }
+
+/* ---------- Rabisco da Mesa ---------- */
+.jg-arte.rabisco > svg { width: 60px; height: 48px; margin: 0 auto; display: block; }
+.jg-palco[data-k=rabisco] { background: #b277e0; padding: 10px 10px 6px; gap: 6px; overscroll-behavior: contain; }
+.jg-mesona { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+.jg-papel { position: relative; width: min(100cqw, 75cqh); aspect-ratio: 3 / 4; background: #fff; border: 4px solid var(--ink); border-radius: 10px; box-shadow: 0 5px 0 var(--ink); }
+.jg-papel canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.jg-pena { position: absolute; width: 30px; translate: -20% -105%; pointer-events: none; }
+.jg-pena .orn { display: block; width: 100%; }
+.jg-pe { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jg-tinta { display: flex; align-items: center; gap: 6px; white-space: nowrap; padding: 2px 12px 2px 6px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; font-size: 13px; }
+.jg-tinta .orn { width: 34px; height: 38px; }
+.jg-tinta::after { content: ''; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--c); border: 3px solid var(--ink); }
+.jg-nova { min-height: 56px; padding: 0 14px; font: 400 17px/1.1 Festa, sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); }
+.jg-nova:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.jg-nova.certeza { background: #ffc83d; }
 
 @media (prefers-reduced-motion: reduce) {
   .jg-podio li { animation: none; }

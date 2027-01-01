@@ -650,3 +650,61 @@ test('Pares: acabou, mostra quem achou mais e embaralha de novo em 4 s; toque do
   m.joga('p0', 'pares', { n, i: 0 });
   assert.equal(carta(m, 0), null);
 });
+
+/* ---------- Rabisco da Mesa ---------- */
+const risca = (m, id, s, p, o = {}) => m.joga(id, 'rabisco', { f: 0, c: 1, l: [[s, p]], ...o });
+const folha = (m, id) => m.caixa[id].findLast((x) => x.tracos).tracos;
+
+test('Rabisco: os outros veem o traço enquanto ele é feito, e quem entra vê o que já foi desenhado', (t) => {
+  const m = bancada(t, 3);
+  m.entra('rabisco', 'p0', 'p1');
+  risca(m, 'p0', 7, [0.1, 0.2, 0.3, 0.4]);
+  assert.deepEqual(m.ve('p1').mais, [{ de: 'p0', s: 7, c: 1, p: [0.1, 0.2, 0.3, 0.4] }]);
+  risca(m, 'p0', 7, [0.5, 0.6]); // o resto do mesmo traço
+  assert.deepEqual(m.ve('p1').mais[0].p, [0.5, 0.6]);
+  m.entra('rabisco', 'p2');
+  assert.deepEqual(folha(m, 'p2'), [{ de: 'p0', s: 7, c: 1, p: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] }]);
+});
+
+test('Rabisco: traço gigante ou fora da folha é cortado', (t) => {
+  const m = bancada(t, 2);
+  m.entra('rabisco', 'p0');
+  const le = () => { m.sai('p1', 'rabisco'); m.entra('rabisco', 'p1'); return folha(m, 'p1'); };
+  risca(m, 'p0', 1, [-5, 0.5, 2, 1e99, NaN, 0.5, 0.5, null, '0.1', 0.1, Infinity, 0, 0.123456, 0.5, 0.9]);
+  assert.deepEqual(le()[0].p, [0, 0.5, 1, 1, 0.123, 0.5]);
+  for (const l of [null, 'x', 7, [[1]], [['a', [0, 0]]], [[-1, [0, 0]]], [[2, 'aaaa']], [null]]) m.joga('p0', 'rabisco', { f: 0, c: 1, l });
+  assert.equal(le().length, 1);
+  risca(m, 'p0', 3, Array(100000).fill(0.5));
+  assert.ok(le()[1].p.length <= 240, 'uma mensagem não traz um traço sem fim');
+  for (let i = 0; i < 20; i++) risca(m, 'p0', 3, Array(240).fill(0.5));
+  assert.equal(le()[1].p.length, 1200, 'um traço para de crescer');
+  risca(m, 'p0', 4, [0, 0], { c: 99 });
+  assert.equal(le()[2].c, 0);
+});
+
+test('Rabisco: no máximo 400 traços e um teto de pontos, saindo os mais antigos', (t) => {
+  const m = bancada(t, 1);
+  m.entra('rabisco', 'p0');
+  for (let s = 0; s < 400; s++) risca(m, 'p0', s, [0, 0]);
+  assert.equal(m.ve('p0').sai, 0);
+  risca(m, 'p0', 400, [0, 0]);
+  assert.equal(m.ve('p0').sai, 1, 'o celular sabe quantos tirar');
+  m.sai('p0', 'rabisco');
+  m.entra('rabisco', 'p0');
+  assert.equal(m.ve('p0').tracos.length, 0, 'o último sai: a folha vai junto');
+  for (let s = 0; s < 30; s++) for (let i = 0; i < 5; i++) risca(m, 'p0', s, Array(240).fill(0.5), { f: 0 });
+  m.entra('rabisco', 'p0');
+  const total = m.ve('p0').tracos.reduce((n, q) => n + q.p.length / 2, 0);
+  assert.ok(total <= 12000 && m.ve('p0').tracos[0].s > 0, String(total));
+});
+
+test('Rabisco: folha nova apaga para todos, e traço da folha velha não volta', (t) => {
+  const m = bancada(t, 2);
+  m.todos('rabisco');
+  risca(m, 'p0', 1, [0.5, 0.5]);
+  m.joga('p1', 'rabisco', { f: 0, limpa: true });
+  assert.deepEqual([m.ve('p0').f, m.ve('p0').tracos], [1, []]);
+  risca(m, 'p0', 1, [0.5, 0.5]); // ainda ia a caminho
+  m.joga('p0', 'rabisco', { f: 0, limpa: true });
+  assert.deepEqual([m.ve('p0').f, m.ve('p0').tracos], [1, []]);
+});

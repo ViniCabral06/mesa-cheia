@@ -229,7 +229,48 @@ const pares = {
   },
 };
 
-const JOGOS = { bola, cara, dedo, pares };
+/* ---------- Rabisco da Mesa: uma folha só, todos desenham juntos ---------- */
+const TRACOS = 400, NO_TRACO = 600, NA_FOLHA = 12000, TRECHOS = 8, NUMEROS = 240, CORES = 6;
+
+// pares de 0 a 1; o que não é número cai fora, o que passa da folha fica na beirada
+function pontos(p, cabem) {
+  const q = [];
+  for (let i = 0; i + 1 < p.length && q.length < cabem; i += 2) {
+    const par = [p[i], p[i + 1]];
+    if (par.every(Number.isFinite)) q.push(...par.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000));
+  }
+  return q;
+}
+const rabisco = {
+  nasce: () => ({ f: 0, tracos: [], total: 0 }),
+  entra() {},
+  sai() {},
+  joga(x, id, m) {
+    if (m.f !== x.f) return; // "f" é o número da folha: o que era da velha não vai para a nova
+    if (m.limpa === true) { x.f++; x.tracos = []; x.total = 0; return true; }
+    if (!Array.isArray(m.l)) return;
+    const c = Number.isInteger(m.c) && m.c >= 0 && m.c < CORES ? m.c : 0, mais = [];
+    let sobram = NUMEROS;
+    for (const trecho of m.l.slice(0, TRECHOS)) {
+      const [s, p] = Array.isArray(trecho) ? trecho : [];
+      if (!Number.isSafeInteger(s) || s < 0 || !Array.isArray(p)) continue;
+      let t = x.tracos.findLast((o) => o.s === s && o.de === id);
+      const q = pontos(p, Math.min(sobram, NO_TRACO * 2 - (t?.p.length || 0)));
+      if (!q.length) continue;
+      if (!t) x.tracos.push(t = { de: id, s, c, p: [] });
+      t.p.push(...q);
+      x.total += q.length / 2; sobram -= q.length;
+      mais.push({ de: id, s, c: t.c, p: q });
+    }
+    if (!mais.length) return;
+    let sai = 0;
+    while (x.tracos.length > TRACOS || x.total > NA_FOLHA) { x.total -= x.tracos.shift().p.length / 2; sai++; }
+    return { f: x.f, mais, sai }; // só a novidade: a folha inteira vai uma vez, para quem entra
+  },
+  visao: (x) => ({ f: x.f, tracos: x.tracos }),
+};
+
+const JOGOS = { bola, cara, dedo, pares, rabisco };
 
 /* ---------- quem está em cada um ---------- */
 function sala(r, manda) {

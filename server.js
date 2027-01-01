@@ -43,6 +43,7 @@ function load() {
     for (const r of JSON.parse(fs.readFileSync(DATA, 'utf8'))) {
       if (Date.now() - r.touched > ROOM_TTL) continue;
       for (const p of r.players) if (!p.away) p.away = Date.now();
+      semSons(r);
       rooms.set(r.code, memo.modern(r));
     }
   } catch { /* primeira vez */ }
@@ -58,6 +59,7 @@ function localKey() {
 }
 let saveT;
 function save() {
+  jogos.faxina((r) => rooms.get(r.code) === r);
   clearTimeout(saveT);
   saveT = setTimeout(saveNow, 400);
 }
@@ -858,6 +860,8 @@ function backup(r) {
     if (r.pv && ws.pv !== r.pv) { ws.pv = r.pv; send(ws, { t: 'heard', blob: mem ||= seal(JSON.stringify({ ouviu: memo.pack(r.past) })) }); } // a memória da mesa vai com cada um para a próxima noite
   }
 }
+// Dublagem: os sons ficam só na memória, então a rodada não sobrevive a um reinício
+function semSons(r) { if (r.kind === 'dublagem' && ['dub_grava', 'dub_passa', 'dub_vota'].includes(r.phase)) { toLobby(r); r.notice = { id: id(4), text: 'O servidor reiniciou e os sons se perderam. Comecem de novo.' }; } }
 function openBackup(blob) {
   const r = unseal(blob);
   return r && r.players && Date.now() - r.touched < ROOM_TTL ? memo.modern(r) : null;
@@ -867,6 +871,7 @@ function remember(r, blob) { // o que esta pessoa já ouviu em outras mesas
   if (m?.ouviu) memo.merge(r, memo.unpack(m.ouviu));
 }
 function restore(r) {
+  semSons(r);
   if (r.kind === 'desenho' && r.r && !['lobby', 'final'].includes(r.phase)) { toLobby(r); r.notice = { id: id(4), text: 'O servidor reiniciou e os desenhos se perderam. Comecem de novo.' }; } // os desenhos são grandes demais para a cópia
   const old = rooms.get(r.code);
   for (const p of r.players) {
@@ -1313,6 +1318,7 @@ function handle(ws, m) {
   if (m.t === 'esp') return espera.freio(ws, m) ? espera.trata(r, p, m, mandaEsp) : undefined;
   if (m.t === 'sketch') return novos.sketch(r, p, m); // rascunho do desenho: só guarda, caso a mesa siga sem esperar
   if (m.t === 'pics') return send(ws, { t: 'pics', pics: novos.pics(r, m.ids) }); // cada desenho viaja uma vez por celular
+  if (m.t === 'audios') return send(ws, { t: 'audios', audios: jogos.audios(r, p, m.ids) }); // os sons da Dublagem: quem está na sala pede, e cada um viaja uma vez
   if (m.t === 'lib') return r.phase === 'writing' && LIB_KINDS.includes(r.kind) ? send(ws, { t: 'lib', key: r.game + r.kind, packs: shelf(r, p) }) : undefined;
   let err;
   if (own(acts, m.t)) err = acts[m.t](r, p, m);

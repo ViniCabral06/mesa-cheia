@@ -12,4 +12,5 @@ module.exports = [
   require('./quiz'),
   require('./codigo'),
   require('./fio'),
+  require('./dublagem'),
 ];

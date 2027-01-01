@@ -1321,8 +1321,10 @@ const pub = (f) => path.join(__dirname, 'public', f);
 const HTML = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const comSite = (texto) => texto.replaceAll('{{SITE}}', () => publicUrl.replace(/\/+$/, '').replace(/[&<>"]/g, (c) => HTML[c]));
 const telas = fs.existsSync(pub('jogos')) ? fs.readdirSync(pub('jogos')).filter((n) => n.endsWith('.js')) : []; // uma tela por jogo de jogos/
+// o nome e o mínimo de cada jogo novo vão na página; o arquivo de cada um chega depois (public/telas.js)
+const TELAS = JSON.stringify(Object.fromEntries(jogos.KINDS.map((k) => [k, [jogos.NOMES[k], jogos.MIN[k]]]))).replace(/</g, '\\u003c');
 const FILES = {
-  '/': [pub('index.html'), 'text/html; charset=utf-8', comSite],
+  '/': [pub('index.html'), 'text/html; charset=utf-8', (texto) => comSite(texto).replace('{{TELAS}}', () => TELAS)],
   '/style.css': [pub('style.css'), 'text/css; charset=utf-8'],
   '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
   '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],
@@ -1346,6 +1348,7 @@ const FILES = {
   '/deco.woff2': [nm('@fontsource/limelight/files/limelight-latin-400-normal.woff2'), 'font/woff2'],
   '/contatinho.js': [pub('contatinho.js'), 'text/javascript; charset=utf-8'],
   '/turma.js': [pub('turma.js'), 'text/javascript; charset=utf-8'],
+  '/telas.js': [pub('telas.js'), 'text/javascript; charset=utf-8'],
   '/jogos.css': [pub('jogos.css'), 'text/css; charset=utf-8'],
   ...Object.fromEntries(telas.map((n) => ['/jogos/' + n, [pub('jogos/' + n), 'text/javascript; charset=utf-8']])),
   '/sons.js': [pub('sons.js'), 'text/javascript; charset=utf-8'],
@@ -1371,8 +1374,8 @@ const VER = crypto.createHash('sha1').update(Object.keys(FILES).filter((k) => /j
 // Modo Estrada: abre sem internet. O celular guarda estes arquivos juntos; mudou um, muda a versão e ele troca todos de uma vez
 const ROAD = ['/estrada', '/estrada.js', '/estrada-listas.js', '/estrada.css', '/display.woff2', '/text.woff2', '/icon.svg'];
 const SW = `const V = '${crypto.createHash('sha1').update(ROAD.map((k) => fs.readFileSync(FILES[k][0])).join()).digest('hex').slice(0, 8)}', L = ${JSON.stringify(ROAD)};\n` + fs.readFileSync(pub('sw.js'), 'utf8');
-// a primeira visita depois do sono já acha a página e o que ela cita compactados
-const PRIMEIROS = ['/', ...[...fs.readFileSync(pub('index.html'), 'utf8').matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1])];
+// a primeira visita depois do sono já acha a página e o que ela cita compactados; por último, as telas que ela traz depois
+const PRIMEIROS = ['/', ...[...fs.readFileSync(pub('index.html'), 'utf8').matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]), '/jogos.css', ...telas.map((n) => '/jogos/' + n)];
 function body(req, max) {
   return new Promise((ok, no) => { let n = 0; const l = []; req.on('data', (d) => { n += d.length; if (n > max) { no(new Error('grande')); req.destroy(); } else l.push(d); }); req.on('end', () => ok(Buffer.concat(l).toString())); req.on('error', no); });
 }

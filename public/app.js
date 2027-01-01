@@ -96,6 +96,7 @@ function hear(m) {
     const prev = S.st;
     if (prev && (prev.phase !== m.phase || prev.turn !== m.turn || prev.round !== m.round || prev.game !== m.game)) moved = performance.now();
     S.st = m; S.busy = false;
+    abreTelas();
     changed(prev, m);
     rewound(prev, m);
     render();
@@ -440,7 +441,7 @@ function paper(small = false) {
 }
 const gift = (title, text, calmly) => `<div class="gift ${S.hold ? 'open' : ''} ${calmly ? 'calm' : ''}" data-hold role="button" tabindex="0" aria-label="Segure para espiar"><div class="gtext"><h1 class="big">${title}</h1><p>${text}</p></div>${paper()}<div class="gbox">${BOX}</div><div class="glid">${LID}</div></div>`;
 const peekBtn = (t = 'Segure para rever sua palavra') => secret() ? `<button class="link hold" data-key="peek" data-hold>${t}</button>` : '';
-const rules = (k) => `<button class="btn alt tsee" data-a="solo" data-k="${k}">Ver o tutorial</button><ol class="how">${GAMES[k].how.map((t) => `<li>${t}</li>`).join('')}</ol><p>${GAMES[k].pts}</p>`;
+const rules = (k) => falta(k) ? `<p class="note">Abrindo as regras. ${telaAviso(k)}</p>` : `<button class="btn alt tsee" data-a="solo" data-k="${k}">Ver o tutorial</button><ol class="how">${GAMES[k].how.map((t) => `<li>${t}</li>`).join('')}</ol><p>${GAMES[k].pts}</p>`;
 
 /* ---------- entrada ---------- */
 function home() {
@@ -532,7 +533,7 @@ function lobby() {
   const s = S.st, n = s.players.length, boss = isHost(), G = GAMES[s.kind], min = s.kind === 'infiltrado' ? (s.cfg.times2 ? 6 : 4) : (T_MIN[s.kind] || 3), on = s.kind === 'cidade' ? s.players.filter((p) => !p.cafe).length : n;
   const tab = boss ? S.tab || 'mesa' : S.tab === 'mesa' || !S.tab ? 'mesa' : 'jogo', tabs = boss ? [['mesa', 'Mesa'], ['jogo', 'Jogo'], ['ajustes', 'Ajustes']] : [['mesa', 'Mesa'], ['jogo', 'Jogo']];
   const how = `<button class="link left" data-a="how" aria-expanded="${S.how}">${S.how ? 'Fechar' : `Como se joga ${G.name}`}</button>${S.how ? `<div class="howbox" data-key="how">${rules(s.kind)}</div>` : ''}`;
-  const setup = `<div class="opts" data-key="o${s.kind}">${s.sides && boss ? teamBox() : ''}${T_NOPACK.includes(s.kind) || s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
+  const setup = falta(s.kind) ? `<p class="note" data-key="abre">Abrindo os ajustes. ${telaAviso(s.kind)}</p>` : `<div class="opts" data-key="o${s.kind}">${s.sides && boss ? teamBox() : ''}${T_NOPACK.includes(s.kind) || s.kind === 'cidade' || s.kind === 'ordem' || s.kind === 'desenho' || (s.kind === 'disse' && s.cfg.fonte === 'mesa') || (s.kind === 'impostor' && s.cfg.twin) ? '' : packs()}${options()}</div>`;
   const box = {
     mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" data-a="adminTap" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
       <button class="rack topo" data-key="fanttopo" data-a="closet"><span class="trio">${orn(P(s.me))}${orn({ skin: 'aranha', name: '' })}</span><span><b>Fantasias e visual</b><small>Escolha seu boneco antes de começar</small></span></button>
@@ -547,7 +548,7 @@ function lobby() {
       : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul><button class="btn alt tourb" data-a="tour">Conhecer os outros jogos</button>${how}${setup}`,
     ajustes: () => `<p class="picked"><b>${G.name}</b></p>${setup}`,
   }[tab]();
-  const lack = on < min, play = btn('start', lack ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, lack ? 'disabled' : '');
+  const lack = on < min, play = falta(s.kind) ? btn('start', `Abrindo ${G.name}`, 'disabled') : btn('start', lack ? wait(min - on, 'Falta 1 pessoa', 'Faltam # pessoas') : `Jogar ${G.name}`, lack ? 'disabled' : '');
   return main('pink', `lobby${s.game}`, `<div class="tabs" role="tablist" data-key="tabs" style="--n:${tabs.length}">${tabs.map(([k, t]) => `<button role="tab" data-a="tab" data-k="${k}" aria-selected="${tab === k}">${t}</button>`).join('')}</div><div class="tabbox" data-key="tb${tab}">${box}</div>`,
   !boss ? `<p class="waiting">Esperando ${esc(P(s.host).name)} começar</p>` : tab === 'mesa' ? `<button class="btn" data-key="pickgame" data-a="tab" data-k="jogo">Escolher o jogo</button>` : (tab === 'jogo' ? `<button class="btn alt gear" data-key="adj" data-a="tab" data-k="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="7" r="3" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="9" cy="17" r="3" fill="none" stroke="currentColor" stroke-width="3"/></svg>Configurar</button>` : '') + play, 'lobby');
 }
@@ -977,10 +978,12 @@ function tint(el) {
   $('meta[name=theme-color]').content = c;
   document.documentElement.style.backgroundColor = c;
 }
+// a sala e o pódio abrem sem o arquivo do jogo; a partida e o tutorial esperam por ele
+const faltaTela = () => falta(S.st.kind) && !['lobby', 'final'].includes(S.st.phase);
 function render() {
   const app = $('#app');
   const box = document.createElement('div');
-  box.innerHTML = S.st ? (S.st.rew ? rewind() : S.show ? show() : SCREENS[S.st.phase]()) : home();
+  box.innerHTML = S.st ? (S.st.rew ? rewind() : S.show ? show() : faltaTela() ? abrindo() : SCREENS[S.st.phase]()) : home();
   const neu = box.firstElementChild;
   const olds = [...app.children].filter((c) => !c.classList.contains('bye'));
   const old = olds[olds.length - 1], was = flipFrom();
@@ -1002,8 +1005,8 @@ function render() {
       scrollTo(0, 0);
       if (!calm.matches && !document.hidden) {
         neu.classList.add('rise');
-        neu.addEventListener('animationend', (e) => { if (e.target === neu) { neu.classList.remove('rise'); old.remove(); } });
-        setTimeout(() => old.remove(), 900);
+        neu.addEventListener('animationend', (e) => { if (e.target === neu) { neu.classList.remove('rise'); old.remove(); hintMore(); } }); // a tela antiga ainda contava na altura
+        setTimeout(() => { old.remove(); hintMore(); }, 900);
       } else old.remove();
     }
     tint(neu);
@@ -1640,5 +1643,7 @@ function react(phase) { // seu boneco pula na borda da tela quando você termina
 
 render();
 connect();
+// as telas dos jogos novos: depois da tela inicial, ou já, para quem está voltando a uma sala
+if (resuming) abreTelas(); else addEventListener('load', () => setTimeout(abreTelas, 0));
 // deixa o Modo Estrada guardado no celular, para abrir sem internet
 if (navigator.serviceWorker) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

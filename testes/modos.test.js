@@ -73,6 +73,20 @@ test('cartela: juntar respostas vale para as casas, e a mesma coisa duas vezes c
   assert.deepEqual(v.delta, { a: 2, b: 4, c: 2, d: 0 });
 });
 
+test('juntar um grupo que já era junção leva todas as respostas dele, nos dois sentidos', () => {
+  for (const grandePrimeiro of [true, false]) {
+    const s = cartela(); s.nova();
+    s.faz('a', 'tu_diz', { l: ['Geladeira', 'Copo', 'Pires'], c: [0, 1, 2] }); s.faz('b', 'tu_diz', { l: ['Frigidaire', 'Garfo', 'Faca'], c: [0, 1, 2] });
+    s.faz('c', 'tu_diz', { l: ['Refrigerador', 'Panela', 'Colher'], c: [0, 1, 2] }); s.faz('d', 'tu_diz', { l: ['Gelador', 'Prato', 'Bule'], c: [0, 1, 2] }); // todos escreveram: já abre a mesa
+    const g = (i) => s.r.r.g.find((x) => x.by.includes(i) && !/Copo|Pires|Garfo|Faca|Panela|Colher|Prato|Bule/.test(x.t)), junta = (x, y) => s.faz('a', 'tu_junta', { a: g(x).k, b: g(y).k });
+    junta('a', 'b'); junta('c', 'd'); // dois grupos de 2, cada um já uma junção
+    if (grandePrimeiro) junta('a', 'c'); else junta('c', 'a');
+    assert.deepEqual([...g('a').by].sort(), ['a', 'b', 'c', 'd']);
+    s.passa();
+    for (const i of 'abcd') assert.equal(s.ve(i).cart[0].c, 'p', i); // 4 pessoas: 1 ponto, e ninguém fica com a casa riscada
+  }
+});
+
 test('cartela: desfazer o que juntou também desfaz nas casas', () => {
   const s = cartela(); s.nova();
   s.faz('a', 'tu_diz', { l: ['Geladeira', 'Mesa', 'Copo'], c: [0, 1, 2] }); s.faz('b', 'tu_diz', { l: ['Frigidaire', 'Caneca', 'Prato'], c: [0, 1, 2] });
@@ -140,6 +154,7 @@ test('80 palavras raras: definição e três mentiras de até 40 letras, com fon
     const l = [x.v, ...x.m]; assert.equal(new Set(l.map((t) => t.toLowerCase())).size, 4);
     for (const t of l) { assert.ok(t && [...t].length <= 40, t); assert.doesNotMatch(t, /[#|=]|http/); assert.equal(t, t.trim()); }
     assert.equal(typeof x.adult, 'boolean');
+    assert.ok(!x.v.includes(',') || x.m.some((t) => t.includes(',')), `${x.q} só a certa tem vírgula, e isso entrega a resposta`);
   }
   const linhas = require('../acervo/papos').RAROS.trim().split('\n');
   assert.ok(linhas.every((l) => / # https:\/\/\S+$/.test(l)));

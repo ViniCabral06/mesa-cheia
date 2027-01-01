@@ -46,7 +46,23 @@ test('todo jogo novo está completo', () => {
     completo(d);
     const js = pub(`jogos/${d.kind}.js`);
     for (const f of [...Object.keys(d.close), ...d.results]) assert.ok(js.includes(f), `${d.kind}: a tela ${f} não existe`);
-    assert.ok(pub('index.html').includes(`src="/jogos/${d.kind}.js"`), `${d.kind}: falta a tag em index.html`);
+    assert.ok(!pub('index.html').includes(`/jogos/${d.kind}.js`), `${d.kind}: tire a tag de index.html, public/telas.js já traz este arquivo`);
+  }
+});
+
+test('a página já sai com o nome e o mínimo de cada jogo novo, para a tela que chega depois', async () => {
+  const html = await (await fetch((await abre()).url)).text();
+  const telas = JSON.parse(html.match(/const TELAS = (\{.*\});/)[1]);
+  for (const d of defs) assert.deepEqual(telas[d.kind], [d.nome, d.min]);
+  for (const d of defs) assert.ok(pub(`jogos/${d.kind}.js`).includes(`name: '${d.nome}'`), `${d.kind}: o nome na tela é outro`);
+});
+
+test('a tela de um jogo novo não depende da de outro: elas chegam em qualquer ordem', () => {
+  const dono = {};
+  for (const d of defs) for (const [, n] of pub(`jogos/${d.kind}.js`).matchAll(/^(?:const|let|(?:async )?function) ([\w$]+)/gm)) { assert.ok(!dono[n], `${n} está em ${dono[n]} e em ${d.kind}`); dono[n] = d.kind; }
+  for (const d of defs) {
+    const usa = new Set(pub(`jogos/${d.kind}.js`).match(/[\w$]+/g));
+    for (const n in dono) assert.ok(dono[n] === d.kind || !usa.has(n), `${d.kind} usa ${n}, de ${dono[n]}`);
   }
 });
 

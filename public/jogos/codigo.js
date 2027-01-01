@@ -59,25 +59,26 @@ function codVoto() {
 }
 const codIgual = (a, b) => !!a && !!b && a.join() === b.join();
 function codUrna(aba) { // os votos do time, juntos; tocar em um é concordar com ele
-  const s = S.st, v = codVoto(), g = {};
+  const s = S.st, v = codVoto(), g = {}, t = meuT();
+  if (inPlay().filter((p) => p.tm === t && !(aba === 'meu' && p.id === s.autor[t])).length < 2) return ''; // vota sozinho: não há o que comparar
   for (const [i, l] of Object.entries(s.votos[aba])) (g[l.join('')] ||= []).push(i);
   const l = Object.entries(g).sort((a, b) => b[1].length - a[1].length || (codIgual([...a[0]], s.chute[aba]) ? -1 : 0));
-  return `<div class="codurna" data-key="urna${aba}"><small>${l.length ? 'Votos do time. Vale o mais votado:' : 'Ninguém do time votou ainda.'}</small>${l.slice(0, 3).map(([c, quem]) => `<button data-key="u${c}" data-a="codCopia" data-l="${c}" class="${codIgual([...c], s.chute[aba]) ? 'vale' : ''}" aria-pressed="${codIgual([...c], v[aba])}" ${s.pode[aba] ? '' : 'disabled'} aria-label="${[...c].join(', ')}: ${wait(quem.length, '1 voto', '# votos')}"><b>${[...c].join(' ')}</b>${orn(P(quem[0]), '', true)}${quem.length > 1 ? `<u>${quem.length}</u>` : ''}</button>`).join('')}${l.length > 3 ? `<small>e mais ${l.length - 3}</small>` : ''}</div>`;
+  return `<div class="codurna" data-key="urna${aba}"><small>${l.length ? 'Votos do time:' : 'Ninguém votou ainda. Vale o chute mais votado do time.'}</small>${l.slice(0, 3).map(([c, quem]) => `<button data-key="u${c}" data-a="codCopia" data-l="${c}" class="${codIgual([...c], s.chute[aba]) ? 'vale' : ''}" aria-pressed="${codIgual([...c], v[aba])}" ${s.pode[aba] ? '' : 'disabled'} aria-label="${[...c].join(', ')}: ${wait(quem.length, '1 voto', '# votos')}"><b>${[...c].join(' ')}</b>${orn(P(quem[0]), '', true)}${quem.length > 1 ? `<u>${quem.length}</u>` : ''}</button>`).join('')}${l.length > 3 ? `<small>e mais ${l.length - 3}</small>` : ''}</div>`;
 }
 function codChute() {
   const s = S.st, key = codKey('codC');
   if (s.fora) return codFora(key);
   const v = codVoto(), t = meuT(), o = codRival(), aba = s.n === 1 ? 'meu' : v.aba, de = aba === 'meu' ? t : o, pistas = s.pistas[de], pode = s.pode[aba], sel = v[aba], votei = s.votos[aba][s.me], outra = aba === 'meu' ? 'deles' : 'meu';
-  const abas = s.n === 1 ? `<h1 class="big q codpergunta" data-key="perg">${pode ? 'Qual é o nosso código?' : 'Seu time está pensando'}</h1>` : `<div class="codabas" data-key="abas" role="tablist">${[['meu', t, 'Nosso código'], ['deles', o, `Código do ${nomeT(o)}`]].map(([k, c, nome]) => `<button role="tab" data-a="codAba" data-v="${k}" aria-selected="${aba === k}" style="${corT(c)}">${nome}${s.votos[k][s.me] ? '<i aria-label="votado">✓</i>' : ''}</button>`).join('')}</div>`;
+  const abas = s.n === 1 ? `<div class="codtopo" data-key="perg"><h1 class="big q">${pode ? 'Qual é o nosso código?' : 'Seu time está pensando'}</h1>${cron()}</div>` : `<div class="codabas" data-key="abas" role="tablist">${[['meu', t, 'Nosso código'], ['deles', o, `Código do ${nomeT(o)}`]].map(([k, c, nome]) => `<button role="tab" data-a="codAba" data-v="${k}" aria-selected="${aba === k}" style="${corT(c)}">${nome}${s.votos[k][s.me] ? '<i aria-label="votado">✓</i>' : ''}</button>`).join('')}</div>`;
   const linhas = !pistas ? `<p class="lead" data-key="sem${de}">${de === t ? 'Seu time não mandou pista a tempo.' : `O ${nomeT(de)} não mandou pista a tempo: nada para interceptar.`}</p>`
     : `<ul class="codlinhas ${pode ? '' : 'solta'}" data-key="lin${de}">${pistas.map((p, i) => `<li data-key="p${i}"><b style="font-size:${Math.min(20, Math.floor((pode ? 142 : 290) / (Math.max(...(p || 'sem pista').split(' ').map((x) => x.length)) * 0.6)))}px">${p ? esc(p) : 'sem pista'}</b>${pode ? `<span role="group" aria-label="Número da pista ${i + 1}">${[1, 2, 3, 4].map((n) => `<button data-key="k${n}" data-a="codNum" data-i="${i}" data-v="${n}" aria-pressed="${sel[i] === n}" style="--k:${COD_TECLA[n]}">${n}</button>`).join('')}</span>` : ''}</li>`).join('')}</ul>`;
-  const dica = !pistas ? '' : !pode ? 'Você escreveu estas pistas: cara de paisagem, sem ajudar.' : aba === 'deles' ? s.n === 2 ? `Com que número do ${nomeT(o)} cada pista combina? Acertar os três intercepta.` : '' : s.n === 1 ? 'Cada pista fala de uma palavra. Toque no número dela.' : '';
+  const dica = !pistas ? '' : !pode ? 'Você escreveu estas pistas: cara de paisagem, sem ajudar.' : aba === 'deles' ? s.n === 2 ? `Com que número do ${nomeT(o)} cada pista combina? Acertar os três intercepta.` : '' : s.n === 1 ? 'Cada pista é de uma palavra: toque no número.' : '';
   const cheio = sel.every(Boolean), falta = sel.filter((n) => !n).length, resta = s.n > 1 && s.pode[outra] && !s.votos[outra][s.me];
   const pe = !pode ? resta ? btn('codAba', `Ir para o código do ${nomeT(o)}`, `data-key="ok" data-v="${outra}"`) : `<p class="waiting">${missing('Falta 1 voto.', 'Falta gente votar: #.')}</p>`
     : !cheio ? btn('codVota', wait(falta, 'Falta 1 número', 'Faltam # números'), 'data-key="ok" disabled')
       : !codIgual(sel, votei) ? btn('codVota', `${votei ? 'Mudar para' : 'Votar'} ${sel.join(' ')}`, 'data-key="ok"')
         : resta ? btn('codAba', outra === 'deles' ? `Ir para o código do ${nomeT(o)}` : 'Ir para o nosso código', `data-key="ok" data-v="${outra}"`) : `<p class="waiting">Votado. ${missing('Falta 1 pessoa.', 'Faltam # pessoas.')} Ainda dá para mudar.</p>`;
-  return main(codTom(), key, `${cron()}${abas}${dica ? `<p class="coddica" data-key="dica${aba}">${dica}</p>` : ''}${linhas}${pistas ? codUrna(aba) : ''}
+  return main(codTom(), key, `${s.n === 1 ? '' : cron()}${abas}${dica ? `<p class="coddica" data-key="dica${aba}">${dica}</p>` : ''}${linhas}${pistas ? codUrna(aba) : ''}
     ${aba === 'meu' ? codCad.nosso() : codCad.deles()}${s.n === 1 && s.pistas[o] ? `<p class="note codouvi" data-key="ouvi"><b>O ${nomeT(o)} disse:</b> ${s.pistas[o].filter(Boolean).map(esc).join(', ')}. Hoje é só escutar e guardar.</p>` : ''}`, pe + force('Fechar os votos'), 'cod codchuta');
 }
 
@@ -94,7 +95,7 @@ function codVira() {
   if (S.codB !== key) { S.codB = key; if (t) buzz(ele.inter ? [40, 40, 200] : eu.inter || eu.falha ? [160, 60, 160] : 30); if (ele?.inter) confetti(50); }
   const k = s.hist[o || 'a'].at(-1), i = k.pistas?.findIndex(Boolean);
   const nota = s.ultima ? 'E com isso a partida acabou!' : s.n === 1 && k.pistas ? `Guardem: “${esc(k.pistas[i])}” é do número ${k.cod[i]} do ${nomeT(o || 'a')}. Agora vale interceptar: pista parecida, mesmo número.` : '';
-  return main(codTom(), key, `<div class="codtopo" data-key="topo"><h1 class="big q" style="font-size:${Math.min(38, Math.floor(335 / ([...titulo].length * 0.55)))}px">${titulo}</h1>${cron()}</div>
+  return main(codTom(), key, `<div class="codtopo" data-key="topo"><h1 class="big q" style="font-size:${Math.min(30, Math.floor((Math.min(innerWidth, 480) - 172) / (Math.max(...titulo.split(' ').map((w) => w.length)) * 0.58)))}px">${titulo}</h1>${cron()}</div>
     ${(t ? [t, o] : ['a', 'b']).map(codPainel).join('')}${codPlacar()}${nota ? `<p class="note codnota" data-key="nota">${nota}</p>` : ''}`, force(s.ultima ? 'Ver quem ganhou' : 'Próxima rodada') || `<p class="waiting">${s.ultima ? 'O resultado já vem' : 'A próxima rodada já vem'}</p>`, 'cod');
 }
 
@@ -110,7 +111,7 @@ function codFim() {
   const s = S.st, key = rkey('codF'), t = s.win, o = t && outroT(t), titulo = t ? `${nomeT(t)} venceu!` : 'Empate!';
   const porque = s.por === 'inter' ? `Interceptou o ${nomeT(o)} duas vezes.` : s.por === 'falha' ? `O ${nomeT(o)} errou o próprio código duas vezes.` : s.por === 'juntas' ? 'Os dois times chegaram ao fim na mesma rodada.' : t ? 'Acabaram as 8 rodadas, e ele tinha mais interceptações e menos falhas.' : 'Acabaram as 8 rodadas, e ninguém ficou na frente.';
   return main(t ? toneT(t) : 'pink', key, `<h1 class="big pop" style="font-size:${umaLinha(titulo, 330, 56)}px">${titulo}</h1><p class="lead">${porque}</p>${codPlacar()}${prendaCard()}
-    ${['a', 'b'].map((q) => codCaderno(q, `As palavras do ${nomeT(q)}`, s.w[q])).join('')}<h2>Placar</h2>${scores()}`, onward(), 'result cod');
+    ${['a', 'b'].map((q) => codCaderno(q, `As palavras do ${nomeT(q)}`, s.w[q])).join('')}`, onward(), 'result cod');
 }
 
 /* ---------- ligações com o app ---------- */
@@ -154,9 +155,9 @@ NEW_PAYS.codigo = 'alguém do time que perdeu.';
 const tCodP = (n, t, y, x = 20, w = 280) => `${tBox(x, y, w, 50, '#fff', 14)}${codT1(n, x + 6, y + 5, 40)}<text x="${x + 60}" y="${y + 35}" font-size="28" fill="#0c2e25">${t}</text>`;
 Object.assign(NEW_TUT, {
   codigo: (c) => [
-    ['sky', 'Seu time tem 4 palavras secretas, com número.', `${['Violão', 'Praia', 'Vaca', 'Lua'].map((w, i) => tPop(200 + i * 300, tCodP(i + 1, w, 2 + i * 56, 54, 212))).join('')}${c.slice(0, 3).map((p, i) => tDoll(p, 54 + i * 74, 228, 64)).join('')}`],
-    ['yellow', 'Uma pessoa vê o código e dá uma pista para cada número.', `${[3, 2, 4].map((n, i) => tPop(200 + i * 150, codT1(n, 84 + i * 54, 2))).join('')}${[[3, 'Leite'], [2, 'Areia'], [4, 'Noite']].map(([, w], i) => tPop(1000 + i * 500, tCard(212, 62 + i * 54, 176, w))).join('')}${tDoll(c[0], 2, 122, 112)}${tPop(2700, tText('Vaca, Praia, Lua!', 200, 262, 28))}`],
-    ['red', 'Pista óbvia? O outro time junta e intercepta!', `${tPop(200, tCard(90, 6, 150, 'Areia'))}${tPop(700, tCard(90, 58, 150, 'Onda'))}${tPop(1200, tCard(90, 110, 150, 'Sol'))}${tPop(1700, tArrow(194, 78, 90))}${tPop(2100, codT1(2, 236, 50, 58))}${tDoll(c[2], 30, 196, 88)}${tDoll(c[3], 196, 196, 88)}${tPop(2500, tSay(226, 130, 170, 'É praia!', 240, '#ffc83d'))}`],
-    ['green', 'Mas se for difícil demais, seu time erra.', `${tPop(200, tSay(160, 2, 250, 'Canário?', 160))}${tDoll(c[0], 114, 66, 92)}${tDoll(c[1], 8, 90, 78)}${tDoll(c[2], 234, 90, 78)}${tPop(1100, tBox(8, 186, 304, 48, '#ffc83d', 14) + tText('2 interceptações: vence', 160, 219, 26))}${tPop(1700, tBox(8, 244, 304, 48, '#ff9dba', 14) + tText('2 falhas: perde', 160, 277, 26))}`],
+    ['sky', 'Seu time tem 4 palavras secretas, com número.', `${['Violão', 'Praia', 'Vaca', 'Lua'].map((w, i) => tPop(200 + i * 300, tCodP(i + 1, w, i * 54, 54, 212))).join('')}${c.slice(0, 3).map((p, i) => tDoll(p, 58 + i * 74, 236, 58)).join('')}`],
+    ['yellow', 'Uma pessoa vê o código e dá uma pista para cada número.', `${[[3, 'Leite'], [2, 'Areia'], [4, 'Noite']].map(([n, w], i) => tPop(300 + i * 500, tCodP(n, w, 2 + i * 54, 120, 196))).join('')}${tDoll(c[0], 4, 34, 104)}${tPop(2100, tSay(130, 176, 190, '3, 2, 4!', 204))}${tDoll(c[1], 214, 206, 84)}`],
+    ['red', 'Pista óbvia? O outro time junta e intercepta!', `${tPop(200, tCard(74, 6, 134, 'Areia'))}${tPop(700, tCard(74, 58, 134, 'Onda'))}${tPop(1200, tCard(74, 110, 134, 'Sol'))}${tPop(1700, tArrow(184, 78, 90))}${tPop(2100, codT1(2, 236, 50, 58))}${tDoll(c[2], 30, 196, 88)}${tDoll(c[3], 196, 196, 88)}${tPop(2500, tSay(232, 126, 160, 'É praia!', 240, '#ffc83d'))}`],
+    ['green', 'Mas se for difícil demais, seu time erra.', `${tPop(200, tSay(160, 2, 290, '“Madeira” é qual?', 160))}${tDoll(c[0], 114, 66, 92)}${tDoll(c[1], 8, 90, 78)}${tDoll(c[2], 234, 90, 78)}${tPop(1100, tBox(8, 186, 304, 48, '#ffc83d', 14) + tText('2 interceptações: vence', 160, 219, 26))}${tPop(1700, tBox(8, 244, 304, 48, '#ff9dba', 14) + tText('2 falhas: perde', 160, 277, 26))}`],
   ],
 });

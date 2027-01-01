@@ -109,7 +109,7 @@ function fioJogo() {
   if (l?.bum) return main('red', key + 'B', `<div class="fiobum" role="status"><div class="fionuvem">${RAYS}${fioArte('bum', '0:00')}</div><h1 class="big pop">BUM!</h1><p class="lead">${l.res === 'vermelho' ? 'Era um fio vermelho.' : 'O detonador chegou ao fim.'} Voou purpurina até no teto.</p><div class="fiocaras">${inPlay().map((p, i) => `<i style="--i:${i}">${orn(p, '', true)}</i>`).join('')}</div></div>`, '', 'fio');
   const [t, sub] = fioDiz(), so = minha && fioSo(e.meu), certo = e.at !== null && s.fios[e.id]?.[e.at];
   const abre = minha && e.meu && s.ajudas > 0 && s.meus.some(([v, est]) => v === e.meu && !est);
-  const pe = !minha ? l ? '' : s.fora || isHost() ? force(`Passar a vez de ${esc(P(s.daVez).name)}${P(s.daVez).on ? ' (conta um erro)' : ''}`) : ''
+  const pe = !minha ? l ? '' : force(P(s.daVez).on ? 'Passar a vez (conta um erro)' : 'Passar a vez')
     : `${so ? btn('fioCorta', fioConta(fioTenho(e.meu), `Cortar o último ${e.meu}`, `Cortar os # últimos ${e.meu}`), 'data-key="ok"')
       : btn('fioCorta', !e.meu ? 'Escolha um número seu' : e.at === null ? `Aponte quem tem outro ${e.meu}` : `Cortar o ${e.meu}: ${certo ? '' : `${e.at + 1}º fio `}${fioDe(e.id)}`, `data-key="ok" ${e.meu && e.at !== null ? '' : 'disabled'}`)}
       ${s.ajudas > 0 ? `<button class="link" data-key="ajuda" data-a="fioAjuda" ${abre ? '' : 'disabled'}>${e.arma ? 'Toque de novo para confirmar' : abre ? `Não cortar: mostrar meu ${e.meu} (${fioConta(s.ajudas, 'resta 1', 'restam #')})` : `Sem certeza? Dá para mostrar um fio seu (${s.ajudas})`}</button>` : ''}`;
@@ -175,9 +175,9 @@ const tFioL = (x, y, l) => l.map(([t, c], i) => tFio(x + i * 42, y, t, c)).join(
 Object.assign(NEW_TUT, {
   fio: (c) => [
     ['sky', 'Todos contra a bomba. Cada um vê só os próprios fios.', `${tFioB(100, 0, 120)}${tPop(400, tFioL(56, 130, [1, 3, 3, 5, 8].map((n) => [n, '#fff'])))}${tRow(c, 210)}`],
-    ['yellow', 'Dos outros, só a posição: do menor para o maior.', `${tDoll(c[1], 116, 0, 88)}${tPop(300, tFioL(56, 106, [[''], [''], [4, '#a9dcf7'], [''], ['']]))}${tPop(1200, tCard(84, 180, 150, 'menor que 4'))}${tPop(1700, tCard(238, 180, 150, 'maior que 4'))}${tPop(2200, tText('ou igual!', 160, 264, 26))}`],
+    ['yellow', 'Dos outros, só a posição: do menor para o maior.', `${tDoll(c[1], 116, 0, 88)}${tPop(300, tFioL(56, 106, [[''], [''], [4, '#a9dcf7'], [''], ['']]))}${tPop(1200, tCard(84, 180, 136, 'de 1 a 4'))}${tPop(1700, tCard(236, 180, 136, 'de 4 a 6'))}`],
     ['green', 'Aponte o par de um número seu. Acertou, corta os dois!', `${tDoll(c[0], 22, 0, 88)}${tDoll(c[2], 210, 0, 88)}${tFio(48, 112, 5, '#fff')}${tFio(236, 112, '')}${tPop(900, tArrow(160, 138, 90))}${tPop(1800, tFio(236, 112, 5, '#a9dcf7'))}${tPop(2400, `<svg x="110" y="186" width="100" height="100" viewBox="0 0 60 60">${FIO_TESOURA.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`)}`],
     ['red', 'Errou, o detonador anda. Cortou vermelho, explode!', `${tPop(200, tFio(70, 10, 7, '#a9dcf7'))}${tPop(700, tX(88, 92))}${tPop(1300, tFio(214, 10, '!', '#d3222a'))}${tPop(1900, tFioB(160, 76, 144, 'bum', '0:00'))}${tDoll(c[3], 40, 196, 88)}`],
-    ['pink', 'Não vale contar seus fios. Nem com a sobrancelha!', `${tPop(300, tSay(160, 2, 290, 'Eu tenho dois 5!', 110))}${tPop(1200, tX(276, 74))}${tDoll(c[0], 62, 76, 92)}${tDoll(c[1], 176, 76, 92)}${tPop(1900, tSay(160, 196, 306, 'Esse aí é um 5?', 222, '#ffc83d'))}`],
+    ['pink', 'Fale só do que está à vista. Seus fios são segredo!', `${tPop(300, tSay(160, 2, 290, 'Eu tenho dois 5!', 110))}${tPop(1200, tX(276, 74))}${tDoll(c[0], 62, 76, 92)}${tDoll(c[1], 176, 76, 92)}${tPop(1900, tCard(146, 200, 236, 'Arrisca você!', '#ffc83d') + `<circle cx="282" cy="222" r="24" fill="#1f7a45" stroke="${DK}" stroke-width="4"/><path d="M271 222l8 9 15-17" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`)}`],
   ],
 });

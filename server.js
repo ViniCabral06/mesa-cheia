@@ -1163,6 +1163,14 @@ const acts = {
 const adminBots = require('./admin_bots')({ pick, rnd, id, get, online, acts, hostActs: null, push, socks, newPlayer, removePlayer, golpe, jogos });
 Object.assign(acts, adminBots.acts);
 
+// o toque em seguir traz o que a tela mostrava (fase, rodada, vez). Página antiga não manda nada, e vale como antes
+const ONDE = ['phase', 'game', 'round', 'turn', 'turno', 'vez', 'volta', 'passo', 'n', 'k'];
+function mudou(r, p, em) {
+  if (!em || typeof em !== 'object') return false;
+  const v = view(r, p);
+  return ONDE.some((k) => em[k] != null && em[k] !== v[k]);
+}
+
 const hostActs = {
   ...times.hostActs,
   co(r, p, m) { const q = m.id !== p.id && get(r, m.id); r.co = q && r.co !== q.id ? q.id : null; }, // de novo na mesma pessoa: tira
@@ -1213,7 +1221,8 @@ const hostActs = {
     return e;
   },
   tut(r, p, m) { if (r.phase === 'tutorial' && m.at === r.tut.i) tutStep(r, m.to); }, // "at" evita pular duas cenas
-  force(r) { // seguir sem esperar quem falta
+  force(r, p, m) { // seguir sem esperar quem falta
+    if (mudou(r, p, m.em)) return;
     const x = r.r;
     if (r.kind === 'cidade' && (r.phase === 'reveal' || city.PHASES.includes(r.phase))) return r.phase === 'ended' ? undefined : city.force(r);
     if (novos.has(r.kind) && x && r.phase !== 'final') return novos.force(r);

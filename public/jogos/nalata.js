@@ -26,13 +26,19 @@ const latCor = (s) => `--c:${LAT_S[s][1]};--t:${LAT_S[s][3] ? '#fff' : '#0c2e25'
 const latPt = (n) => `<u aria-label="${n} ${n === 1 ? 'ponto' : 'pontos'}">${n}</u>`;
 
 /* ---------- a mesa: o meu cartão grande, e o de cada um logo abaixo ---------- */
+const latBaixa = () => innerHeight < 660; // navegador com a barra à mostra: tudo encolhe (o mesmo corte está em jogos.css)
 function latLetra(t, fila) { // a palavra mais comprida cabe inteira, e o resto em até três linhas
-  const w = (Math.min(innerWidth, 480) - 45) / 2 - (fila > 4 ? 66 : 76), h = fila > 4 ? 34 : fila > 2 ? 37 : 66;
+  const w = (Math.min(innerWidth, 480) - 45) / 2 - (fila > 4 ? 66 : 76), h = (fila > 4 ? 34 : fila > 2 ? 37 : 66) - (latBaixa() ? 10 : 0);
   return Math.max(10, Math.min(fila > 4 ? 15 : 19, w / (Math.max(...t.split(' ').map((x) => x.length)) * 0.6), Math.sqrt((w * h) / (0.72 * t.length)))).toFixed(1);
+}
+// no cartão deitado, o que sobra ao lado do símbolo: quatro linhas de até 28 px
+function latLado(t) {
+  const baixa = latBaixa(), svg = baixa ? 76 : 108, w = Math.min(innerWidth, 480) - svg - (baixa ? 136 : 126), h = baixa ? 74 : 106;
+  return Math.max(13, Math.min(28, w / (Math.max(...t.split(' ').map((x) => x.length)) * 0.6), Math.sqrt((w * h) / (0.72 * t.length)))).toFixed(1);
 }
 function latCartao(p, grande, fila) {
   const s = S.st, o = s.mesa[p.id];
-  return grande ? `<div class="latmeu" data-key="eu${o.v}" style="${latCor(o.s)}">${latSvg(o.s)}<b style="font-size:${roomy(o.c, grande === 'lado' ? 165 : 285, grande === 'lado' ? 125 : 90, 48)}px">${esc(o.c)}</b>${latPt(s.pontos[p.id])}</div>`
+  return grande ? `<div class="latmeu" data-key="eu${o.v}" style="${latCor(o.s)}">${latSvg(o.s)}<b style="font-size:${grande === 'lado' ? latLado(o.c) : roomy(o.c, 285, latBaixa() ? 60 : 90, 48)}px">${esc(o.c)}</b>${latPt(s.pontos[p.id])}</div>`
     : `<li data-key="c${p.id}.${o.v}" style="${latCor(o.s)}">${latSvg(o.s)}<p><b style="font-size:${latLetra(o.c, fila)}px">${esc(o.c)}</b><small>${latPt(s.pontos[p.id])}<span>${you(p.id)}</span></small></p></li>`;
 }
 function latVira() {
@@ -53,10 +59,10 @@ function latDuelo() {
   }
   if (duelo) {
     const o = a === s.me ? b : a;
-    return main('red', key, `${cron()}<div class="latgrita" data-key="g"><p>Grite!</p><h1 style="font-size:${roomy(cat(o), 320, 210, 84)}px">${esc(cat(o))}</h1><div style="${latCor(simb)}">${latSvg(simb)}<span>a categoria de<b>${esc(P(o).name)}</b></span></div></div>`, force('Seguir sem ponto'), 'lat');
+    return main('red', key, `${cron()}<div class="latgrita" data-key="g"><p>Grite!</p><h1 style="font-size:${roomy(cat(o), 320, latBaixa() ? 120 : 210, 84)}px">${esc(cat(o))}</h1><div style="${latCor(simb)}">${latSvg(simb)}<span>a categoria de<b>${esc(P(o).name)}</b></span></div><p class="latnota">Já gritou? Espere os juízes.</p></div>`, force('Seguir sem ponto'), 'lat');
   }
   const meu = s.votos[s.me], quem = (i) => Object.values(s.votos).filter((v) => v === i).length, julga = !s.fora;
-  const lado = (i, o) => `<button class="latlado" data-key="l${i}" data-a="latPonto" data-id="${i}" aria-pressed="${meu === i}" ${julga ? '' : 'disabled'} style="${latCor(simb)}">${orn(P(i))}<span><b style="font-size:${fit(P(i).name, 190, 38)}px">${esc(P(i).name)}</b><small>tem que dizer</small><strong>${esc(cat(o))}</strong></span>${quem(i) ? `<u>${quem(i)} ${quem(i) > 1 ? 'votos' : 'voto'}</u>` : ''}</button>`;
+  const lado = (i, o) => `<button class="latlado" data-key="l${i}" data-a="latPonto" data-id="${i}" aria-pressed="${meu === i}" ${julga ? '' : 'disabled'} style="${latCor(simb)}">${orn(P(i))}<span><b style="font-size:${fit(P(i).name, 190, latBaixa() ? 32 : 38)}px">${esc(P(i).name)}</b><small>tem que dizer</small><strong>${esc(cat(o))}</strong></span>${quem(i) ? `<u>${quem(i)} ${quem(i) > 1 ? 'votos' : 'voto'}</u>` : ''}</button>`;
   return main('yellow', key, `<div class="lattopo" data-key="topo"><h1 class="big q">${julga ? 'Quem falou primeiro?' : 'Duelo na mesa!'}</h1>${cron()}</div><div class="latlados" data-key="lados">${lado(a, b)}${lado(b, a)}</div>
     <p class="latnota" data-key="nota" role="status">${!julga ? 'Você está só olhando desta vez.' : meu ? 'Falta mais um juiz concordar. Dá para mudar.' : s.pede > 1 ? 'Vale quando dois juízes concordam.' : 'Você é o juiz: a sua palavra vale.'}</p>`,
   (julga ? `<button class="link" data-key="ng" data-a="latPonto" data-id="ninguem" aria-pressed="${meu === 'ninguem'}">${meu === 'ninguem' ? 'Você disse: ninguém acertou' : 'Ninguém acertou'}</button>` : '') + force('Seguir sem ponto'), 'lat latjuiz');
@@ -74,13 +80,13 @@ function latFim() {
 NEW_RESULTS.push('lat_fim');
 Object.assign(NEW_SCREENS, { lat_vira: latVira, lat_duelo: latDuelo, lat_fim: latFim });
 Object.assign(NEW_ACTS, { latPonto(d) { if (S.st.phase !== 'lat_duelo' || S.st.saiu || S.st.votos[S.st.me] === d.id) return; buzz([20, 30, 50]); tell({ t: 'lat_ponto', id: d.id, n: S.st.nd }); } });
-NEW_OPTIONS.nalata = () => { const n = S.st.players.length; return `<p class="note">De 3 a 12 pessoas, em volta de uma mesa. Vence quem fizer ${n > 9 ? 4 : 5} pontos primeiro, ou quem estiver na frente depois de 8 minutos.</p><p class="note">Aumentem o brilho da tela e deixem os celulares no centro, onde todos enxergam.</p>`; };
+NEW_OPTIONS.nalata = () => { const n = S.st.players.length; return `<p class="note">De 3 a 12 pessoas, em volta de uma mesa. Vence quem fizer ${n > 9 ? 4 : 5} pontos primeiro, ou quem estiver na frente depois de 8 minutos.</p><p class="note">Aumentem o brilho e deixem os celulares no centro. Cada um mostra a mesa toda: também dá para jogar olhando só o seu.</p>`; };
 
 const latSolta = (s, x, y, w, g = 0) => `<g transform="translate(${x} ${y}) rotate(${g} ${w / 2} ${w / 2})"><rect width="${w}" height="${w}" rx="${w / 6}" fill="${LAT_S[s][1]}" stroke="#0c2e25" stroke-width="4"/><svg x="${w * 0.14}" y="${w * 0.14}" width="${w * 0.72}" height="${w * 0.72}" viewBox="0 0 100 100">${latSvg(s).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></g>`;
 const latArte = `<svg viewBox="0 0 120 120" aria-hidden="true">${latSolta(0, 4, 40, 54, -10)}${latSolta(0, 62, 44, 54, 9)}<path d="M42 30L34 12M60 26V6M78 30l8-18" fill="none" stroke="#d3222a" stroke-width="7" stroke-linecap="round"/></svg>`;
 Object.assign(NEW_GAMES, {
   nalata: { name: 'Na Lata', line: 'Símbolo igual? Grite antes do outro!', art: latArte,
-    how: ['Ponham os celulares no centro da mesa. Cada um mostra um símbolo e uma categoria, e de 4 em 4 segundos a carta de alguém muda.', 'Apareceu em outro celular um símbolo igual ao seu? Duelo! Grite algo da categoria da outra pessoa antes que ela grite algo da sua.', 'Ninguém avisa na hora: a tela só confirma o duelo 3 segundos depois. Olho na mesa!', 'Quem está fora do duelo toca em quem falou primeiro. Vale quando dois concordam; com três pessoas na mesa, basta um.'],
+    how: ['Ponham os celulares no centro da mesa. Cada um mostra um símbolo e uma categoria, e de 4 em 4 segundos a carta de alguém muda.', 'Apareceu em outro celular um símbolo igual ao seu? Duelo! Grite algo da categoria da outra pessoa antes que ela grite algo da sua.', 'Gritou e a tela não disse nada? É de propósito: ela só confirma o duelo 3 segundos depois, para não entregar. Quem gritou espera os juízes.', 'Cada celular mostra a mesa toda, então também dá para jogar olhando só o seu.', 'Quem está fora do duelo toca em quem falou primeiro. Vale quando dois concordam; com três pessoas na mesa, basta um.'],
     pts: 'Cada duelo vencido vale 1. Quem fizer 5 primeiro vence, ou 4 se houver 10 pessoas ou mais. A partida acaba em 8 minutos.' },
 });
 NEW_PAYS.nalata = 'alguém que venceu menos duelos.';
@@ -90,6 +96,7 @@ Object.assign(NEW_TUT, {
   nalata: (c) => [
     ['sky', 'Um símbolo, uma categoria.', `${[[0, 'Fruta'], [2, 'Cor'], [4, 'Animal']].map(([s, t], i) => tPop(250 + i * 400, tLatCel(s, 4 + i * 106, 40, t))).join('')}${c.slice(0, 3).map((p, i) => tDoll(p, 20 + i * 106, 204, 76)).join('')}`],
     ['red', 'Igual? Grite a do outro!', `${tLatCel(2, 20, 84, 'Fruta')}${tOut(900, tLatCel(6, 200, 84, 'Animal'))}${tPop(1000, tLatCel(2, 200, 84, 'Animal'))}${tDoll(c[0], 26, 214, 80)}${tDoll(c[1], 210, 214, 80)}${tPop(1900, tSay(84, 10, 140, 'Gato!', 60, '#ffc83d'))}`],
+    ['night', 'A tela atrasa de propósito.', `${tLatCel(2, 20, 84, 'Fruta')}${tLatCel(2, 200, 84, 'Animal')}${tDoll(c[0], 26, 214, 80)}${tDoll(c[1], 210, 214, 80)}${tPop(300, tSay(72, 10, 132, 'Gato!', 60, '#ffc83d'))}${tPop(700, tSay(250, 10, 116, 'Uva!', 250, '#ffc83d'))}${tPop(1500, tText('3 s', 160, 140, 34, '#fff'))}${tPop(2400, tCard(160, 226, 112, 'Duelo!', '#d3222a', '#fff'))}`],
     ['yellow', 'Quem está fora toca em quem falou primeiro.', `${tPop(200, tBox(8, 8, 146, 130, LAT_S[2][1], 20) + tDoll(c[0], 36, 20, 92))}${tPop(200, tBox(166, 8, 146, 130, LAT_S[2][1], 20) + tDoll(c[1], 194, 20, 92))}${tFly(1000, 0, 80, tArrow(82, 146, 0))}${tPop(1800, tPts(140, 24, '+1'))}${tDoll(c[2], 60, 206, 84)}${tDoll(c[3], 176, 206, 84)}`],
   ],
 });

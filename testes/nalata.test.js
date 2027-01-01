@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { sozinho, ajuda } = require('./jogo');
 const { monta } = require('../jogos/base');
 const { abre } = require('./mesa');
-const { CATS, FORA, SIMBOLOS, VIRA, NOTA, ALVO } = require('../jogos/nalata');
+const { CATS, FORA, SIMBOLOS, VIRA, NOTA, ALVO, TETOS } = require('../jogos/nalata');
 const { GRUPOS, TODAS } = require('../acervo/stop');
 
 const vira = (j) => { assert.equal(j.r.phase, 'lat_vira'); j.vence(); };
@@ -42,6 +42,47 @@ test('nunca há três símbolos iguais ao mesmo tempo, nem categoria repetida', 
   }
 });
 
+test('a visão de cada fase tem uma lista fechada de chaves, e o relógio da virada é o da partida', () => {
+  const j = sozinho('nalata', 4), VIRADA = ['alvo', 'comeca', 'delta', 'mesa', 'ms', 'pontos', 'tempo'], todos = [...j.ids, 'fora'];
+  const confere = () => { for (const i of todos) { const v = j.ve(i); assert.deepEqual(Object.keys(v).sort(), VIRADA); assert.ok(Math.abs(v.ms - (j.r.r.limite - Date.now())) < 100, String(v.ms)); assert.equal(v.tempo, 480); for (const o of Object.values(v.mesa)) assert.deepEqual(Object.keys(o).sort(), ['c', 's', 'v']); } };
+  confere(); assert.ok(j.ve('a').ms > 480e3 && j.ve('a').ms <= 488e3); vira(j); confere(); ateDuelo(j); confere(); // no começo, seca e com um duelo que ninguém notou
+  j.vence(); for (const i of todos) assert.deepEqual(Object.keys(j.ve(i)).sort(), ['alvo', 'comeca', 'delta', 'duelo', 'mesa', 'ms', 'nd', 'pede', 'pontos', 'saiu', 'tempo', 'votos']);
+});
+
+test('não dá para contar as viradas: o limite de secas muda por sorteio, e todo duelo tem um limite', () => {
+  const secas = {}; let duelos = 0;
+  for (let k = 0; k < 24; k++) {
+    const j = sozinho('nalata', 5); j.r.r.alvo = 1e9; vira(j); assert.ok(!j.r.r.duelo); // a primeira virada nunca duela
+    let n = 1; for (let t = 0; t < 60; t++) { if (j.r.r.duelo) { secas[n] = (secas[n] || 0) + 1; duelos++; n = 0; j.vence(); j.vence(); j.vence(); } vira(j); if (!j.r.r.duelo) n++; }
+  }
+  assert.ok(Math.max(...Object.keys(secas)) <= Math.max(...TETOS)); for (let n = 0; n <= Math.max(...TETOS); n++) assert.ok(secas[n], `${n}: ${JSON.stringify(secas)}`);
+  assert.ok(secas[0] / duelos > 0.3 && secas[0] / duelos < 0.6, String(secas[0] / duelos));
+});
+
+test('tela apagada não entra em duelo, e quem duelou menos vai na frente', () => {
+  const j = sozinho('nalata', 6); j.r.r.alvo = 1e9; j.r.players[5].away = 1; for (let k = 0; k < 300; k++) { assert.ok(!j.r.r.duelo?.includes('f')); j.vence(); }
+  const l = j.ids.slice(0, 5).map((i) => j.r.r.lutas[i]); assert.ok(Math.max(...l) - Math.min(...l) <= 6, String(l));
+});
+
+test('carta nova nunca repete o símbolo que a pessoa já tinha, e a categoria entra nas já ouvidas', () => {
+  const vistas = [], m = monta([require('../jogos/nalata')], ajuda({ played: (r, c) => vistas.push(c) })), ids = ['a', 'b', 'c'], r = { kind: 'nalata', cfg: { packs: ['geral'] }, players: ids.map((id) => ({ id, score: 0 })) };
+  m.start.nalata(r, r.players, ids); assert.equal(vistas.length, 3); r.r.alvo = 1e9; const x = r.r;
+  for (let k = 0; k < 400; k++) { const antes = structuredClone(x.mesa); m.vence(r); for (const i of ids) if (x.mesa[i].v !== antes[i].v) assert.ok(x.mesa[i].s !== antes[i].s); }
+  assert.equal(vistas.length, x.v);
+});
+
+test('paga prenda quem venceu menos duelos, e só quem jogou desde o começo', () => {
+  const { m } = sozinho('nalata', 3), x = (pontos, tarde = {}) => ({ ids: Object.keys(pontos), pontos, tarde });
+  assert.deepEqual(m.PAYS.nalata(x({ a: 5, b: 1, c: 1, d: 3 })), ['b', 'c']); assert.deepEqual(m.PAYS.nalata(x({ a: 5, b: 1, c: 0 }, { c: true })), ['b']); assert.deepEqual(m.PAYS.nalata(x({ a: 2, b: 2 })), []);
+});
+
+test('o outro juiz caiu: o voto que já valia não se perde quando o tempo acaba', () => {
+  const cai = (j, i) => { j.r.players.find((o) => o.id === i).away = 1; };
+  const j = sozinho('nalata', 4), [a] = abreDuelo(j), [p, q] = juizes(j); ponto(j, p, a); assert.ok(!j.r.r.saiu); cai(j, q); j.vence(); assert.equal(j.r.r.saiu, a); assert.equal(j.r.r.pontos[a], 1); assert.equal(j.r.phase, 'lat_duelo'); assert.ok(j.ve('a').ms <= 2600); j.vence(); assert.equal(j.r.phase, 'lat_vira');
+  const k = sozinho('nalata', 4), [c, d] = abreDuelo(k), [s, t] = juizes(k); ponto(k, s, c); ponto(k, t, d); cai(k, s); k.vence(); assert.equal(k.r.r.saiu, d); // discordavam: vale quem ficou
+  const u = sozinho('nalata', 4), [e] = abreDuelo(u); ponto(u, juizes(u)[0], e); u.vence(); assert.equal(u.r.r.saiu, 'ninguem'); // os dois na mesa, e só um votou
+});
+
 test('enquanto ninguém notou, a visão não entrega o duelo', () => {
   const j = sozinho('nalata', 4); vira(j); const chaves = (i) => JSON.stringify([Object.keys(j.ve(i)).sort(), j.ve(i).tempo]), seco = Object.fromEntries([...j.ids, 'fora'].map((i) => [i, chaves(i)]));
   ateDuelo(j); for (const i of [...j.ids, 'fora']) { assert.equal(chaves(i), seco[i]); assert.ok(!('duelo' in j.ve(i))); }
@@ -62,7 +103,7 @@ test('uma pessoa por vez troca, e ninguém fica muito tempo sem trocar', () => {
 
 test('dois juízes concordam: um ponto só, mesmo com um terceiro toque', () => {
   const j = sozinho('nalata', 6), [a, b] = abreDuelo(j), [x, y, z] = juizes(j), { nd } = j.r.r;
-  ponto(j, x, a); assert.deepEqual(j.r.r.pontos[a], 0); ponto(j, y, a); assert.equal(j.r.r.pontos[a], 1); assert.equal(j.ve('fora').saiu, a);
+  ponto(j, x, a); assert.deepEqual(j.r.r.pontos[a], 0); ponto(j, y, a); assert.equal(j.r.r.pontos[a], 1); assert.equal(j.ve('fora').saiu, a); assert.ok(j.m.done(j.r, x)); assert.ok(!j.m.done(j.r, z)); assert.ok(!j.m.done(j.r, a));
   ponto(j, z, a); ponto(j, z, b); ponto(j, x, b); assert.equal(j.r.r.pontos[a], 1); assert.equal(j.r.r.pontos[b], 0);
   j.vence(); assert.equal(j.r.phase, 'lat_vira'); j.faz(z, 'lat_ponto', { id: a, n: nd }); abreDuelo(j); j.faz(juizes(j)[0], 'lat_ponto', { id: j.r.r.duelo[0], n: nd }); assert.deepEqual(j.r.r.votos, {}); // toque do duelo passado
 });
@@ -125,8 +166,8 @@ test('bots jogam até o fim', () => {
   const j = sozinho('nalata', 6); let k = 0; while (j.r.phase !== 'lat_fim') { assert.ok(k++ < 2000); for (const p of j.r.players) j.m.bot(j.r, p, j.m.acts); if (j.r.phase !== 'lat_fim') j.vence(); }
 });
 
-test('3 cenas de tutorial, uma rodada só, e é jogo de tempo real', () => {
-  const j = sozinho('nalata', 3); assert.equal(j.m.TUT.nalata, 3); assert.equal(j.m.rodadas(j.r), 1); assert.ok(j.m.calado(j.r)); assert.equal(j.m.few(j.r, 2), 'Na Lata precisa de pelo menos 3 pessoas.');
+test('4 cenas de tutorial, uma rodada só, e é jogo de tempo real', () => {
+  const j = sozinho('nalata', 3); assert.equal(j.m.TUT.nalata, 4); assert.equal(j.m.rodadas(j.r), 1); assert.ok(j.m.calado(j.r)); abreDuelo(j); assert.ok(j.m.calado(j.r)); assert.equal(j.m.few(j.r, 2), 'Na Lata precisa de pelo menos 3 pessoas.');
 });
 
 test('os prazos: 8 s para arrumar a mesa, 4 s entre viradas, 3 s para notar', () => {

@@ -1005,8 +1005,8 @@ function render() {
       scrollTo(0, 0);
       if (!calm.matches && !document.hidden) {
         neu.classList.add('rise');
-        neu.addEventListener('animationend', (e) => { if (e.target === neu) { neu.classList.remove('rise'); old.remove(); } });
-        setTimeout(() => old.remove(), 900);
+        neu.addEventListener('animationend', (e) => { if (e.target === neu) { neu.classList.remove('rise'); old.remove(); hintMore(); } }); // a tela antiga ainda contava na altura
+        setTimeout(() => { old.remove(); hintMore(); }, 900);
       } else old.remove();
     }
     tint(neu);

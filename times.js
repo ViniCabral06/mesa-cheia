@@ -11,6 +11,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   const NO = { agentes: 'Agentes na Mesa', proibida: 'Palavra Proibida', tempos: 'Três Tempos', infiltrado: 'Infiltrado' };
   const COLORS = ['vermelho', 'azul', 'verde', 'amarelo', 'rosa', 'laranja'], SIDES = ['a', 'b'];
   const DEF = { voltas: 2, vez: 1, tempo: 60, dicaTempo: 60, chave: 'filmes', chaveOwn: false, temposOwn: true, times2: false, tamanho: 4 };
+  const minimo = (r, k) => k === 'infiltrado' ? (r.cfg.times2 ? 6 : 4) : MIN[k]; // dois times de espiões pedem mais gente
   const isTeamed = (r) => WHOLE.includes(r.kind) || (r.kind === 'infiltrado' && !!r.cfg.times2);
   const cfg = (r, k) => r.cfg[k] ?? DEF[k];
   const other = (t) => t === 'a' ? 'b' : 'a';
@@ -328,7 +329,7 @@ module.exports = ({ pick, shuffle, rnd, id, clean, norm, same, get, clamp, valid
   }
   return {
     armHint, KINDS, RESULTS, MIN, TEAMS, WHOLE, DEF, CHAVE_NOMES, place, isTeamed, ideas, has: (k) => KINDS.includes(k), start: { agentes, proibida, tempos, infiltrado, chave }, settle() {}, done: isDone, next, arm,
-    few: (r, n) => { const m = r.kind === 'infiltrado' ? (r.cfg.times2 ? 6 : 4) : MIN[r.kind]; return m && n < m ? `${NO[r.kind]} precisa de pelo menos ${m} pessoas.` : ''; },
+    minimo, few: (r, n) => { const m = minimo(r, r.kind); return m && n < m ? `${NO[r.kind]} precisa de pelo menos ${m} pessoas.` : ''; },
     auto: done,
     force: (r) => close[r.phase]?.(r),
     leave(r, pid) { // devolve false quando a rodada precisa recomeçar; a pessoa já saiu de r.players

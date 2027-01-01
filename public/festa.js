@@ -273,7 +273,7 @@ setInterval(() => {
 let apito;
 addEventListener('pointerdown', () => { if (typeof S === 'undefined' || S.st?.kind !== 'mimica') return; try { apito ??= new AudioContext(); apito.resume(); } catch { /* sem som */ } }, { passive: true });
 function sinal() {
-  if (apito?.state !== 'running') return;
+  if (apito?.state !== 'running' || mudo()) return;
   [660, 880].forEach((hz, i) => { const o = apito.createOscillator(), g = apito.createGain(), t = apito.currentTime + i * 0.16; o.frequency.value = hz; o.type = 'triangle'; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15); o.connect(g).connect(apito.destination); o.start(t); o.stop(t + 0.16); });
 }
 setInterval(() => { if (typeof S !== 'undefined' && S.st?.phase === 'esp_live' && $('main:not(.bye) [data-a="espDone"][disabled]')) render(); }, 1000);

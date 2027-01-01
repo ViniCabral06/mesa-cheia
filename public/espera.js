@@ -1,0 +1,225 @@
+'use strict';
+/* Joguinhos da sala de espera. O servidor (espera.js) decide tudo; aqui o toque aparece na hora e a tela se
+   redesenha sozinha, sem passar por render(). Um jogo é uma entrada em JG e outra de mesmo nome em JOGOS:
+     nome, como (uma linha), arte()   o cartão da faixa
+     monta(palco)                     desenha a folha e devolve a função que recebe cada mensagem { t: 'esp', k, ... } */
+
+const jgPode = () => !!S.st && !S.st.rew && (S.st.phase === 'lobby' || !P(S.st.me).playing);
+const jgManda = (k, o) => tell({ t: 'esp', do: 'joga', k, ...o });
+// no Cidade Dorme um barulho no meio da partida chama atenção: fora do lobby, nada toca
+function jgToque() { buzz(12); if (S.st.kind !== 'cidade' || S.st.phase === 'lobby') som('pancada'); }
+// quem completa o elenco do Pega a Cara em sala pequena
+const JG_PENETRAS = { x1: { g: 'f', av: 41, name: 'Penetra' }, x2: { g: 'm', av: 30, name: 'Penetra' }, x3: { g: 'm', av: 19, name: 'Penetra' } };
+const jgQuem = (id) => S.st.players.find((p) => p.id === id) || JG_PENETRAS[id] || JG_PENETRAS.x1;
+const jgBoneco = (id, cara) => orn({ ...jgQuem(id), id: '' }, '', cara); // sem data-p: emote e arremesso não miram aqui
+const jgNome = (id) => id === S.st.me ? 'você' : esc(jgQuem(id).name);
+const jgAnima = (el, quadros, ms, o) => calm.matches ? null : el.animate(quadros, { duration: ms, easing: 'ease-out', ...o });
+
+/* ---------- Não Deixa Cair ---------- */
+const BEXIGA = '<svg viewBox="0 0 100 150" aria-hidden="true"><path d="M50 116c-4 12 8 16 2 32" fill="none" stroke="#0c2e25" stroke-width="3" stroke-linecap="round"/><g stroke="#0c2e25" stroke-width="5" stroke-linejoin="round"><path d="M50 5c26 0 43 20 43 47 0 30-27 55-43 57C34 107 7 82 7 52 7 25 24 5 50 5z" fill="#ff5a4d"/><path d="M50 109l-9 12h18z" fill="#ff5a4d"/></g><path d="M23 49c1-16 10-26 22-29" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" opacity=".8"/><g fill="#0c2e25"><circle cx="37" cy="58" r="5"/><circle cx="63" cy="58" r="5"/></g><path class="jg-boca" d="M40 76q10 9 20 0" fill="none" stroke="#0c2e25" stroke-width="5" stroke-linecap="round"/></svg>';
+const CACOS = Array.from({ length: 9 }, (_, i) => `<i style="--a:${i * 40}deg"></i>`).join('');
+
+const jgBola = {
+  nome: 'Não Deixa Cair',
+  como: 'Toque na bexiga antes que ela chegue no chão.',
+  arte: () => `<span class="jg-arte bola">${BEXIGA}</span>`,
+  monta(palco) {
+    palco.innerHTML = `<div class="jg-conta"><b>0</b><span>toques seguidos</span><small></small></div>
+      <div class="jg-ar"><div class="jg-cai"><button type="button" class="jg-bexiga" aria-label="Tocar na bexiga"><svg class="jg-anel" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" pathLength="100"/></svg><span class="jg-balanca">${BEXIGA}</span></button></div>
+      <div class="jg-fora" hidden></div><div class="jg-bum" hidden></div><i class="jg-chao"></i></div>`;
+    const ar = $('.jg-ar', palco), cai = $('.jg-cai', palco), bex = $('.jg-bexiga', palco), fora = $('.jg-fora', palco), bum = $('.jg-bum', palco), conta = $('.jg-conta b', palco);
+    let n = 0, toques = 0, tocado = -1, queda = null, relogio = null, com = null;
+    const para = () => { queda?.cancel(); relogio?.cancel(); queda = relogio = null; };
+    bex.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (tocado === n || !jgManda('bola', { n })) return;
+      tocado = n;
+      jgToque();
+      const y = new DOMMatrix(getComputedStyle(cai).transform).m42; // de onde ela estava, sobe esticada
+      para();
+      bex.classList.add('foi');
+      jgAnima($('.jg-balanca', bex), [{ transform: 'none' }, { transform: 'scale(1.3,.72)', offset: 0.25 }, { transform: 'scale(.82,1.28)', offset: 0.6 }, { transform: 'none' }], 300);
+      queda = jgAnima(cai, [{ transform: `translateY(${y}px)` }, { transform: `translateY(${y + 14}px)`, offset: 0.2 }, { transform: `translateY(${-ar.clientHeight}px)` }], 420, { fill: 'forwards', easing: 'cubic-bezier(.5,0,.8,.6)' });
+    });
+    return (d) => {
+      if (d.toques !== toques) { toques = d.toques; conta.textContent = toques; jgAnima(conta, [{ transform: 'scale(1.5)' }, { transform: 'none' }], 260); }
+      $('.jg-conta small', palco).textContent = d.recorde ? `Recorde da sala: ${d.recorde}` : '';
+      const minha = d.baloes.find((b) => b.com === S.st.me), meu = !!minha;
+      bum.hidden = !d.caiu;
+      fora.hidden = meu || !!d.caiu;
+      if (d.caiu) {
+        if (bum.dataset.n === String(d.caiu.n)) return;
+        bum.dataset.n = d.caiu.n;
+        para(); cai.hidden = true; com = null;
+        const eu = d.caiu.quem === S.st.me, q = d.caiu.toques;
+        bum.innerHTML = `<div class="jg-estouro">${CACOS}<b>PLOFT!</b></div><div class="jg-quem">${jgBoneco(d.caiu.quem)}<p><b>Caiu com ${jgNome(d.caiu.quem)}!</b>${q ? `${q} ${q === 1 ? 'toque' : 'toques'} antes de estourar.` : 'Nem um toque.'}${d.caiu.bateu ? ' Recorde da sala!' : ''}</p></div>`;
+        if (eu) buzz([120, 60, 200]);
+        return;
+      }
+      if (!meu) {
+        // acabei de tocar: a bexiga termina de subir sozinha, para fora do céu
+        if (tocado !== n || calm.matches) { para(); cai.hidden = true; }
+        const donos = d.baloes.map((b) => b.com);
+        if (donos.length && com !== donos.join()) {
+          com = donos.join();
+          const nomes = donos.map(jgNome);
+          fora.innerHTML = `<span class="jg-longe">${BEXIGA}</span><div class="jg-olha" data-n="${donos.length}">${donos.map((id) => jgBoneco(id)).join('')}</div><p>${donos.length > 1 ? 'As bexigas estão' : 'A bexiga está'} com <b>${nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)}` : nomes[0]}</b></p>`;
+        }
+        return;
+      }
+      com = null;
+      if (minha.n === n) return;
+      n = minha.n;
+      buzz(35); // a bexiga chegou
+      para();
+      cai.hidden = false; bex.classList.remove('foi');
+      cai.style.left = `${10 + ((n * 37) % 61)}%`; // cada vez num canto, igual a cada redesenho
+      if (calm.matches) { // sem queda: a bexiga fica parada e o anel mostra o tempo
+        relogio = $('circle', bex).animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 100 }], { duration: minha.dur, fill: 'forwards' });
+        return;
+      }
+      const chao = ar.clientHeight - cai.offsetHeight - 12;
+      queda = cai.animate([{ transform: 'translateY(-40px)' }, { transform: `translateY(${chao}px)` }], { duration: minha.dur, fill: 'forwards', easing: 'cubic-bezier(.35,.15,.75,.75)' });
+    };
+  },
+};
+
+/* ---------- Pega a Cara ---------- */
+const CARETA = '<svg class="jg-careta" viewBox="0 0 80 88" aria-hidden="true"><g stroke="#0c2e25" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M28 37l9 8M37 37l-9 8M43 37l9 8M52 37l-9 8" fill="none"/><ellipse cx="40" cy="53" rx="8" ry="6" fill="#0c2e25"/><path d="M36 55q4 13 9 1z" fill="#ff9dba"/><path d="M11 12l3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1zM68 6l2 5 5 1-4 4 1 5-4-3-5 3 1-5-4-4 6-1z" fill="#ffc83d" stroke-width="2.5"/></g></svg>';
+const RODADA_MS = 45000;
+
+const jgCara = {
+  nome: 'Pega a Cara',
+  como: 'Toque nos bonecos que saem do buraco. No seu, não!',
+  arte: () => `<span class="jg-arte cara"><i>${orn({ ...JG_PENETRAS.x2, id: '' })}</i><b></b></span>`,
+  monta(palco) {
+    palco.innerHTML = `<div class="jg-topo"><div class="jg-eu">${jgBoneco(S.st.me)}<small>Este é você<b>não toque!</b></small></div><ol class="jg-placar"></ol></div>
+      <i class="jg-tempo"><b></b></i>
+      <div class="jg-furos">${Array.from({ length: 9 }, (_, i) => `<button type="button" class="jg-furo" data-i="${i}" aria-label="Buraco ${i + 1}"><i class="jg-cova"></i><i class="jg-janela"><i class="jg-pop"></i></i><i class="jg-borda"></i><em></em></button>`).join('')}</div>
+      <p class="jg-ultima" role="status"></p>`;
+    const furos = [...palco.querySelectorAll('.jg-furo')], placar = $('.jg-placar', palco), ultima = $('.jg-ultima', palco), tempo = $('.jg-tempo b', palco);
+    let golpe = null, rodada = null, recorde = 0, fim = 0;
+    const voa = (el, html, ruim) => {
+      const em = $('em', el);
+      em.innerHTML = html; em.className = ruim ? 'ruim' : '';
+      em.getAnimations().forEach((a) => a.cancel());
+      em.animate([{ opacity: 0, transform: 'translateY(10px) scale(.6)' }, { opacity: 1, transform: 'none', offset: 0.2 }, { opacity: 1, offset: 0.7 }, { opacity: 0, transform: 'translateY(-34px)' }], { duration: 800, fill: 'forwards' });
+    };
+    const careta = (el) => { $('.jg-pop', el).classList.add('bateu'); };
+    $('.jg-furos', palco).addEventListener('pointerdown', (e) => {
+      const el = e.target.closest('.jg-furo');
+      if (!el) return;
+      e.preventDefault();
+      const n = Number(el.dataset.n);
+      if (!el.dataset.n || el.dataset.tocou === el.dataset.n || !jgManda('cara', { i: Number(el.dataset.i), n })) return;
+      el.dataset.tocou = el.dataset.n;
+      jgToque();
+      careta(el);
+      if (el.dataset.id === S.st.me) {
+        voa(el, '−1', true);
+        setTimeout(() => { if (el.dataset.n === String(n)) $('.jg-pop', el).classList.remove('bateu'); }, 600); // o boneco continua lá para os outros
+      }
+    });
+    return (d) => {
+      const g = d.golpe;
+      if (g && g.n !== golpe) {
+        const el = furos[g.i], novo = golpe !== null;
+        golpe = g.n;
+        if (el.dataset.n === String(g.n) && g.pts > 0) {
+          careta(el);
+          if (novo) voa(el, g.por === S.st.me ? '+1' : `${jgBoneco(g.por, true)}+1`);
+        }
+      } else if (golpe === null) golpe = 0;
+      d.furos.forEach((f, i) => {
+        const el = furos[i], pop = $('.jg-pop', el);
+        if (f && el.dataset.n !== String(f.n)) {
+          el.dataset.n = f.n; el.dataset.id = f.id;
+          pop.className = 'jg-pop';
+          pop.innerHTML = jgBoneco(f.id) + CARETA;
+          void pop.offsetWidth; // recomeça o pulo mesmo no buraco que acabou de esvaziar
+          pop.classList.add('vivo');
+        } else if (!f && el.dataset.n) {
+          delete el.dataset.n;
+          pop.classList.remove('vivo');
+          pop.classList.add('some');
+        }
+      });
+      const rank = [...d.placar].sort((a, b) => b.pts - a.pts), top = rank.slice(0, 4);
+      const eu = rank.find((p) => p.id === S.st.me);
+      if (eu && !top.includes(eu)) top[3] = eu;
+      placar.innerHTML = top.map((p) => `<li class="${p.id === S.st.me ? 'eu' : ''}">${jgBoneco(p.id, true)}<b>${p.pts}</b></li>`).join('');
+      const agora = performance.now() + d.resta;
+      if (Math.abs(agora - fim) > 1500) { // rodada nova ou acabei de entrar
+        fim = agora;
+        tempo.getAnimations().forEach((a) => a.cancel());
+        tempo.animate([{ transform: `scaleX(${d.resta / RODADA_MS})` }, { transform: 'scaleX(0)' }], { duration: d.resta, fill: 'forwards' });
+      }
+      const u = d.ultima, nova = u?.n ?? 0;
+      if (nova !== rodada || d.recorde !== recorde) {
+        const fresca = rodada !== null && nova !== rodada;
+        rodada = nova; recorde = d.recorde;
+        const texto = u?.top.length ? `Última rodada: ${u.top.map((p, i) => `<span>${i + 1}º <b>${jgNome(p.id)}</b> ${p.pts}</span>`).join('')}` : u ? 'Última rodada: ninguém pegou ninguém.' : 'Rodadas de 45 segundos.';
+        ultima.innerHTML = `${texto}${recorde ? `<span class="jg-rec">Recorde da sala: ${recorde}</span>` : ''}`;
+        if (fresca) jgAnima(ultima, [{ transform: 'scale(1.25)' }, { transform: 'none' }], 500);
+      }
+    };
+  },
+};
+
+const JG = { bola: jgBola, cara: jgCara };
+
+/* ---------- a faixa ---------- */
+function jgFaixa() {
+  const cartao = ([k, j]) => {
+    const l = (S.jgGente?.[k] || []).filter((i) => S.st.players.some((p) => p.id === i)), cabem = l.length > 5 ? 4 : 5;
+    return `<li data-key="jg${k}"><button type="button" data-a="jgAbre" data-k="${k}">${j.arte()}<b>${j.nome}</b><small>${l.length ? `${l.slice(0, cabem).map((i) => jgBoneco(i, true)).join('')}${l.length > cabem ? `<em>+${l.length - cabem}</em>` : ''}` : 'Ninguém ainda'}</small></button></li>`;
+  };
+  return `<section class="jg-faixa" data-key="jgfaixa"><h2>Enquanto espera</h2><ul>${Object.entries(JG).map(cartao).join('')}</ul></section>`;
+}
+
+/* ---------- a folha ---------- */
+const jgFolha = document.createElement('div');
+jgFolha.className = 'sheet jg'; jgFolha.inert = true;
+jgFolha.innerHTML = '<button class="shade" data-a="jgFecha" aria-label="Fechar o joguinho"></button><section role="dialog" aria-label="Joguinho da espera"><div class="back"><button data-a="jgFecha">Voltar</button></div><h2></h2><p class="jg-como"></p><div class="jg-palco"></div></section>';
+document.body.append(jgFolha);
+let jgMontado = null, jgDentro = null, jgPinta = null; // o que está desenhado na folha e onde o servidor sabe que estou
+
+// chamada a cada desenho da tela: qualquer caminho que feche o joguinho só precisa esvaziar S.jg
+function jgSync() {
+  if (!jgPode()) { S.jg = null; S.jgGente = {}; }
+  const k = S.jg || null;
+  if (!k) {
+    if (jgMontado) { jgMontado = jgPinta = null; jgFolha.classList.remove('open'); jgFolha.inert = true; }
+  } else if (jgMontado !== k) {
+    jgMontado = k;
+    $('h2', jgFolha).textContent = JG[k].nome;
+    $('.jg-como', jgFolha).textContent = JG[k].como;
+    const palco = $('.jg-palco', jgFolha);
+    const novo = palco.cloneNode(false); // leva embora os ouvintes do jogo anterior
+    novo.dataset.k = k;
+    palco.replaceWith(novo);
+    jgPinta = JG[k].monta(novo);
+    jgFolha.classList.add('open'); jgFolha.inert = false;
+    document.querySelectorAll('.splat, .nudge, .epop').forEach((x) => x.remove());
+  }
+  // com a tela apagada a pessoa sai do joguinho, para a bexiga não cair no bolso dela
+  const quer = k && !document.hidden ? k : null;
+  if (quer === jgDentro) return;
+  if (jgDentro) tell({ t: 'esp', do: 'sai', k: jgDentro });
+  jgDentro = quer && tell({ t: 'esp', do: 'entra', k: quer }) ? quer : null;
+}
+// conexão nova ou fim da sala: o servidor já não conta comigo em nenhum
+function jgZera() { S.jg = jgDentro = null; S.jgGente = {}; jgSync(); }
+function jgOuve(m) {
+  if (m.gente) {
+    S.jgGente = m.gente;
+    if (!S.jg) render();
+  } else if (m.k === jgDentro && m.k === jgMontado) jgPinta(m);
+}
+
+const JG_ACTS = {
+  jgAbre(d) { S.jg = d.k; S.menu = false; },
+  jgFecha() { S.jg = null; },
+};
+document.addEventListener('visibilitychange', () => { if (jgMontado) { if (!document.hidden) { jgMontado = null; } jgSync(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.jg) { S.jg = null; render(); } });

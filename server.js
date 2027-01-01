@@ -851,22 +851,50 @@ function view(r, me) {
 /* Um celular só: o que vai para um aparelho com mais de uma pessoa. O segredo de alguém só sai daqui depois do toque dela (peguei). */
 const divide = (r, p) => r.players.some((q) => q.dono === p.id);
 const daVez = (r, p) => passa.vez(r, passa.gente(r, p), (q) => feito(r, q));
-function visao(r, p, ws) {
-  if (!divide(r, p)) { ws.mao = null; return view(r, p); }
+const naMao = (q, ws) => q.modo === 'aberto' || ws.mao === q.p.id;
+const semTempo = (v) => { delete v.ms; delete v.tempo; return v; };
+// neste aparelho o relógio espera? Na cortina, enquanto alguém decora e nas fases em que cada um faz a sua parte
+const parada = (r, p, ws) => { if (!andando(r) || r.phase === 'tutorial') return false; if (passa.semRelogio(r)) return true; const q = daVez(r, p); return !!q && (!!q.espia || !naMao(q, ws)); };
+function freia(r) { // segura ou solta o relógio da fase; chamada antes de mandar as telas
+  const x = r.r, k = r.kind === 'quemsou' ? 'turnEnd' : 'end';
+  if (!x) return false;
+  const para = r.players.some((p) => socks.has(p.id) && divide(r, p) && parada(r, p, socks.get(p.id)));
+  if (para) {
+    if (x[k] && x.pausa?.fim !== x[k]) x.pausa = { fim: x[k], resta: Math.max(1000, x[k] - Date.now()) };
+    clearTimeout(nightT.get(r)); nightT.delete(r);
+  } else if (x.pausa) {
+    if (x.pausa.fim === x[k]) { x[k] = Date.now() + x.pausa.resta; religa(r); }
+    delete x.pausa;
+  }
+  return para;
+}
+function visao(r, p, ws) { const v = aVisao(r, p, ws); ws.eu = v.me; return v; } // ws.eu: em nome de quem esta tela toca
+function aVisao(r, p, ws) {
+  if (!divide(r, p)) { ws.mao = null; const v = view(r, p); return r.r?.pausa || (passa.semRelogio(r) && r.players.some((q) => q.dono)) ? semTempo(v) : v; }
   const lista = passa.gente(r, p), todos = { gente: lista.map((q) => q.id) };
   if (['lobby', 'final', 'tutorial'].includes(r.phase) || r.rew) { ws.mao = null; return Object.assign(view(r, p), todos); }
-  const q = daVez(r, p);
-  if (!q) ws.mao = null;
-  if (q && ws.mao === q.id) return Object.assign(view(r, q), todos);
+  const q = daVez(r, p), calma = parada(r, p, ws);
+  if (q && naMao(q, ws)) {
+    const eu = q.testa || q.p, v = Object.assign(view(r, eu), todos);
+    ws.mao = q.p.id;
+    if (q.espia) v.espia = true;
+    if (q.testa) Object.assign(v, { testa: q.p.id, names: { [q.p.id]: r.r.names[q.p.id] } }); // os outros deste aparelho também estão olhando
+    if (q.modo === 'aberto') { v.aberto = true; if (hostId(r) === p.id) v.host = v.me; }
+    return calma ? semTempo(v) : v;
+  }
   ws.mao = null;
   // a mesa olha junto: a visão de quem está de fora, com os botões de quem comanda
-  const v = Object.assign(view(r, FORA), todos, { me: '', junto: true, fora: !!passa.JOGOS[r.kind]?.includes(r.phase) && r.phase !== 'guess' });
+  const v = Object.assign(view(r, FORA), todos, { me: '', junto: true, fora: passa.fora(r) });
   if (hostId(r) === p.id) v.host = '';
   if (p.admin) v.isAdmin = true;
   if (r.phase !== 'writing') v.pula = canSkip(r, p) && skippable(r);
   v.caixa = hostId(r) === p.id && (!tvs.has(r.code) || somNoCelular(r));
-  if (q) v.passa = q.id;
+  if (q) v.passa = q.p.id;
   else if (r.phase === 'guess') Object.assign(v, { role: 'palavra', word: r.r.word }); // pegaram o impostor: a mesa julga o chute
+  if (calma) semTempo(v);
+  // quem está de fora pode saber disto, mas aqui a tela é também de quem não pode
+  if (r.kind === 'especialista' && r.phase !== 'esp_fim') delete v.trap;
+  if (r.phase === 'play') { const vez = r.r.order[r.r.turn % r.r.order.length]; v.names = q ? {} : { [vez]: r.r.names[vez] }; v.testa = vez; }
   return v;
 }
 
@@ -880,7 +908,8 @@ function telaTv(r) {
   const v = visaoTv(r, { base: (marca) => daSala(r, FORA, marca), visao: () => view(r, FORA), fases: jogos.TV[r.kind] });
   const donos = r.players.filter((p) => !p.dono && divide(r, p)); // um celular só: a TV diz com quem ele está
   const com = donos.length === 1 && !v.vezDe && !r.rew && andando(r) && r.phase !== 'tutorial' && daVez(r, donos[0]);
-  if (com) Object.assign(v, { vezDe: com.id, passando: true });
+  if (com) Object.assign(v, { vezDe: com.p.id, passando: true });
+  if (freia(r)) semTempo(v);
   const calado = jogos.calado(r);
   let primeira = true; // com várias TVs, o som sai só da que está ligada há mais tempo
   for (const ws of telas) {
@@ -921,7 +950,7 @@ const mandaEsp = (pid, msg) => send(socks.get(pid), msg);
 const backups = new Map();
 function push(r) {
   r.touched = Date.now(); r.rev = (r.rev || 0) + 1;
-  mark(r); rewTick(r);
+  mark(r); rewTick(r); freia(r);
   const calado = jogos.calado(r);
   for (const p of r.players) if (socks.has(p.id)) {
     const ws = socks.get(p.id), v = visao(r, p, ws), visto = calado ? semRelogio(v) : null;
@@ -985,6 +1014,15 @@ function restore(r) {
 }
 
 /* ---------- mensagens ---------- */
+function religa(r) { // põe o relógio da fase para correr, se ele estiver parado
+  if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
+  if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
+  if (r.kind === 'agentes' && r.phase === 'dica' && !nightT.has(r)) times.armHint(r);
+  if (r.kind === 'quemsou' && r.phase === 'play' && !nightT.has(r)) armTurn(r);
+  if (r.kind === 'desenho' && ['phrase', 'draw', 'tell'].includes(r.phase) && !nightT.has(r)) antes.arm(r);
+  const mod = modOf(r.kind);
+  if (mod.TIMED?.includes(r.phase) && !(r.kind === 'contatinho' && r.r?.sem) && !nightT.has(r)) mod.arm(r, true);
+}
 function attach(ws, r, p) {
   const old = socks.get(p.id);
   if (old && old !== ws) { old.player = old.room = null; send(old, { t: 'replaced' }); old.close(); }
@@ -993,13 +1031,7 @@ function attach(ws, r, p) {
   socks.set(p.id, ws);
   for (const q of passa.gente(r, p)) { q.away = 0; q.back = Date.now(); }
   espera.volta(r, p.id);
-  if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
-  if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
-  if (r.kind === 'agentes' && r.phase === 'dica' && !nightT.has(r)) times.armHint(r);
-  if (r.kind === 'quemsou' && r.phase === 'play' && !nightT.has(r)) armTurn(r);
-  if (r.kind === 'desenho' && ['phrase', 'draw', 'tell'].includes(r.phase) && !nightT.has(r)) antes.arm(r);
-  const mod = modOf(r.kind);
-  if (mod.TIMED?.includes(r.phase) && !(r.kind === 'contatinho' && r.r?.sem) && !nightT.has(r)) mod.arm(r, true);
+  religa(r);
   if (!online(get(r, r.owner) || p)) setTimeout(() => { if (rooms.get(r.code) === r) push(r); }, HOST_GRACE + 200);
   send(ws, { t: 'hello', code: r.code, token: p.token, ver: VER });
   push(r);
@@ -1268,8 +1300,14 @@ const acts = {
     if (!name) return 'Escreva o nome da pessoa.';
     if (r.players.some((q) => same(q.name, name))) return `Já tem ${name} na sala. Use um apelido.`;
     if (r.players.length >= MAX_PLAYERS) return 'A sala está cheia (20 pessoas).';
-    if (!r.players.some((q) => q.dono)) r.cfg.write = false; // escrever os temas um por um no mesmo celular demora: fica para quem quiser ligar
+    if (!r.players.some((q) => q.dono)) Object.assign(r.cfg, { write: false, temposOwn: false, chaveOwn: false, ordemModo: 'juntos' }); // escrever os temas um por um no mesmo celular demora: fica para quem quiser ligar
     const q = newPlayer(r, name, m.g); q.dono = p.id; q.back = Date.now();
+  },
+  espiou(r, p) { // num celular dividido: decorou a nota ou as palavras e devolveu o aparelho
+    const x = r.r;
+    if (!(r.phase === 'ask' ? x.giver === p.id : r.phase === 'esp_live' && x.spec === p.id) || x.viu) return;
+    x.viu = true;
+    if (x.pausa && r.phase === 'esp_live') x.pausa.resta = Math.max(1000, x.pausa.resta - 10000); // os 10 s de decorar já foram
   },
   solta(r, p, m) { if (get(r, m.id)?.dono === p.id) removePlayer(r, m.id); },
   look(r, p, m) {
@@ -1454,13 +1492,16 @@ function handle(ws, m) {
   if (own(acts, m.t)) {
     let eu = p;
     if (divide(r, p) && !DO_DONO.includes(m.t) && !['lobby', 'final', 'tutorial'].includes(r.phase)) {
-      const q = daVez(r, p);
-      if (m.t === 'peguei') { if (q?.id === m.id) ws.mao = q.id; } else if (q && ws.mao !== q.id) return; // ainda na cortina
+      const q = daVez(r, p), l = passa.gente(r, p);
+      if (m.t === 'peguei') { if (q?.p.id === m.id) ws.mao = m.id; } else if (q && !naMao(q, ws)) return; // ainda na cortina
       // um toque atrasado de quem acabou de passar não vale como jogada de quem pegou
-      if (m.t !== 'peguei' && m.como !== undefined && m.como !== (q ? q.id : '')) return;
-      eu = q || passa.mesa(r, passa.gente(r, p), p);
+      else if (m.como !== undefined && m.como !== ws.eu) return;
+      eu = q ? q.testa || q.p : passa.mesa(r, l, p);
+      if (r.phase === 'ask' && m.t === 'turn') eu = l.find((o) => o.id === r.r.giver) || p; // quem respondeu foi quem tem a nota
+      if (m.t === 'falta') eu = l.find((o) => o.tm !== r.r.t) || eu; // o outro time ouviu, no mesmo celular
+      if (passa.JUNTOS.includes(m.t)) { const x = r.r, ph = r.phase, n = x.turn; for (const o of l) if (r.r === x && r.phase === ph && x.turn === n && o.id !== (m.t === 'queimou' && x.who)) err = acts[m.t](r, o, m) || err; eu = null; }
     }
-    err = acts[m.t](r, eu, m);
+    if (eu) err = acts[m.t](r, eu, m);
   }
   else if (own(hostActs, m.t)) err = hostId(r) === p.id ? hostActs[m.t](r, p, m) : 'Só quem comanda a sala pode fazer isso.';
   else return;

@@ -84,7 +84,7 @@ function owned() {
 
 /* ---------- Ordem Secreta ---------- */
 // o número só aparece enquanto a pessoa segura o botão: o celular pode ficar na mesa
-const verNum = () => peekBtn('Segure para ver seu número');
+const verNum = () => S.st.junto ? '' : peekBtn('Segure para ver seu número');
 function hint() {
   const s = S.st, key = rkey('o');
   if (s.fora) return outside(key);

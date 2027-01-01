@@ -86,7 +86,7 @@ function spyHint() {
   boss ? '<button class="btn" form="df">Dar a dica</button>' : `<button class="btn alt" data-a="buzina">Buzinar para ${who}</button>${chief ? '<p class="waiting">Você é chefe: não dê pista com a cara.</p>' : ''}` + force('Passar a vez'), `agentes ${boss ? 'chefia' : ''}`);
 }
 function spyPoint() {
-  const s = S.st, t = s.vez, chief = !!s.k, agent = !s.fora && !chief && meuT() === t, sel = casaDe(), mine = s.pt[s.me], team = inPlay().filter((p) => p.tm === t && p.id !== s.chief[t]), stops = team.filter((p) => s.pt[p.id] === -1).length, need = Math.floor(team.length / 2) + 1;
+  const s = S.st, t = s.vez, chief = !!s.k, agent = !s.fora && !chief && meuT() === t, sel = casaDe(), mine = s.pt[s.me], team = inPlay().filter((p) => p.tm === t && p.id !== s.chief[t]), stops = team.filter((p) => s.pt[p.id] === -1).length, need = s.aberto ? 1 : Math.floor(team.length / 2) + 1; // num celular só, o time decide junto
   const foot = !agent ? `<p class="waiting">${chief && s.chief[t] === s.me ? 'Seu time está pensando. Cara de paisagem!' : `É a vez do ${nomeT(t)}.`}</p>`
     : mine !== undefined ? `<p class="waiting">${mine < 0 ? 'Você quer parar.' : `Você apontou ${esc(s.w[mine])}.`} ${wait(Math.max(1, need - team.filter((p) => s.pt[p.id] === mine).length), 'Falta 1 pessoa para abrir.', 'Faltam # pessoas para abrir.')}</p><button class="link" data-a="apontar" data-v="${mine}">Mudar de ideia</button>`
       : (sel === null ? btn('apontar', 'Toque em uma palavra', 'disabled data-key="ap"') : btn('apontar', `${need > 1 ? 'Aponto para' : 'Abrir'} ${esc(s.w[sel])}`, `data-key="ap" data-v="${sel}"`)) + `<button class="link" data-a="apontar" data-v="-1">Parar e passar a vez${stops ? ` (${stops} de ${need})` : ''}</button>`;
@@ -110,14 +110,14 @@ function getReady() {
 }
 const meuTom = () => toneT(!S.st.fora && meuT() || S.st.vez); // o fundo é sempre a cor do time da pessoa, não a do time da vez
 const restaMs = () => { const s = S.st; s.fimAt ??= performance.now() + s.ms; return Math.max(0, s.fimAt - performance.now()); };
-const cron = () => { const ms = restaMs(); return `<div class="cron ${ms < 10000 ? 'fim' : ''}" data-key="cron" role="timer"><b>${Math.ceil(ms / 1000)}</b><p><i style="transform:scaleX(${(ms / (S.st.tempo * 1000)).toFixed(3)})"></i></p></div>`; };
+const cron = () => { if (S.st.ms === undefined) return ''; const ms = restaMs(); return `<div class="cron ${ms < 10000 ? 'fim' : ''}" data-key="cron" role="timer"><b>${Math.ceil(ms / 1000)}</b><p><i style="transform:scaleX(${(ms / (S.st.tempo * 1000)).toFixed(3)})"></i></p></div>`; };
 const QUEIMA = ['Falou o nome', 'Falou mais de uma palavra', 'Falou ou fez som']; // o que encerra a vez em cada tempo
 function talkOut() {
   const s = S.st, me = s.who === s.me, mate = !s.fora && !me && meuT() === s.vez, who = esc(P(s.who).name), c = s.card;
   const paperC = c && `<div class="carta ${c.no ? '' : 'so'}" data-key="ct${s.n}"><strong style="font-size:${roomy(c.w, 280, c.no ? 90 : 170, 50)}px">${esc(c.w)}</strong>${c.no ? `<ul>${c.no.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div>`;
   const count = `<p class="lead mid" data-key="ok${s.ok}">${s.ok === 1 ? '1 acerto' : `${s.ok} acertos`}${s.resta !== null ? `, ${wait(s.resta, 'falta 1 carta', 'faltam # cartas')}` : ''}</p>`;
   const key = rkey('x') + s.turno;
-  if (me) return main(meuTom(), key, `${cron()}${stageTag()}${paperC}${s.foul?.n === s.n ? `<p class="note mid" data-key="fl${s.n}">${esc(P(s.foul.by).name)} ouviu palavra proibida: menos 1.</p>` : ''}${count}`, `${s.kind === 'proibida' ? `<div class="duo3"><button class="btn alt" data-a="carta" data-v="pula" ${s.skips ? '' : 'disabled'}>Pular (${s.skips})</button><button class="btn" data-a="carta" data-v="sim">Acertou</button></div>` : '<button class="btn" data-a="carta" data-v="sim">Acertou</button>'}`, 'gogo');
+  if (me) return main(meuTom(), key, `${cron()}${stageTag()}${paperC}${s.foul?.n === s.n ? `<p class="note mid" data-key="fl${s.n}">${esc(P(s.foul.by).name)} ouviu palavra proibida: menos 1.</p>` : ''}${count}`, `${s.kind === 'proibida' ? `<div class="duo3"><button class="btn alt" data-a="carta" data-v="pula" ${s.skips ? '' : 'disabled'}>Pular (${s.skips})</button><button class="btn" data-a="carta" data-v="sim">Acertou</button></div>` : '<button class="btn" data-a="carta" data-v="sim">Acertou</button>'}${s.gente ? `<button class="link" data-a="${s.kind === 'proibida' ? 'falta' : 'queimou'}">${s.kind === 'proibida' ? 'Falou palavra proibida' : S.arm === 'qm' + s.turno ? 'Toque de novo: acabar a vez' : QUEIMA[s.stage]}</button>` : ''}`, 'gogo');
   if (c) return main(meuTom(), key, `${cron()}<h1 class="big q">Vigie ${who}</h1>${paperC}${count}`, `<button class="btn" data-a="falta">Falou palavra proibida!</button>`, 'gogo');
   return main(meuTom(), key, `${cron()}${stageTag()}<div class="stage tight"><div class="vivo">${orn(P(s.who))}</div><h1 class="big">${mate ? 'Adivinhe!' : `Vez do ${nomeT(s.vez)}`}</h1><p class="lead">${mate ? `Grite o que ${who} está ${s.stage === 2 ? 'imitando' : 'explicando'}.` : 'Silêncio! Não vale ajudar.'}</p></div>${count}`, s.kind === 'tempos' && (isHost() || (!mate && !s.fora)) ? `<button class="btn ${s.meuQ || S.arm === 'qm' + s.turno ? '' : 'alt'}" data-a="queimou">${S.arm === 'qm' + s.turno ? 'Toque de novo: acabar a vez' : QUEIMA[s.stage] + '!'}</button><p class="note mid" data-key="qv${s.qv}">${isHost() ? 'Seu voto acaba a vez na hora.' : s.meuQ ? `Você votou. ${s.qv} de ${s.qn} para acabar a vez.` : s.qv ? `${s.qv} de ${s.qn} já votaram para acabar a vez.` : s.qn > 1 ? 'Precisa de 2 votos do seu time.' : 'Seu voto acaba a vez.'}</p>` : '', 'gogo');
 }
@@ -315,7 +315,7 @@ Object.assign(NEW_ACTS, {
   apontar(d) { buzz(12); if (d.v !== undefined) tell({ t: 'aponta', i: Number(d.v), at: S.st.last?.n || 0 }); },
   valendo() { buzz(30); tell({ t: 'valendo' }); },
   carta(d) { buzz(d.v === 'sim' ? 40 : 12); tell({ t: 'carta', v: d.v, at: S.st.n }); },
-  queimou() { const k = 'qm' + S.st.turno; buzz(30); if (isHost() && S.arm !== k) { S.arm = k; return; } S.arm = null; tell({ t: 'queimou', turno: S.st.turno }); },
+  queimou() { const k = 'qm' + S.st.turno; buzz(30); if ((isHost() || S.st.gente) && S.arm !== k) { S.arm = k; return; } S.arm = null; tell({ t: 'queimou', turno: S.st.turno }); },
   falta() { buzz([60, 40, 60]); tell({ t: 'falta', at: S.st.n }); },
   missao(d) { buzz(12); tell({ t: 'missao', v: Number(d.v), m: S.st.m }); },
   acusa() { if (S.pick) tell({ t: 'acusa', target: S.pick }); },

@@ -80,6 +80,16 @@ const jogo = (f) => {
       for (const o of [...(x.lances || []), ...(x.pecas || [])]) if (o.by === pid) o.by = null;
       return f.tira(r, pid);
     },
+    // chegou no meio: começa com 0. Com a conta da volta na tela, não segura a mesa
+    entra(r, pid) {
+      const x = r.r;
+      x.pts[pid] = 0; x.palpites[pid] = []; (x.tarde ||= {})[pid] = true;
+      if (r.phase === 'cor_paga') x.vai[pid] = true;
+    },
+    pays(x) { // quem entrou tarde teve menos voltas: não paga
+      const ids = x.ids.filter((i) => !x.tarde?.[i]), m = Math.min(...ids.map((i) => x.delta[i])), l = ids.filter((i) => x.delta[i] === m);
+      return l.length < ids.length ? l : [];
+    },
     note(r, tried) { for (const i of r.r.ids) for (const ok of r.r.palpites[i]) tried(i, ok); },
     acts: {
       cor_joga(r, p, m) {

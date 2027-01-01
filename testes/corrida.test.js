@@ -56,13 +56,13 @@ test('campeão vale 8, 6, 4, 2, 2 conforme a volta, e só é pago no fim', () =>
   const j = sozinho('corrida', 6);
   ['a', 'b', 'c', 'd', 'e'].forEach((i, k) => {
     joga(j, i, 'final', 4);
-    if (k === 4) joga(j, 'f', 'final', 1);
+    if (k === 4) joga(j, 'f', 'final', 1); if (k === 4) j.r.r.pts.f = 3;
     corre(j, { lider: 0, camp: k === 4 ? 4 : null });
     if (k < 4) { assert.deepEqual(Object.values(j.r.r.pts), [0, 0, 0, 0, 0, 0]); outraVolta(j); }
   });
   assert.equal(j.r.phase, 'cor_fim');
-  assert.deepEqual(j.r.r.delta, { a: 8, b: 6, c: 4, d: 2, e: 2, f: 0 });
-  assert.deepEqual(j.r.players.map((p) => p.score), [8, 6, 4, 2, 2, 0]);
+  assert.deepEqual(j.r.r.delta, { a: 8, b: 6, c: 4, d: 2, e: 2, f: 2 }); // campeão errado perde 1
+  assert.deepEqual(j.r.players.map((p) => p.score), [8, 6, 4, 2, 2, 2]);
 });
 
 test('a aposta no campeão vale uma vez por partida, e uma jogada por volta', () => {
@@ -92,7 +92,7 @@ test('a aposta dos outros não aparece antes de correr', () => {
   }
   assert.deepEqual(j.ve('a').meu, { tipo: 'volta', v: 2 }); assert.equal(j.ve('c').final.c, 4);
   j.passa(); assert.equal(j.r.phase, 'cor_corre');
-  const v = j.ve('d');
+  const v = j.ve('d'); assert.deepEqual(v.pista[0], [0, 1, 2, 3, 4]); // a pista é a de antes: a final só sai dos lances
   assert.ok(!('jogs' in v) && !('lider' in v) && !('ganho' in v) && !('camp' in v)); assert.ok(v.pecas.length === 1 && v.lances.length === 5);
   corre(j, { lider: 2 });
   assert.deepEqual(j.ve('d').jogs, { a: { tipo: 'volta', v: 2 }, b: { tipo: 'casca', v: 3 }, c: { tipo: 'final' } }); // no campeão, só que apostou
@@ -166,6 +166,65 @@ test('o dono da casca sai no meio da corrida: ninguém fica com nome de quem nã
   const j = sozinho('corrida', 5); joga(j, 'b', 'casca', 2); joga(j, 'c', 'turbo', 3); j.passa();
   j.m.leave(j.r, 'b'); assert.ok(!JSON.stringify(j.ve('a')).includes(':"b"')); j.passa();
   assert.ok(!('b' in j.r.r.pts) && !('b' in j.r.r.ganho));
+});
+
+test('uma peça por lance: quem escorrega numa casca não pega a peça da casa de trás', () => {
+  let n = 0;
+  for (let k = 0; k < 60; k++) {
+    const j = sozinho('corrida', 4); joga(j, 'a', 'casca', 3); joga(j, 'b', 'turbo', 2); j.passa(); // da casa 3 volta para a 2, que tem turbo
+    for (const l of j.r.r.lances) if (l.peca) { n++; assert.deepEqual([l.meio, l.para], l.peca === 'casca' ? [3, 2] : [2, 3]); }
+  }
+  assert.ok(n > 40);
+});
+
+test('o dado vai de 1 a 3, e a ordem de saída é sorteada', () => {
+  const dados = new Set(), primeiros = new Set();
+  for (let k = 0; k < 80; k++) { const j = sozinho('corrida', 3); j.passa(); primeiros.add(j.r.r.lances[0].c); for (const l of j.r.r.lances) dados.add(l.casas); }
+  assert.deepEqual([...dados].sort(), [1, 2, 3]); assert.equal(primeiros.size, 5);
+});
+
+test('os tempos: 40 s na primeira aposta, 25 s nas outras e 12 s para ver a conta', () => {
+  const j = sozinho('corrida', 3), t = () => j.ve('a').tempo;
+  assert.equal(t(), 40); j.passa(); j.passa(); assert.equal(j.r.phase, 'cor_paga'); assert.equal(t(), 12); j.passa(); assert.equal(t(), 25);
+});
+
+test('"próxima volta" atrasado, da volta que passou, não vale nesta', () => {
+  const j = sozinho('corrida', 3); corre(j); outraVolta(j); corre(j); assert.equal(j.r.r.volta, 2);
+  j.faz('a', 'cor_vai', { n: 1 }); assert.ok(!j.m.done(j.r, 'a')); j.faz('a', 'cor_vai', { n: 2 }); assert.ok(j.m.done(j.r, 'a'));
+});
+
+const chega = (j, id) => { j.r.players.push({ id, name: id, score: 0, away: 0 }); return j.m.entra(j.r, id); };
+test('chegou no meio, em qualquer fase: entra com 0 ponto, e a corrida não recomeça', () => {
+  for (const fase of ['cor_aposta', 'cor_corre', 'cor_paga']) {
+    const j = sozinho('corrida', 3); j.r.r.pts = { a: 4, b: 2, c: 1 };
+    while (j.r.phase !== fase) j.passa();
+    const antes = JSON.stringify([j.r.r.pista, j.r.r.cor, j.r.r.volta]); assert.ok(chega(j, 'z'));
+    assert.equal(j.r.phase, fase); assert.equal(JSON.stringify([j.r.r.pista, j.r.r.cor, j.r.r.volta]), antes); assert.equal(j.ve('z').pts.z, 0);
+    if (fase === 'cor_paga') { for (const i of ['a', 'b', 'c']) j.faz(i, 'cor_vai', { n: 1 }); assert.equal(j.r.phase, 'cor_aposta'); } // quem chegou não segura a mesa
+    if (fase !== 'cor_corre') { joga(j, 'z', 'volta', 2); assert.deepEqual(j.r.r.jog.z, { tipo: 'volta', v: 2 }); }
+    while (j.r.phase !== 'cor_fim') j.passa();
+    assert.ok(j.r.r.delta.z >= 0); assert.ok(!chega(j, 'y'));
+  }
+});
+
+test('quem entrou tarde não paga prenda', () => {
+  const j = sozinho('corrida', 3); j.r.r.pts = { a: 5, b: 2, c: 3 }; chega(j, 'z'); corre(j, { camp: 0 });
+  assert.equal(j.r.r.delta.z, 0); assert.deepEqual(j.m.PAYS.corrida(j.r.r), ['b']);
+  const k = sozinho('corrida', 3); k.r.r.pts = { a: 2, b: 2, c: 2 }; chega(k, 'z'); corre(k, { camp: 0 }); assert.deepEqual(k.m.PAYS.corrida(k.r.r), []); // empate geral
+});
+
+test('pelo servidor: "Pôr na mesa" e a troca de quem saiu não zeram a corrida', async () => {
+  const m = await abre(), a = await m.entra('Ana'), b = await m.entra('Beto', a.code), c = await m.entra('Caio', a.code);
+  a.manda({ t: 'kind', kind: 'corrida' }); await a.espera((x) => x.st.kind === 'corrida'); a.manda({ t: 'start' });
+  for (const x of [a, b, c]) { await x.espera((y) => y.st.phase === 'cor_aposta'); x.manda({ t: 'cor_joga', tipo: 'volta', v: 0, n: 1 }); }
+  await a.espera((x) => x.st.phase === 'cor_corre'); a.manda({ t: 'force' }); await a.espera((x) => x.st.phase === 'cor_paga');
+  const { pista, pts } = a.st, d = await m.entra('Duda', a.code);
+  await a.espera((x) => x.st.entra?.ids.includes(d.st.me)); assert.equal(a.st.entra.modo, 'vivo'); a.manda({ t: 'poe', id: d.st.me, modo: 'vivo' });
+  await d.espera((x) => !x.st.fora); assert.equal(d.st.volta, 1); assert.deepEqual(d.st.pista, pista); assert.deepEqual(d.st.pts, { ...pts, [d.st.me]: 0 });
+  b.manda({ t: 'leave' }); await a.espera((x) => x.st.players.length === 3);
+  const e = await m.entra('Elis', a.code); c.manda({ t: 'leave' }); // sobravam 3: quem espera fica com o lugar
+  await e.espera((x) => !x.st.fora); assert.equal(e.st.volta, 1); assert.deepEqual(e.st.pista, pista); assert.equal(a.st.pts[a.st.me], pts[a.st.me]);
+  for (const x of [a, b, c, d, e]) await x.sai();
 });
 
 test('acerto e erro contam na retrospectiva; todo mundo pronto adianta a volta', () => {

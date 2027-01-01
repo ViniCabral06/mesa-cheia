@@ -9,7 +9,8 @@ const papeis = (j) => { const { pref, sab, w } = j.r.r; return { pref, sab, w, g
 const novo = (n = 4, cfg) => { const j = sozinho('prefeito', n, cfg); return { ...j, ...papeis(j) }; };
 const comeca = (j) => { for (const i of j.ids) j.faz(i, 'pre_vi'); assert.equal(j.r.phase, 'pre_pergunta'); return j; };
 const diz = (j, v) => j.faz(j.pref, 'pre_diz', { v });
-const pontos = (j) => ({ mesa: [...new Set(j.ids.filter((i) => i !== j.sab).map((i) => j.r.r.delta[i]))], sab: j.r.r.delta[j.sab] });
+const desfaz = (j, i = j.pref, n = j.r.r.falas.length) => j.faz(i, 'pre_desfaz', { n }), volta = (j, i = j.pref) => j.faz(i, 'pre_desfaz', { volta: true });
+const acabaTempo = (j) => { j.r.r.end = Date.now(); j.passa(); };
 const vota = (j, alvo) => { for (const i of j.ids) j.faz(i, 'pre_vota', { id: alvo(i) }); };
 const noSab = (j) => vota(j, (i) => i === j.sab ? j.gente[0] : j.sab);
 const noInocente = (j) => vota(j, (i) => i === j.gente[0] ? j.gente[1] : j.gente[0]);
@@ -38,7 +39,7 @@ test('só o prefeito responde, e só com as respostas do jogo', () => {
   const j = novo(5);
   diz(j, 'sim'); assert.equal(j.r.phase, 'pre_papel');
   comeca(j);
-  for (const i of [j.sab, ...j.gente]) { j.faz(i, 'pre_diz', { v: 'sim' }); j.faz(i, 'pre_diz', { v: 'achou' }); j.faz(i, 'pre_desfaz'); }
+  for (const i of [j.sab, ...j.gente]) { j.faz(i, 'pre_diz', { v: 'sim' }); j.faz(i, 'pre_diz', { v: 'achou' }); desfaz(j, i); }
   for (const v of ['oi', '', null, undefined, {}, ['sim'], '__proto__']) diz(j, v);
   assert.deepEqual(j.ve('a').falas, []);
   diz(j, 'sim'); diz(j, 'quente'); diz(j, 'nao');
@@ -55,19 +56,42 @@ test('na 36ª resposta, vai para a votação', () => {
 
 test('o tempo acabou: vai para a votação sem a palavra', () => {
   const j = comeca(novo()); assert.ok(j.ve('a').ms > 230000 && j.ve('a').tempo === 240);
-  j.passa(); assert.equal(j.r.phase, 'pre_voto'); assert.equal(j.ve('a').achou, false); assert.equal(j.ve('a').porque, 'tempo');
+  acabaTempo(j); assert.equal(j.r.phase, 'pre_voto'); assert.equal(j.ve('a').achou, false); assert.equal(j.ve('a').porque, 'tempo');
+});
+
+test('a mesa foi para a votação antes da hora: o motivo é outro, e dá para voltar sem perder resposta', () => {
+  const j = comeca(novo()); diz(j, 'sim'); j.passa();
+  assert.equal(j.r.phase, 'pre_voto'); assert.equal(j.ve('a').porque, 'mesa'); assert.equal(j.ve('a').achou, false);
+  assert.ok(j.ve(j.pref).volta); volta(j);
+  assert.equal(j.r.phase, 'pre_pergunta'); assert.deepEqual(j.ve('a').falas, ['sim']); assert.ok(j.ve('a').ms > 230000);
+});
+
+test('desfazer com toque duplo apaga uma resposta só', () => {
+  const j = comeca(novo()); for (const v of ['sim', 'nao', 'talvez']) diz(j, v);
+  desfaz(j, j.pref, 3); desfaz(j, j.pref, 3); assert.deepEqual(j.ve('a').falas, ['sim', 'nao']);
+  for (const n of [0, 1, 9, null, '2', undefined]) j.faz(j.pref, 'pre_desfaz', { n });
+  assert.deepEqual(j.ve('a').falas, ['sim', 'nao']);
+  diz(j, 'achou'); desfaz(j); assert.equal(j.r.phase, 'pre_voto'); // o toque atrasado não tira a mesa da votação
+  volta(j); volta(j); assert.equal(j.r.phase, 'pre_pergunta'); assert.deepEqual(j.ve('a').falas, ['sim', 'nao']);
+});
+
+test('desfazer a 36ª resposta volta às perguntas com 35', () => {
+  const j = comeca(novo()); for (let k = 0; k < 35; k++) diz(j, 'sim');
+  diz(j, 'nao'); assert.equal(j.r.phase, 'pre_voto'); assert.ok(j.ve(j.pref).volta); volta(j);
+  assert.equal(j.r.phase, 'pre_pergunta'); assert.equal(j.ve('a').falas.length, 35); assert.ok(!j.ve('a').falas.includes('nao'));
+  diz(j, 'talvez'); assert.equal(j.r.phase, 'pre_voto');
 });
 
 test('toque errado se desfaz, inclusive o que levou à votação', () => {
   const j = comeca(novo(5));
-  j.faz(j.pref, 'pre_desfaz'); // sem nada para desfazer
-  diz(j, 'sim'); diz(j, 'nao'); j.faz(j.pref, 'pre_desfaz');
+  desfaz(j); // sem nada para desfazer
+  diz(j, 'sim'); diz(j, 'nao'); desfaz(j);
   assert.deepEqual(j.ve('a').falas, ['sim']);
   j.r.r.end -= 100000;
   diz(j, 'achou'); j.faz(j.gente[0], 'pre_vota', { id: j.sab });
-  for (const i of [j.sab, ...j.gente]) { j.faz(i, 'pre_desfaz'); assert.equal(j.r.phase, 'pre_voto'); assert.ok(!j.ve(i).volta); }
+  for (const i of [j.sab, ...j.gente]) { volta(j, i); assert.equal(j.r.phase, 'pre_voto'); assert.ok(!j.ve(i).volta); }
   assert.ok(j.ve(j.pref).volta);
-  j.faz(j.pref, 'pre_desfaz');
+  volta(j);
   assert.equal(j.r.phase, 'pre_pergunta'); assert.deepEqual(j.ve('a').falas, ['sim']);
   const { ms, tempo } = j.ve('a'); assert.ok(ms > 135000 && ms <= 140000, `voltou com ${ms}`); assert.equal(tempo, 240);
   diz(j, 'achou'); assert.ok(!j.m.done(j.r, j.gente[0])); // o voto de antes não vale mais
@@ -75,17 +99,23 @@ test('toque errado se desfaz, inclusive o que levou à votação', () => {
 
 test('desfazer no último segundo ainda dá um fôlego; se o tempo acabou, não volta', () => {
   const j = comeca(novo());
-  j.r.r.end = Date.now() + 100; diz(j, 'achou'); j.faz(j.pref, 'pre_desfaz');
+  j.r.r.end = Date.now() + 100; diz(j, 'achou'); volta(j);
   assert.ok(j.ve('a').ms > 9000);
-  j.passa(); assert.ok(!j.ve(j.pref).volta); j.faz(j.pref, 'pre_desfaz'); assert.equal(j.r.phase, 'pre_voto');
+  acabaTempo(j); assert.ok(!j.ve(j.pref).volta); volta(j); assert.equal(j.r.phase, 'pre_voto');
 });
 
-test('a tabela de pontos, nos quatro casos', () => {
-  const joga = (achou, pego) => { const j = comeca(novo(5)); if (achou) diz(j, 'achou'); else j.passa(); (pego ? noSab : noInocente)(j); assert.equal(j.r.phase, 'pre_fim'); assert.equal(j.ve('a').pego, pego); return pontos(j); };
-  assert.deepEqual(joga(true, true), { mesa: [2], sab: 0 });
-  assert.deepEqual(joga(true, false), { mesa: [1], sab: 2 });
-  assert.deepEqual(joga(false, true), { mesa: [1], sab: 0 });
-  assert.deepEqual(joga(false, false), { mesa: [0], sab: 3 });
+test('a tabela de pontos, nos quatro casos: quem votou no sabotador ganha 1 a mais', () => {
+  // votam certo o prefeito e a 1ª pessoa; com "pego", também a 2ª. Sem ela, o sabotador empata e escapa
+  const joga = (achou, pego) => {
+    const j = comeca(novo(5)), [a, b, c] = j.gente; if (achou) diz(j, 'achou'); else j.passa();
+    for (const [i, id] of [[j.pref, j.sab], [a, j.sab], [b, pego ? j.sab : c], [c, b], [j.sab, pego ? a : b]]) j.faz(i, 'pre_vota', { id });
+    assert.equal(j.r.phase, 'pre_fim'); assert.equal(j.ve('a').pego, pego);
+    return [j.pref, a, b, c, j.sab].map((i) => j.r.r.delta[i]);
+  };
+  assert.deepEqual(joga(true, true), [3, 3, 3, 2, 0]);
+  assert.deepEqual(joga(true, false), [2, 2, 1, 1, 2]);
+  assert.deepEqual(joga(false, true), [2, 2, 2, 1, 0]);
+  assert.deepEqual(joga(false, false), [1, 1, 0, 0, 3]);
 });
 
 test('empate na votação: o sabotador escapa; sem voto nenhum, também', () => {
@@ -143,6 +173,57 @@ test('prenda e estatística: paga o sabotador pego ou, se escapou, quem errou o 
   const l = []; a.m.note(a.r, (i, ok) => l.push(ok), () => {}); assert.deepEqual(l, [true, true, true, true]);
 });
 
+test('chegou no meio: vira morador, sem recomeçar e sem saber de nada', () => {
+  for (const fase of ['pre_papel', 'pre_pergunta', 'pre_voto']) {
+    const j = novo(5); if (fase !== 'pre_papel') { comeca(j); diz(j, 'sim'); } if (fase === 'pre_voto') j.passa();
+    j.r.players.push({ id: 'z', name: 'Z', score: 0, away: 0 }); assert.ok(j.m.entra(j.r, 'z'));
+    assert.equal(j.r.phase, fase); const v = j.ve('z'); assert.equal(v.papel, 'morador'); assert.ok(!('w' in v) && !('sab' in v));
+    assert.deepEqual([j.r.r.pref, j.r.r.sab, j.r.r.w], [j.pref, j.sab, j.w]); assert.ok(!j.m.done(j.r, 'z'));
+    if (fase === 'pre_papel') { for (const i of j.ids) if (i !== 'z') j.faz(i, 'pre_vi'); assert.equal(j.r.phase, fase); j.faz('z', 'pre_vi'); }
+    if (j.r.phase === 'pre_pergunta') j.passa();
+    j.faz('z', 'pre_vota', { id: j.sab }); noSab(j); assert.equal(j.r.phase, 'pre_fim'); assert.equal(j.r.r.delta.z, 2);
+    assert.ok(!j.m.entra(j.r, 'y'));
+  }
+});
+
+test('quem está de fora recebe só estes campos', () => {
+  const j = novo(5), campos = () => Object.keys(j.ve('fora')).filter((k) => j.ve('fora')[k] !== undefined).sort(), base = ['falas', 'max', 'papel', 'pref'];
+  assert.deepEqual(campos(), base); comeca(j); assert.deepEqual(campos(), [...base, 'ms', 'tempo'].sort());
+  diz(j, 'achou'); assert.deepEqual(campos(), [...base, 'achou', 'meu', 'porque', 'volta'].sort());
+  j.faz(j.gente[0], 'pre_vota', { id: j.sab }); assert.equal(j.ve('fora').meu, null); assert.equal(j.ve(j.gente[1]).meu, null); assert.equal(j.ve(j.gente[0]).meu, j.sab); // "meu" é o meu voto
+  assert.ok(!j.ve('fora').volta);
+});
+
+// a tela de verdade, com as peças comuns de app.js trocadas por texto
+const fonte = require('fs').readFileSync(require('path').join(__dirname, '../public/jogos/prefeito.js'), 'utf8');
+function tela(st) {
+  const S = { st, pick: null }, nada = () => '';
+  const caixa = { S, NEW_SECRET: {}, NEW_OPTIONS: {}, T_MIN: {}, NEW_RESULTS: [], NEW_SUSP: [], NEW_ESPIA: [], NEW_SCREENS: {}, NEW_ACTS: {}, NEW_GAMES: {}, NEW_PAYS: {}, NEW_TUT: {}, CI: '', cs: nada, orn: nada, rkey: (k) => k,
+    P: (i) => st.players.find((p) => p.id === i), esc: String, main: (...a) => a.join('|'), cron: nada, buzz: nada, inPlay: () => st.players, missing: () => 'faltam', ballot: nada, crowd: nada, gift: nada,
+    btn: (a, t) => `[${t}]`, force: (t) => st.host === st.me ? `[${t}]` : '', outside: (k, cta = '') => `fora|${cta}` };
+  require('node:vm').runInNewContext(fonte, caixa);
+  return caixa.NEW_SCREENS[st.phase]();
+}
+const celular = (j, i, mais) => tela({ ...j.ve(i), me: i, phase: j.r.phase, players: j.r.players, fora: !j.r.r.ids.includes(i), host: 'a', ...mais });
+
+test('a tela de quem sabota é igual à dos moradores, palavra por palavra', () => {
+  for (let k = 0; k < 10; k++) {
+    const j = comeca(novo(6)), iguais = () => { const t = celular(j, j.sab, { host: null }); for (const i of j.gente) assert.equal(celular(j, i, { host: null }), t); assert.ok(t.length > 50 && !t.includes(j.w)); };
+    iguais(); diz(j, 'sim'); iguais(); diz(j, 'achou'); iguais();
+    const [a, b] = j.gente; for (const i of [j.sab, a]) j.faz(i, 'pre_vota', { id: b });
+    assert.equal(celular(j, j.sab, { host: null }), celular(j, a, { host: null }));
+  }
+});
+
+test('quem comanda de fora tem o botão de seguir, e quem assiste sabe quando entra', () => {
+  const j = novo(5), fora = (host) => celular(j, 'fora', { host });
+  assert.match(fora('fora'), /\[Seguir sem esperar\]/); assert.doesNotMatch(fora('a'), /\[/);
+  comeca(j); assert.match(fora('a'), /entra na próxima rodada/); assert.match(fora('fora'), /\[Ir para a votação\]/); assert.doesNotMatch(celular(j, j.sab), /próxima rodada/);
+  j.passa(); assert.match(fora('fora'), /\[Revelar sem esperar\]/); assert.doesNotMatch(celular(j, j.sab), /Acabou o tempo/);
+});
+
+test('"Pular" só vale enquanto os papéis estão na tela', () => assert.deepEqual(novo().m.SKIP.prefeito, ['pre_papel']));
+
 test('bots jogam uma rodada inteira sozinhos', () => {
   const j = novo(6); let voltas = 0;
   while (j.r.phase !== 'pre_fim') { assert.ok(voltas++ < 500); for (const p of j.r.players) j.m.bot(j.r, p, j.m.acts); }
@@ -163,7 +244,7 @@ test('pelo servidor: com 5 celulares, quem chega depois não descobre nada', asy
     pref.manda({ t: 'pre_diz', v: 'sim' }); pref.manda({ t: 'pre_diz', v: 'achou' });
     for (const x of l) { await x.espera((y) => y.st.phase === 'pre_voto'); assert.ok(x === pref || x === sab || !JSON.stringify(x.st).includes(JSON.stringify(w))); }
     for (const x of l) x.manda({ t: 'pre_vota', id: x === sab ? l.find((y) => y !== sab && y !== pref).st.me : sab.st.me });
-    await a.espera((x) => x.st.phase === 'pre_fim'); assert.equal(a.st.w, w); assert.equal(a.st.delta[sab.st.me], 0); assert.equal(a.st.delta[pref.st.me], 2);
+    await a.espera((x) => x.st.phase === 'pre_fim'); assert.equal(a.st.w, w); assert.equal(a.st.delta[sab.st.me], 0); assert.equal(a.st.delta[pref.st.me], 3);
     a.manda({ t: 'next' });
   }
   await a.espera((x) => x.st.phase === 'final');

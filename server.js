@@ -14,7 +14,7 @@ const { serve, aquece } = require('./arquivos');
 const { PARES } = require('./frases');
 const memo = require('./memoria');
 
-const PORT = Number(process.env.PORT) || 3000;
+let PORT = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 3000; // '0' (testes): o sistema escolhe, e o número certo só existe depois do ready
 const estrada = require('./estrada');
 const DATA = process.env.DATA_FILE || path.join(__dirname, 'data', 'salas.json');
 const HOST_GRACE = Number(process.env.HOST_GRACE) || 30000; // tempo até outro assumir o comando
@@ -1367,7 +1367,7 @@ function lanUrl() {
 load();
 process.on('SIGINT', () => { saveNow(); process.exit(0); });
 process.on('SIGTERM', () => { saveNow(); process.exit(0); });
-const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { if (!publicUrl) publicUrl = lanUrl(); ok(); aquece(PRIMEIROS.map((k) => FILES[k]).filter(Boolean)); }); });
+const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { PORT = server.address().port; if (!publicUrl) publicUrl = lanUrl(); ok(); aquece(PRIMEIROS.map((k) => FILES[k]).filter(Boolean)); }); });
 
-module.exports = { ready, PORT, lanUrl, setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
+module.exports = { ready, get PORT() { return PORT; }, lanUrl, setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
 if (require.main === module) ready.then(() => console.log(`Mesa Cheia em ${publicUrl}`), (e) => { console.error(e.message); process.exit(1); });

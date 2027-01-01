@@ -9,6 +9,8 @@ Quem Matou o Mostarda? tem regras em `casarao.js`, mapa em `public/tabuleiro.js`
 
 Apresentação no Escuro, Falso Especialista, Duelo de Pérolas e Mímica do Caos têm regras em `festa.js`, telas e tutoriais em `public/festa.js`, desenhos em `public/desenhos.js` (ícones, personagens e os 36 slides) e conteúdo em `acervo/festa.js`.
 
+Só Mais Uma tem regras em `jogos/maisuma.js` e telas em `public/jogos/maisuma.js`. O baralho (`baralho`) tem tantas cópias de cada carta quanto o número dela, e a virada é uma fase própria, `mais_vira`: a carta nova vai à parte em `veio`, para o celular segurar o suspense.
+
 Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma entrada em `GAMES` e as telas em `public/app.js`.
 
 Modo Estrada (`/estrada`) é uma página à parte, que roda inteira no celular e abre sem internet: telas e regras em `public/estrada.js`, conteúdo em `public/estrada-listas.js`, visual em `public/estrada.css`. Cada toque é um lance guardado no aparelho; com sinal, `estrada.js` (servidor) só junta os lances de todos, e cada celular refaz a conta. `public/sw.js` guarda os arquivos para abrir sem sinal.

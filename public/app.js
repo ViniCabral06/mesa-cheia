@@ -350,7 +350,7 @@ const chosenOne = (id) => S.pick === id || !!S.picks?.includes(id);
 const ABAS = {
   misterio: ['Mistério', 'Papéis secretos, pistas e desconfiança.', ['cidade', 'impostor', 'golpe', 'infiltrado', 'detetive', 'crime', 'traco', 'prefeito']],
   palavra: ['Palavras', 'Dicas, adivinhação e rapidez.', ['quemsou', 'proibida', 'tempos', 'agentes', 'queimada', 'bomba', 'impostor', 'nota', 'stop', 'linha', 'prefeito']],
-  zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['stop', 'contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca', 'corrida']],
+  zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['stop', 'contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca', 'corrida', 'maisuma']],
   turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave']],
   palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos']],
   times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal']],

@@ -1,11 +1,12 @@
 /* Só Mais Uma: puxar ou parar, todo mundo junto. Repetiu um número, perde tudo da rodada. */
 const ESCOLHE = 10, VIRA = 2.6, ULTIMA = 3.8; // segundos; a virada que encerra a rodada fica mais na tela
+const MONTE = 10; // cartas no monte por pessoa quando alguém chega: dá para todos puxarem até o fim
 const SETE = 7, BONUS = 15;
 
 // n cópias do número n: carta alta vale mais e repete mais
 const baralho = (pessoas) => Array.from({ length: Math.ceil(pessoas / 6) }, () => [...Array.from({ length: 10 }, (_, k) => Array(k + 1).fill(k + 1)).flat(), ...Array(3).fill('chance'), ...Array(3).fill('dobro')]).flat();
-// o segundo Dobro não conta: valendo quatro vezes, uma carta de sorte decidia a partida na mesa grande
 const numeros = (mao) => mao.filter(Number.isInteger);
+// o segundo Dobro não conta: valendo quatro vezes, uma carta de sorte decidia a partida na mesa grande
 function soma(mao) {
   const n = numeros(mao);
   return n.reduce((a, b) => a + b, 0) * (mao.includes('dobro') ? 2 : 1) + (new Set(n).size >= SETE ? BONUS : 0);
@@ -35,7 +36,8 @@ const jogo = (f) => {
       else if (mao.includes('chance')) { mao.splice(mao.indexOf('chance'), 1); x.salvou[i] = true; }
       else { mao.push(c); x.est[i] = 'estourou'; }
     }
-    r.phase = 'mais_vira'; f.due(r, acabou(x) ? ULTIMA : VIRA);
+    x.acaba = acabou(x); // fica gravado: quem fez sete pode sair antes de a virada fechar
+    r.phase = 'mais_vira'; f.due(r, x.acaba ? ULTIMA : VIRA);
   }
 
   return {
@@ -47,7 +49,15 @@ const jogo = (f) => {
       r.r = { ids, delta: {}, monte, mao, est: Object.fromEntries(ids.map((i) => [i, 'joga'])), vez: 0 };
       escolhe(r);
     },
-    close: { mais_escolhe: vira, mais_vira: (r) => acabou(r.r) ? fim(r) : escolhe(r) },
+    close: { mais_escolhe: vira, mais_vira: (r) => r.r.acaba || acabou(r.r) ? fim(r) : escolhe(r) },
+    // chegou no meio: ganha um número, como todos no começo. Com a rodada já encerrada, fica só com ele
+    entra(r, pid) {
+      const x = r.r, vira = r.phase === 'mais_vira';
+      while (x.monte.length < x.ids.length * MONTE) x.monte.push(...f.shuffle(baralho(1)));
+      x.mao[pid] = x.monte.splice(x.monte.findIndex(Number.isInteger), 1);
+      x.est[pid] = vira && (x.acaba || acabou(x)) ? 'parou' : 'joga';
+      if (vira) x.antes[pid] = [...x.mao[pid]];
+    },
     done: (r, i) => r.phase === 'mais_escolhe' && (r.r.est[i] !== 'joga' || !!r.r.quer[i]),
     pays: (x) => x.ids.filter((i) => x.est[i] === 'estourou'),
     acts: {
@@ -60,7 +70,7 @@ const jogo = (f) => {
     view(r, me) {
       const x = r.r, v = { vez: x.vez, maos: x.mao, est: x.est, eu: x.quer[me.id] || null };
       if (r.phase !== 'mais_vira') return v;
-      return { ...v, maos: x.antes, veio: x.veio, salvou: x.salvou, acaba: acabou(x) }; // a carta nova chega à parte, para o celular virar
+      return { ...v, maos: x.antes, veio: x.veio, salvou: x.salvou, acaba: x.acaba || acabou(x) }; // a carta nova chega à parte, para o celular virar
     },
     bot(r, b, acts) { // olha só a própria mão
       const x = r.r, mao = x.mao[b.id];

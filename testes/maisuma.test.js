@@ -1,7 +1,8 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { sozinho } = require('./jogo');
+const { sozinho, ajuda } = require('./jogo');
+const { monta } = require('../jogos/base');
 const { abre } = require('./mesa');
 const { baralho, soma } = require('../jogos/maisuma');
 
@@ -26,7 +27,7 @@ test('repetiu, zera; com Segunda Chance, só perde a chance', () => {
   const j = mesa({ a: [4, 9], b: [4, 'chance', 7], c: [3] }, [9, 7]);
   decide(j, { a: 'puxa', b: 'puxa', c: 'para' });
   assert.equal(j.r.phase, 'mais_vira');
-  const v = j.ve('c');
+  const v = j.ve('c'); assert.deepEqual(v.maos, { a: [4, 9], b: [4, 'chance', 7], c: [3] }); // a carta nova vem à parte, e a tela vira quando for a hora
   assert.deepEqual(v.est, { a: 'estourou', b: 'joga', c: 'parou' });
   assert.deepEqual(v.veio, { a: 9, b: 7 }); assert.deepEqual(v.salvou, { b: true });
   j.passa();
@@ -64,6 +65,7 @@ test('quem parou não recebe mais carta', () => {
   const j = mesa({ a: [4], b: [5], c: [6] }, [1, 2, 3]);
   decide(j, { a: 'para', b: 'puxa', c: 'puxa' }); j.passa();
   assert.ok(j.m.done(j.r, 'a')); // a mesa não espera por quem parou
+  quer(j, 'a', 'puxa'); assert.equal(j.ve('a').eu, null); // nem aceita quem se arrependeu
   quer(j, 'a', 'puxa'); decide(j, { b: 'puxa', c: 'para' });
   assert.deepEqual(j.r.r.mao.a, [4]); assert.ok(!('a' in j.r.r.veio));
 });
@@ -139,4 +141,70 @@ test('pelo servidor: a rodada vai até o resultado e ninguém recebe o monte', a
   await a.espera((x) => ['mais_escolhe', 'mais_fim'].includes(x.st.phase), 5000);
   if (a.st.phase === 'mais_escolhe') a.manda({ t: 'mais_quer', v: 'para', n: a.st.vez });
   await a.espera((x) => x.st.phase === 'mais_fim');
+});
+
+test('começa com 3 pessoas, tem 3 cenas de tutorial, e com 2 avisa', () => {
+  const j = sozinho('maisuma', 3);
+  assert.equal(j.m.TUT.maisuma, 3); assert.equal(j.m.few(j.r, 2), 'Só Mais Uma precisa de pelo menos 3 pessoas.'); assert.equal(j.m.few(j.r, 3), '');
+});
+
+test('o monte sai embaralhado', () => {
+  const montes = Array.from({ length: 10 }, () => sozinho('maisuma', 3).r.r.monte.join());
+  assert.ok(new Set(montes).size > 5); assert.ok(new Set(Array.from({ length: 20 }, () => sozinho('maisuma', 3).r.r.mao.a[0])).size > 1);
+});
+
+test('10 s para escolher, 2,6 s de virada, e 3,8 s na virada que encerra', () => {
+  const j = mesa({ a: [4], b: [5], c: [6] }, [1, 1]); assert.equal(j.ve('a').tempo, 10);
+  decide(j, { a: 'puxa', b: 'para', c: 'para' }); assert.equal(j.ve('a').tempo, 2.6);
+  const k = mesa({ a: [4], b: [5], c: [6] }, [4]); decide(k, { a: 'puxa', b: 'para', c: 'para' }); assert.equal(k.ve('a').tempo, 3.8);
+});
+
+test('os pontos vão para o placar, e o tempo de resposta conta uma vez por escolha', () => {
+  const l = [], m = monta([require('../jogos/maisuma')], ajuda({ clock: (r, p) => l.push(p.id) })), ids = ['a', 'b', 'c'], players = ids.map((id) => ({ id, score: 2 })), r = { kind: 'maisuma', cfg: {}, players };
+  m.start.maisuma(r, players, ids); for (const v of ['nada', 'para', 'puxa']) m.acts.mais_quer(r, players[0], { v, n: 1 });
+  assert.deepEqual(l, ['a']); m.force(r);
+  assert.equal(r.phase, 'mais_fim'); for (const p of players) { assert.ok(r.r.delta[p.id] > 0); assert.equal(p.score, 2 + r.r.delta[p.id]); }
+});
+
+test('quem fez sete sai durante a virada: a rodada acaba do mesmo jeito', () => {
+  const j = mesa({ a: [1, 2, 3, 4, 5, 6], b: [8], c: [9], d: [7] }, [7, 10, 3, 2]);
+  decide(j, { a: 'puxa', b: 'puxa', c: 'puxa', d: 'puxa' }); assert.equal(j.ve('b').acaba, true);
+  assert.ok(j.m.leave(j.r, 'a')); assert.equal(j.ve('b').acaba, true);
+  j.passa(); assert.equal(j.r.phase, 'mais_fim'); assert.deepEqual(j.r.r.delta, { b: 18, c: 12, d: 9 });
+});
+
+/* ---------- quem chega no meio ---------- */
+const chega = (j, id) => { j.r.players.push({ id, name: id, score: 0, away: 0 }); return j.m.entra(j.r, id); };
+
+test('chegou na escolha: ganha um número e já decide, sem a rodada recomeçar', () => {
+  const j = mesa({ a: [4], b: [5], c: [6] }); quer(j, 'a', 'puxa'); assert.ok(chega(j, 'z'));
+  assert.equal(j.r.phase, 'mais_escolhe'); assert.equal(j.ve('a').eu, 'puxa'); assert.ok(Number.isInteger(j.ve('a').maos.z[0])); assert.equal(j.ve('z').est.z, 'joga');
+  decide(j, { b: 'para', c: 'para' }); assert.equal(j.r.phase, 'mais_escolhe'); quer(j, 'z', 'para'); assert.equal(j.r.phase, 'mais_vira');
+});
+
+test('chegou na virada: aparece com a carta e joga a próxima; se a rodada já acabou, só guarda a carta', () => {
+  const j = mesa({ a: [4], b: [5], c: [6] }, [1]); decide(j, { a: 'puxa', b: 'para', c: 'para' }); chega(j, 'z');
+  assert.equal(j.ve('a').maos.z.length, 1); assert.ok(!('z' in j.ve('a').veio)); j.passa(); assert.equal(j.r.phase, 'mais_escolhe'); assert.ok(!j.m.done(j.r, 'z'));
+  const k = mesa({ a: [4], b: [5], c: [6] }, [4]); decide(k, { a: 'puxa', b: 'para', c: 'para' }); chega(k, 'z');
+  assert.equal(k.ve('a').acaba, true); assert.equal(k.ve('a').est.z, 'parou'); k.passa(); assert.equal(k.r.phase, 'mais_fim'); assert.equal(k.r.r.delta.z, k.r.r.mao.z[0]); assert.ok(!chega(k, 'y'));
+});
+
+test('gente entrando e saindo a rodada toda: o monte não acaba', () => {
+  for (let g = 0; g < 150; g++) {
+    const j = sozinho('maisuma', 3 + g % 4); let k = 0, n = 0;
+    while (j.r.phase !== 'mais_fim' && k++ < 80) {
+      if (n < 30) { assert.ok(chega(j, 'n' + n++)); if (n > 3) { j.m.leave(j.r, j.r.r.ids[0]); j.m.auto(j.r); if (j.r.phase === 'mais_fim') break; } }
+      if (j.r.phase === 'mais_escolhe') for (const i of [...j.r.r.ids]) quer(j, i, 'puxa'); else if (j.r.phase === 'mais_vira') j.passa();
+      assert.ok(Object.values(j.r.r.mao).flat().every(Boolean));
+    }
+  }
+});
+
+test('pelo servidor: "Pôr na mesa" não recomeça a rodada', async () => {
+  const m = await abre(), a = await m.entra('Ana'), b = await m.entra('Beto', a.code), c = await m.entra('Caio', a.code);
+  a.manda({ t: 'kind', kind: 'maisuma' }); await a.espera((x) => x.st.kind === 'maisuma' && x.st.players.length === 3); a.manda({ t: 'start' });
+  await a.espera((x) => x.st.phase === 'mais_escolhe'); const { maos } = a.st, d = await m.entra('Duda', a.code);
+  await a.espera((x) => x.st.entra?.ids.includes(d.st.me)); assert.equal(a.st.entra.modo, 'vivo'); a.manda({ t: 'poe', id: d.st.me, modo: 'vivo' });
+  await d.espera((x) => !x.st.fora && x.st.maos[x.st.me]); assert.equal(d.st.vez, 1); assert.deepEqual({ ...d.st.maos, [d.st.me]: undefined }, { ...maos, [d.st.me]: undefined });
+  for (const x of [a, b, c, d]) await x.sai();
 });

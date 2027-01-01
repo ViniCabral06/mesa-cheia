@@ -3,6 +3,8 @@ const MAO = 8, CABE = 5, ESCOLHE = 30;
 const PASSO = 0.9, TODAS = 8, FOLGA = 2.4; // segundos: por carta, no máximo para todas, e o que sobra para ver o fim
 
 const bois = (c) => c === 55 ? 7 : c > 10 && c < 100 && c % 11 === 0 ? 5 : c % 10 === 0 ? 3 : c % 10 === 5 ? 2 : 1;
+// uma carta de cada pedaço da lista, para a mão não sair só de um lado
+const espalha = (f, l, n) => Array.from({ length: n }, (_, k) => { const de = Math.floor(k * l.length / n); return l[de + f.rnd(Math.floor((k + 1) * l.length / n) - de)]; });
 const conta = (l) => l.reduce((a, c) => a + bois(c), 0);
 // a carta vai para a fila cuja última é a maior abaixo dela. Não há nenhuma: leva a fila com menos bois
 function poe(filas, carta) {
@@ -42,8 +44,8 @@ const jogo = (f) => {
     timed: ['boi_escolhe', 'boi_mesa'], results: ['boi_fim'], auto: ['boi_escolhe'],
     rodadas: () => 1,
     start(r, list, ids) {
-      const n = ids.length > 10 ? 6 : 4, monte = f.shuffle(Array.from({ length: MAO * ids.length + n }, (_, i) => i + 1));
-      r.r = { ids, delta: {}, vez: 0, filas: monte.splice(0, n).map((c) => [c]), bois: Object.fromEntries(ids.map((i) => [i, 0])), maos: {} };
+      const n = ids.length > 10 ? 6 : 4, topo = MAO * (ids.length + 1) + n, monte = f.shuffle(Array.from({ length: topo }, (_, i) => i + 1)); // uma mão fica de reserva, para quem chegar: só com números novos, essa pessoa teria apenas cartas altas
+      r.r = { ids, delta: {}, vez: 0, topo, filas: monte.splice(0, n).map((c) => [c]), bois: Object.fromEntries(ids.map((i) => [i, 0])), maos: {} };
       for (const i of ids) r.r.maos[i] = monte.splice(0, MAO).sort((a, b) => a - b);
       escolhe(r);
     },
@@ -53,10 +55,23 @@ const jogo = (f) => {
       for (const l of r.r.lances || []) if (l.by === pid) l.by = null;
       return f.tira(r, pid);
     },
+    // chegou no meio: cartas que ninguém tem, e números novos se faltar; os bois são a média da mesa
+    entra(r, pid) {
+      const x = r.r, falta = MAO - x.vez + (r.phase === 'boi_escolhe' ? 1 : 0), outros = x.ids.filter((i) => i !== pid), media = (b) => Math.round(outros.reduce((a, i) => a + b[i], 0) / outros.length);
+      const usadas = new Set([...x.filas, ...(x.filasAntes || []), ...Object.values(x.maos), (x.lances || []).map((l) => l.c)].flat());
+      const livres = Array.from({ length: x.topo }, (_, i) => i + 1).filter((c) => !usadas.has(c));
+      while (livres.length < falta) livres.push(++x.topo);
+      x.maos[pid] = espalha(f, livres, falta); x.bois[pid] = media(x.bois); (x.tarde ||= {})[pid] = true;
+      if (r.phase === 'boi_mesa') x.boisAntes[pid] = media(x.boisAntes);
+    },
+    pays(x) { // quem levou mais bois, menos quem entrou tarde
+      const ids = x.ids.filter((i) => !x.tarde?.[i]), m = Math.max(...ids.map((i) => x.bois[i])), l = ids.filter((i) => x.bois[i] === m);
+      return l.length < ids.length ? l : [];
+    },
     acts: {
-      boi_carta(r, p, { c }) {
+      boi_carta(r, p, { c, n }) {
         const x = r.r;
-        if (r.phase !== 'boi_escolhe' || x.esc[p.id] || !x.maos[p.id].includes(c)) return;
+        if (r.phase !== 'boi_escolhe' || n !== x.vez || x.esc[p.id] || !x.maos[p.id].includes(c)) return;
         x.esc[p.id] = c; f.clock(r, p);
       },
     },
@@ -68,7 +83,7 @@ const jogo = (f) => {
       const x = r.r, mao = x.maos[b.id];
       if (r.phase !== 'boi_escolhe' || x.esc[b.id]) return;
       const boas = mao.map((c) => ({ c, ...poe(x.filas, c) })).filter((o) => !o.levou.length && o.filas[o.fila].length < CABE).sort((p, q) => (p.c - x.filas[p.fila].at(-1)) - (q.c - x.filas[q.fila].at(-1)));
-      acts.boi_carta(r, b, { c: boas.length && f.rnd(4) ? boas[0].c : f.pick(mao) });
+      acts.boi_carta(r, b, { n: x.vez, c: boas.length && f.rnd(4) ? boas[0].c : f.pick(mao) });
     },
   };
 };

@@ -102,7 +102,7 @@ NEW_RESULTS.push('boi_fim'); NEW_SUSP.push('boi_fim');
 Object.assign(NEW_SCREENS, { boi_escolhe: boiEscolhe, boi_mesa: boiMesa, boi_fim: boiFim });
 Object.assign(NEW_ACTS, {
   boiV(d) { const e = boiEsc(), c = Number(d.v); e.c = e.c === c ? null : c; buzz(14); render(); },
-  boiJoga() { const { c } = boiEsc(); if (c === null || S.st.eu) return; buzz([20, 40, 40]); tell({ t: 'boi_carta', c }); },
+  boiJoga() { const { c } = boiEsc(); if (c === null || S.st.eu) return; buzz([20, 40, 40]); tell({ t: 'boi_carta', c, n: S.st.vez }); },
 });
 
 const boiSolto = (x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="-2 -4 52 52" overflow="visible">${dG(boiCara(), 3)}</svg>`;

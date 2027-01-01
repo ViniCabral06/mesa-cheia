@@ -14,6 +14,7 @@ const { serve, aquece } = require('./arquivos');
 const { PARES } = require('./frases');
 const memo = require('./memoria');
 const espera = require('./espera');
+const visaoTv = require('./tv');
 
 let PORT = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 3000; // '0' (testes): o sistema escolhe, e o número certo só existe depois do ready
 const estrada = require('./estrada');
@@ -22,6 +23,7 @@ const HOST_GRACE = Number(process.env.HOST_GRACE) || 30000; // tempo até outro 
 const AWAY_LIMIT = Number(process.env.AWAY_LIMIT) || 120000; // sumido há mais que isso não entra na próxima rodada
 const ROOM_TTL = 18 * 3600e3;
 const MAX_PLAYERS = 20;
+const MAX_TVS = 4;
 let publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '';
 
 /* ---------- utilidades ---------- */
@@ -37,6 +39,7 @@ const clamp = (v, lo, hi, d) => { v = Math.round(Number(v)); return Number.isFin
 /* ---------- salas ---------- */
 const rooms = new Map();
 const socks = new Map(); // id do jogador -> ws
+const tvs = new Map(); // código -> telas de TV ligadas; fora da sala: não contam como gente nem vão para a cópia
 
 function load() {
   try {
@@ -546,7 +549,7 @@ function removePlayer(r, pid) {
   r.players = r.players.filter((q) => q !== p);
   // se a pessoa voltar, terá outro id: os temas dela não podem mais ser sorteados
   if (r.kind === 'impostor' || r.kind === 'quemsou') r.pool = r.pool.filter((w) => !w.by.includes(pid) || !r.used.push(w.w));
-  if (!r.players.length) { espera.apaga(r.code); rooms.delete(r.code); return; }
+  if (!r.players.length) { espera.apaga(r.code); fechaTvs(r.code); rooms.delete(r.code); return; }
   if (r.owner === pid) r.owner = (r.players.find((q) => q.id === r.co && online(q)) || r.players.find(online) || r.players[0]).id;
   if (r.co === pid || r.co === r.owner) r.co = null;
   const x = r.r;
@@ -739,26 +742,31 @@ function tutStep(r, i) {
 
 /* ---------- o que cada celular enxerga ---------- */
 const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', dupModo: 'lista', mentModo: 'fatos', ordemModo: 'cada', ctModo: 'cupido', gFam: false, gChefe: 'dom', gTroca: 'falsario', gPartidas: 1, ...times.DEF, ...jogos.DEF }; // ajustes que uma sala antiga ainda não tem
-function view(r, me) {
-  const x = r.r, ph = r.phase;
-  const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
-  const done = (p) => inGame && r.kind === 'cidade' ? city.done(r, p.id) : inGame && novos.has(r.kind) ? novos.done(r, p.id) : ph === 'writing' ? !!p.words
+const andando = (r) => !!r.r && !['lobby', 'writing', 'final'].includes(r.phase);
+// o que é da sala, igual para quem quer que olhe; "marca" diz se mostra quem já terminou
+function daSala(r, me, marca = true) {
+  const x = r.r, ph = r.phase, inGame = andando(r);
+  const done = (p) => !marca ? false : inGame && r.kind === 'cidade' ? city.done(r, p.id) : inGame && novos.has(r.kind) ? novos.done(r, p.id) : ph === 'writing' ? !!p.words
     : ph === 'reveal' ? x.seen.includes(p.id)
       : ph === 'more' ? !!x.more[p.id] : ph === 'vote' || ph === 'likely' ? !!x.votes[p.id] : ph === 'choose' ? answered(r, p.id)
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, rounds: totalRounds(r), cfg: { ...city.DEF, ...NEW_CFG, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
-    me: me.id, host: hostId(r), caixa: hostId(r) === me.id, co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
+    me: me.id, host: hostId(r), caixa: hostId(r) === me.id && !tvs.has(r.code), co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', nohat: !!p.nohat, cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
+  if (r.rew) v.rew = rewView(r, me);
+  return v;
+}
+function view(r, me) {
+  const x = r.r, ph = r.phase, inGame = andando(r), v = daSala(r, me);
   if (ph === 'final' && times.has(r.kind)) Object.assign(v, times.after(r));
   if (me.admin) Object.assign(v, { isAdmin: true, botAuto: !!r.botAuto, botCount: r.players.filter((p) => p.bot).length });
   Object.assign(v, viewPrendas(r, me));
   if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.chaves = times.CHAVE_NOMES; v.known = r.known || []; v.sorteio = r.sorteio || null; Object.assign(v, jogos.sala(r, me)); }
   if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
-  if (r.rew) v.rew = rewView(r, me);
   if (ph === 'writing') {
     v.words = me.words;
     if (r.kind === 'chave') {
@@ -819,6 +827,42 @@ function view(r, me) {
 }
 
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const FORA = { id: '', name: '' }; // a TV vê a sala como alguém que está de fora
+const paraTvs = (code, msg) => { for (const ws of tvs.get(code) || []) send(ws, msg); };
+function telaTv(r) {
+  const telas = tvs.get(r.code);
+  if (!telas) return;
+  const v = visaoTv(r, { base: (marca) => daSala(r, FORA, marca), visao: () => view(r, FORA) });
+  let primeira = true; // com várias TVs, o som sai só da que está ligada há mais tempo
+  for (const ws of telas) { desenhosTv(r, ws, v); send(ws, { ...v, caixa: primeira }); primeira = false; }
+}
+// a TV não pede nada: os desenhos do resultado, que a mesa toda já vê, vão junto, uma vez para cada tela
+function desenhosTv(r, ws, v) {
+  if (v.kind !== 'desenho' || v.phase !== 'arted') return;
+  const faltam = [...new Set([...v.best || [], ...v.rank || []].map((d) => d.id))].filter((id) => !ws.desenhos.has(id));
+  if (!faltam.length) return;
+  for (const id of faltam) ws.desenhos.add(id);
+  send(ws, { t: 'pics', pics: novos.pics(r, faltam) });
+}
+// ligar ou desligar uma TV só muda quem é a caixa de som: não mexe no relógio de validade da sala
+function reenvia(r) {
+  for (const p of r.players) if (online(p)) send(socks.get(p.id), view(r, p));
+  telaTv(r);
+}
+function tiraTv(ws) {
+  const code = ws.tv, set = tvs.get(code), r = rooms.get(code);
+  ws.tv = null;
+  const eraOSom = set?.values().next().value === ws;
+  if (!set?.delete(ws)) return;
+  if (set.size) { if (eraOSom && r) telaTv(r); return; }
+  tvs.delete(code);
+  if (r) reenvia(r);
+}
+function fechaTvs(code) {
+  paraTvs(code, { t: 'gone' });
+  for (const ws of tvs.get(code) || []) ws.tv = null;
+  tvs.delete(code);
+}
 const mandaEsp = (pid, msg) => send(socks.get(pid), msg);
 const backups = new Map();
 function push(r) {
@@ -830,6 +874,7 @@ function push(r) {
     if (!calado || ws.visto !== visto) send(ws, v); // jogo de tempo real: quem não teve mudança não redesenha nada
     ws.visto = visto;
   }
+  telaTv(r);
   espera.confere(r); // todo caminho que põe gente na partida passa por aqui: o joguinho dela fecha
   adminBots.schedule(r);
   save();
@@ -949,6 +994,17 @@ function setCfg(r, c = {}) {
 }
 
 const entry = {
+  tv(ws, m) {
+    const r = rooms.get(String(m.code || '').toUpperCase());
+    if (!r) return 'Não achei essa sala. Confira as 4 letras.';
+    const set = tvs.get(r.code) || new Set();
+    if (set.size >= MAX_TVS) return 'Essa sala já tem TV demais ligada.';
+    tvs.set(r.code, set.add(ws));
+    ws.tv = r.code;
+    ws.desenhos = new Set();
+    send(ws, { t: 'tv', code: r.code, ver: VER });
+    reenvia(r);
+  },
   create(ws, m) {
     const name = clean(m.name, 14);
     if (!name) return 'Escreva seu nome.';
@@ -973,7 +1029,7 @@ const entry = {
       const old = socks.get(twin.id);
       old.alive = false; old.ping();
       setTimeout(() => {
-        if (ws.readyState !== 1 || ws.player || rooms.get(r.code) !== r || !r.players.includes(twin)) return;
+        if (ws.readyState !== 1 || ws.player || ws.tv || rooms.get(r.code) !== r || !r.players.includes(twin)) return;
         if (online(twin) && socks.get(twin.id).alive) send(ws, { t: 'error', text: `Já tem ${twin.name} na sala. Use um apelido.` });
         else attach(ws, r, twin);
       }, 1500);
@@ -1286,11 +1342,13 @@ function handle(ws, m) {
     ws.tries = (ws.tries || []).filter((t) => now - t < 10000);
     if (ws.tries.push(now) > 15) return send(ws, { t: 'error', text: 'Calma, espere uns segundos.' });
     if (ws.player) detach(ws);
+    if (ws.tv) tiraTv(ws);
     ws.player = ws.room = null;
     const err = entry[m.t](ws, m);
     if (err) send(ws, { t: 'error', text: err });
     return;
   }
+  if (ws.tv) return; // a TV só olha
   const { room: r, player: p } = ws;
   if (!r || !p) return ws.wait ? undefined : send(ws, { t: 'gone' });
   if (m.t === 'toss') { // jogar coisas nos outros: diversão para quem espera; o desenho de cada uma fica em public/throws.js
@@ -1303,6 +1361,7 @@ function handle(ws, m) {
     save();
     const hit = { t: 'toss', from: p.name, to: m.target, k: what };
     for (const q of r.players) if (q !== p) send(socks.get(q.id), hit); // a mesa toda vê a pancada
+    paraTvs(r.code, hit);
     return;
   }
   if (m.t === 'emote') { // o que a pessoa está achando; nada fica guardado. O desenho de cada um fica em public/emotes.js
@@ -1311,7 +1370,10 @@ function handle(ws, m) {
     ws.emote = now;
     const dorme = r.kind === 'cidade' && city.PHASES.includes(r.phase) && r.phase !== 'ended', out = (q) => !r.r.alive.includes(q.id);
     if (dorme && r.phase === 'night' && !out(p)) return; // de noite nenhum vivo pode dar pista
-    for (const q of r.players) if (q !== p && !(dorme && out(p) && !out(q))) send(socks.get(q.id), { t: 'emote', from: p.id, k, to }); // quem morreu só fala com quem morreu
+    const fala = { t: 'emote', from: p.id, k, to };
+    for (const q of r.players) if (q !== p && !(dorme && out(p) && !out(q))) send(socks.get(q.id), fala); // quem morreu só fala com quem morreu
+    // na TV todo mundo vê: com o Cidade Dorme em andamento, nem o que um morto diz pode aparecer
+    if (!(r.kind === 'cidade' && andando(r) && !['tutorial', 'ended'].includes(r.phase))) paraTvs(r.code, fala);
     return;
   }
   // joguinhos de espera: não passam por push() nem save()
@@ -1340,7 +1402,7 @@ const telas = fs.existsSync(pub('jogos')) ? fs.readdirSync(pub('jogos')).filter(
 // o nome e o mínimo de cada jogo novo vão na página; o arquivo de cada um chega depois (public/telas.js)
 const TELAS = JSON.stringify(Object.fromEntries(jogos.KINDS.map((k) => [k, [jogos.NOMES[k], jogos.MIN[k]]]))).replace(/</g, '\\u003c');
 const FILES = {
-  '/': [pub('index.html'), 'text/html; charset=utf-8', (texto) => comSite(texto).replace('{{TELAS}}', () => TELAS).replace('{{VER}}', () => VER)],
+  ...Object.fromEntries(['/', '/tv'].map((k) => [k, [pub('index.html'), 'text/html; charset=utf-8', (texto) => comSite(texto).replace('{{TELAS}}', () => TELAS).replace('{{VER}}', () => VER)]])),
   '/style.css': [pub('style.css'), 'text/css; charset=utf-8'],
   '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
   '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],
@@ -1370,6 +1432,8 @@ const FILES = {
   '/sons.js': [pub('sons.js'), 'text/javascript; charset=utf-8'],
   '/espera.js': [pub('espera.js'), 'text/javascript; charset=utf-8'],
   '/espera.css': [pub('espera.css'), 'text/css; charset=utf-8'],
+  '/tv.js': [pub('tv.js'), 'text/javascript; charset=utf-8'],
+  '/tv.css': [pub('tv.css'), 'text/css; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/estrada': [pub('estrada.html'), 'text/html; charset=utf-8'],
   '/estrada.js': [pub('estrada.js'), 'text/javascript; charset=utf-8'],
@@ -1411,6 +1475,7 @@ const server = http.createServer(async (req, res) => {
       const o = estrada.troca(JSON.parse(await body(req, 262144)));
       res.writeHead(o ? 200 : 400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(o));
     }
+    if (u.pathname !== '/tv' && /^\/tv\/?$/i.test(u.pathname)) { res.writeHead(302, { Location: `/tv${u.search}` }); return res.end(); }
     const f = FILES[u.pathname];
     if (!f) { res.writeHead(404); return res.end('Não encontrado'); }
     await serve(req, res, f);
@@ -1430,12 +1495,12 @@ wss.on('connection', (ws) => {
     if (!m || typeof m.t !== 'string') return;
     try { handle(ws, m); } catch (e) { console.error(e); send(ws, { t: 'error', text: 'Deu um nó aqui. Tente de novo.' }); }
   });
-  ws.on('close', () => detach(ws));
+  ws.on('close', () => { detach(ws); tiraTv(ws); });
   ws.on('error', () => {});
 });
 setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
-  for (const [c, r] of rooms) if (Date.now() - r.touched > ROOM_TTL && !r.players.some(online)) { espera.apaga(c); rooms.delete(c); save(); }
+  for (const [c, r] of rooms) if (Date.now() - r.touched > ROOM_TTL && !r.players.some(online)) { espera.apaga(c); fechaTvs(c); rooms.delete(c); save(); }
 }, 15000).unref();
 
 function lanUrl() {

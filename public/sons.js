@@ -211,7 +211,8 @@ const { som, podeTocar, tiqueDe, SONS, mudo, saidaDoSom } = (() => {
   // no dedo, o navegador só conta como toque quando ele sai da tela: pointerdown sozinho não basta
   if (typeof document !== 'undefined') for (const tipo of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(tipo, acorda, { capture: true, passive: true });
 
-  const mudo = () => { try { return !!store.get('semSom'); } catch { return false; } };
+  // a TV não tem botão de som: o "Sons" desligado de quem jogou neste navegador não pode calar a mesa
+  const mudo = () => { if (typeof EH_TV !== 'undefined' && EH_TV) return false; try { return !!store.get('semSom'); } catch { return false; } };
 
   const tocou = {}; // quando cada som saiu pela última vez, no relógio do áudio
 

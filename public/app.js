@@ -6,7 +6,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('mesa:' + k)); } catch { return null; } },
-  set(k, v) { try { v == null ? localStorage.removeItem('mesa:' + k) : localStorage.setItem('mesa:' + k, JSON.stringify(v)); } catch { /* modo privado */ } },
+  set(k, v) { if (EH_TV) return; /* a TV não grava nada neste navegador */ try { v == null ? localStorage.removeItem('mesa:' + k) : localStorage.setItem('mesa:' + k, JSON.stringify(v)); } catch { /* modo privado */ } },
 };
 const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* sem vibração */ } };
 
@@ -24,13 +24,15 @@ const S = {
   ver: VER, // a versão desta página, para recarregar se o servidor já for outro
   st: null, // última visão enviada pelo servidor
   adminKey: _admKey, adminTaps: 0,
-  sess: store.get('sess'),
+  tv: EH_TV ? '' : null, // na TV: o código da sala, ou '' esperando alguém digitar
+  sess: EH_TV ? null : store.get('sess'), // a TV não usa nem mexe na sessão de quem joga neste navegador
   name: store.get('name') || '',
   code: (url.searchParams.get('s') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4),
   invited: false, busy: false, draft: [], hold: false, peeked: '', pick: null, menu: false, arm: null,
   roll: null, suspense: false, how: false, g: store.get('g'), skin: store.get('skin') || '', lk: store.get('lk') || '', nohat: !!store.get('semChapeu'), closet: false, set: 'Pessoas', shelf: false, val: 5, order: null, drag: null,
 };
 S.invited = S.code.length === 4;
+if (EH_TV && S.invited) S.tv = S.code;
 // convite para outra sala vale mais que a sala guardada
 let resuming = !!S.sess && (!S.invited || S.sess.code === S.code);
 
@@ -46,7 +48,7 @@ function connect() {
   ws.onopen = () => {
     clearTimeout(giveUp);
     tries = 0; setLost(false);
-    if (pending) tell(pending); else if (resuming && S.sess) resume();
+    if (S.tv !== null) tvLiga(); else if (pending) tell(pending); else if (resuming && S.sess) resume();
   };
   ws.onmessage = (e) => { clearTimeout(pongT); pongT = null; hear(JSON.parse(e.data)); };
   ws.onclose = () => { clearTimeout(giveUp); drop(); };
@@ -96,6 +98,7 @@ function jaRecarregou(ver) {
   try { if (sessionStorage.getItem('mesa:ver') === ver) return true; sessionStorage.setItem('mesa:ver', ver); return false; } catch { return true; }
 }
 function hear(m) {
+  if (S.tv !== null) return tvOuve(m);
   if (/^(hello|gone|error)$/.test(m.t)) pending = null;
   if (m.t === 'state') {
     const prev = S.st;
@@ -167,6 +170,18 @@ function changed(prev, m) {
   if (m.phase === 'reveal' || (m.phase === 'ask' && m.giver === m.me)) buzz(60);
   if (startShow(prev, m)) return;
   if (m.phase === 'sorted') setTimeout(() => { if (S.st?.phase === 'sorted' && S.st.all) { buzz(200); confetti(); } }, 500 + m.list.length * 160);
+  revelar(prev, m);
+  if (m.phase === 'bum') buzz([500, 80, 300]);
+  if (m.phase === 'mim_passa' && (m.nextP === m.me || m.cur === m.me)) { buzz([300, 90, 300, 90, 300]); sinal(); } // quem está de costas sente que é a vez
+  if (m.kind === 'mimica' && m.modo === 'radio' && m.phase === 'mim_chute') { buzz([300, 90, 300]); sinal(); } // pode abrir os olhos
+  if (m.phase === 'provou' && m.ok) setTimeout(() => confetti(), 300);
+  if (m.phase === 'ended') { buzz([80, 60, 200]); setTimeout(() => confetti(150), 700); }
+  if (m.phase === 'day' && m.news.length) buzz([200, 80, 200]);
+  if (m.phase === 'final') setTimeout(() => confetti(180), 900);
+}
+
+// o rufar antes de um resultado: a tela de suspense e, depois, a revelação
+function revelar(prev, m) {
   if (comSuspense(m.phase)) {
     if (prev.phase === 'guess') setTimeout(() => confetti(), 500);
     else {
@@ -177,13 +192,6 @@ function changed(prev, m) {
       setTimeout(() => { if (!S.suspense) return; S.suspense = false; render(); buzz(200); confetti(); if (toca) som('revela'); }, m.rufa || m.phase === 'rated' ? 1700 : m.phase === 'det_fim' ? 7000 : m.phase === 'ct_match' ? 3600 : 2400);
     }
   }
-  if (m.phase === 'bum') buzz([500, 80, 300]);
-  if (m.phase === 'mim_passa' && (m.nextP === m.me || m.cur === m.me)) { buzz([300, 90, 300, 90, 300]); sinal(); } // quem está de costas sente que é a vez
-  if (m.kind === 'mimica' && m.modo === 'radio' && m.phase === 'mim_chute') { buzz([300, 90, 300]); sinal(); } // pode abrir os olhos
-  if (m.phase === 'provou' && m.ok) setTimeout(() => confetti(), 300);
-  if (m.phase === 'ended') { buzz([80, 60, 200]); setTimeout(() => confetti(150), 700); }
-  if (m.phase === 'day' && m.news.length) buzz([200, 80, 200]);
-  if (m.phase === 'final') setTimeout(() => confetti(180), 900);
 }
 
 /* ---------- os sons da fase ---------- */
@@ -471,6 +479,7 @@ function home() {
       <input id="code" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD" value="${esc(S.code)}">
       <button class="btn alt" ${S.busy ? 'disabled' : ''}>Entrar</button>
     </form>`}
+    <a class="link" data-key="virartv" href="/tv">Usar esta tela como TV</a>
     ${estradaCard()}
     <h2>Jogos da mesa</h2>
     ${prateleira((k, g) => `<li data-key="h${k}"><div>${g.art}<span><b>${g.name}</b>${g.line}</span></div></li>`)}`, '', 'home');
@@ -487,6 +496,8 @@ function invite() {
   const base = /^https/.test(s.url) || /^(localhost|127\.)/.test(location.hostname) ? s.url : location.origin;
   return `${base}/?s=${s.code}`;
 }
+// o endereço curto da TV, para quem comanda: vem do endereço público do servidor
+const comoTv = () => `<p class="note" data-key="comotv">Na TV ou no computador, abra <b>${esc(invite().replace(/^https?:\/\//, '').replace(/\/?\?s=.*$/, ''))}/tv</b> e digite <b>${S.st.code}</b>.</p>`;
 // Cada um se vê embaixo. A lista vem em sentido horário: o próximo fica à esquerda, como na mesa de verdade.
 function ring() {
   const ids = S.order || S.st.players.map((p) => p.id), k = Math.max(0, ids.indexOf(S.st.me));
@@ -547,7 +558,7 @@ function lobby() {
   const box = {
     mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" data-a="adminTap" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
       <button class="rack topo" data-key="fanttopo" data-a="closet"><span class="trio">${orn(P(s.me))}${orn({ skin: 'aranha', name: '' })}</span><span><b>Fantasias e visual</b><small>Escolha seu boneco antes de começar</small></span></button>
-      ${jgPode() ? jgFaixa() : ''}
+      ${boss ? comoTv() : ''}${jgPode() ? jgFaixa() : ''}
       <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
       <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
       ${table()}
@@ -900,13 +911,13 @@ const SCREENS = { lobby, writing, reveal, talk, more, vote, guess, result, ask, 
 
 /* ---------- camada por cima: menu, espiada, conexão ---------- */
 function over() {
-  const s = S.st;
+  const s = S.tv !== null ? null : S.st; // na TV não há menu, fantasias nem espiada
   let h = '';
   if (s && (['talk', 'more', 'vote', 'rate', 'missao', 'hint', 'sort', ...TU_ESPIA, ...NEW_ESPIA].includes(s.phase) || cityPhase(s.phase)) && secret()) h += `<div class="peek ${S.hold ? 'open' : ''}" data-key="peek" aria-hidden="${!S.hold}">${paper(true)}</div>`;
   if (s) {
     h += `<div class="sheet ${S.menu ? 'open' : ''}" data-key="sheet" ${S.menu ? '' : 'inert'}><button class="shade" data-a="menu" aria-label="Fechar menu"></button><section role="dialog" aria-label="Menu da sala"><div class="back" data-key="back"><button data-a="menu">Voltar</button></div>${!S.menu ? '' : `
       <h2>Sala ${s.code}</h2><div class="share"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR da sala"><div>${btn('share', 'Enviar convite')}</div></div>
-      ${rewBtn()}${prendaRack()}
+      ${isHost() ? comoTv() : ''}${rewBtn()}${prendaRack()}
       <ul class="people">${s.players.map((p) => `<li data-key="m${p.id}">${orn(p)}<span>${esc(p.name)}<small>${p.id === s.me ? 'você' : p.on ? (p.id === s.host ? 'comanda a sala' : p.id === s.co ? 'co-anfitrião' : 'na sala') : 'tela apagada ou saiu'}</small></span>${isHost() && p.id !== s.me ? `<button data-a="kick" data-id="${p.id}">${S.arm === 'kick' + p.id ? 'Confirmar' : 'Tirar'}</button>` : ''}</li>`).join('')}</ul>
       ${isHost() && s.players.length > 1 ? '<button class="btn alt" data-a="mesa">Mexer nos lugares</button>' : ''}
       ${isHost() && s.players.length > 1 ? `<h2>Co-anfitrião</h2><p>Também pode pular a rodada quando a palavra ou a pergunta já saiu, e assume a sala se você cair.</p><div class="modes chips cos" role="group" aria-label="Co-anfitrião">${s.players.filter((p) => p.id !== s.me).map((p) => `<button data-key="co${p.id}" data-a="co" data-id="${p.id}" aria-pressed="${s.co === p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
@@ -993,7 +1004,7 @@ const faltaTela = () => falta(S.st.kind) && !['lobby', 'final'].includes(S.st.ph
 function render() {
   const app = $('#app');
   const box = document.createElement('div');
-  box.innerHTML = S.st ? (S.st.rew ? rewind() : S.show ? show() : faltaTela() ? abrindo() : SCREENS[S.st.phase]()) : home();
+  box.innerHTML = S.tv !== null ? telaTv() : S.st ? (S.st.rew ? rewind() : S.show ? show() : faltaTela() ? abrindo() : SCREENS[S.st.phase]()) : home();
   const neu = box.firstElementChild;
   const olds = [...app.children].filter((c) => !c.classList.contains('bye'));
   const old = olds[olds.length - 1], was = flipFrom();
@@ -1021,6 +1032,7 @@ function render() {
     }
     tint(neu);
   }
+  if (S.tv !== null) { ceu(); over(); return tvDepois(); }
   if (S.st) store.set('here', { key: S.st.code + `${S.st.game}:${S.st.phase}:${S.st.round}:${S.st.notice?.id || ''}`, pick: S.pick, val: S.val, peeked: S.peeked });
   ceu();
   jgSync();
@@ -1248,13 +1260,15 @@ const A = {
   ...NEW_ACTS,
   ...THROW_ACTS, // jogar coisas nos outros
   ...JG_ACTS, // joguinhos da sala de espera
+  ...TV_ACTS,
 };
 document.addEventListener('click', (e) => {
   if (dragged) { dragged = false; return; }
   const b = e.target.closest('[data-a]');
   if (!b || b.disabled) return;
   if (performance.now() - moved < 600 && /^(turn|next|again|start|lobby|found|more|ready|accuse|shoot|sentence|bet|page)$/.test(b.dataset.a)) return; // segundo toque de um toque duplo
-  if (S.st && lost) return toast('Reconectando, só um instante.');
+  if (S.tv !== null) { if (!b.dataset.a.startsWith('tv')) return; } // na TV, só os botões dela
+  else if (S.st && lost) return toast('Reconectando, só um instante.');
   A[b.dataset.a](b.dataset, b);
   render();
 });
@@ -1263,6 +1277,7 @@ let pending = null;
 function enter(o) { S.busy = true; pending = o; if (!tell(o)) { if (!sock || sock.readyState > 1) connect(); } }
 const F = {
   ...NEW_FORMS,
+  ...TV_FORMS,
   create() {
     if (!S.name.trim()) return need('#name', 'Escreva seu nome primeiro.');
     if (!S.g) return need('.looks', 'Escolha seu boneco.');
@@ -1662,4 +1677,4 @@ connect();
 // as telas dos jogos novos: depois da tela inicial, ou já, para quem está voltando a uma sala
 if (resuming) abreTelas(); else addEventListener('load', () => setTimeout(abreTelas, 0));
 // deixa o Modo Estrada guardado no celular, para abrir sem internet
-if (navigator.serviceWorker) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+if (navigator.serviceWorker && !EH_TV) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

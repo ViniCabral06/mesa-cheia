@@ -15,6 +15,7 @@ const { PARES } = require('./frases');
 const memo = require('./memoria');
 const espera = require('./espera');
 const visaoTv = require('./tv');
+const passa = require('./passa');
 
 let PORT = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 3000; // '0' (testes): o sistema escolhe, e o número certo só existe depois do ready
 const estrada = require('./estrada');
@@ -81,7 +82,8 @@ function newCode() {
   return c;
 }
 
-const online = (p) => socks.has(p.id);
+const online = (p) => socks.has(p.dono || p.id); // quem está sem celular vai e volta com o aparelho em que joga
+const acha = (r) => r.players.find((p) => !p.dono && online(p)); // alguém com celular próprio
 const get = (r, pid) => r.players.find((p) => p.id === pid);
 const inRound = (r) => r.r ? r.r.ids.map((i) => get(r, i)).filter(Boolean) : [];
 const maxImpostors = (n) => Math.max(1, Math.floor((n - 1) / 2));
@@ -90,7 +92,7 @@ const maxImpostors = (n) => Math.max(1, Math.floor((n - 1) / 2));
 function hostId(r) {
   const o = get(r, r.owner);
   if (o && (online(o) || Date.now() - o.away < HOST_GRACE)) return o.id;
-  const co = get(r, r.co), next = co && online(co) ? co : r.players.find(online);
+  const co = get(r, r.co), next = co && online(co) ? co : acha(r);
   return next ? next.id : r.owner;
 }
 const runs = (r, p) => hostId(r) === p.id || r.co === p.id; // quem comanda e o co-anfitrião
@@ -198,9 +200,10 @@ const minimoDe = (r, k) => times.minimo(r, k) || { ...zoeira.MIN, ...festa.MIN, 
 const poucos = (r) => { const min = minimoDe(r, r.kind); return r.players.length < min ? `Precisa de pelo menos ${min} pessoas.` : undefined; };
 // jogos que cabem em quem está na sala agora. begin() aceita até quem acabou de cair, então o que cabe aqui ele nunca recusa
 function cabem(r) {
-  const on = r.players.filter(online), kids = valid(r.cfg.packs).includes('criancas');
+  const on = r.players.filter(online), divide = r.players.some((p) => p.dono), kids = valid(r.cfg.packs).includes('criancas');
   return Object.keys(START).filter((k) => minimoDe(r, k) <= (k === 'cidade' ? on.filter((p) => !p.cafe).length : on.length)
     && !(jogos.has(k) && jogos.few({ kind: k }, on.length)) // alguns têm limite de gente
+    && !(divide && !passa.serve(k))
     && !(kids && k === 'contatinho')); // paquera que pergunta a idade: com criança na mesa, só se alguém escolher
 }
 
@@ -235,6 +238,7 @@ const totalRounds = (r) => jogos.has(r.kind) ? jogos.rodadas(r) : r.kind === 'go
 
 function begin(r) {
   // a recusa vem antes de apagar o pódio: pontos e votos de quem está olhando ficam como estavam
+  if (r.players.some((p) => p.dono) && !passa.serve(r.kind)) return 'Este jogo precisa de um celular por pessoa. Escolham um da aba Um celular.';
   const list = escala(r), e = !writes(r) && falta(r, list); if (e) return e;
   delete r.prox;
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
@@ -555,11 +559,12 @@ function removePlayer(r, pid) {
   const ws = socks.get(pid);
   socks.delete(pid);
   if (ws) { ws.player = ws.room = null; }
+  for (const q of r.players.filter((q) => q.dono === pid)) removePlayer(r, q.id); // quem jogava neste aparelho sai junto
   r.players = r.players.filter((q) => q !== p);
   // se a pessoa voltar, terá outro id: os temas dela não podem mais ser sorteados
   if (r.kind === 'impostor' || r.kind === 'quemsou') r.pool = r.pool.filter((w) => !w.by.includes(pid) || !r.used.push(w.w));
   if (!r.players.length) { espera.apaga(r.code); fechaTvs(r.code); rooms.delete(r.code); return; }
-  if (r.owner === pid) r.owner = (r.players.find((q) => q.id === r.co && online(q)) || r.players.find(online) || r.players[0]).id;
+  if (r.owner === pid) r.owner = (r.players.find((q) => q.id === r.co && online(q)) || acha(r) || r.players[0]).id;
   if (r.co === pid || r.co === r.owner) r.co = null;
   const x = r.r;
   if (!x) return auto(r);
@@ -756,16 +761,20 @@ const andando = (r) => !!r.r && !['lobby', 'writing', 'final'].includes(r.phase)
 // na sessão da Dublagem as gravações tocam no celular de quem comanda, com TV ou sem: nenhum áudio vai para a TV
 const somNoCelular = (r) => r.phase === 'dub_passa';
 // o que é da sala, igual para quem quer que olhe; "marca" diz se mostra quem já terminou
-function daSala(r, me, marca = true) {
+function feito(r, p) { // já fez a parte dela nesta fase?
   const x = r.r, ph = r.phase, inGame = andando(r);
-  const done = (p) => !marca ? false : inGame && r.kind === 'cidade' ? city.done(r, p.id) : inGame && novos.has(r.kind) ? novos.done(r, p.id) : ph === 'writing' ? !!p.words
+  return inGame && r.kind === 'cidade' ? city.done(r, p.id) : inGame && novos.has(r.kind) ? novos.done(r, p.id) : ph === 'writing' ? !!p.words
     : ph === 'reveal' ? x.seen.includes(p.id)
       : ph === 'more' ? !!x.more[p.id] : ph === 'vote' || ph === 'likely' ? !!x.votes[p.id] : ph === 'choose' ? answered(r, p.id)
         : ph === 'rate' ? !!x.rates[p.id] : false;
+}
+function daSala(r, me, marca = true) {
+  const x = r.r, ph = r.phase, inGame = andando(r);
+  const done = (p) => !marca ? false : feito(r, p);
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, rounds: totalRounds(r), cfg: { ...city.DEF, ...NEW_CFG, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
     me: me.id, host: hostId(r), caixa: hostId(r) === me.id && (!tvs.has(r.code) || somNoCelular(r)), co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
-    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', nohat: !!p.nohat, cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
+    players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', nohat: !!p.nohat, cafe: !!p.cafe, dono: p.dono, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
   if (r.rew) v.rew = rewView(r, me);
@@ -779,7 +788,7 @@ function view(r, me) {
   if (ph === 'lobby') { if (r.kind === 'cidade') { const n = Math.max(city.MIN, r.players.filter((p) => !p.cafe).length), c = city.cfg(r); Object.assign(v, { cast: city.deck(c, n), most: city.most(n), maxBad: city.maxBad(n) }); } v.packs = NAMES; v.chaves = times.CHAVE_NOMES; v.known = r.known || []; v.sorteio = r.sorteio || null; Object.assign(v, jogos.sala(r, me)); }
   if (ph === 'tutorial') v.tut = r.tut;
   if (r.night?.partidas) v.canRew = true;
-  if (ph === 'writing') {
+  if (ph === 'writing' && me !== FORA) { // FORA: a cortina do celular dividido não tem dono
     v.words = me.words;
     if (r.kind === 'chave') {
       v.ideas = times.ideas(r, me.av * 7 + r.game * 3);
@@ -839,6 +848,28 @@ function view(r, me) {
   return v;
 }
 
+/* Um celular só: o que vai para um aparelho com mais de uma pessoa. O segredo de alguém só sai daqui depois do toque dela (peguei). */
+const divide = (r, p) => r.players.some((q) => q.dono === p.id);
+const daVez = (r, p) => passa.vez(r, passa.gente(r, p), (q) => feito(r, q));
+function visao(r, p, ws) {
+  if (!divide(r, p)) { ws.mao = null; return view(r, p); }
+  const lista = passa.gente(r, p), todos = { gente: lista.map((q) => q.id) };
+  if (['lobby', 'final', 'tutorial'].includes(r.phase) || r.rew) { ws.mao = null; return Object.assign(view(r, p), todos); }
+  const q = daVez(r, p);
+  if (!q) ws.mao = null;
+  if (q && ws.mao === q.id) return Object.assign(view(r, q), todos);
+  ws.mao = null;
+  // a mesa olha junto: a visão de quem está de fora, com os botões de quem comanda
+  const v = Object.assign(view(r, FORA), todos, { me: '', junto: true, fora: !!passa.JOGOS[r.kind]?.includes(r.phase) && r.phase !== 'guess' });
+  if (hostId(r) === p.id) v.host = '';
+  if (p.admin) v.isAdmin = true;
+  if (r.phase !== 'writing') v.pula = canSkip(r, p) && skippable(r);
+  v.caixa = hostId(r) === p.id && (!tvs.has(r.code) || somNoCelular(r));
+  if (q) v.passa = q.id;
+  else if (r.phase === 'guess') Object.assign(v, { role: 'palavra', word: r.r.word }); // pegaram o impostor: a mesa julga o chute
+  return v;
+}
+
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const FORA = { id: '', name: '' }; // a TV vê a sala como alguém que está de fora
 const paraTvs = (code, msg) => { for (const ws of tvs.get(code) || []) send(ws, msg); };
@@ -847,6 +878,9 @@ function telaTv(r) {
   const telas = tvs.get(r.code);
   if (!telas) return;
   const v = visaoTv(r, { base: (marca) => daSala(r, FORA, marca), visao: () => view(r, FORA), fases: jogos.TV[r.kind] });
+  const donos = r.players.filter((p) => !p.dono && divide(r, p)); // um celular só: a TV diz com quem ele está
+  const com = donos.length === 1 && !v.vezDe && !r.rew && andando(r) && r.phase !== 'tutorial' && daVez(r, donos[0]);
+  if (com) Object.assign(v, { vezDe: com.id, passando: true });
   const calado = jogos.calado(r);
   let primeira = true; // com várias TVs, o som sai só da que está ligada há mais tempo
   for (const ws of telas) {
@@ -866,7 +900,7 @@ function desenhosTv(r, ws, v) {
 }
 // ligar ou desligar uma TV só muda quem é a caixa de som: não mexe no relógio de validade da sala
 function reenvia(r) {
-  for (const p of r.players) if (online(p)) send(socks.get(p.id), view(r, p));
+  for (const p of r.players) if (socks.has(p.id)) send(socks.get(p.id), visao(r, p, socks.get(p.id)));
   telaTv(r);
 }
 function tiraTv(ws) {
@@ -889,8 +923,8 @@ function push(r) {
   r.touched = Date.now(); r.rev = (r.rev || 0) + 1;
   mark(r); rewTick(r);
   const calado = jogos.calado(r);
-  for (const p of r.players) if (online(p)) {
-    const ws = socks.get(p.id), v = view(r, p), visto = calado ? semRelogio(v) : null;
+  for (const p of r.players) if (socks.has(p.id)) {
+    const ws = socks.get(p.id), v = visao(r, p, ws), visto = calado ? semRelogio(v) : null;
     if (!calado || ws.visto !== visto) send(ws, v); // jogo de tempo real: quem não teve mudança não redesenha nada
     ws.visto = visto;
   }
@@ -919,7 +953,7 @@ function unseal(blob) {
 function backup(r) {
   const blob = seal(JSON.stringify(r, (k, v) => ['pics', 'sketch', 'past'].includes(k) ? undefined : v));
   let mem;
-  for (const p of r.players) if (online(p)) {
+  for (const p of r.players) if (socks.has(p.id)) {
     const ws = socks.get(p.id);
     send(ws, { t: 'save', rev: r.rev, blob });
     if (r.pv && ws.pv !== r.pv) { ws.pv = r.pv; send(ws, { t: 'heard', blob: mem ||= seal(JSON.stringify({ ouviu: memo.pack(r.past) })) }); } // a memória da mesa vai com cada um para a próxima noite
@@ -942,7 +976,8 @@ function restore(r) {
   for (const p of r.players) {
     p.away = p.away || Date.now();
     const ws = socks.get(p.id);
-    if (ws) { ws.room = r; ws.player = p; p.away = 0; }
+    if (ws) { ws.room = r; ws.player = p; }
+    if (online(p)) p.away = 0;
   }
   if (old) for (const p of old.players) if (!get(r, p.id)) { const ws = socks.get(p.id); socks.delete(p.id); if (ws) { ws.player = ws.room = null; send(ws, { t: 'gone' }); } }
   r.fresh = true; // até alguém jogar, uma cópia mais nova ainda pode substituir esta
@@ -954,8 +989,9 @@ function attach(ws, r, p) {
   const old = socks.get(p.id);
   if (old && old !== ws) { old.player = old.room = null; send(old, { t: 'replaced' }); old.close(); }
   ws.player = p; ws.room = r; ws.visto = null;
+  delete p.dono; ws.mao = null; // arrumou um celular: segue no próprio
   socks.set(p.id, ws);
-  p.away = 0; p.back = Date.now();
+  for (const q of passa.gente(r, p)) { q.away = 0; q.back = Date.now(); }
   espera.volta(r, p.id);
   if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
   if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
@@ -973,7 +1009,7 @@ function detach(ws) {
   const { player: p, room: r } = ws;
   if (!p || socks.get(p.id) !== ws) return;
   socks.delete(p.id);
-  p.away = Date.now();
+  for (const q of passa.gente(r, p)) q.away = Date.now();
   espera.sai(r, p.id);
   if (r.kind === 'codigo') auto(r); // se só faltava o voto de quem caiu, a rodada não espera
   push(r);
@@ -1044,7 +1080,7 @@ const entry = {
     const name = clean(m.name, 14);
     if (!name) return 'Escreva seu nome.';
     const twin = r.players.find((p) => same(p.name, name));
-    if (twin && online(twin)) {
+    if (twin && !twin.dono && online(twin)) {
       // pode ser a própria pessoa com o navegador antigo congelado: confere se ele ainda responde
       const old = socks.get(twin.id);
       old.alive = false; old.ping();
@@ -1076,7 +1112,9 @@ const entry = {
   },
 };
 
+const DO_DONO = ['look', 'dry', 'leave', 'solta', 'pular', 'prendaSwap', 'prendaDone']; // num celular dividido, o que é sempre do dono dele
 const acts = {
+  peguei() {}, // “Sou Bruno”: quem trata é handle()
   words(r, p, m) {
     if (r.phase !== 'writing') return;
     const out = [];
@@ -1224,6 +1262,16 @@ const acts = {
     if (!g || g.ok !== null) return;
     g.ok = !!m.ok; guessDone(r);
   },
+  adota(r, p, m) { // alguém sem celular passa a jogar neste aparelho
+    if (r.phase !== 'lobby') return 'Dá para pôr gente na volta para a sala.';
+    const name = clean(m.name, 14);
+    if (!name) return 'Escreva o nome da pessoa.';
+    if (r.players.some((q) => same(q.name, name))) return `Já tem ${name} na sala. Use um apelido.`;
+    if (r.players.length >= MAX_PLAYERS) return 'A sala está cheia (20 pessoas).';
+    if (!r.players.some((q) => q.dono)) r.cfg.write = false; // escrever os temas um por um no mesmo celular demora: fica para quem quiser ligar
+    const q = newPlayer(r, name, m.g); q.dono = p.id; q.back = Date.now();
+  },
+  solta(r, p, m) { if (get(r, m.id)?.dono === p.id) removePlayer(r, m.id); },
   look(r, p, m) {
     if (typeof m.nohat === 'boolean') p.nohat = m.nohat; // sem o chapéu de festa
     else if (typeof m.lk === 'string') p.lk = lookId(m.lk); else if (typeof m.skin === 'string') p.skin = skinId(m.skin); else if (m.g === 'm' || m.g === 'f') p.g = m.g; else p.av = freeLook(r, p.av + 1 + rnd(LOOKS - 1));
@@ -1403,7 +1451,17 @@ function handle(ws, m) {
   if (m.t === 'audios') return send(ws, { t: 'audios', audios: jogos.audios(r, p, m.ids) }); // os sons da Dublagem: quem está na sala pede, e cada um viaja uma vez
   if (m.t === 'lib') return r.phase === 'writing' && LIB_KINDS.includes(r.kind) ? send(ws, { t: 'lib', key: r.game + r.kind, packs: shelf(r, p) }) : undefined;
   let err;
-  if (own(acts, m.t)) err = acts[m.t](r, p, m);
+  if (own(acts, m.t)) {
+    let eu = p;
+    if (divide(r, p) && !DO_DONO.includes(m.t) && !['lobby', 'final', 'tutorial'].includes(r.phase)) {
+      const q = daVez(r, p);
+      if (m.t === 'peguei') { if (q?.id === m.id) ws.mao = q.id; } else if (q && ws.mao !== q.id) return; // ainda na cortina
+      // um toque atrasado de quem acabou de passar não vale como jogada de quem pegou
+      if (m.t !== 'peguei' && m.como !== undefined && m.como !== (q ? q.id : '')) return;
+      eu = q || passa.mesa(r, passa.gente(r, p), p);
+    }
+    err = acts[m.t](r, eu, m);
+  }
   else if (own(hostActs, m.t)) err = hostId(r) === p.id ? hostActs[m.t](r, p, m) : 'Só quem comanda a sala pode fazer isso.';
   else return;
   r.fresh = false;

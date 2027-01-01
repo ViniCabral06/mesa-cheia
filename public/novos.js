@@ -251,7 +251,7 @@ const NEW_ACTS = {
   },
   nudge(d) { buzz(10); tell({ t: 'place', id: S.sel, to: S.st.list.indexOf(S.sel) + Number(d.v) }); },
   agree() { buzz(12); S.sel = null; tell({ t: 'agree' }); },
-  shut() { const k = 'fila' + rkey('O'); buzz(14); if (S.arm !== k) { S.arm = k; return; } S.arm = null; tell({ t: 'force' }); 
+  shut() { const k = 'fila' + rkey('O'); buzz(14); if (S.arm !== k) { S.arm = k; return; } S.arm = null; adianta(); 
   },
   idea() { const l = S.st.ideas; if (!l.length) return; S.ideaAt = ((S.ideaAt ?? -1) + 1) % l.length; const el = $('main:not(.bye) #nt'); if (el) el.value = l[S.ideaAt]; buzz(10); },
   pen(d) { S.ink.c = Number(d.v); if (S.ink.c === 2 && !S.ink.w) S.ink.w = 2; if (S.ink.c === 2 && S.ink.tool === 'b') S.ink.tool = 'p'; },

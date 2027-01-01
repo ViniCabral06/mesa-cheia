@@ -1085,6 +1085,12 @@ addEventListener('resize', hintMore);
 setInterval(hintMore, 900);
 
 /* ---------- toques ---------- */
+// seguir vai com o que esta tela mostra: se a mesa já mudou, o servidor ignora em vez de pular a fase seguinte
+function adianta() {
+  const s = S.st, em = {};
+  for (const k of ['phase', 'game', 'round', 'turn', 'turno', 'vez', 'volta', 'passo', ...(s.turno == null ? ['n'] : []), ...(s.et ? ['k'] : [])]) if (['string', 'number'].includes(typeof s[k])) em[k] = s[k]; // com turno, n conta palavras; k é a etapa só no Golpe
+  tell({ t: 'force', em });
+}
 let armT;
 function armed(k) { // devolve true no segundo toque
   if (S.arm === k) { S.arm = null; clearTimeout(armT); return true; }
@@ -1206,7 +1212,7 @@ const A = {
     for (const k of ['a', 'b']) { const el = $(`main:not(.bye) [data-duo="${i}"][data-s="${k}"]`); if (el) el.value = v[k]; }
   },
   editwords() { S.draft = S.st.words || []; tell({ t: 'editWords' }); },
-  force() { if (armed('force')) tell({ t: 'force' }); },
+  force() { if (armed('force')) adianta(); },
   seen() { tell({ t: 'seen' }); },
   turn() { tell({ t: 'turn', at: S.st.turn, text: $('main:not(.bye) #clue')?.value || '' }); },
   clueFor(d) { S.clueFor = S.clueFor === d.id ? null : d.id; if (!S.clueFor) S.clue = null; },

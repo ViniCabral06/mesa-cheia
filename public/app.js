@@ -6,7 +6,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem('mesa:' + k)); } catch { return null; } },
-  set(k, v) { try { v == null ? localStorage.removeItem('mesa:' + k) : localStorage.setItem('mesa:' + k, JSON.stringify(v)); } catch { /* modo privado */ } },
+  set(k, v) { if (EH_TV) return; /* a TV não grava nada neste navegador */ try { v == null ? localStorage.removeItem('mesa:' + k) : localStorage.setItem('mesa:' + k, JSON.stringify(v)); } catch { /* modo privado */ } },
 };
 const buzz = (p) => { try { navigator.vibrate?.(p); } catch { /* sem vibração */ } };
 

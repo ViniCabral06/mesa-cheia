@@ -230,3 +230,12 @@ test('só quem comanda recebe caixa', async () => {
   assert.equal(a.st.caixa, true);
   assert.equal(b.st.caixa, false);
 });
+
+test('na TV o "Sons" desligado no mesmo navegador não vale', () => {
+  const { mudo } = require('../public/sons.js');
+  global.store = { get: () => true };
+  assert.equal(mudo(), true);
+  global.EH_TV = true;
+  assert.equal(mudo(), false);
+  delete global.EH_TV; delete global.store;
+});

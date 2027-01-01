@@ -1443,6 +1443,7 @@ const server = http.createServer(async (req, res) => {
       const o = estrada.troca(JSON.parse(await body(req, 262144)));
       res.writeHead(o ? 200 : 400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(o));
     }
+    if (u.pathname !== '/tv' && /^\/tv\/?$/i.test(u.pathname)) { res.writeHead(302, { Location: `/tv${u.search}` }); return res.end(); }
     const f = FILES[u.pathname];
     if (!f) { res.writeHead(404); return res.end('Não encontrado'); }
     await serve(req, res, f);

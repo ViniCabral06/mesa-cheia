@@ -374,4 +374,9 @@ test('/tv abre a mesma página', async () => {
   const [raiz, tv] = await Promise.all([m.url + '/', m.url + '/tv'].map((u) => fetch(u)));
   assert.equal(tv.status, 200);
   assert.equal(await tv.text(), await raiz.text());
+  // com barra no fim ou em maiúsculas (controle remoto), vai para /tv sem perder o código
+  for (const [de, para] of [['/tv/', '/tv'], ['/TV', '/tv'], ['/Tv/?s=ABCD', '/tv?s=ABCD']]) {
+    const r = await fetch(m.url + de, { redirect: 'manual' });
+    assert.deepEqual([r.status, r.headers.get('location')], [302, para], de);
+  }
 });

@@ -29,7 +29,7 @@ body.tv { user-select: none; -webkit-user-select: none; }
 .tvs #tvcode { width: 560px; height: 176px; padding: 0 0 0 .12em; border: 8px solid var(--ink); border-radius: 40px; background: #fff; color: var(--ink); text-align: center; text-transform: uppercase; letter-spacing: .12em; font: 400 128px/1 Festa, sans-serif; }
 .tvs #tvcode::placeholder { color: #c9d3cf; }
 .tvs .tvaviso { min-height: 52px; margin-top: 24px; font-size: 36px; font-weight: 800; }
-.tvcodigo .tvgiro { margin-top: 12px; } .tvcodigo .tvgiro .orn { width: 160px; }
+.tvcodigo .tvgiro { margin-top: 56px; } .tvcodigo .tvgiro .orn { width: 160px; }
 .tvs .tvpe { margin-top: 28px; font-size: 30px; font-weight: 700; }
 .tvpe a { color: inherit; margin-left: 20px; }
 .tvprocura { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; font-size: 40px; font-weight: 700; }

@@ -7,4 +7,7 @@ module.exports = [
   require('./central'),
   require('./maisuma'),
   require('./boi'),
+  require('./verdades'),
+  require('./nalata'),
+  require('./quiz'),
 ];

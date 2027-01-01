@@ -13,11 +13,17 @@ Só Mais Uma tem regras em `jogos/maisuma.js` e telas em `public/jogos/maisuma.j
 
 Fila do Boi tem regras em `jogos/boi.js` e telas em `public/jogos/boi.js`. `poe(filas, carta)` diz onde uma carta entra e o que ela leva; `boiOnde`, na tela, faz a mesma conta para mostrar onde a carta escolhida cairia agora. Mudou uma, mude a outra.
 
+Duas Verdades e uma Mentira tem regras em `jogos/verdades.js` e telas em `public/jogos/verdades.js`. As ideias são começos de frase, em `acervo/verdades.txt`, um por linha (com `+ ` na frente, somem quando o grupo Crianças está marcado). Em mesa grande só 10 pessoas têm a vez; quem sobrou fica em `r.verFalta` e sai na frente na partida seguinte.
+
+Na Lata tem regras em `jogos/nalata.js` e telas e símbolos em `public/jogos/nalata.js`. As categorias vêm de `acervo/stop.txt`, menos as de `FORA`, que pedem mais do que um grito. Quando dois símbolos batem, o servidor espera `NOTA` segundos antes de abrir a fase `lat_duelo`; até lá, nada na visão muda de forma, e cada um tem que notar sozinho.
+
 Para incluir um jogo: as regras em `jogos/nome.js` (o começo de `jogos/base.js` diz o que vai nele) e uma linha em `jogos/index.js`; as telas em `public/jogos/nome.js`, o visual em `public/jogos.css` e o jogo em uma das `ABAS`. Não precisa de tag em `public/index.html`.
 
 As telas de `public/jogos/` e o `jogos.css` não pesam na abertura: `public/telas.js` traz tudo logo depois que a tela inicial aparece, com o jogo da sala na frente, e insiste se a rede falhar. Até lá, o nome e o mínimo de pessoas vêm na própria página (`{{TELAS}}`, preenchido por `server.js`), então as listas, a votação e a retrospectiva já mostram o jogo; partida e tutorial esperam com "Abrindo…". Por isso um arquivo de `public/jogos/` não pode usar nada de outro: eles chegam em qualquer ordem. `testes/arquivos.test.js` tem dois tetos: 330 KB para a tela inicial e 110 KB para o conjunto dos jogos novos.
 
 Modo Estrada (`/estrada`) é uma página à parte, que roda inteira no celular e abre sem internet: telas e regras em `public/estrada.js`, conteúdo em `public/estrada-listas.js`, visual em `public/estrada.css`. Cada toque é um lance guardado no aparelho; com sinal, `estrada.js` (servidor) só junta os lances de todos, e cada celular refaz a conta. `public/sw.js` guarda os arquivos para abrir sem sinal.
+
+Quiz do Casarão: regras em `jogos/quiz.js` (os números do corredor e os tempos ficam no topo), telas e tutorial em `public/jogos/quiz.js`, visual em `public/jogos.css` (classes `qui`) e conteúdo em `acervo/quiz.txt`: 300 perguntas, com a certa sempre primeiro, e 60 temas do corredor, com `+` no que faz parte e `-` no que não faz.
 
 As abas da lista de jogos ficam em `ABAS`, em `public/app.js`. Jogo novo precisa entrar em uma delas; sem isso, só aparece em Todos.
 

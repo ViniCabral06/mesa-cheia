@@ -13,6 +13,7 @@ const retrospectiva = require('./retrospectiva');
 const { serve, aquece } = require('./arquivos');
 const { PARES } = require('./frases');
 const memo = require('./memoria');
+const espera = require('./espera');
 
 const PORT = Number(process.env.PORT) || 3000;
 const estrada = require('./estrada');
@@ -540,7 +541,7 @@ function removePlayer(r, pid) {
   r.players = r.players.filter((q) => q !== p);
   // se a pessoa voltar, terá outro id: os temas dela não podem mais ser sorteados
   if (r.kind === 'impostor' || r.kind === 'quemsou') r.pool = r.pool.filter((w) => !w.by.includes(pid) || !r.used.push(w.w));
-  if (!r.players.length) { rooms.delete(r.code); return; }
+  if (!r.players.length) { espera.apaga(r.code); rooms.delete(r.code); return; }
   if (r.owner === pid) r.owner = (r.players.find((q) => q.id === r.co && online(q)) || r.players.find(online) || r.players[0]).id;
   if (r.co === pid || r.co === r.owner) r.co = null;
   const x = r.r;
@@ -810,11 +811,13 @@ function view(r, me) {
 }
 
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+const mandaEsp = (pid, msg) => send(socks.get(pid), msg);
 const backups = new Map();
 function push(r) {
   r.touched = Date.now(); r.rev = (r.rev || 0) + 1;
   mark(r); rewTick(r);
   for (const p of r.players) if (online(p)) send(socks.get(p.id), view(r, p));
+  espera.confere(r); // todo caminho que põe gente na partida passa por aqui: o joguinho dela fecha
   adminBots.schedule(r);
   save();
   if (!backups.has(r.code)) backups.set(r.code, setTimeout(() => { backups.delete(r.code); if (rooms.get(r.code) === r) backup(r); }, 900));
@@ -872,6 +875,7 @@ function attach(ws, r, p) {
   ws.player = p; ws.room = r;
   socks.set(p.id, ws);
   p.away = 0; p.back = Date.now();
+  espera.volta(r, p.id);
   if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);
   if (r.phase === 'fala' && times.has(r.kind) && !nightT.has(r)) times.arm(r);
   if (r.kind === 'agentes' && r.phase === 'dica' && !nightT.has(r)) times.armHint(r);
@@ -892,6 +896,7 @@ function detach(ws) {
   if (!p || socks.get(p.id) !== ws) return;
   socks.delete(p.id);
   p.away = Date.now();
+  espera.sai(r, p.id);
   push(r);
   setTimeout(() => { if (rooms.get(r.code) === r && !online(p) && r.owner === p.id) push(r); }, HOST_GRACE + 200);
 }
@@ -1283,6 +1288,8 @@ function handle(ws, m) {
     for (const q of r.players) if (q !== p && !(dorme && out(p) && !out(q))) send(socks.get(q.id), { t: 'emote', from: p.id, k, to }); // quem morreu só fala com quem morreu
     return;
   }
+  // joguinhos de espera: não passam por push() nem save()
+  if (m.t === 'esp') return espera.freio(ws, m) ? espera.trata(r, p, m, mandaEsp) : undefined;
   if (m.t === 'sketch') return novos.sketch(r, p, m); // rascunho do desenho: só guarda, caso a mesa siga sem esperar
   if (m.t === 'pics') return send(ws, { t: 'pics', pics: novos.pics(r, m.ids) }); // cada desenho viaja uma vez por celular
   if (m.t === 'lib') return r.phase === 'writing' && LIB_KINDS.includes(r.kind) ? send(ws, { t: 'lib', key: r.game + r.kind, packs: shelf(r, p) }) : undefined;
@@ -1327,6 +1334,8 @@ const FILES = {
   '/contatinho.js': [pub('contatinho.js'), 'text/javascript; charset=utf-8'],
   '/turma.js': [pub('turma.js'), 'text/javascript; charset=utf-8'],
   '/sons.js': [pub('sons.js'), 'text/javascript; charset=utf-8'],
+  '/espera.js': [pub('espera.js'), 'text/javascript; charset=utf-8'],
+  '/espera.css': [pub('espera.css'), 'text/css; charset=utf-8'],
   '/app.js': [pub('app.js'), 'text/javascript; charset=utf-8'],
   '/estrada': [pub('estrada.html'), 'text/html; charset=utf-8'],
   '/estrada.js': [pub('estrada.js'), 'text/javascript; charset=utf-8'],
@@ -1392,7 +1401,7 @@ wss.on('connection', (ws) => {
 });
 setInterval(() => {
   for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
-  for (const [c, r] of rooms) if (Date.now() - r.touched > ROOM_TTL && !r.players.some(online)) { rooms.delete(c); save(); }
+  for (const [c, r] of rooms) if (Date.now() - r.touched > ROOM_TTL && !r.players.some(online)) { espera.apaga(c); rooms.delete(c); save(); }
 }, 15000).unref();
 
 function lanUrl() {

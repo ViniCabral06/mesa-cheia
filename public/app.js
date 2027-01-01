@@ -105,6 +105,7 @@ function hear(m) {
   else if (m.t === 'need') { if (S.sess) resume(true); } else if (m.t === 'hello') {
     if (S.ver && m.ver && S.ver !== m.ver) { store.set('sess', { code: m.code, token: m.token }); return location.reload(); }
     S.ver = m.ver;
+    jgZera(); // conexão nova: nenhum joguinho aberto
     S.sess = { code: m.code, token: m.token }; resuming = true;
     store.set('sess', S.sess); store.set('name', S.name);
     history.replaceState(null, '', '/?s=' + m.code);
@@ -112,6 +113,7 @@ function hear(m) {
     awake();
     if (store.get('dry')) tell({ t: 'dry', v: true });
   } else if (m.t === 'gone') {
+    jgZera();
     const had = S.st || resuming;
     S.sess = null; resuming = false; S.st = null; S.busy = false; S.menu = false; stopRoll();
     store.set('sess', null); store.set('copy', null);
@@ -123,6 +125,7 @@ function hear(m) {
     render();
   } else if (m.t === 'error') { S.busy = false; toast(m.text); render(); }
   else if (m.t === 'toss') tossed(m); else if (m.t === 'emote') emoted(m); else if (m.t === 'pics') { Object.assign(PICS, m.pics); render(); } else if (m.t === 'lib') { LIB = m; render(); }
+  else if (m.t === 'esp') jgOuve(m);
   else if (m.t === 'replaced') { parked = true; over(); }
 }
 
@@ -413,7 +416,7 @@ function bar() {
 }
 const skipBtn = () => `<button class="link pula" data-key="pula" data-a="pular">${S.arm === 'pular' ? 'Toque de novo para sortear outra' : 'Essa já saiu? Pular'}</button>`; // só host e co-anfitrião recebem
 const adminBar = () => S.st?.isAdmin ? `<div class="admin-bar" data-key="adm"><b>Admin (${S.st.botCount || 0} bots)</b><button data-a="admAdd" data-n="1">+1 Bot</button><button data-a="admAdd" data-n="3">+3 Bots</button><button data-a="admAuto" aria-pressed="${!!S.st.botAuto}">Auto: ${S.st.botAuto ? 'ON' : 'OFF'}</button><button data-a="admClear">Limpar</button></div>` : '';
-const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${FESTA && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? tomFesta(tone) : tone}" data-key="${key}">${!S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? CEU : ''}${S.st ? bar() : ''}${adminBar()}<div class="body">${body}${S.st?.pula && !S.show ? skipBtn() : ''}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
+const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${FESTA && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? tomFesta(tone) : tone}" data-key="${key}">${!S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? CEU : ''}${S.st ? bar() : ''}${adminBar()}<div class="body">${S.st && S.st.phase !== 'lobby' && !S.show && jgPode() ? jgFaixa() : ''}${body}${S.st?.pula && !S.show ? skipBtn() : ''}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
 
 // a mesa pode escrever “impostor” como palavra: aí ela vai entre aspas e o papel diz que a pessoa não é
 const isImp = (w) => /impost[oô]r/i.test(w || '');
@@ -530,6 +533,7 @@ function lobby() {
   const box = {
     mesa: () => `<div class="room"><img src="/qr.svg?u=${encodeURIComponent(invite())}" width="96" height="96" alt="Código QR para entrar na sala"><div><h1 class="code" data-a="adminTap" aria-label="Sala ${s.code}">${[...s.code].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1>${btn('share', 'Enviar convite')}</div></div>
       <button class="rack topo" data-key="fanttopo" data-a="closet"><span class="trio">${orn(P(s.me))}${orn({ skin: 'aranha', name: '' })}</span><span><b>Fantasias e visual</b><small>Escolha seu boneco antes de começar</small></span></button>
+      ${jgPode() ? jgFaixa() : ''}
       <h2>${n === 1 ? 'Só você na mesa' : `${n} pessoas na mesa`}</h2>
       <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
       ${table()}
@@ -1002,6 +1006,7 @@ function render() {
   }
   if (S.st) store.set('here', { key: S.st.code + `${S.st.game}:${S.st.phase}:${S.st.round}:${S.st.notice?.id || ''}`, pick: S.pick, val: S.val, peeked: S.peeked });
   ceu();
+  jgSync();
   over();
   cues();
   sheetBack();
@@ -1024,7 +1029,7 @@ document.fonts?.ready.then(avisaVoto);
 
 /* ---------- não se perder: voltar e "tem mais embaixo" ---------- */
 // o Voltar do celular fecha a folha branca em vez de sair do jogo
-const SHEETS = ['mesa', 'tour', 'menu', 'closet', 'shelf', 'lib', 'prendas', 'brief'];
+const SHEETS = ['mesa', 'tour', 'menu', 'closet', 'shelf', 'lib', 'prendas', 'brief', 'jg'];
 const homeUrl = () => S.sess ? '/?s=' + S.sess.code : S.invited && S.code ? '/?s=' + S.code : '/';
 let pushed = false, skipPop = false;
 function sheetBack() {
@@ -1215,6 +1220,7 @@ const A = {
   ...CITY_ACTS,
   ...NEW_ACTS,
   ...THROW_ACTS, // jogar coisas nos outros
+  ...JG_ACTS, // joguinhos da sala de espera
 };
 document.addEventListener('click', (e) => {
   if (dragged) { dragged = false; return; }

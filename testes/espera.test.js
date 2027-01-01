@@ -1,0 +1,314 @@
+'use strict';
+/* Joguinhos da sala de espera: entrar e sair no meio, quem pode jogar, e nada disso mexe na partida. */
+const fs = require('fs');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { abre } = require('./mesa');
+
+const dorme = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const espera = () => require('../espera.js');
+
+// mesa com n celulares; o primeiro comanda. "nomeia" o que interessa nos testes
+async function mesa(n) {
+  const m = await abre(), a = await m.entra('Ana'), todos = [a];
+  for (let i = 1; i < n; i++) todos.push(await m.entra('Pessoa ' + i, a.code));
+  await a.espera((c) => c.st.players.length === n);
+  return { a, todos, m, sai: () => Promise.all(todos.map((c) => c.sai())) };
+}
+const eu = (c) => c.st.me;
+const ultimo = (c, k) => c.msgs.findLast((x) => x.t === 'esp' && x.k === k);
+const gente = (c) => c.msgs.findLast((x) => x.t === 'esp' && x.gente)?.gente;
+const ids = (c, k) => [...(gente(c)?.[k] || [])].sort();
+const de = (...cs) => cs.map(eu).sort();
+const manda = (c, k, o = {}) => c.manda({ t: 'esp', do: 'joga', k, ...o });
+
+// entra e espera a primeira visão chegar
+async function entra(c, k) {
+  const desde = c.msgs.length;
+  c.manda({ t: 'esp', do: 'entra', k });
+  await c.espera(() => c.msgs.slice(desde).some((x) => x.t === 'esp' && x.k === k));
+}
+// garante que o servidor já leu tudo o que este celular mandou
+async function passou(c) {
+  const desde = c.msgs.length;
+  c.manda({ t: 'ping' });
+  await c.espera(() => c.msgs.slice(desde).some((x) => x.t === 'pong'));
+}
+async function fase(c, msg, pronto) {
+  c.manda(msg);
+  await c.espera(() => pronto(c.st));
+}
+// o celular que está com a bola, depois de todos receberem a mesma visão
+async function com(cs) {
+  await cs[0].espera(() => cs.every((c) => ultimo(c, 'bola')?.n === ultimo(cs[0], 'bola').n) && ultimo(cs[0], 'bola').com);
+  return cs.find((c) => eu(c) === ultimo(c, 'bola').com);
+}
+// Mais Provável em andamento, sem ninguém precisar escrever
+async function partida(a) {
+  await fase(a, { t: 'cfg', cfg: { write: false } }, (s) => !s.cfg.write);
+  await fase(a, { t: 'kind', kind: 'provavel' }, (s) => s.kind === 'provavel');
+  await fase(a, { t: 'start' }, (s) => s.phase === 'likely');
+}
+
+test('entrar no meio: joga na hora, e quem já estava não perde nada', async () => {
+  const { a, todos, sai } = await mesa(3), [, b, c] = todos;
+  await entra(a, 'bola');
+  manda(a, 'bola', { n: ultimo(a, 'bola').n }); // sozinho: a bola volta
+  await a.espera(() => ultimo(a, 'bola').toques === 1);
+  await entra(b, 'bola');
+  assert.equal(ultimo(b, 'bola').toques, 1);
+  assert.equal(ultimo(b, 'bola').com, eu(a), 'a bola não muda de mão porque alguém chegou');
+  await a.espera(() => ids(a, 'bola').length === 2);
+  await c.espera(() => ids(c, 'bola').length === 2); // quem só olha vê quem está jogando
+  assert.deepEqual(ids(c, 'bola'), de(a, b));
+  assert.equal(ultimo(c, 'bola'), undefined, 'o estado só vai para quem está no joguinho');
+  manda(a, 'bola', { n: ultimo(a, 'bola').n });
+  await b.espera(() => ultimo(b, 'bola').com === eu(b));
+  assert.equal(ultimo(b, 'bola').toques, 2);
+  await sai();
+});
+
+test('sair ou perder a conexão não trava: a bola passa para outro', async () => {
+  const { a, todos, sai } = await mesa(3), [, b, c] = todos;
+  for (const q of todos) await entra(q, 'bola');
+  assert.equal((await com(todos)), a);
+  a.manda({ t: 'esp', do: 'sai', k: 'bola' });
+  const resta = [b, c];
+  await b.espera(() => [eu(b), eu(c)].includes(ultimo(b, 'bola').com));
+  const dono = await com(resta), outro = resta.find((q) => q !== dono);
+  assert.equal(ultimo(outro, 'bola').caiu, null);
+  await dono.sai(); // caiu a conexão
+  await outro.espera(() => ultimo(outro, 'bola').com === eu(outro), 1000);
+  await outro.espera(() => ids(outro, 'bola').length === 1);
+  await sai();
+});
+
+test('quem reconecta volta fora do joguinho e vê quem está jogando', async () => {
+  const { a, todos, m, sai } = await mesa(2), b = todos[1];
+  await entra(a, 'bola');
+  await entra(b, 'bola');
+  await b.espera(() => ids(b, 'bola').length === 2);
+  const id = eu(b);
+  await b.sai();
+  await a.espera(() => ids(a, 'bola').length === 1);
+  const volta = await m.entra('Pessoa 1', a.code);
+  await volta.espera(() => gente(volta));
+  assert.equal(eu(volta), id);
+  assert.deepEqual(ids(volta, 'bola'), de(a));
+  await volta.sai();
+  await sai();
+});
+
+test('sozinho funciona: a bola volta, cai e recomeça', async () => {
+  const { a, sai } = await mesa(1);
+  await entra(a, 'bola');
+  const primeira = ultimo(a, 'bola');
+  assert.equal(primeira.com, eu(a));
+  assert.equal(primeira.dur, 2500);
+  manda(a, 'bola', { n: primeira.n });
+  await a.espera(() => ultimo(a, 'bola').n > primeira.n);
+  assert.equal(ultimo(a, 'bola').com, eu(a));
+  assert.ok(ultimo(a, 'bola').dur < 2500, 'cada toque encurta o tempo');
+  await a.espera(() => ultimo(a, 'bola').caiu, 4000);
+  assert.deepEqual(ultimo(a, 'bola').caiu, { quem: eu(a), toques: 1 });
+  assert.equal(ultimo(a, 'bola').recorde, 1);
+  await a.espera(() => !ultimo(a, 'bola').caiu && ultimo(a, 'bola').com === eu(a), 4000);
+  assert.equal(ultimo(a, 'bola').toques, 0);
+  assert.equal(ultimo(a, 'bola').recorde, 1);
+  await sai();
+});
+
+test('o tempo da bola para em 0,9 s, e o servidor dá uma folga de rede', async () => {
+  const { a, sai } = await mesa(1);
+  await entra(a, 'bola');
+  for (let i = 0; i < 18; i++) {
+    const { n } = ultimo(a, 'bola');
+    manda(a, 'bola', { n });
+    await a.espera(() => ultimo(a, 'bola').n > n);
+    if (i % 8 === 7) await dorme(1000); // o freio é de 12 por segundo
+  }
+  const { n, dur } = ultimo(a, 'bola');
+  assert.equal(dur, 900);
+  await dorme(1050); // já passou o tempo da tela, ainda não o da folga
+  manda(a, 'bola', { n });
+  await a.espera(() => ultimo(a, 'bola').n > n);
+  assert.equal(ultimo(a, 'bola').caiu, null);
+  await sai();
+});
+
+test('na partida, só quem chegou depois pode jogar', async () => {
+  const { a, todos, m, sai } = await mesa(3), [, b] = todos;
+  await partida(a);
+  const d = await m.entra('Depois', a.code);
+  await entra(d, 'bola');
+  a.manda({ t: 'esp', do: 'entra', k: 'bola' });
+  b.manda({ t: 'esp', do: 'entra', k: 'cara' });
+  await passou(a);
+  await passou(b);
+  assert.equal(ultimo(a, 'bola'), undefined);
+  assert.equal(ultimo(b, 'cara'), undefined);
+  assert.deepEqual(ids(d, 'bola'), de(d));
+  assert.equal(gente(a), undefined, 'quem está jogando a partida nem fica sabendo');
+  // a rodada seguinte puxa quem esperava: o joguinho dela fecha
+  await fase(a, { t: 'force' }, (s) => s.phase === 'tally');
+  await fase(a, { t: 'next' }, (s) => s.phase === 'likely');
+  assert.equal(espera().relogios(), 0);
+  await d.sai();
+  await sai();
+});
+
+test('a partida começa: o joguinho fecha para quem entrou nela e continua para quem ficou de fora', async () => {
+  const { a, todos, sai } = await mesa(5), [, b, , , cafe] = todos;
+  await fase(a, { t: 'kind', kind: 'cidade' }, (s) => s.kind === 'cidade');
+  await fase(a, { t: 'cafe', id: eu(cafe) }, (s) => s.players.some((p) => p.cafe));
+  for (const q of [a, b, cafe]) await entra(q, 'bola');
+  await cafe.espera(() => ids(cafe, 'bola').length === 3);
+  await fase(a, { t: 'start' }, (s) => s.phase === 'reveal');
+  await cafe.espera(() => ids(cafe, 'bola').length === 1 && ultimo(cafe, 'bola').com === eu(cafe));
+  assert.deepEqual(ids(cafe, 'bola'), de(cafe));
+  const { n } = ultimo(cafe, 'bola'), antes = a.msgs.filter((x) => x.t === 'esp').length;
+  manda(cafe, 'bola', { n });
+  await cafe.espera(() => ultimo(cafe, 'bola').n > n);
+  manda(a, 'bola', { n: ultimo(cafe, 'bola').n });
+  await passou(a);
+  assert.equal(a.msgs.filter((x) => x.t === 'esp').length, antes);
+  await sai();
+});
+
+test('posto na partida andando (Quem Sou Eu?): o joguinho fecha, e de volta ao lobby pode de novo', async () => {
+  const { a, m, sai } = await mesa(3);
+  await fase(a, { t: 'cfg', cfg: { write: false } }, (s) => !s.cfg.write);
+  await fase(a, { t: 'kind', kind: 'quemsou' }, (s) => s.kind === 'quemsou');
+  await fase(a, { t: 'start' }, (s) => s.phase === 'play');
+  const d = await m.entra('Depois', a.code);
+  await entra(d, 'bola');
+  await a.espera((c) => c.st.entra?.ids.includes(eu(d)));
+  a.manda({ t: 'poe', id: eu(d), modo: a.st.entra.modo });
+  await d.espera(() => d.st.players.find((p) => p.id === eu(d)).playing);
+  await passou(d);
+  assert.equal(espera().relogios(), 0);
+  await fase(a, { t: 'lobby' }, (s) => s.phase === 'lobby');
+  await entra(d, 'bola');
+  await a.espera(() => ids(a, 'bola').length === 1);
+  await d.sai();
+  await sai();
+});
+
+test('dois joguinhos abertos ao mesmo tempo não se misturam, e cada pessoa fica em um só', async () => {
+  const { a, todos, sai } = await mesa(3), [, b, c] = todos;
+  await entra(a, 'bola');
+  await entra(b, 'cara');
+  await c.espera(() => ids(c, 'bola').length === 1 && ids(c, 'cara').length === 1);
+  assert.equal(ultimo(a, 'cara'), undefined);
+  assert.equal(ultimo(b, 'bola'), undefined);
+  await entra(a, 'cara'); // trocou de joguinho
+  await c.espera(() => ids(c, 'cara').length === 2);
+  assert.deepEqual(ids(c, 'bola'), []);
+  await sai();
+});
+
+test('nada muda no placar, na retrospectiva nem na cópia da sala', async () => {
+  const { a, todos, sai } = await mesa(3), [, b] = todos;
+  await dorme(1300); // a cópia da sala e o salvamento da entrada já saíram
+  const conta = () => todos.map((c) => c.msgs.filter((x) => x.t === 'state' || x.t === 'save').length);
+  const antes = conta(), disco = () => [fs.readFileSync(process.env.DATA_FILE, 'utf8'), fs.statSync(process.env.DATA_FILE).mtimeMs], salvo = disco();
+  await entra(a, 'bola');
+  await entra(b, 'bola');
+  manda(a, 'bola', { n: ultimo(a, 'bola').n });
+  await b.espera(() => ultimo(b, 'bola').toques === 1);
+  a.manda({ t: 'esp', do: 'sai', k: 'bola' });
+  b.manda({ t: 'esp', do: 'sai', k: 'bola' });
+  await dorme(1300);
+  assert.deepEqual(conta(), antes);
+  assert.deepEqual(disco(), salvo);
+  await sai();
+});
+
+test('último sai: nenhum relógio fica rodando, e o recorde fica na sala', async () => {
+  const { a, todos, sai } = await mesa(2), b = todos[1];
+  await entra(a, 'bola');
+  manda(a, 'bola', { n: ultimo(a, 'bola').n });
+  await a.espera(() => ultimo(a, 'bola').toques === 1);
+  await entra(b, 'cara');
+  assert.ok(espera().relogios() > 0);
+  a.manda({ t: 'esp', do: 'sai', k: 'bola' });
+  await passou(a);
+  await b.sai();
+  await dorme(50);
+  assert.equal(espera().relogios(), 0);
+  await entra(a, 'bola');
+  assert.deepEqual([ultimo(a, 'bola').recorde, ultimo(a, 'bola').toques], [1, 0]);
+  a.manda({ t: 'leave' }); // a sala acaba com o joguinho aberto
+  await a.espera(() => a.msgs.some((x) => x.t === 'gone'));
+  assert.equal(espera().relogios(), 0);
+  await sai();
+});
+
+// o boneco de fora da mesa serve a qualquer um: é o que os dois disputam
+async function furo(c, serve) {
+  await c.espera(() => ultimo(c, 'cara')?.furos.some((f) => f && serve(f)), 8000);
+  const furos = ultimo(c, 'cara').furos, i = furos.findIndex((f) => f && serve(f));
+  return { i, ...furos[i] };
+}
+const pontos = (c, q) => ultimo(c, 'cara').placar.find((x) => x.id === eu(q)).pts;
+
+test('Pega a Cara: dois tocam no mesmo boneco, só o primeiro ganha', async () => {
+  const { a, todos, sai } = await mesa(2), b = todos[1];
+  await entra(a, 'cara');
+  await entra(b, 'cara');
+  assert.equal(ultimo(a, 'cara').furos.length, 9);
+  const f = await furo(b, (f) => f.id !== eu(a) && f.id !== eu(b));
+  await a.espera(() => ultimo(a, 'cara').furos[f.i]?.n === f.n);
+  manda(a, 'cara', { i: f.i, n: f.n });
+  manda(b, 'cara', { i: f.i, n: f.n });
+  await a.espera(() => ultimo(a, 'cara').golpe?.n === f.n);
+  await passou(b);
+  await passou(a);
+  assert.equal(pontos(a, a) + pontos(a, b), 1);
+  assert.equal(ultimo(a, 'cara').furos[f.i], null);
+  assert.equal(ultimo(a, 'cara').golpe.pts, 1);
+  await sai();
+});
+
+test('Pega a Cara: tocar no próprio boneco tira 1, uma vez só, e sozinho também dá para jogar', async () => {
+  const { a, sai } = await mesa(1);
+  await entra(a, 'cara');
+  const meu = await furo(a, (f) => f.id === eu(a));
+  manda(a, 'cara', { i: meu.i, n: meu.n });
+  manda(a, 'cara', { i: meu.i, n: meu.n });
+  await a.espera(() => ultimo(a, 'cara').golpe?.n === meu.n);
+  await passou(a);
+  assert.equal(pontos(a, a), -1);
+  const outro = await furo(a, (f) => f.id !== eu(a));
+  manda(a, 'cara', { i: outro.i, n: outro.n });
+  await a.espera(() => pontos(a, a) === 0);
+  await sai();
+});
+
+test('mensagem estranha ou em excesso é ignorada sem derrubar a sala', async () => {
+  const { a, sai } = await mesa(1);
+  for (const k of ['__proto__', 'constructor', 'toString', 'nada', 3, null, undefined, ['bola'], { a: 1 }, 'x'.repeat(5000)]) {
+    for (const oque of ['entra', 'sai', 'joga', '__proto__', 7]) a.manda({ t: 'esp', do: oque, k });
+  }
+  await passou(a);
+  await dorme(1100);
+  assert.equal(a.msgs.some((x) => x.t === 'error' || x.t === 'esp'), false);
+  await entra(a, 'bola');
+  await entra(a, 'cara');
+  await entra(a, 'bola');
+  const { n } = ultimo(a, 'bola');
+  for (const v of [NaN, -1, 1e99, '1', [n], { n }, 'x'.repeat(9000), undefined]) manda(a, 'bola', { n: v, id: 'outro', __proto__: { n } });
+  await dorme(1100);
+  await entra(a, 'cara');
+  for (const i of [-1, 9, 1.5, '0', '__proto__', 'length', null]) manda(a, 'cara', { i, n: 'n' });
+  await passou(a);
+  await dorme(1100);
+  const desde = a.msgs.length;
+  for (let i = 0; i < 80; i++) a.manda({ t: 'esp', do: 'entra', k: 'cara' });
+  await passou(a);
+  const respostas = a.msgs.slice(desde).filter((x) => x.t === 'esp' && x.furos && x.golpe === null).length;
+  assert.ok(respostas >= 1 && respostas <= 16, `${respostas} respostas a 80 pedidos num segundo`);
+  assert.equal(a.msgs.some((x) => x.t === 'error'), false);
+  assert.equal(a.st.players[0].score, 0);
+  await sai();
+});

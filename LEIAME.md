@@ -15,6 +15,8 @@ Fila do Boi tem regras em `jogos/boi.js` e telas em `public/jogos/boi.js`. `poe(
 
 Duas Verdades e uma Mentira tem regras em `jogos/verdades.js` e telas em `public/jogos/verdades.js`. As ideias são começos de frase, em `acervo/verdades.txt`, um por linha (com `+ ` na frente, somem quando o grupo Crianças está marcado). Em mesa grande só 10 pessoas têm a vez; quem sobrou fica em `r.verFalta` e sai na frente na partida seguinte.
 
+Na Lata tem regras em `jogos/nalata.js` e telas e símbolos em `public/jogos/nalata.js`. As categorias vêm de `acervo/stop.txt`, menos as de `FORA`, que pedem mais do que um grito. Quando dois símbolos batem, o servidor espera `NOTA` segundos antes de abrir a fase `lat_duelo`; até lá, nada na visão muda de forma, e cada um tem que notar sozinho.
+
 Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma entrada em `GAMES` e as telas em `public/app.js`.
 
 Modo Estrada (`/estrada`) é uma página à parte, que roda inteira no celular e abre sem internet: telas e regras em `public/estrada.js`, conteúdo em `public/estrada-listas.js`, visual em `public/estrada.css`. Cada toque é um lance guardado no aparelho; com sinal, `estrada.js` (servidor) só junta os lances de todos, e cada celular refaz a conta. `public/sw.js` guarda os arquivos para abrir sem sinal.

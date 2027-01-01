@@ -8,4 +8,5 @@ module.exports = [
   require('./maisuma'),
   require('./boi'),
   require('./verdades'),
+  require('./nalata'),
 ];

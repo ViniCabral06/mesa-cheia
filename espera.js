@@ -138,7 +138,47 @@ const cara = {
   }),
 };
 
-const JOGOS = { bola, cara };
+/* ---------- Dedo Rápido: vermelho, verde, quem toca primeiro ---------- */
+const VERDE = [2000, 5000], JANELA = 3000 + FOLGA, MOSTRA = 3000, HUMANO = 80, LERDO = 3000;
+
+function corre(x) {
+  x.n++; x.fase = 'espera'; x.top = null; x.bateu = false;
+  x.dentro = new Set(x.mesa.gente()); x.tempos = new Map(); // tempo de cada um; null é quem queimou
+  // o verde só é avisado na hora: nada que o celular receba antes diz quando ele vem
+  x.relogio = x.mesa.depois(VERDE[0] + rnd(VERDE[1] - VERDE[0] + 1), () => { x.fase = 'ja'; x.relogio = x.mesa.depois(JANELA, () => chega(x)); return true; });
+}
+function chega(x) {
+  x.mesa.cancela(x.relogio);
+  x.fase = 'fim';
+  const na = new Set(x.mesa.sala());
+  x.top = [...x.tempos].filter(([id, ms]) => ms && na.has(id)).map(([id, ms]) => ({ id, ms })).sort((a, b) => a.ms - b.ms).slice(0, 3);
+  const melhor = x.top[0]?.ms;
+  x.bateu = !!melhor && (!x.mesa.recorde || melhor < x.mesa.recorde);
+  if (x.bateu) x.mesa.recorde = melhor;
+  x.mesa.depois(MOSTRA, () => { corre(x); return true; });
+  return true;
+}
+// todos os da rodada já responderam: não precisa esperar o prazo
+const todos = (x) => x.fase !== 'fim' && [...x.dentro].every((id) => x.tempos.has(id)) && chega(x);
+const dedo = {
+  nasce(mesa) { const x = { mesa, n: 0 }; corre(x); return x; },
+  entra(x, id) { if (x.fase === 'espera') x.dentro.add(id); }, // no vermelho ainda dá tempo; depois, é na próxima
+  sai(x, id) { if (x.dentro.delete(id) && x.mesa.gente().length) todos(x); },
+  joga(x, id, m) {
+    if (x.fase === 'fim' || m.n !== x.n || !x.dentro.has(id) || x.tempos.has(id)) return;
+    if (m.cedo !== true && typeof m.ms !== 'number') return;
+    const vale = m.cedo !== true && x.fase === 'ja' && m.ms >= HUMANO && m.ms <= LERDO;
+    x.tempos.set(id, vale ? Math.round(m.ms) : null);
+    todos(x);
+    return true;
+  },
+  visao: (x, id) => ({
+    n: x.n, fase: x.fase, dentro: x.dentro.has(id), meu: x.tempos.has(id) ? x.tempos.get(id) ?? 'queimou' : null,
+    top: x.top && x.top.filter((p) => x.mesa.sala().includes(p.id)), bateu: x.bateu, recorde: x.mesa.recorde,
+  }),
+};
+
+const JOGOS = { bola, cara, dedo };
 
 /* ---------- quem está em cada um ---------- */
 function sala(r, manda) {

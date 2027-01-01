@@ -1,21 +1,22 @@
 /* Joguinhos da sala de espera: a faixa no lobby e a folha de cada jogo */
 
 /* ---------- faixa ---------- */
-.jg-faixa h2 { margin: 24px 0 10px; }
-.jg-faixa ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.jg-faixa button { display: grid; justify-items: center; align-content: start; gap: 4px; width: 100%; height: 100%; padding: 10px 6px 8px; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); transition: transform 140ms var(--out), box-shadow 140ms var(--out); }
+.jg-faixa h2 { margin: 14px 0 8px; font-size: 20px; }
+.jg-faixa ul { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -14px; padding: 0 14px 6px; scroll-padding: 0 14px; }
+.jg-faixa li { flex: 0 0 114px; scroll-snap-align: start; }
+.jg-faixa button { display: grid; justify-items: center; align-content: start; gap: 2px; width: 100%; height: 100%; padding: 6px 4px 5px; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); transition: transform 140ms var(--out), box-shadow 140ms var(--out); }
 .jg-faixa button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
-.jg-faixa b { font: 400 18px/1.15 Festa, sans-serif; text-align: center; }
-.jg-faixa small { display: flex; align-items: center; justify-content: center; min-height: 26px; font-size: 13px; font-weight: 600; }
+.jg-faixa b { font: 400 15px/1.1 Festa, sans-serif; text-align: center; }
+.jg-faixa small { display: flex; align-items: center; justify-content: center; min-height: 24px; margin-top: auto; font-size: 12px; font-weight: 600; }
 .jg-faixa small .orn { width: 24px; height: 26px; margin-right: -3px; }
 .jg-faixa small em { margin-left: 6px; font-style: normal; font-weight: 800; }
-.jg-arte { display: block; position: relative; width: 72px; height: 62px; }
-.jg-arte.bola > svg { width: 42px; height: 62px; margin: 0 auto; rotate: -8deg; }
-.jg-arte.cara > i { z-index: 1; position: absolute; left: 9px; right: 9px; bottom: 10px; height: 54px; overflow: hidden; }
-.jg-arte.cara .orn { width: 100%; height: 60px; }
+.jg-arte { display: block; position: relative; width: 72px; height: 48px; }
+.jg-arte.bola > svg { width: 33px; height: 48px; margin: 0 auto; rotate: -8deg; }
+.jg-arte.cara > i { z-index: 1; position: absolute; left: 9px; right: 9px; bottom: 8px; height: 42px; overflow: hidden; }
+.jg-arte.cara .orn { width: 100%; height: 48px; }
 .jg-arte.cara > b { position: absolute; left: 2px; right: 2px; bottom: 2px; height: 14px; border-radius: 50%; background: var(--ink); }
 /* quem espera a próxima rodada: a mesma faixa, mais baixa, em cima da partida */
-[data-tone] .body > .jg-faixa:first-child h2 { margin: 4px 0 8px; font-size: 20px; }
+[data-tone] .body > .jg-faixa:first-child h2 { margin: 4px 0 8px; }
 .body > .jg-faixa:first-child { margin-bottom: 14px; }
 .body > .jg-faixa:first-child .jg-arte { display: none; }
 
@@ -98,7 +99,38 @@
 .jg-rec { padding: 0 8px; background: #ffc83d; border-radius: 9px; }
 .jg-ultima b { font: 400 15px/1 Festa, sans-serif; }
 
+/* ---------- Dedo Rápido ---------- */
+.jg-arte.dedo > svg { position: absolute; width: 44px; height: 44px; }
+.jg-arte.dedo > svg:first-child { left: 3px; top: 0; rotate: -10deg; }
+.jg-arte.dedo > svg:last-child { right: 3px; bottom: 0; rotate: 10deg; }
+.jg-palco[data-k=dedo] { background: #ffd9d4; }
+.jg-palco[data-e=ja] { background: #c4f2c9; }
+.jg-palco[data-e=fim], .jg-palco[data-e=fora], .jg-palco[data-e=feito] { background: #ffe9ad; }
+.jg-sinal { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 10px; color: var(--ink); text-align: center; }
+.jg-placa { position: relative; display: block; width: min(62%, 30vh); aspect-ratio: 1; }
+.jg-placa > svg, .jg-cara > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jg-placa > svg:nth-child(2), .jg-palco[data-e=ja] .jg-placa > svg:first-child { display: none; }
+.jg-palco[data-e=ja] .jg-placa > svg:nth-child(2), .jg-palco[data-e=feito] .jg-placa > svg:nth-child(2) { display: block; }
+.jg-palco[data-e=feito] .jg-placa > svg:first-child, .jg-palco[data-e=queimou] .jg-placa > svg { display: none; }
+.jg-palco[data-e=queimou] .jg-cara { position: absolute; inset: 0; }
+.jg-palco[data-e=queimou] .jg-careta { display: block; }
+.jg-palco[data-e=queimou] .jg-cara .ol { display: none; }
+.jg-sinal > b { font: 400 46px/1.1 Festa, sans-serif; }
+.jg-sinal > small { min-height: 22px; font-size: 17px; font-weight: 700; }
+.jg-palco[data-e=fim] .jg-placa { display: none; }
+.jg-palco[data-e=fim] .jg-sinal { flex: 0 0 auto; }
+.jg-podio { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; justify-content: center; padding: 0 12px; }
+.jg-podio li { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); animation: jg-sobe 300ms var(--back) both; animation-delay: calc(var(--i, 0) * 90ms); }
+.jg-podio li.eu { background: #ffc83d; }
+.jg-podio em { font: 400 22px/1 Festa, sans-serif; font-style: normal; }
+.jg-podio .orn { width: 40px; height: 44px; flex: none; }
+.jg-podio b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 19px/1.2 Festa, sans-serif; }
+.jg-podio span { font-weight: 800; font-size: 17px; }
+@keyframes jg-sobe { from { opacity: 0; transform: translateY(24px); } }
+.jg-melhor { flex: none; padding: 8px; font-size: 14px; font-weight: 800; text-align: center; }
+
 @media (prefers-reduced-motion: reduce) {
+  .jg-podio li { animation: none; }
   .jg-balanca svg, .jg-longe, .jg-estouro, .jg-estouro i { animation: none; }
   .jg-anel { display: block; }
   .jg-cai { top: 22%; }

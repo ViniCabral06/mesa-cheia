@@ -459,3 +459,105 @@ test('Pega a Cara: quem saiu da sala não aparece no resultado', (t) => {
   m.anda(45000);
   assert.deepEqual(m.ve('p0').ultima.top, [{ id: 'p0', pts: 1 }]);
 });
+
+/* ---------- Dedo Rápido ---------- */
+// sorteio no mínimo: o verde sai aos 2 s
+function corrida(t, n) {
+  const m = bancada(t, n);
+  t.mock.method(require('crypto'), 'randomInt', () => 0);
+  return m;
+}
+const responde = (m, id, o) => m.joga(id, 'dedo', { n: m.ve(id).n, ...o });
+
+test('Dedo Rápido: o aviso de verde só sai na hora, e a visão não conta quando será', (t) => {
+  const m = corrida(t, 2);
+  m.todos('dedo');
+  assert.equal(m.ve('p0').fase, 'espera');
+  assert.deepEqual(Object.keys(m.ve('p0')).sort(), ['bateu', 'dentro', 'fase', 'k', 'meu', 'n', 'recorde', 't', 'top']);
+  const antes = m.caixa.p0.length;
+  m.anda(1900);
+  assert.equal(m.caixa.p0.length, antes);
+  m.anda(100);
+  assert.equal(m.ve('p0').fase, 'ja');
+});
+
+test('Dedo Rápido: tocar antes queima, e tempo impossível não vale', (t) => {
+  const m = corrida(t, 4);
+  m.todos('dedo');
+  responde(m, 'p0', { cedo: true });
+  assert.equal(m.ve('p0').meu, 'queimou');
+  responde(m, 'p1', { ms: 250 }); // o verde ainda nem saiu
+  assert.equal(m.ve('p1').meu, 'queimou');
+  m.anda(2000);
+  responde(m, 'p0', { ms: 200 }); // uma vez por rodada
+  responde(m, 'p2', { ms: 79 });
+  responde(m, 'p3', { ms: 3001 });
+  assert.equal(m.ve('p0').fase, 'fim', 'todos responderam: não espera o prazo');
+  assert.deepEqual(m.ve('p0').top, []);
+  assert.deepEqual(['p2', 'p3'].map((id) => m.ve(id).meu), ['queimou', 'queimou']);
+});
+
+test('Dedo Rápido: mensagem de outra rodada, sem tempo ou com tempo que não é número não gasta a vez', (t) => {
+  const m = corrida(t, 2);
+  m.todos('dedo');
+  m.anda(2000);
+  for (const o of [{}, { ms: '200' }, { ms: null }, { ms: 200, n: 99 }]) m.joga('p0', 'dedo', { n: m.ve('p0').n, ...o });
+  assert.equal(m.ve('p0').meu, null);
+  responde(m, 'p0', { ms: 200 });
+  assert.equal(m.ve('p0').meu, 200);
+});
+
+test('Dedo Rápido: quem entra no meio pega a rodada seguinte', (t) => {
+  const m = corrida(t, 2);
+  m.entra('dedo', 'p0');
+  m.anda(2000);
+  m.entra('dedo', 'p1');
+  assert.equal(m.ve('p1').dentro, false);
+  responde(m, 'p1', { ms: 100 });
+  assert.equal(m.ve('p1').meu, null);
+  responde(m, 'p0', { ms: 300 });
+  m.anda(3000);
+  assert.deepEqual([m.ve('p1').fase, m.ve('p1').dentro], ['espera', true]);
+});
+
+test('Dedo Rápido: quem chega no vermelho já joga esta rodada', (t) => {
+  const m = corrida(t, 2);
+  m.entra('dedo', 'p0');
+  m.anda(500);
+  m.entra('dedo', 'p1');
+  assert.equal(m.ve('p1').dentro, true);
+});
+
+test('Dedo Rápido: mostra os três mais rápidos por 3 s; recorde só quando bate; quem saiu da sala some', (t) => {
+  const m = corrida(t, 4);
+  m.todos('dedo');
+  const rodada = (tempos) => {
+    m.anda(2000);
+    tempos.forEach((ms, i) => responde(m, 'p' + i, { ms }));
+    return m.ve('p0');
+  };
+  let v = rodada([400, 200, 300, 500]);
+  assert.deepEqual(v.top, [{ id: 'p1', ms: 200 }, { id: 'p2', ms: 300 }, { id: 'p0', ms: 400 }]);
+  assert.deepEqual([v.bateu, v.recorde], [true, 200]);
+  m.anda(3000);
+  assert.equal(m.ve('p0').fase, 'espera');
+  assert.equal(m.ve('p0').top, null);
+  v = rodada([200, 900, 900, 900]);
+  assert.deepEqual([v.bateu, v.recorde], [false, 200]);
+  m.r.players.splice(0 + 1, 1);
+  espera().confere(m.r);
+  assert.ok(m.ve('p0').top.every((x) => x.id !== 'p1'));
+});
+
+test('Dedo Rápido: sair não trava a rodada, e ninguém tocando ela acaba sozinha', (t) => {
+  const m = corrida(t, 3);
+  m.todos('dedo');
+  m.anda(2000);
+  responde(m, 'p0', { ms: 300 });
+  responde(m, 'p1', { ms: 310 });
+  assert.equal(m.ve('p0').fase, 'ja');
+  m.sai('p2', 'dedo');
+  assert.equal(m.ve('p0').fase, 'fim');
+  m.anda(3000 + 2000 + 3300);
+  assert.equal(m.ve('p0').fase, 'fim', 'rodada sem ninguém tocar também fecha');
+});

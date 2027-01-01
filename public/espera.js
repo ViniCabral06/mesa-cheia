@@ -166,7 +166,64 @@ const jgCara = {
   },
 };
 
-const JG = { bola: jgBola, cara: jgCara };
+/* ---------- Dedo Rápido ---------- */
+// forma e palavra diferentes além da cor: octógono que espera, redondo que estoura
+const JG_PARE = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#0c2e25" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M31 5h38l26 26v38L69 95H31L5 69V31z" fill="#ff5a4d"/><path d="M26 42l18 5M74 42l-18 5M37 72h26" fill="none"/></g><g fill="#0c2e25"><circle cx="36" cy="54" r="5"/><circle cx="64" cy="54" r="5"/></g></svg>';
+const JG_VAI = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#0c2e25" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><circle cx="50" cy="50" r="45" fill="#7ee08f"/><path d="M29 35q7-8 15-2M71 35q-7-8-15-2" fill="none"/><path d="M30 60q20 34 40 0z" fill="#fff"/></g><g fill="#0c2e25"><circle cx="36" cy="47" r="6"/><circle cx="64" cy="47" r="6"/></g></svg>';
+
+const jgDedo = {
+  nome: 'Dedo Rápido',
+  como: 'Espere o verde e toque o mais rápido que puder.',
+  arte: () => `<span class="jg-arte dedo">${JG_PARE}${JG_VAI}</span>`,
+  monta(palco) {
+    palco.innerHTML = `<button type="button" class="jg-sinal"><span class="jg-placa">${JG_PARE}${JG_VAI}<span class="jg-cara"></span></span><b></b><small></small></button><ol class="jg-podio" hidden></ol><p class="jg-melhor"></p>`;
+    const sinal = $('.jg-sinal', palco), placa = $('.jg-placa', palco), cara = $('.jg-cara', palco), grito = $('b', sinal), dica = $('small', sinal), podio = $('.jg-podio', palco), melhor = $('.jg-melhor', palco);
+    let d = null, meu = null, verde = 0, estado = '';
+    const TEXTO = {
+      espera: () => ['ESPERE…', 'Toque só quando ficar verde'],
+      ja: () => ['JÁ!', 'Toque!'],
+      queimou: () => ['Queimou!', 'Calma: tem outra já já.'],
+      feito: () => [`${meu} ms`, 'Esperando os outros…'],
+      fora: () => ['Você é o próximo', 'A rodada seguinte já vem.'],
+      fim: () => [typeof meu === 'number' ? `${meu} ms` : meu ? 'Queimou!' : 'Fim!', ''],
+    };
+    const mostra = () => {
+      const e = d.fase === 'fim' ? 'fim' : !d.dentro ? 'fora' : meu === 'queimou' ? 'queimou' : meu ? 'feito' : d.fase, [a, b] = TEXTO[e]();
+      const agora = `${e} ${meu}`;
+      if (agora !== estado) {
+        estado = agora;
+        palco.dataset.e = e;
+        grito.textContent = a; dica.textContent = b;
+        cara.innerHTML = e === 'queimou' ? jgBoneco(S.st.me, true) + CARETA : '';
+        jgAnima(placa, [{ transform: 'scale(.7)' }, { transform: 'scale(1.08)', offset: 0.6 }, { transform: 'none' }], 260);
+      }
+      podio.hidden = d.fase !== 'fim';
+      if (d.top) podio.innerHTML = d.top.length ? d.top.map((p, i) => `<li class="${p.id === S.st.me ? 'eu' : ''}" style="--i:${i}"><em>${i + 1}º</em>${jgBoneco(p.id, true)}<b>${jgNome(p.id)}</b><span>${p.ms} ms</span></li>`).join('') : '<li><b>Ninguém acertou essa.</b></li>';
+      melhor.textContent = d.recorde ? `${d.fase === 'fim' && d.bateu ? 'Recorde da sala! ' : 'Recorde da sala: '}${d.recorde} ms` : 'Quem tem o dedo mais rápido da mesa?';
+    };
+    sinal.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      if (!d || d.fase === 'fim' || !d.dentro || meu) return;
+      // verde na mensagem mas ainda não na tela: é chute
+      const ms = d.fase === 'ja' ? Math.round(verde ? ev.timeStamp - verde : 0) : null;
+      if (!jgManda('dedo', ms === null ? { n: d.n, cedo: true } : { n: d.n, ms })) return;
+      meu = ms >= 80 && ms <= 3000 ? ms : 'queimou';
+      jgToque();
+      mostra();
+    });
+    return (novo) => {
+      const outra = novo.n !== d?.n, acendeu = novo.fase === 'ja' && (outra || d.fase !== 'ja');
+      d = novo;
+      if (outra) { meu = null; verde = 0; }
+      meu = d.meu ?? meu;
+      mostra();
+      // o relógio começa no quadro em que o verde já está pintado
+      if (acendeu) { verde = 0; requestAnimationFrame(() => requestAnimationFrame((t) => { verde = t; })); }
+    };
+  },
+};
+
+const JG = { bola: jgBola, cara: jgCara, dedo: jgDedo };
 
 /* ---------- a faixa ---------- */
 function jgFaixa() {

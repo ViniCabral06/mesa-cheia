@@ -62,7 +62,8 @@ const jogo = (f) => {
 
   return {
     kind: 'quiz', nome: 'Quiz do Casarão', min: 3, tut: 4,
-    timed: Object.keys(T).map((k) => `qui_${k}`), results: ['qui_fim'], auto: Object.keys(T).map((k) => `qui_${k}`),
+    timed: Object.keys(T).map((k) => `qui_${k}`), results: ['qui_fim'],
+    auto: Object.keys(T).filter((k) => k !== 'corre').map((k) => `qui_${k}`), // a corrida dura o tempo de os bonecos andarem
     rodadas: () => 1,
     start(r, list, ids) {
       r.r = { ids, delta: {}, passo: 0, num: 0, saiu: [], saco: f.shuffle(PROVAS), alma: {}, tarde: {}, certas: Object.fromEntries(ids.map((i) => [i, 0])), chutes: Object.fromEntries(ids.map((i) => [i, []])) };
@@ -153,7 +154,7 @@ const jogo = (f) => {
         if (!pronta(l)) return f.QUIETO;
         if (!antes) f.clock(r, p);
       },
-      qui_vai(r, p, m) { if (m.n === r.r.passo && ['qui_certa', 'qui_prova_fim', 'qui_largada', 'qui_corre'].includes(r.phase)) r.r.vai[p.id] = true; },
+      qui_vai(r, p, m) { if (m.n === r.r.passo && ['qui_certa', 'qui_prova_fim', 'qui_largada'].includes(r.phase)) r.r.vai[p.id] = true; },
     },
     view(r, me) {
       const x = r.r, v = { passo: x.passo, num: x.num, nq: NQ, alma: almas(x), certas: x.certas };

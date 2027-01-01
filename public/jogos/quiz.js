@@ -3,7 +3,7 @@
 
 /* ---------- desenhos ---------- */
 // o lençol cobre o boneco da pessoa: chapéu e topo do cabelo continuam de fora, para dar para saber quem é
-const QUI_LENCOL = `<path d="M40 15q23 1 25 27l6 41q-6 5-11 0-5 5-10 0-5 5-10 0-5 5-10 0-5 5-10 0-5 5-11 0l6-41q2-26 25-27z" fill="#fff" ${cs(3)}/><path d="M21 56l-3 20M59 60l2 16" fill="none" stroke="#b9c9e6" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="40" rx="5" ry="7" fill="${CI}"/><ellipse cx="48" cy="40" rx="5" ry="7" fill="${CI}"/><circle cx="34" cy="37" r="1.800" fill="#fff"/><circle cx="50" cy="37" r="1.800" fill="#fff"/><path d="M36 53q4 5 8 0" fill="none" ${cs(3)}/>`;
+const QUI_LENCOL = `<path d="M40 15q23 1 25 27l10 44q-7 5-14 0-7 5-14 0-7 5-14 0-7 5-14 0-7 5-14 0l10-44q2-26 25-27z" fill="#fff" ${cs(3)}/><path d="M21 56l-3 20M59 60l2 16" fill="none" stroke="#b9c9e6" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="40" rx="5" ry="7" fill="${CI}"/><ellipse cx="48" cy="40" rx="5" ry="7" fill="${CI}"/><circle cx="34" cy="37" r="1.800" fill="#fff"/><circle cx="50" cy="37" r="1.800" fill="#fff"/><path d="M36 53q4 5 8 0" fill="none" ${cs(3)}/>`;
 const quiAlma = (i) => S.st.alma.includes(i);
 const quiBoneco = (p, alma = quiAlma(p.id), cls = '') => `<i class="quibon ${alma ? 'alma' : ''} ${cls}">${orn(p, '', !alma && cls === 'rosto')}${alma ? `<svg class="quilencol" viewBox="0 0 80 88" aria-hidden="true">${QUI_LENCOL}</svg>` : ''}</i>`;
 const QUI_V = '<svg class="quimarca v" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -15,9 +15,9 @@ const QUI_PORTA = `<svg class="quiporta" viewBox="0 0 80 70" aria-hidden="true">
 /* ---------- peças ---------- */
 const quiChave = (k, n = '') => `${k}${S.st.code}${S.st.game}.${n}`;
 const quiTopo = (t) => `<div class="quitopo" data-key="topo"><strong>${t}</strong>${cron()}</div>`;
-const quiFala = (quem, t, humor = '') => `<div class="quifala" data-key="fala">${suspeito(quem, humor)}<div data-key="t${esc(t)}" role="status"><h1 style="font-size:${roomy(t, 225, 100, 27)}px">${esc(t)}</h1></div></div>`;
+const quiFala = (quem, t, humor = '', alto = 84) => `<div class="quifala" data-key="fala">${suspeito(quem, humor)}<div data-key="t${esc(t)}" role="status"><h1 style="font-size:${roomy(t, 225, innerHeight < 700 ? alto : 100, 27)}px">${esc(t)}</h1></div></div>`;
 const quiRostos = (l) => `<span class="quirostos">${l.map((i) => quiBoneco(P(i), quiAlma(i), 'rosto')).join('')}</span>`;
-const quiMesa = () => `<ul class="quimesa" data-key="mesa" aria-label="A mesa">${inPlay().map((p) => `<li data-key="m${p.id}" class="${p.done ? 'ok' : ''}" aria-label="${you(p.id)}${quiAlma(p.id) ? ', fantasma' : ''}: ${p.done ? 'pronto' : 'falta'}">${quiBoneco(p, quiAlma(p.id), 'rosto')}${p.done ? QUI_V : ''}</li>`).join('')}</ul>`;
+const quiMesa = () => `<ul class="quimesa ${inPlay().length > 10 ? '' : 'poucos'}" data-key="mesa" aria-label="A mesa">${inPlay().map((p) => `<li data-key="m${p.id}" class="${p.done ? 'ok' : ''}" aria-label="${you(p.id)}${quiAlma(p.id) ? ', fantasma' : ''}: ${p.done ? 'pronto' : 'falta'}">${quiBoneco(p, quiAlma(p.id), 'rosto')}${p.done ? QUI_V : ''}</li>`).join('')}</ul>`;
 const quiFora = () => `<p class="note mid" data-key="fora">${isHost() ? 'Você ainda não está na partida. Toque em “Pôr na mesa” para entrar agora.' : `Peça para ${esc(P(S.st.host).name)} pôr você na mesa: dá para entrar agora.`}</p>`;
 // continuar: quem já tocou espera; quem comanda sempre pode seguir, mesmo de fora
 const quiSegue = (t) => (S.st.fora ? '' : P(S.st.me).done ? `<p class="waiting">${missing()}</p>` : btn('quiVai', t, 'data-key="vai"')) + force('Seguir sem esperar');
@@ -42,7 +42,7 @@ function quiPergunta() {
     baixo = `<div class="quireus" data-key="reus"><p>${t}</p>${r.length ? quiRostos(r) : ''}</div>`;
   }
   const topo = !viu ? `Pergunta ${s.num} de ${s.nq}` : s.fora ? 'Resposta' : ok ? 'Acertou!' : meu === undefined ? 'Passou a hora!' : 'Errou!';
-  return main(!viu || s.fora ? 'night' : ok ? 'green' : 'pink', quiChave('qQ', s.num), `${quiTopo(topo)}${quiFala('picles', s.q.txt, viu && !ok ? 'desc' : '')}<ol class="quiops" data-key="ops">${ops}</ol>${baixo}`,
+  return main(!viu || s.fora ? 'night' : ok ? 'green' : 'pink', quiChave('qQ', s.num), `${quiTopo(topo)}${quiFala('picles', s.q.txt, viu && !ok ? 'desc' : '', viu ? 58 : 84)}<ol class="quiops" data-key="ops">${ops}</ol>${baixo}`,
     viu ? quiSegue(s.vem === 'prova' ? 'Ir para a prova' : s.vem === 'largada' ? 'Ir para o corredor' : 'Próxima pergunta') : force('Fechar sem esperar'), 'quit');
 }
 
@@ -66,7 +66,7 @@ function quiCena(joga) { // o que está em jogo; joga: este celular pode tocar
   const s = S.st, fim = s.phase === 'qui_prova_fim', e = fim ? { v: s.faz[s.me] ?? null } : quiEsc(s.tipo === 'retratos' ? [] : null), off = joga ? '' : 'disabled';
   const quem = (v) => fim ? quiRostos(s.reus.filter((i) => s.faz[i] === v)) : '';
   if (s.tipo === 'tacas') return `<div class="quitacas" data-key="cena">${QUI_CORES.map(([nome, c], i) => { const ruim = fim && s.ruins.includes(i); return `<button data-key="t${i}" data-a="quiPoe" data-v="${i}" aria-pressed="${e.v === i}" class="${fim ? ruim ? 'ruim' : 'boa' : ''}" ${off}>${quiTaca(c, ruim)}<span>${fim ? ruim ? 'Veneno!' : 'Suco' : nome}</span>${quem(i)}</button>`; }).join('')}</div>`;
-  if (s.tipo === 'sombras') return `<div class="quisombras ${s.casas > 10 ? 'muitas' : ''}" data-key="cena">${Array.from({ length: s.casas }, (_, k) => k + 1).map((v) => { const la = fim ? s.reus.filter((i) => s.faz[i] === v) : []; return `<button data-key="e${v}" data-a="quiPoe" data-v="${v}" aria-pressed="${e.v === v}" aria-label="Esconderijo ${v}" class="${la.length > 1 || (fim && s.luz === v) ? 'luz' : ''}" ${off}><b>${v}</b>${la.length ? quiRostos(la) : '<i class="quiolhos"></i>'}</button>`; }).join('')}</div>`;
+  if (s.tipo === 'sombras') return `<div class="quisombras ${s.casas > 10 ? 'muitas' : ''} ${!fim && !s.reus.includes(s.me) ? 'longe' : ''}" data-key="cena">${Array.from({ length: s.casas }, (_, k) => k + 1).filter((v) => !fim || s.casas < 6 || s.reus.some((i) => s.faz[i] === v)).map((v) => { const la = fim ? s.reus.filter((i) => s.faz[i] === v) : []; return `<button data-key="e${v}" data-a="quiPoe" data-v="${v}" aria-pressed="${e.v === v}" aria-label="Esconderijo ${v}" class="${la.length > 1 || (fim && s.luz === v) ? 'luz' : ''}" ${off}><b>${v}</b>${la.length ? quiRostos(la) : '<i class="quiolhos"></i>'}</button>`; }).join('')}</div>`;
   const ver = fim ? s.ordem : quiVendo();
   if (ver) return `<div class="quiparede" data-key="ver">${ver.map((id, i) => quiQuadro(id, i + 1)).join('')}</div>`;
   const l = Array.isArray(e.v) ? e.v : [];
@@ -82,18 +82,18 @@ function quiProva() {
       (joga ? s.tipo === 'retratos' && quiVendo() ? '<p class="waiting">Olho nos retratos…</p>' : btn('quiFaz', botao(v), `data-key="ok" ${pronto ? '' : 'disabled'}`) : '<p class="waiting">Escolha feita. Agora é torcer.</p>') + force('Revelar sem esperar'), 'quit');
   }
   const minha = s.torce[s.me];
-  return main('night', key, `${topo}${quiCena(false)}<p class="quipede" data-key="pede">${s.fora ? 'Quem será que escapa?' : 'Quem escapa? Toque e torça em voz alta.'}</p>
-    <ul class="quitorce" data-key="torce">${s.reus.map((i) => { const p = P(i), n = quiTorcida(i); return `<li data-key="r${i}"><button data-a="quiTorce" data-id="${i}" aria-pressed="${minha === i}" ${s.fora ? 'disabled' : ''}>${quiBoneco(p, false)}${p.done ? QUI_V : ''}<span>${esc(p.name)}</span><small>${n ? `${n} ${n > 1 ? 'torcem' : 'torce'}` : p.done ? 'já foi' : 'pensando'}</small></button></li>`; }).join('')}</ul>${s.fora ? quiFora() : ''}`,
+  return main('night', key, `${topo}${quiCena(false)}<p class="quipede" data-key="pede">${s.fora ? 'Quem será que escapa?' : 'Quem escapa? Toque e torça!'}</p>
+    <ul class="quitorce ${s.reus.length > 4 ? 'muitos' : ''}" data-key="torce">${s.reus.map((i) => { const p = P(i), n = quiTorcida(i); return `<li data-key="r${i}"><button data-a="quiTorce" data-id="${i}" aria-pressed="${minha === i}" ${s.fora ? 'disabled' : ''}>${quiBoneco(p, false)}${p.done ? QUI_V : ''}<span>${esc(p.name)}</span><small class="${n ? 'tem' : ''}">${n ? `${n} ${n > 1 ? 'torcem' : 'torce'}` : p.done ? 'já foi' : 'pensando'}</small></button></li>`; }).join('')}</ul>${s.fora ? quiFora() : ''}`,
   force('Revelar sem esperar'), 'quit');
 }
 function quiProvaFim() {
   const s = S.st, [nome, quem] = QUI_P[s.tipo], reu = s.reus.includes(s.me), cai = s.caiu.includes(s.me), n = s.caiu.length, salvos = s.reus.filter((i) => !s.caiu.includes(i));
   const t = reu ? cai ? 'Você virou fantasma!' : 'Você escapou!' : !n ? 'Todo mundo escapou!' : n === 1 ? `${P(s.caiu[0]).name} virou fantasma!` : `${n} pessoas viraram fantasma!`;
   quiUmaVez(quiChave('f', s.num), () => { buzz(cai ? [80, 50, 80] : 30); if (reu && !cai) sparks(innerWidth / 2, innerHeight * 0.4, 30); });
-  const gente = (l, alma) => `<ul class="quigente ${l.length > 8 ? 'muitos' : ''}">${l.map((i, k) => `<li data-key="g${i}" style="--i:${k}">${quiBoneco(P(i), alma, alma ? 'cai' : '')}<span>${you(i)}</span></li>`).join('')}</ul>`;
+  const gente = [...s.caiu, ...salvos].map((i, k) => { const alma = k < n; return `<li data-key="g${i}" style="--i:${k}" class="${alma ? 'caiu' : ''}">${quiBoneco(P(i), alma, alma ? 'cai' : '')}<span>${you(i)}</span><small>${alma ? 'fantasma' : 'escapou'}</small></li>`; }).join('');
   const acerto = s.torce[s.me] && !reu ? s.caiu.includes(s.torce[s.me]) ? ' Sua torcida não bastou.' : ' Sua torcida deu certo!' : '';
   return main(reu ? cai ? 'pink' : 'green' : 'night', quiChave('qP', s.num), `${quiTopo(nome)}${quiFala(quem, t, n ? '' : 'susto')}${quiCena(false)}
-    <p class="note mid" data-key="lg">${n ? `Fantasma continua respondendo e também foge no fim.${acerto}` : `Ninguém caiu desta vez.${acerto}`}</p>${n ? `<h2 class="quih" data-key="hc">${n > 1 ? 'Viraram' : 'Virou'} fantasma</h2><div data-key="gc">${gente(s.caiu, true)}</div>` : ''}${salvos.length ? `<h2 class="quih" data-key="hs">${salvos.length > 1 ? 'Escaparam' : 'Escapou'}</h2><div data-key="gs">${gente(salvos, false)}</div>` : ''}`,
+    <ul class="quigente ${s.reus.length > 5 ? 'muitos' : ''}" data-key="g">${gente}</ul><p class="note mid" data-key="lg">${n ? `Fantasma segue no jogo e foge no fim.${acerto}` : `Ninguém caiu desta vez.${acerto}`}</p>`,
   quiSegue(s.vem === 'largada' ? 'Ir para o corredor' : 'Próxima pergunta'), 'quit');
 }
 
@@ -114,7 +114,7 @@ function quiPista() {
 const quiFaltam = () => { const n = S.st.porta - (S.st.pos[S.st.me] ?? 0); return n <= 0 ? 'Na porta!' : n === 1 ? 'Falta 1 casa' : `Faltam ${n} casas`; };
 function quiCorrida() {
   const s = S.st, key = quiChave('qC'), eu = quiAlma(s.me), ph = s.phase;
-  if (ph === 'qui_largada') return main('night', key, `${quiTopo('Meia-noite!')}${quiPista()}<div class="quipainel" data-key="p0"><h1>A porta abriu. Corram!</h1><p>Marque o que faz parte do tema. Cada acerto anda 1 casa, e quem chega primeiro na porta ganha a partida.</p><p>${s.fora ? 'Fantasma larga atrás, mas' : eu ? 'Você larga atrás, mas' : s.alma.length ? 'Cuidado: fantasma larga atrás, mas' : 'Ninguém virou fantasma: todos largam juntos.'}${s.alma.length || s.fora ? ' quem acerta os 3 atravessa a parede e anda 4.' : ''}</p></div>${s.fora ? quiFora() : ''}`, quiSegue('Correr!'), 'quit quicor');
+  if (ph === 'qui_largada') return main('night', key, `${quiTopo('Meia-noite!')}${quiPista()}<div class="quipainel" data-key="p0"><h1>A porta abriu. Corram!</h1><p>Marque o que faz parte do tema: cada acerto anda 1 casa. Primeiro na porta ganha!</p>${s.alma.length || s.fora ? `<p>${eu || s.fora ? 'Você larga atrás, mas, se acertar' : 'Cuidado: fantasma que acerta'} os 3, anda 4.</p>` : ''}</div>${s.fora ? quiFora() : ''}`, quiSegue('Correr!'), 'quit quicor');
   const viu = ph === 'qui_corre', l = viu ? s.meu || [] : s.fora ? [] : quiEsc([null, null, null]).v, n = s.anda?.[s.me];
   const itens = s.itens.map((o, k) => {
     const txt = o.txt ?? o, b = (v, t) => `<button data-a="quiMarca" data-k="${k}" data-v="${v ? 1 : ''}" aria-pressed="${l[k] === v}" aria-label="${esc(txt)}: ${t}" class="${viu ? o.ok === v ? 'certa' : l[k] === v ? 'errada' : 'apaga' : ''}" ${viu || s.fora ? 'disabled' : ''}>${v ? QUI_V : QUI_X}${t}</button>`;
@@ -122,9 +122,9 @@ function quiCorrida() {
   }).join('');
   if (viu) quiUmaVez(quiChave('a', s.passo), () => { buzz(s.venceu === s.me ? [60, 40, 60, 40, 200] : n ? 30 : 60); if (s.venceu === s.me) sparks(innerWidth / 2, innerHeight * 0.25, 60); });
   const topo = viu ? s.venceu ? 'A porta!' : s.fora ? 'Correndo!' : n ? `Andou ${n}!` : 'Ficou parado!' : s.fora ? `Rodada ${s.volta}` : quiFaltam();
-  const pe = viu ? s.venceu ? `<p class="quipe" data-key="pe${s.passo}"><b>${s.pos[s.venceu] >= s.porta ? `${you(s.venceu)} chegou na porta!` : `Acabou o tempo: ${vc(s.venceu)} ficou mais perto!`}</b></p>` : `<p class="quipe" data-key="pe${s.passo}">${s.fora ? 'Quem chega primeiro?' : n === 4 ? 'Você atravessou a parede!' : quiFaltam() + '.'}</p>` : '';
-  return main('night', key, `${quiTopo(topo)}${quiPista()}<div class="quipainel" data-key="p1"><h1 data-key="t${s.volta}">${esc(s.tema)}<small>${viu ? 'A resposta' : 'Faz parte?'}</small></h1><ul class="quiitens" data-key="l${s.volta}">${itens}</ul></div>${s.fora ? quiFora() : pe || `<p class="quipe" data-key="pe">${l.every((v) => v !== null) ? missing() : 'O que você marcar já vale.'}</p>`}`,
-    viu ? quiSegue(s.venceu ? 'Ver o final' : 'Continuar') : force('Correr sem esperar'), 'quit quicor');
+  const chegou = viu && s.venceu && (s.pos[s.venceu] >= s.porta ? `${you(s.venceu)} chegou na porta!` : `Acabou o tempo: ${vc(s.venceu)} ficou mais perto!`);
+  return main('night', key, `${quiTopo(topo)}${quiPista()}<div class="quipainel" data-key="p1"><h1 data-key="t${s.volta}${chegou ? 'f' : ''}" role="status">${chegou || esc(s.tema)}<small>${chegou ? esc(s.tema) : !viu ? 'Faz parte?' : n === 4 ? 'Você atravessou a parede!' : 'A resposta'}</small></h1><ul class="quiitens" data-key="l${s.volta}">${itens}</ul></div>${s.fora ? quiFora() : ''}`,
+    viu ? force(s.venceu ? 'Ver o final' : 'Seguir sem esperar') : force('Correr sem esperar'), 'quit quicor');
 }
 
 /* ---------- o fim ---------- */
@@ -161,8 +161,8 @@ const tAlma = (p, x, y, w) => `${tDoll(p, x, y, w)}<g transform="translate(${x} 
 Object.assign(NEW_TUT, {
   quiz: (c) => [
     ['night', 'Responda no seu celular.', `${tPop(200, tSay(160, 4, 300, 'Capital da Austrália?', 160))}${[['Sydney', '#fff'], ['Camberra', '#7ed3a8'], ['Perth', '#fff'], ['Melbourne', '#fff']].map(([t, cor], i) => tPop(600 + i * 150, tCard(i % 2 ? 240 : 80, 86 + (i >> 1) * 56, 146, t, cor))).join('')}${tRow(c, 214)}`],
-    ['red', 'Errou? Vai para uma prova.', `${QUI_CORES.map(([, cor], i) => tPop(300 + i * 150, `<g transform="translate(${8 + i * 78} 26) scale(1.08)">${quiTaca(cor, i === 1 || i === 2).replace(/<\/?svg[^>]*>/g, '')}</g>`)).join('')}${tPop(1100, tCard(160, 128, 250, 'Duas têm veneno!', '#ffc83d'))}${tDoll(c[1], 104, 184, 108)}`],
-    ['pink', 'Perdeu, vira fantasma. E continua jogando!', `${tDoll(c[0], 4, 96, 96)}${tDoll(c[2], 220, 96, 96)}${tDoll(c[1], 100, 76, 120)}${tFly(900, 0, -120, `<g transform="translate(100 76) scale(1.5)">${QUI_LENCOL}</g>`)}${tPop(1700, tSay(160, 8, 190, 'Buuu!', 160))}`],
-    ['night', 'No fim, corram para a porta!', `<path d="M116 92h88l96 206H20z" fill="#8a2f3a" stroke="${INK}" stroke-width="4"/><path d="M95 140h130M70 192h180" stroke="#c9566a" stroke-width="4"/><g transform="translate(104 -6) scale(1.4)">${QUI_PORTA.replace(/<\/?svg[^>]*>/g, '')}</g>${tFly(400, 0, 60, tDoll(c[0], 92, 112, 76))}${tFly(700, 0, 90, tDoll(c[2], 166, 130, 76))}${tFly(1200, 0, 120, tAlma(c[1], 122, 196, 84))}`],
+    ['red', 'Errou? Tem prova!', `${QUI_CORES.map(([, cor], i) => tPop(300 + i * 150, `<g transform="translate(${8 + i * 78} 26) scale(1.08)">${quiTaca(cor, i === 1 || i === 2).replace(/<\/?svg[^>]*>/g, '')}</g>`)).join('')}${tPop(1100, tCard(160, 128, 250, 'Duas têm veneno!', '#ffc83d'))}${tDoll(c[1], 104, 184, 108)}`],
+    ['pink', 'Perdeu? Jogue de fantasma!', `${tDoll(c[0], 4, 96, 96)}${tDoll(c[2], 220, 96, 96)}${tDoll(c[1], 100, 76, 120)}${tFly(900, 0, -120, `<g transform="translate(100 76) scale(1.5)">${QUI_LENCOL}</g>`)}${tPop(1700, tSay(160, 8, 190, 'Buuu!', 160))}`],
+    ['night', 'Corram para a porta!', `<path d="M116 92h88l96 206H20z" fill="#8a2f3a" stroke="${INK}" stroke-width="4"/><path d="M95 140h130M70 192h180" stroke="#c9566a" stroke-width="4"/><g transform="translate(104 -6) scale(1.4)">${QUI_PORTA.replace(/<\/?svg[^>]*>/g, '')}</g>${tFly(400, 0, 60, tDoll(c[0], 92, 112, 76))}${tFly(700, 0, 90, tDoll(c[2], 166, 130, 76))}${tFly(1200, 0, 120, tAlma(c[1], 122, 196, 84))}`],
   ],
 });

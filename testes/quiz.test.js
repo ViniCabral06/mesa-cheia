@@ -270,7 +270,8 @@ test('bots jogam partidas inteiras sozinhos', () => {
     const j = sozinho('quiz', n);
     for (let k = 0; j.r.phase !== 'qui_fim'; k++) {
       assert.ok(k < 400, j.r.phase); const ph = j.r.r.passo;
-      for (const p of j.r.players) if (j.r.r.passo === ph) j.m.bot(j.r, p, j.m.acts);
+      if (j.r.phase === 'qui_corre') j.passa();
+      else for (const p of j.r.players) if (j.r.r.passo === ph) j.m.bot(j.r, p, j.m.acts);
       assert.notEqual(j.r.r.passo, ph, `parou em ${j.r.phase}`);
     }
     assert.ok(j.r.players.some((p) => p.score >= ESCAPA));
@@ -289,7 +290,8 @@ test('pelo servidor: 4 celulares, um chega no meio, até o pódio e a revanche',
       e.c = await m.entra('Elis', a.code); await a.espera((x) => x.st.entra?.ids.includes(e.c.st.me)); assert.equal(a.st.entra.modo, 'vivo');
       a.manda({ t: 'poe', id: e.c.st.me, modo: 'vivo' }); await e.c.espera((x) => x.st.fora === false); assert.ok(e.c.st.alma.includes(e.c.st.me)); assert.equal(a.st.num, 2); l.push(e.c);
     }
-    for (const x of l) {
+    if (phase === 'qui_corre') a.manda({ t: 'force' });
+    else for (const x of l) {
       await x.espera((y) => y.st.passo >= passo); if (x.st.passo !== passo) break;
       const s = x.st; assert.ok(!JSON.stringify(s).includes('wikipedia') && s.ms > 0);
       if (phase === 'qui_pergunta') x.manda({ t: 'qui_resp', n: passo, v: s.q.ops.indexOf(CERTA.get(s.q.txt)) });

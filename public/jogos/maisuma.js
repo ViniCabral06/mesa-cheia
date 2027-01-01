@@ -50,8 +50,8 @@ function maiCartas({ mao, est, nova, salvou, gira }, mini) {
 const MAI_EST = { parou: 'parou', estourou: 'estourou!', sete: 'sete!' };
 const maiFora = (p) => `<i class="maicaco">${orn(p, '', true)}</i>`;
 function maiLugar(p, d, cls = '') {
-  const v = d.est === 'estourou' ? 0 : maiSoma(d.mao.filter((c) => c !== 'costas' && !(d.salvou && (c === 'chance' || c === d.nova)))) + (d.salvou ? d.nova : 0);
-  return `<li data-key="p${p.id}" class="mailugar ${d.est} ${p.id === S.st.me ? 'eu' : ''} ${cls}">${maiFora(p)}<span><b>${you(p.id)}</b><small>${d.salvou ? 'salvou!' : MAI_EST[d.est] || (S.st.phase === 'mais_escolhe' ? p.done ? 'decidiu' : 'pensando' : 'puxou')}</small></span><em>${v}</em><div>${maiCartas(d, true)}</div></li>`;
+  const v = d.est === 'estourou' ? 0 : maiSoma(d.salvou ? d.mao.slice(0, -1) : d.mao); // a repetida que a Segunda Chance salvou não soma
+  return `<li data-key="p${p.id}" class="mailugar ${d.est} ${p.id === S.st.me ? 'eu' : ''} ${cls}">${maiFora(p)}<span><b>${you(p.id)}</b><small>${d.salvou ? 'salvou!' : MAI_EST[d.est] || (S.st.phase === 'mais_escolhe' ? p.done ? 'decidiu' : 'pensando' : S.st.veio && !(p.id in S.st.veio) ? 'chegou' : 'puxou')}</small></span><em>${v}</em><div>${maiCartas(d, true)}</div></li>`;
 }
 function maiMesa(aberta) { // quem ainda puxa vem na frente
   const s = S.st, l = inPlay().filter((p) => p.id !== s.me && s.maos[p.id]), joga = (p) => s.veio ? s.veio[p.id] !== undefined : s.est[p.id] === 'joga';
@@ -77,7 +77,7 @@ function maiFala(d, aberta) {
 function maiJogo() {
   const s = S.st, aberta = maiAberta(), escolhe = s.phase === 'mais_escolhe', relogio = `<div class="maitopo" data-key="topo">${escolhe ? cron() : `<p class="maivirando">${aberta ? 'Virou!' : 'Virando…'}</p>`}</div>`;
   const pe = escolhe ? force('Virar sem esperar') : '';
-  if (s.fora || !s.maos[s.me]) return main('sky', maiChave(), `${relogio}<p class="lead" data-key="fora">Você entra na próxima rodada. Enquanto isso, olhe quem é guloso.</p>${maiMesa(aberta)}`, pe, 'mais');
+  if (s.fora || !s.maos[s.me]) return main('sky', maiChave(), `${relogio}<p class="lead" data-key="fora">${isHost() ? 'Você ainda não está na partida. Toque em “Pôr na mesa” para entrar agora.' : `Peça para ${esc(P(s.host).name)} pôr você na mesa: dá para entrar agora, sem parar o jogo.`}</p>${maiMesa(aberta)}`, pe, 'mais');
   const d = maiDe(s.me, aberta), toca = `${s.vez}${s.phase}${aberta}`;
   if (S.maiT !== toca) { // uma vez por virada
     S.maiT = toca;

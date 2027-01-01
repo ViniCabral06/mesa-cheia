@@ -49,9 +49,9 @@ function boiRegra(c, a) {
 function boiEscolhe() {
   const s = S.st, e = boiEsc(), c = s.eu ?? e.c, a = c === null || s.fora ? null : boiOnde(s.filas, c);
   const topo = `<div class="boitopo" data-key="topo"><strong>Carta ${s.vez} de ${s.vezes}</strong>${cron()}</div>`, pasto = boiCurral(s.filas, { alvo: a, c });
-  if (s.fora) return main('green', boiChave(), `${topo}${pasto}<p class="lead" data-key="fora">Você entra na próxima partida. Enquanto isso, torça contra alguém.</p>${boiConta(s.bois)}`, force('Entrar sem esperar'), 'boi');
+  if (s.fora) return main('green', boiChave(), `${topo}${pasto}<p class="lead" data-key="fora">${isHost() ? 'Você ainda não está na partida. Toque em “Pôr na mesa” para entrar agora.' : `Peça para ${esc(P(s.host).name)} pôr você na mesa: dá para entrar agora, sem parar o jogo.`}</p>${boiConta(s.bois)}`, force('Entrar sem esperar'), 'boi');
   if (s.eu) return main('green', boiChave(), `${topo}${pasto}<p class="boiregra" data-key="regra" role="status"><b>Você jogou a ${s.eu}</b>${missing()}</p>${boiConta(s.bois)}<div data-key="mesa">${crowd(inPlay())}</div>`, force('Entrar sem esperar'), 'boi');
-  const r = boiRegra(c, a), mais = Math.max(...Object.values(s.bois)), eu = s.bois[s.me], tem = !mais ? 'Ninguém levou boi ainda.' : `Você tem ${boiGado(eu)}. ${eu === mais ? 'É quem mais tem!' : `Quem mais tem está com ${mais}.`}`;
+  const r = boiRegra(c, a), mais = Math.max(...Object.values(s.bois)), eu = s.bois[s.me], tem = !mais ? 'Ninguém levou boi ainda.' : `Você ${eu ? '' : 'não '}tem ${boiGado(eu)}. ${eu === mais ? 'É quem mais tem!' : `Quem mais tem está com ${mais}.`}`;
   return main('green', boiChave(), `${topo}${pasto}<p class="boiregra" data-key="regra" role="status"><b>${r[0]}</b>${r[1]}</p><ul class="boimao" data-key="mao" aria-label="Sua mão">${s.mao.map((n) => `<li data-key="m${n}"><button data-a="boiV" data-v="${n}" aria-pressed="${c === n}" aria-label="${n}, ${boiGado(boisDe(n))}">${boiTag(n)}</button></li>`).join('')}</ul><p class="boitem" data-key="tem">${tem}</p>`,
   btn('boiJoga', c === null ? 'Toque numa carta' : `Jogar a ${c}`, `data-key="ok" ${c === null ? 'disabled' : ''}`), 'boi');
 }
@@ -91,7 +91,8 @@ function boiFim() {
   const l = inPlay().filter((p) => p.id in s.bois).sort((a, b) => s.bois[a.id] - s.bois[b.id]), menos = s.bois[l[0].id], mais = s.bois[l.at(-1).id];
   const m = l.filter((p) => s.bois[p.id] === menos).map((p) => p.id), v = l.filter((p) => s.bois[p.id] === mais).map((p) => p.id);
   const t = menos === mais ? 'Empate geral no pasto!' : m.length > 1 ? 'Empate no pasto!' : m[0] === s.me ? 'Você venceu!' : `${P(m[0]).name} venceu!`;
-  return main(m.includes(s.me) ? 'yellow' : 'sky', key, `<div class="stage tight"><div class="boidono">${BOI}<b>${menos}</b></div><h1 class="big pop" style="font-size:${fit(t, 330, 50)}px">${esc(t)}</h1><p class="lead">Menos gado: ${boiGado(menos)}.${menos === mais ? '' : ` Quem encheu o pasto: ${v.length > 3 ? `${v.length} pessoas` : lista(v.map(vc))}, com ${boiGado(mais)}.`}</p></div>
+  const gente = (q) => q.length > 3 ? `${q.length} pessoas` : lista(q.map(vc)), menor = m.length > 1 && menos !== mais ? `${primeira(gente(m))} empataram com ${boiGado(menos)}.` : `Menos gado: ${boiGado(menos)}.`;
+  return main(m.includes(s.me) ? 'yellow' : 'sky', key, `<div class="stage tight"><div class="boidono">${BOI}<b>${menos}</b></div><h1 class="big pop" style="font-size:${fit(t, 330, 50)}px">${esc(t)}</h1><p class="lead">${menor}${menos === mais ? '' : ` Quem encheu o pasto: ${gente(v)}, com ${boiGado(mais)}.`}</p></div>
     ${prendaCard()}<h2>Placar</h2><p class="note">Cada um ganha a diferença entre ${boiGado(mais)} e os seus.</p>${scores()}${boiConta(s.bois)}`, onward(), 'result boi');
 }
 
@@ -120,7 +121,7 @@ Object.assign(NEW_TUT, {
   boi: (c) => [
     ['green', 'Todo mundo escolhe uma carta em segredo.', `${[8, 27, 46].map((n, i) => tPop(200 + i * 250, boiEtiq(n, 22 + i * 96, i === 1 ? 8 : 24, 84))).join('')}${tG('tpress', 1300, tBox(106, 0, 108, 86, 'none', 16))}${tRow(c, 180)}`],
     ['sky', 'Ela entra atrás do menor mais perto.', `${tFila(40, [12, 24])}${tFila(118, [41])}${tFly(1000, 60, 150, boiEtiq(27, 112, 53, 47))}${tDoll(c[0], 124, 208, 78)}`],
-    ['pink', 'A sexta da fila leva o gado inteiro!', `${tFila(30, [12, 24, 27, 30, 33])}${tFly(900, 0, 150, boiEtiq(38, 262, 43, 47))}${tDoll(c[1], 60, 150, 110)}${tPop(1700, `${boiSolto(190, 150, 70)}${tPts(270, 196, '12')}`)}`],
+    ['pink', 'A sexta da fila leva o gado inteiro!', `${tFila(30, [12, 24, 27, 30, 33])}${tFly(900, 0, 150, boiEtiq(38, 262, 43, 47))}${tDoll(c[1], 60, 150, 110)}${tPop(1700, `${boiSolto(190, 150, 70)}${tPts(270, 196, '11')}`)}`],
     ['yellow', 'Menos bois, mais pontos. Cuidado com a 55!', `${[[7, 1], [25, 2], [40, 3], [33, 5], [55, 7]].map(([n, b], i) => tPop(200 + i * 300, `${boiEtiq(n, 8 + (i % 3) * 104 + (i > 2 ? 50 : 0), i > 2 ? 100 : 8, 92)}`)).join('')}${tDoll(c[2], 60, 196, 86)}${tPop(1900, boiSolto(180, 200, 72))}`],
   ],
 });

@@ -5,4 +5,5 @@ module.exports = [
   require('./prefeito'),
   require('./corrida'),
   require('./maisuma'),
+  require('./boi'),
 ];

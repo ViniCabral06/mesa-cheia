@@ -20,6 +20,12 @@ const gdFuros = `<svg class="gd-furos" viewBox="0 0 200 300" aria-hidden="true">
 /* ---------- a mesa ---------- */
 function gdLugares() { // eu embaixo (fora da mesa); os outros em arco, na ordem de verdade
   const s = S.st, l = S.gdOrdem || s.order, k = l.indexOf(s.me), o = k < 0 ? l : [...l.slice(k + 1), ...l.slice(0, k)], n = o.length, m = {};
+  // na TV ninguém está "embaixo": a mesa inteira em volta, sem ninguém no alto nem no pé do meio, onde ficam a carta e o monte
+  if (S.tv !== null && n > 9) { // mesa cheia na TV: uma fileira em cima e outra embaixo, no sentido da roda
+    const alto = Math.ceil(n / 2), baixo = n - alto;
+    o.forEach((i, j) => { m[i] = j < alto ? [2 + ((j + 0.5) * 94) / alto, 17] : [96 - ((j - alto + 0.5) * 94) / baixo, 83]; }); return m;
+  }
+  if (S.tv !== null) { o.forEach((i, j) => { const a = Math.PI / 2 + ((j + 0.5) * 2 * Math.PI) / n; const c = Math.cos(a), v = Math.sin(a); m[i] = [50 + 43 * Math.sign(c) * Math.abs(c) ** 0.7, 50 + 35 * Math.sign(v) * Math.abs(v) ** 0.55]; }); return m; }
   const largo = n > 7; // mesa cheia: o arco desce mais pelos lados
   const A = Array.from({ length: 181 }, (_, q) => { const a = ((largo ? 142 : 158) + ((largo ? 256 : 224) * q) / 180) * Math.PI / 180; return [50 + 41 * Math.cos(a), largo ? 52 + 43 * Math.sin(a) : 57 + 40 * Math.sin(a)]; }), d = [0]; for (let q = 1; q < 181; q++) d.push(d[q - 1] + Math.hypot((A[q][0] - A[q - 1][0]) * 1.27, A[q][1] - A[q - 1][1]));
   o.forEach((i, j) => { const alvo = n === 1 ? d[180] / 2 : (d[180] * j) / (n - 1); m[i] = A[Math.max(0, d.findIndex((v) => v >= alvo - 0.001))]; }); // mesma distância entre vizinhos

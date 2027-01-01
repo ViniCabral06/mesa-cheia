@@ -214,21 +214,41 @@ function tvGolpe() {
   const s = S.st, mostraT = !['prova', 'queda', 'efeito'].includes(s.et) && s.tempo;
   gdNovos(); // os lances viram animação e som também aqui
   const pr = mostraT ? (restaMs() / (s.tempo * 1000)).toFixed(3) : 0;
-  return tvMain('golpe', `tvgd${s.game}.${s.round}.${s.notice?.id || ''}`, `${tvTopo()}<div class="tvgd gd" data-key="gd"><div class="gd-pavio ${mostraT ? '' : 'some'} ${restaMs() < 8000 ? 'fim' : ''}" data-key="pavio"><i style="transform:scaleX(${pr})"></i><u style="left:${(pr * 100).toFixed(1)}%"></u></div>${gdSala()}<div class="tvbanco" data-key="banco">${gdMonte()}</div></div>`, 'gd');
+  return tvMain('golpe', `tvgd${s.game}.${s.round}.${s.notice?.id || ''}`, `${tvTopo()}<div class="tvgd gd" data-key="gd"><div class="gd-pavio ${mostraT ? '' : 'some'} ${restaMs() < 8000 ? 'fim' : ''}" data-key="pavio"><i style="transform:scaleX(${pr})"></i><u style="left:${(pr * 100).toFixed(1)}%"></u></div>${s.order.length > 9 ? gdSala().replace('class="gd-sala ', 'class="gd-sala lotada ') : gdSala()}<div class="tvbanco" data-key="banco">${gdMonte()}</div></div>`, 'gd');
 }
 
 /* ---------- resultados: a tela do celular, aberta em colunas ---------- */
 // o celular já sabe desenhar cada resultado; aqui o miolo dele vai para uma folha larga, sem barra nem botões
+// "3 não votaram" no lugar de uma linha para cada; e cada título anda junto da sua lista, num bloco só
+const TV_NAO = { votou: 'votaram', chutou: 'chutaram', apostou: 'apostaram' };
+function tvBlocos(body) {
+  for (const ul of body.querySelectorAll('ul')) {
+    const fora = {};
+    for (const li of [...ul.children]) {
+      const v = [...li.querySelectorAll('*')].map((el) => el.textContent.trim().match(/^não (votou|chutou|apostou)$/)?.[1]).find(Boolean);
+      if (v) { fora[v] = (fora[v] || 0) + 1; li.remove(); }
+    }
+    for (const [v, n] of Object.entries(fora)) ul.insertAdjacentHTML('beforeend', `<li class="tvsem" data-key="sem${v}">${n} não ${n > 1 ? TV_NAO[v] : v}</li>`);
+  }
+  [...body.querySelectorAll(':scope > h2')].forEach((h, i) => {
+    const lista = h.nextElementSibling;
+    if (!lista || lista.tagName === 'H2') return h.remove();
+    const b = document.createElement('section');
+    b.className = 'tvbloco'; b.dataset.key = `b${i}`;
+    h.before(b); b.append(h, lista);
+  });
+}
 function tvFolha(html) {
   const box = document.createElement('div');
   box.innerHTML = html;
   const main = box.firstElementChild, body = main.querySelector('.body');
   const cls = [...main.classList].filter((c) => c !== 's').join(' ');
+  tvBlocos(body);
   return tvMain(main.dataset.tone, 'tv' + main.dataset.key, `${tvTopo()}<div class="tvarea" data-key="area"><div class="tvfolha body ${cls}" data-key="folha">${body.innerHTML}</div></div>`, cls.includes('gd') ? 'gd' : '');
 }
 // experimenta de 1 a 4 colunas e fica com a que deixa as letras maiores sem cortar nada.
 // As letras miúdas do celular sobem até o piso de leitura a 3 metros antes de medir.
-const TV_COL = 372, TV_VAO = 44, TV_PISO = 28;
+const TV_PISO = 28;
 function tvPiso(folha, px) {
   for (const el of folha.querySelectorAll('[data-piso]')) { el.style.fontSize = ''; el.removeAttribute('data-piso'); }
   if (!px) return;
@@ -238,44 +258,46 @@ function tvPiso(folha, px) {
 // com mesa cheia o resultado pode não caber nem em 28 px: a TV mostra o principal e deixa o resto no celular
 function tvSome(el) { el.style.display = 'none'; el.setAttribute('data-cortado', ''); }
 function tvCorta(folha) {
-  const placar = folha.querySelector(':scope > ul.score');
-  const resto = [...(placar?.children || [])].slice(8).filter((li) => li.offsetHeight);
+  const placar = folha.querySelector(':scope > .tvbloco:has(> ul.score)');
+  const resto = [...(placar?.querySelector('ul.score').children || [])].slice(8).filter((li) => li.offsetHeight);
   if (resto.length) { resto.forEach(tvSome); return true; }
   // de trás para a frente: o que vem no fim é o detalhe. A lista em ordem (ol) é o próprio resultado: antes dela sai o placar
-  const sobra = [...folha.children].slice(1).filter((el) => el.tagName !== 'H2' && el.tagName !== 'OL' && el.offsetHeight);
+  const sobra = [...folha.children].slice(1).filter((el) => el.offsetHeight && !el.matches('ol') && !el.querySelector(':scope > ol'));
   const vai = sobra.filter((el) => el !== placar).at(-1) || sobra.at(-1);
   if (!vai) return false;
-  if (vai.previousElementSibling?.tagName === 'H2') tvSome(vai.previousElementSibling);
   tvSome(vai);
   return true;
 }
+// lista comprida vira duas colunas dentro do próprio bloco, lidas de cima para baixo
+function tvLargas(folha, alto) {
+  for (const l of folha.querySelectorAll(':scope > .tvbloco > :is(ul, ol), :scope > :is(ul, ol)')) {
+    const n = [...l.children].filter((li) => li.style.display !== 'none').length, b = l.closest('.tvfolha > *');
+    const poe = (larga) => { b.classList.toggle('tvlarga', larga); l.style.gridTemplateRows = larga ? `repeat(${Math.ceil(n / 2)}, auto)` : ''; };
+    poe(n > 8);
+    if (n > 3 && b.offsetHeight > alto) poe(true); // poucas linhas, mas altas ("Quem era quem"): também em duas
+  }
+}
+// os blocos descem em colunas e nunca se partem; acha a maior escala em que todos cabem, com a letra no piso
 function tvEncaixa() {
   const folha = document.querySelector('main:not(.bye) .tvfolha'), area = folha?.parentNode;
   if (!folha) return;
   for (const el of folha.querySelectorAll('[data-cortado]')) { el.style.display = ''; el.removeAttribute('data-cortado'); }
-  for (const h of folha.querySelectorAll(':scope > h2')) if (!h.nextElementSibling?.offsetHeight) tvSome(h); // título de lista vazia
+  for (const l of folha.querySelectorAll('ul:empty, ol:empty')) tvSome(l.closest('.tvfolha > *'));
   const W = area.clientWidth, H = area.clientHeight;
-  const mede = (n, px) => {
-    folha.style.width = `${n * TV_COL + (n - 1) * TV_VAO}px`; folha.style.columnCount = n;
-    tvPiso(folha, px);
-    return Math.min(W / folha.offsetWidth, H / folha.scrollHeight, 2.2);
+  const mede = (k) => {
+    folha.style.width = `${W / k}px`; folha.style.height = `${H / k}px`;
+    tvPiso(folha, Math.ceil(TV_PISO / k));
+    tvLargas(folha, H / k);
+    return [...folha.children].every((b) => !b.offsetHeight || (b.offsetLeft >= -1 && b.offsetLeft + b.offsetWidth <= W / k + 1 && b.offsetHeight <= H / k + 1));
   };
-  // a maior escala em que tudo cabe com a letra no piso; abaixo de 0,8 a letra já estoura a coluna
-  const tenta = (n) => {
-    let melhor = null;
-    for (let baixo = 0.8, alto = 2.2, k = baixo, volta = 0; volta < 7; volta++, k = (baixo + alto) / 2) {
-      const px = Math.ceil(TV_PISO / k);
-      if (mede(n, px) >= k) { melhor = { k, n, px }; baixo = k; } else if (volta) alto = k; else break;
-    }
-    return melhor;
-  };
-  let melhor;
+  // abaixo de 0,8 a letra no piso já estoura a coluna: aí é hora de cortar
+  let k = 0;
   do {
-    melhor = null;
-    for (let n = 1; n <= 5; n++) { const m = tenta(n); if (m && (!melhor || m.k > melhor.k * 1.03)) melhor = m; }
-  } while (!melhor && tvCorta(folha));
-  melhor ||= { n: 1, px: 0 };
-  const k = mede(melhor.n, melhor.px);
+    if (!mede(0.8)) continue;
+    for (let baixo = 0.8, alto = 2.2, volta = 0; volta < 7; volta++) { const m = (baixo + alto) / 2; if (mede(m)) baixo = m; else alto = m; k = baixo; }
+  } while (!k && tvCorta(folha));
+  k ||= 0.8;
+  mede(k);
   folha.style.transform = `translate(-50%, -50%) scale(${k.toFixed(3)})`;
 }
 

@@ -32,7 +32,7 @@ function visaoTv(r, { base, visao }) {
   if (r.phase === 'lobby' && r.sorteio) v.sorteio = r.sorteio;
   if (!conhece || FORA_DA_RODADA.includes(r.phase)) return v;
   try {
-    if (r.phase === 'final' || RESULTADOS[r.kind].includes(r.phase)) return { ...visao(), ...v };
+    if (r.phase === 'final' || RESULTADOS[r.kind].includes(r.phase)) return { ...visao(), ...v, resultado: true }; // a tela da TV sabe que pode abrir a do celular
     const de = visao();
     // o tempo da bomba é segredo
     if (r.phase !== 'pavio') Object.assign(v, copia(de, ['ms', 'tempo']));

@@ -4,7 +4,7 @@
      nome, como (uma linha), arte()   o cartão da faixa
      monta(palco)                     desenha a folha e devolve a função que recebe cada mensagem { t: 'esp', k, ... } */
 
-const jgPode = () => !!S.st && !S.st.rew && (S.st.phase === 'lobby' || !P(S.st.me).playing);
+const jgPode = () => !!S.st && !S.st.tv && !S.st.rew && (S.st.phase === 'lobby' || !P(S.st.me).playing);
 const jgManda = (k, o) => tell({ t: 'esp', do: 'joga', k, ...o });
 // no Cidade Dorme um barulho ou uma vibração no meio da partida chama atenção: fora do lobby, nada toca nem treme
 const jgQuieto = () => S.st.kind === 'cidade' && S.st.phase !== 'lobby';

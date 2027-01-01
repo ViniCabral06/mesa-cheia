@@ -43,7 +43,8 @@ function confereTv(msg, celulares, oQue) {
   for (const p of msg.players) assert.deepEqual(Object.keys(p).filter((k) => !PESSOA.includes(k)), [], `${oQue}: pessoa`);
   assert.equal(msg.me, '', oQue);
   for (const k of ['isAdmin', 'botAuto', 'botCount', 'myVote', 'words', 'ideas']) assert.ok(!msg[k] || msg[k].length === 0, `${oQue}: ${k}`);
-  if (RESULTADO.includes(msg.phase)) return;
+  assert.equal(!!msg.resultado, RESULTADO.includes(msg.phase), `${oQue}: marca de resultado`);
+  if (msg.resultado) return;
   const pode = [...SEMPRE, ...(msg.phase === 'lobby' ? ['sorteio'] : []), 'vezDe', 'ms', 'tempo', ...(msg.kind === 'golpe' && msg.phase === 'g_jogo' ? GOLPE : [])];
   assert.deepEqual(Object.keys(msg).filter((k) => !pode.includes(k)), [], `${oQue}: chave fora da lista`);
   for (const c of Object.values(msg.cartas || {})) for (const carta of c) if (!carta.up) assert.equal(carta.c, null, `${oQue}: carta fechada com nome`);

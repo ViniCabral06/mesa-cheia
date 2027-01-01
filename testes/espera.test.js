@@ -92,8 +92,11 @@ test('quem reconecta volta fora do joguinho e vê quem está jogando', async () 
   await b.sai();
   await a.espera(() => ids(a, 'bola').length === 1);
   const volta = await m.entra('Pessoa 1', a.code);
-  await volta.espera(() => gente(volta));
+  await passou(volta);
   assert.equal(eu(volta), id);
+  // o celular zera a lista no hello: só vale o que chega depois dele
+  const ola = volta.msgs.findLastIndex((x) => x.t === 'hello');
+  assert.ok(volta.msgs.slice(ola).some((x) => x.t === 'esp' && x.gente));
   assert.deepEqual(ids(volta, 'bola'), de(a));
   await volta.sai();
   await sai();

@@ -179,8 +179,8 @@ function fecha(r, ids) {
 const sai = (r, id) => fecha(r, [id]);
 // o celular voltou (ou é outro aparelho): a folha dele está fechada, e ele precisa saber de novo quem joga
 function volta(r, id) {
-  salas.get(r.code)?.visto.delete(id);
   sai(r, id);
+  salas.get(r.code)?.visto.delete(id); // depois do sai, que avisa antes do hello, e o celular zera a lista no hello
 }
 function apaga(code) {
   for (const j of salas.get(code)?.jogos.values() || []) para(j);

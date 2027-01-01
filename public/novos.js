@@ -182,7 +182,7 @@ function pic(k) {
   return '<div class="folha vazia"><p>Chegando…</p></div>';
 }
 function inkNow() { // o desenho desta etapa; sobrevive se a página recarregar
-  const k = `${S.st.code}.${S.st.game}.${S.st.step}${deQuem()}`;
+  const k = `${S.st.code}.${S.st.game}.${S.st.step}`;
   if (S.ink?.k !== k) { const kept = store.get('ink'); S.ink = kept?.k === k ? { tool: 'p', fill: false, r: [], ...kept, l: unpack(kept.d) } : { k, l: [], r: [], c: 0, w: 1, tool: 'p', fill: false }; }
   S.ink.r ||= []; S.ink.tool ||= 'p';
   return S.ink;

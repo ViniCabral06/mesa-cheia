@@ -124,7 +124,7 @@ function stoEscreve() {
   } else if (!stoT && l.some((t, i) => enxuta(t) !== s.meu[i])) stoManda(); // ficou sem conexão enquanto escrevia
   return main('yellow', key, `<div class="stocima" data-key="cima">${stoLetraEl(s.letra)}<div>${s.ms === undefined ? '<p class="stolivre">Sem relógio</p>' : cron()}<ul class="stogente" aria-label="Quantas cada um já escreveu">${inPlay().filter((p) => p.id !== s.me).map((p) => `<li data-key="f${p.id}" aria-label="${esc(p.name)}: ${s.feitas[p.id] || 0} de ${s.cats.length}">${orn(p, '', true)}<b>${s.feitas[p.id] || 0}</b></li>`).join('')}</ul></div></div>
     <form class="stocad" data-f="stoNada" data-key="cad">${s.cats.map((c, i) => `<label data-key="l${i}" class="${stoEstado(l[i], s.letra)}"><span>${esc(c)}</span><input id="sto${i}" data-sto="${i}" maxlength="30" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="sentences" enterkeyhint="${i + 1 < s.cats.length ? 'next' : 'done'}" placeholder="${s.letra}…" value="${esc(l[i])}" ${s.trava ? 'readonly' : ''}>${STO_CERTO}</label>`).join('')}</form>`,
-    s.gente ? btn('stoGrita', 'Terminei') : `<button class="btn stop ${pode ? 'pode' : ''}" data-key="st" data-a="stoGrita" ${s.trava ? 'disabled' : ''}>${ruim >= 0 ? `Confira: ${esc(s.cats[ruim])}` : falta ? `${falta > 1 ? 'Faltam' : 'Falta'} ${falta} para gritar` : 'STOP!'}</button>${encerra}`, `stoescreve ${encerra ? 'livre' : ''}`);
+    `<button class="btn stop ${pode ? 'pode' : ''}" data-key="st" data-a="stoGrita" ${s.trava ? 'disabled' : ''}>${ruim >= 0 ? `Confira: ${esc(s.cats[ruim])}` : falta ? `${falta > 1 ? 'Faltam' : 'Falta'} ${falta} para gritar` : 'STOP!'}</button>${encerra}`, `stoescreve ${encerra ? 'livre' : ''}`);
 }
 // o grito cobre a tela de todos e continua por cima enquanto a conferência chega
 function stoGrito(key) {
@@ -148,7 +148,7 @@ for (const ev of ['resize', 'scroll']) window.visualViewport?.addEventListener(e
 const stoNomes = (l) => lista(l.map(vc)), stoCaras = (l) => `<span class="stocaras">${l.slice(0, 3).map((i) => orn(P(i), '', true)).join('')}${l.length > 3 ? `<i>+${l.length - 3}</i>` : ''}</span>`;
 const STO_RISCO = '<svg class="storisco" viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M3 18q50-7 98-3t96-4" fill="none" stroke="#d3222a" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
 function stoConfere() {
-  const s = S.st, key = rkey('oC') + s.c, mando = s.conf === s.me || s.conf === '', pega = s.grupos.some((g) => g.k === S.jun);
+  const s = S.st, key = rkey('oC') + s.c, mando = s.conf === s.me, pega = s.grupos.some((g) => g.k === S.jun);
   if (!pega) S.jun = null;
   const cartao = (g, i) => {
     const meu = g.by.includes(s.me), conta = g.cai ? `${g.nao} contra` : `${g.nao} de ${g.pede}`;
@@ -235,7 +235,6 @@ Object.assign(NEW_ACTS, {
   stoPronto() { const p = stoPed(); buzz(20); tell({ t: 'sto_marca', l: p.l, nova: p.nova || undefined }); },
   stoBora() { buzz(16); tell({ t: 'sto_bora' }); },
   stoGrita() {
-    if (S.st.gente) { clearTimeout(stoT); stoT = 0; return tell({ t: 'sto_grita', le: S.st.letra, l: stoMinhas() }); }
     const { ruim, pode } = stoConta(), l = stoMinhas(), vai = (i) => $(`main:not(.bye) #sto${i}`)?.focus();
     if (ruim >= 0) { const t = l[ruim].trim(); toast(stoLisa(t)[0] === S.st.letra ? `“${t}” não vale para ${S.st.letra}: o artigo não conta.` : `“${t}” não começa com ${S.st.letra}.`); return vai(ruim); }
     if (!pode) return vai(l.findIndex((t) => !t.trim()));

@@ -153,7 +153,7 @@ O kani do sushi é feito principalmente de quê? = Peixe / Caranguejo / Lagosta 
 O caviar mais famoso vem de qual peixe? = Esturjão / Bacalhau / Atum / Sardinha | https://pt.wikipedia.org/wiki/Caviar
 De onde vem a gelatina de sobremesa? = Pele e osso de bicho / Alga do fundo do mar / Amido de milho / Clara de ovo | https://pt.wikipedia.org/wiki/Gelatina
 Qual é a diferença entre a azeitona verde e a preta natural? = A hora da colheita / O tipo de árvore / O tempo no sal / O país de origem | https://en.wikipedia.org/wiki/Olive
-O nome do cappuccino homenageia quem? = Frades / Pintores / Soldados / Cozinheiros | https://pt.wikipedia.org/wiki/Cappuccino
+O nome do cappuccino vem de quem? = Frades / Pintores / Soldados / Cozinheiros | https://pt.wikipedia.org/wiki/Cappuccino
 ## TV e cinema
 De que raça é o Scooby-Doo? = Dogue alemão / Labrador / Pastor alemão / São-bernardo | https://pt.wikipedia.org/wiki/Scooby-Doo_(personagem)
 + Em Breaking Bad, o professor Walter White dá aula de quê? = Química / Física / Biologia / Matemática | https://pt.wikipedia.org/wiki/Breaking_Bad

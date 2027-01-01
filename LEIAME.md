@@ -25,7 +25,7 @@ As telas de `public/jogos/` e o `jogos.css` não pesam na abertura: `public/tela
 
 Modo Estrada (`/estrada`) é uma página à parte, que roda inteira no celular e abre sem internet: telas e regras em `public/estrada.js`, conteúdo em `public/estrada-listas.js`, visual em `public/estrada.css`. Cada toque é um lance guardado no aparelho; com sinal, `estrada.js` (servidor) só junta os lances de todos, e cada celular refaz a conta. `public/sw.js` guarda os arquivos para abrir sem sinal.
 
-Quiz do Casarão: regras em `jogos/quiz.js` (os números do corredor e os tempos ficam no topo), telas e tutorial em `public/jogos/quiz.js`, visual em `public/jogos.css` (classes `qui`) e conteúdo em `acervo/quiz.txt`: 300 perguntas, com a certa sempre primeiro, e 60 temas do corredor, com `+` no que faz parte e `-` no que não faz.
+Quiz do Casarão: regras em `jogos/quiz.js` (os números do corredor e os tempos ficam no topo), telas e tutorial em `public/jogos/quiz.js`, visual em `public/jogos.css` (classes `qui`) e conteúdo em `acervo/quiz.txt`: 300 perguntas, com a certa sempre primeiro, e 60 temas do corredor, com `+` no que faz parte e `-` no que não faz. Linha que começa com `+ ` fica fora do grupo Crianças.
 
 As abas da lista de jogos ficam em `ABAS`, em `public/app.js`. Jogo novo precisa entrar em uma delas; sem isso, só aparece em Todos.
 

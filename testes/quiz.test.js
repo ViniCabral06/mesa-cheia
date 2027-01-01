@@ -52,9 +52,9 @@ test('grupo Crianças: nada de álcool nem de série ou filme para adultos', () 
   const adulto = PERGUNTAS.filter((o) => o.adult);
   for (const t of ['tequila', 'Breaking Bad', 'Poderoso Chefão', 'Psicose', 'La Casa de Papel', 'Stranger Things', 'Pasteur', 'Indianápolis']) assert.ok(adulto.some((o) => o.q.includes(t)), t);
   for (const o of PERGUNTAS) if (/tequila|cerveja|vinho|cacha[çc]a|champanhe|cigarro/i.test([o.q, o.v, ...o.m].join(' '))) assert.ok(o.adult, o.q);
-  const sai = (packs) => { const l = new Set(); for (let p = 0, j = sozinho('quiz', 3, { packs }); p < 45; p++) { for (let k = 0; k < NQ; k++) { l.add(j.ve('a').q.txt); j.passa(); while (j.r.phase !== 'qui_pergunta' && j.r.phase !== 'qui_largada') j.passa(); } j.m.start.quiz(j.r, j.r.players, [...j.ids]); } return l; };
-  const crianca = sai(['criancas']), geral = sai(['geral']);
-  assert.ok(crianca.size > 250); assert.deepEqual(adulto.filter((o) => crianca.has(o.q)), []); assert.ok(adulto.some((o) => geral.has(o.q)));
+  const sai = (packs, chega = () => false) => { const l = new Set(); for (let p = 0, j = sozinho('quiz', 3, { packs }); p < 40 && ![...l].some(chega); p++) { for (let k = 0; k < NQ; k++) { l.add(j.ve('a').q.txt); j.passa(); while (j.r.phase !== 'qui_pergunta' && j.r.phase !== 'qui_largada') j.passa(); } j.m.start.quiz(j.r, j.r.players, [...j.ids]); } return l; };
+  const crianca = sai(['criancas']), eh = (q) => adulto.some((o) => o.q === q);
+  assert.ok(crianca.size > 250); assert.deepEqual(adulto.filter((o) => crianca.has(o.q)), []); assert.ok([...sai(['geral'], eh)].some(eh));
 });
 
 test('grupo Crianças: o corredor também respeita a marca', () => {
@@ -86,6 +86,13 @@ test('a certa não vai na visão antes da hora, e a ordem das opções varia', (
     assert.equal(j.ve('b').meu, null); assert.equal(j.ve('a').meu, x.q.certa);
   }
   assert.equal(lugares.size, 4);
+});
+
+test('toque atrasado, de outra tela, não vale em nenhuma', () => {
+  for (const tipo of ['tacas', 'sombras', 'retratos']) { const j = prova(tipo, 4, ['a', 'b']), v = tipo === 'retratos' ? j.r.r.prova.ordem : 1; for (const n of [j.r.r.passo - 1, j.r.r.passo + 1, undefined]) j.faz('a', 'qui_prova', { n, v }); assert.equal(j.ve('a').meu, null); faz(j, 'a', v); assert.deepEqual(j.ve('a').meu, v); }
+  const j = largada(3), n = j.r.r.passo; j.faz('a', 'qui_vai', { n: n - 1 }); assert.equal(j.m.done(j.r, 'a'), false); j.faz('a', 'qui_vai', { n }); assert.equal(j.m.done(j.r, 'a'), true); j.passa();
+  for (const m of [n, n + 2, undefined]) j.faz('a', 'qui_marca', { n: m, l: [true, true, true] });
+  assert.equal(j.ve('a').meu, null);
 });
 
 test('dá para trocar a resposta até o fim, e toque atrasado não vale na pergunta seguinte', () => {
@@ -126,9 +133,43 @@ test('pergunta não repete na partida nem na seguinte', () => {
 });
 
 /* ---------- as provas ---------- */
+const ESPERA = { qui_pergunta: 20, qui_certa: 7, qui_prova: 14, qui_prova_fim: 7, qui_largada: 10, qui_corredor: 15, qui_corre: 6 };
+const sorteio = (vezes, fn) => new Set(Array.from({ length: vezes }, () => JSON.stringify(fn())));
+test('cada tela dura o combinado, e a prova dos retratos tem mais tempo', () => {
+  for (const tipo of ['tacas', 'sombras', 'retratos']) {
+    const j = prova(tipo, 4, ['a', 'b']), viu = new Set(), olha = () => { const ph = j.r.phase; viu.add(ph); assert.equal(j.r.r.sec, ph === 'qui_prova' && tipo === 'retratos' ? 20 : ESPERA[ph], ph); };
+    if (tipo === 'retratos') { const { ver } = j.ve('a'); assert.ok(ver > 6500 && ver <= 7000, ver); }
+    for (let k = 0; j.r.phase !== 'qui_fim' && k < 90; k++) { olha(); j.passa(); if (j.r.r.num > 1 && j.r.phase === 'qui_prova') break; }
+    assert.ok(viu.has('qui_prova') && viu.has('qui_prova_fim') && viu.has('qui_pergunta'));
+  }
+  const j = largada(3); for (let k = 0; k < 3; k++) { assert.equal(j.r.r.sec, ESPERA[j.r.phase]); j.passa(); }
+});
+
+test('a visão de cada tela tem só o que ela pode mostrar', () => {
+  const sempre = ['passo', 'num', 'nq', 'alma', 'certas', 'ms', 'tempo', 'delta'], pista = ['porta', 'pos', 'volta', 'voltas'], p = ['tipo', 'reus', 'casas', 'torce'], viu = new Set();
+  const pode = (s) => ({ qui_pergunta: ['q', 'meu'], qui_certa: ['q', 'certa', 'resp', 'reus', 'vem'], qui_prova: [...p, 'so', 'meu', ...(s.tipo === 'retratos' ? ['cartas', 'ver', ...(s.ver ? ['ordem'] : [])] : [])],
+    qui_prova_fim: [...p, 'faz', 'caiu', 'palpites', 'vem', { tacas: 'ruins', sombras: 'acesos', retratos: 'ordem' }[s.tipo]], qui_largada: [...pista, 'frente'],
+    qui_corredor: [...pista, 'tema', 'itens', 'meu'], qui_corre: [...pista, 'tema', 'itens', 'meu', 'anda', 'venceu'], qui_fim: [...pista, 'venceu'] });
+  const olha = (j) => { for (const i of [...j.ids, 'fora']) { const s = j.ve(i), ph = j.r.phase; viu.add(ph); assert.deepEqual(Object.keys(s).filter((k) => !sempre.includes(k)).sort(), pode(s)[ph].sort(), ph); if (s.q) assert.deepEqual(Object.keys(s.q).sort(), ['ops', 'txt']); } };
+  for (const tipo of ['tacas', 'sombras', 'retratos']) for (const erram of [['a'], ['a', 'b']]) {
+    const j = prova(tipo, 4, erram); olha(j); faz(j, 'a', tipo === 'retratos' ? j.r.r.prova.ordem : 1); olha(j); if (tipo === 'retratos') { j.r.r.mostra = 0; olha(j); }
+    while (j.r.phase !== 'qui_fim') { j.passa(); olha(j); }
+  }
+  assert.equal(viu.size, 8);
+});
+
+test('sorteios: veneno, lanterna, retratos e itens do corredor mudam de lugar', () => {
+  assert.equal(sorteio(60, () => prova('tacas', 3, ['a']).r.r.prova.ruins).size, 4);
+  assert.equal(sorteio(60, () => prova('sombras', 3, ['a']).r.r.prova.luz).size, 5);
+  for (let t = 0, igual = 0; t < 40; t++) { const { cartas, ordem } = prova('retratos', 3, ['a']).r.r.prova; igual += cartas.every((k, i) => k === ordem[i]); assert.ok(igual < 10); }
+  assert.ok(sorteio(40, () => prova('retratos', 3, ['a']).r.r.prova.ordem).size > 20);
+  const lugar = sorteio(90, () => { const j = largada(3); j.passa(); const v = j.ve('a'); return v.itens.map((t) => CORREDOR.find((o) => o.tema === v.tema).itens.findIndex((i) => i.txt === t)); });
+  assert.ok(lugar.size > 30); assert.equal(new Set([...lugar].flatMap((l) => JSON.parse(l))).size, 6);
+});
+
 test('Taças: cai quem bebeu veneno e quem não bebeu', () => {
   const j = prova('tacas', 5, ['a', 'b', 'c']), { ruins } = j.r.r.prova, boa = [0, 1, 2, 3].find((i) => !ruins.includes(i));
-  assert.equal(new Set(ruins).size, 2); assert.ok(!('ruins' in j.ve('a')) && !('ruins' in j.ve('e')));
+  assert.equal(ruins.length, 1); assert.ok(!('ruins' in j.ve('a')) && !('ruins' in j.ve('e')));
   faz(j, 'a', boa); faz(j, 'b', ruins[0]); faz(j, 'b', boa); faz(j, 'd', boa); faz(j, 'c', 7);
   assert.equal(j.r.phase, 'qui_prova'); j.passa();
   assert.deepEqual(j.ve('a').caiu, ['b', 'c']); assert.deepEqual(j.ve('a').alma, ['b', 'c']);
@@ -140,20 +181,27 @@ test('Sombras: cai quem repetiu o esconderijo de outra pessoa', () => {
   faz(j, 'a', 2); faz(j, 'b', 2); faz(j, 'c', 4);
   assert.deepEqual(Object.keys(j.ve('e')).filter((k) => ['faz', 'luz', 'ordem'].includes(k)), []);
   faz(j, 'd', 0); assert.equal(j.r.phase, 'qui_prova'); faz(j, 'd', 5);
-  assert.equal(j.r.phase, 'qui_prova_fim'); assert.deepEqual(j.ve('a').caiu, ['a', 'b']);
+  j.m.auto(j.r); assert.equal(j.r.phase, 'qui_prova'); j.faz('e', 'qui_torce', { n: j.r.r.passo, id: 'd' }); // a torcida vale: a mesa espera por ela
+  assert.equal(j.r.phase, 'qui_prova_fim'); assert.deepEqual(j.ve('a').caiu, ['a', 'b']); assert.deepEqual(j.ve('a').acesos, [2]);
+});
+
+test('Sombras: o motivo não muda se alguém sair com o resultado na tela', () => {
+  const j = prova('sombras', 5, ['a', 'b']); faz(j, 'a', 3); faz(j, 'b', 3); j.passa(); j.m.leave(j.r, 'b');
+  assert.deepEqual(j.ve('a').caiu, ['a']); assert.deepEqual(j.ve('a').acesos, [3]);
+  const k = prova('sombras', 5, ['a', 'b']); faz(k, 'a', 1); faz(k, 'b', 2); k.passa(); k.m.leave(k.r, 'b'); assert.deepEqual(k.ve('a').acesos, []);
 });
 
 test('Sombras, com uma pessoa só: cai se escolher onde a lanterna bate', () => {
   for (const cai of [true, false]) {
     const j = prova('sombras', 3, ['b']), { luz } = j.r.r.prova;
     assert.equal(j.ve('b').so, true); assert.ok(luz >= 1 && luz <= 5);
-    faz(j, 'b', cai ? luz : luz % 5 + 1);
-    assert.deepEqual(j.ve('a').caiu, cai ? ['b'] : []); assert.equal(j.ve('a').luz, luz);
+    faz(j, 'b', cai ? luz : luz % 5 + 1); j.passa();
+    assert.deepEqual(j.ve('a').caiu, cai ? ['b'] : []); assert.deepEqual(j.ve('a').acesos, [luz]);
   }
 });
 
 test('Sombras, com muita gente: há esconderijo para todos', () => {
-  for (let n = 1; n <= 20; n++) { const ids = Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i)); assert.ok(prova('sombras', Math.max(3, n), ids).ve('a').casas >= Math.max(5, n)); }
+  for (let n = 1; n <= 20; n++) { const ids = Array.from({ length: n }, (_, i) => String.fromCharCode(97 + i)); assert.ok(prova('sombras', Math.max(3, n), ids).ve('a').casas >= Math.max(5, Math.min(20, n * 1.5))); }
 });
 
 test('Retratos: cai quem errou a ordem, e ela some depois de mostrada', () => {
@@ -178,6 +226,23 @@ test('torcida: só de quem não está na prova, para quem está', () => {
   j.faz('c', 'qui_torce', { n, id: 'a' }); j.faz('d', 'qui_torce', { n, id: 'c' }); j.faz('a', 'qui_torce', { n, id: 'b' }); j.faz('e', 'qui_torce', { n: n - 1, id: 'a' });
   assert.deepEqual(j.ve('a').torce, { c: 'a' });
   j.faz('c', 'qui_torce', { n, id: 'b' }); assert.deepEqual(j.ve('a').torce, { c: 'b' });
+});
+
+test('torcida: quem mais acerta larga 1 casa à frente, e a mesa espera por ela', () => {
+  const j = prova('tacas', 5, ['a', 'b']), n = j.r.r.passo, [ruim] = j.r.r.prova.ruins;
+  faz(j, 'a', ruim); faz(j, 'b', (ruim + 1) % 4); j.m.auto(j.r); assert.equal(j.r.phase, 'qui_prova');
+  j.faz('c', 'qui_torce', { n, id: 'b' }); j.faz('d', 'qui_torce', { n, id: 'a' }); j.m.auto(j.r); assert.equal(j.r.phase, 'qui_prova');
+  j.faz('e', 'qui_torce', { n, id: 'b' }); j.m.auto(j.r); assert.equal(j.r.phase, 'qui_prova_fim');
+  assert.deepEqual(j.ve('a').palpites, { a: 0, b: 0, c: 1, d: 0, e: 1 });
+  j.r.r.alma.e = true; j.passa(); while (j.r.phase !== 'qui_largada') { assert.equal(j.r.phase, 'qui_pergunta'); pergunta(j); }
+  assert.deepEqual(j.ve('a').frente, ['c', 'e']); assert.deepEqual(j.ve('a').pos, { a: 0, b: VIVO, c: VIVO + 1, d: VIVO, e: 1 });
+  assert.deepEqual(largada(3).ve('a').frente, []); // ninguém torceu: ninguém ganha
+});
+
+test('quem chega no meio da prova não segura a mesa', () => {
+  const j = prova('tacas', 3, ['a']); faz(j, 'a', 0); j.r.players.push({ id: 'v', name: 'V', score: 0 }); assert.ok(j.m.entra(j.r, 'v'));
+  for (const i of ['b', 'c']) j.faz(i, 'qui_torce', { n: j.r.r.passo, id: 'a' });
+  j.m.auto(j.r); assert.equal(j.r.phase, 'qui_prova_fim'); assert.equal(j.ve('v').palpites.v, 0);
 });
 
 /* ---------- o corredor ---------- */
@@ -216,10 +281,24 @@ test('quem chega primeiro vence; empate: vivo ganha do fantasma e, entre iguais,
     for (const i of ['a', 'b', 'c']) marca(j, i, 3);
     j.r.r.em = em; marca(j, 'd', 0); return j;
   };
-  assert.equal(roda([])[0].r.phase, 'qui_corre');
+  assert.equal(roda([])[0].r.phase, 'qui_corre'); assert.equal(roda([])[0].ve('a').pos.a, PORTA); // ninguém passa da porta
   assert.equal(antes({ a: 30, b: 10, c: 20 }, []).ve('a').venceu, 'b');
   assert.equal(antes({ a: 30, b: 10, c: 20 }, ['b']).ve('a').venceu, 'c');
   assert.equal(antes({ a: 30, b: 10, c: 20 }, ['a', 'b', 'c']).ve('a').venceu, 'b');
+});
+
+test('no empate, o fantasma que torceu melhor passa junto com os vivos', () => {
+  for (const [frente, v] of [[[], 'a'], [['b'], 'b']]) {
+    const j = largada(3, ['b']); j.r.r.frente = frente; j.r.r.pos.a = j.r.r.pos.b = PORTA - 1; j.passa();
+    marca(j, 'b', 3); marca(j, 'a', 3); j.r.r.em = { a: 20, b: 10 }; j.passa(); assert.equal(j.ve('a').venceu, v);
+  }
+});
+
+test('empate: conta a hora do último toque, não a do primeiro', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const j = largada(3); j.r.r.pos.a = j.r.r.pos.b = PORTA - 1; j.passa();
+  marca(j, 'a', 3); t.mock.timers.tick(100); marca(j, 'b', 3); t.mock.timers.tick(100); marca(j, 'a', 3); j.passa();
+  assert.equal(j.ve('a').venceu, 'b');
 });
 
 test('pontos: 1 por pergunta certa, e quem escapa sempre ganha a partida', () => {
@@ -266,6 +345,8 @@ test('quem chega na 1ª pergunta entra vivo; depois, entra como fantasma, joga j
   pergunta(j); chega('w'); assert.deepEqual(j.ve('a').alma, ['w']);
   responde(j, 'w', true); responde(j, 'v', true); for (const i of j.ids) responde(j, i, true);
   assert.equal(j.r.phase, 'qui_certa'); assert.equal(j.ve('w').certas.w, 1);
+  const k = sozinho('quiz', 3); for (const i of k.ids) responde(k, i, true); k.r.players.push({ id: 'u', name: 'U', score: 0 });
+  assert.equal(k.r.phase, 'qui_certa'); assert.ok(k.m.entra(k.r, 'u')); assert.deepEqual(k.ve('u').alma, ['u']); // a resposta da 1ª já apareceu
   chega('y'); assert.equal(j.m.done(j.r, 'y'), true); // a tela do resultado não espera quem acabou de chegar
   while (j.r.phase !== 'qui_corredor') j.passa();
   chega('z'); assert.equal(j.ve('z').pos.z, 0); marca(j, 'z', 1); j.passa(); assert.equal(j.ve('z').pos.z, 1);
@@ -281,6 +362,11 @@ test('alguém sai no meio da prova, da torcida ou com a porta aberta: o jogo seg
   marca(k, 'a', 3); marca(k, 'b', 2); k.passa(); assert.equal(k.ve('c').venceu, 'a');
   k.m.leave(k.r, 'a'); assert.equal(k.ve('c').venceu, 'b');
   k.m.leave(k.r, 'b'); assert.equal(k.ve('c').venceu, null); k.passa(); assert.equal(k.r.phase, 'qui_corredor');
+});
+
+test('retrospectiva: conta só o que a pessoa respondeu', () => {
+  const j = sozinho('quiz', 3), l = []; responde(j, 'a', true); responde(j, 'b', false); j.passa();
+  j.m.note(j.r, (i, ok) => l.push(i + ok), () => {}); assert.deepEqual(l, ['atrue', 'bfalse']);
 });
 
 test('quem paga: quem ficou mais longe da porta; todos juntos, ninguém', () => {

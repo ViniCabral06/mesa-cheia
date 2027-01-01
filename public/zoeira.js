@@ -93,7 +93,7 @@ function lying() {
   const s = S.st, key = rkey('l'), dic = s.cfg.mentModo === 'dicionario';
   if (s.fora) return outside(key);
   if (s.said) return main('pink', key + 'ok', `<h1 class="big q">Mentira guardada</h1>${fato(s, s.said)}<p class="lead">${missing()} Cara de paisagem.</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
-  return main('pink', key, `<h1 class="big q">${dic ? 'Invente o significado' : 'Complete com uma mentira'}</h1>${fato(s)}<form data-f="mente" class="form" id="nf"><label for="nt">${dic ? 'O que você vai dizer que é' : 'A sua mentira'}</label><input id="nt" maxlength="40" autocomplete="off" autocapitalize="none" enterkeyhint="done"></form>`, `<button class="btn" form="nf">Guardar</button>${force('Seguir sem esperar')}`);
+  return main('pink', key, `<h1 class="big q">${dic ? 'Invente o significado' : 'Complete com uma mentira'}</h1>${fato(s)}<form data-f="mente" class="form" id="nf"><label for="nt">${dic ? 'O que você vai dizer que é' : 'A sua mentira'}</label><input id="nt" maxlength="40" autocomplete="off" autocapitalize="none" enterkeyhint="done"></form>`, `<button class="btn" form="nf">Guardar</button>${force('Seguir sem esperar')}`, dic ? 'dicio' : '');
 }
 function truthPick() {
   const s = S.st, key = rkey('e');

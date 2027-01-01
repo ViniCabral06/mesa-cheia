@@ -42,13 +42,35 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, valid, online, tableOr
     x.ovelha = r.ovelha; pay(r); r.phase = 'mar_fim';
   }
 
-  function dupla(r, list, ids) { r.r = { ids, q: fresh(r, DUPLA).t, says: {}, g: [], delta: {} }; r.phase = 'dup_escreve'; }
+  function dupla(r, list, ids) {
+    r.r = { ids, q: fresh(r, DUPLA).t, says: {}, g: [], delta: {} }; r.phase = 'dup_escreve';
+    if (r.cfg.dupModo === 'cartela') { if (r.round === 1) r.cart = {}; r.r.casa = {}; } // casa: onde cada um escreveu nesta rodada
+  }
   function closeDupla(r) {
     const x = r.r, par = {};
     for (const i of x.ids) x.delta[i] = 0;
     for (const g of x.g) { const n = g.by.length; if (n > 1) for (const i of g.by) x.delta[i] += n === 2 ? 3 : 1; if (n === 2) { const k = [...g.by].sort().join(); par[k] = (par[k] || 0) + 1; } }
+    if (x.casa) marca(r);
     const best = Math.max(0, ...Object.values(par)); x.pares = Object.keys(par).filter((k) => par[k] === best).map((k) => k.split(',')); x.npar = best;
     pay(r); r.phase = 'dup_fim';
+  }
+
+  /* cartela do Só Nós Dois: 3 temas, 9 casas para cada pessoa. Casa: { t, c }, com c = 'e' (estrela), 'p' (ponto) ou 'r' (riscada) */
+  const LINHAS = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8]], VALE = { e: 2, p: 1, r: 0 };
+  const casas = (r, i) => (r.cart ||= {})[i] || Array(9).fill(null);
+  function marca(r) { // passa a rodada para as cartelas e refaz a conta dos pontos
+    const x = r.r; x.cheias = {};
+    for (const i of x.ids) {
+      x.delta[i] = 0; if (!x.says[i]) continue;
+      const l = casas(r, i), foi = new Set();
+      x.says[i].forEach((t, k) => {
+        const g = x.g.find((o) => (o.ks || [o.k]).includes(raiz(t))), n = g && !foi.has(g) ? g.by.length : 1; foi.add(g); // a mesma coisa duas vezes vale uma
+        const c = n === 2 ? 'e' : n > 2 ? 'p' : 'r'; l[x.casa[i][k]] = { t, c }; x.delta[i] += VALE[c];
+      });
+      r.cart[i] = l;
+      const fechou = LINHAS.filter((o) => o.every((k) => l[k] && l[k].c !== 'r') && o.some((k) => x.casa[i].includes(k))); // casa escrita não muda mais: o bônus sai na rodada em que a linha enche
+      if (fechou.length) { x.cheias[i] = fechou; x.delta[i] += 2 * fechou.length; }
+    }
   }
 
   /* ---------- Dica Queimada ---------- */
@@ -203,13 +225,18 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, valid, online, tableOr
           l.push(t);
         }
         if (l.length < n) return n === 1 ? 'Escreva alguma coisa.' : `Escreva ${n} respostas diferentes.`;
+        if (x.casa) {
+          const c = Array.isArray(m.c) ? m.c : [], tem = casas(r, p.id);
+          if (c.length !== n || new Set(c).size !== n || !c.every((k) => Number.isInteger(k) && k >= 0 && k < 9 && !tem[k])) return 'Escolha 3 casas vazias.';
+          x.casa[p.id] = c.slice();
+        }
         x.says[p.id] = l; clock(r, p); done(r);
       },
       tu_junta(r, p, m) { // quem comanda junta duas respostas iguais escritas de outro jeito
         const x = r.r; if (!KINDS.includes(r.kind) || !['mar_mesa', 'dup_mesa'].includes(r.phase) || boss(r) !== p.id) return;
         const a = x.g.find((g) => g.k === m.a), b = x.g.find((g) => g.k === m.b); if (!a || !b || a === b) return;
         const [fica, sai] = b.by.length > a.by.length ? [b, a] : [a, b];
-        fica.by = [...new Set([...fica.by, ...sai.by])]; x.g = x.g.filter((g) => g !== sai).sort((c, d) => d.by.length - c.by.length); x.mexeu = true;
+        fica.ks = [...(fica.ks || [fica.k]), ...(sai.ks || [sai.k])]; fica.by = [...new Set([...fica.by, ...sai.by])]; x.g = x.g.filter((g) => g !== sai).sort((c, d) => d.by.length - c.by.length); x.mexeu = true;
       },
       tu_separa(r, p) { const x = r.r; if (KINDS.includes(r.kind) && ['mar_mesa', 'dup_mesa'].includes(r.phase) && boss(r) === p.id) { x.g = juntas(todas(x)).sort((a, b) => b.by.length - a.by.length); x.mexeu = false; } },
       tu_conta(r, p) { if (KINDS.includes(r.kind) && ['mar_mesa', 'dup_mesa'].includes(r.phase) && boss(r) === p.id) close[r.phase](r); },
@@ -248,6 +275,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, valid, online, tableOr
         if (end) v.g = x.g.map((g) => ({ t: g.t, by: g.by }));
         if (r.kind === 'maria') { v.nao = x.nao; v.dobro = x.dobro; if (end) v.todos = x.todos; v.ovelha = end ? x.ovelha : x.era; if (end) Object.assign(v, { top: x.top, nova: x.nova }); }
         else if (end) Object.assign(v, { pares: x.pares, npar: x.npar });
+        if (x.casa) Object.assign(v, { cart: dentro ? casas(r, eu) : null, casa: x.casa[eu] || null }, end && { cheias: x.cheias, carts: Object.fromEntries(x.ids.map((i) => [i, casas(r, i).map((c) => c && c.c)])) }); // dos outros, só as marcas, e só depois da conta
       } else if (r.kind === 'queimada') {
         const sabe = dentro && eu !== x.alvo;
         Object.assign(v, { alvo: x.alvo, cada: x.cada, said: x.says[eu] || null, conf: confere(r, x.alvo), w: sabe || end ? x.w : null });

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { sozinho, ajuda } = require('./jogo');
 const { abre } = require('./mesa');
 const memo = require('../memoria');
+const { monta } = require('../jogos/base');
 const { cabe } = require('../jogos/linha');
 const { TEMAS, FATOS } = require('../acervo/linha');
 
@@ -185,6 +186,109 @@ test('bots jogam uma partida inteira sozinhos', () => {
   const j = sozinho('linha', 5, { linAlvo: 10 }); let voltas = 0;
   while (j.r.phase !== 'lin_fim') { assert.ok(voltas++ < 200); for (const p of j.r.players) j.m.bot(j.r, p, j.m.acts); }
   assert.ok(Object.values(j.r.r.linhas).some((l) => l.length > 1));
+});
+
+/* ---------- o que cada celular recebe e quando ---------- */
+test('lin_poe: a visão tem só estas chaves, e nada do que os outros escolheram', () => {
+  const j = sozinho('linha', 3), chaves = ['alvo', 'carta', 'delta', 'linha', 'meu', 'ms', 'n', 'nc', 'tam', 'tempo'];
+  const antes = JSON.stringify({ ...j.ve('b'), ms: 0 });
+  poe(j, 'a', 0); poe(j, 'c', 1);
+  for (const i of [...j.ids, 'fora']) { const v = j.ve(i); assert.deepEqual(Object.keys(v).sort(), chaves, i); assert.equal(v.delta, undefined); assert.equal(v.tempo, 45); assert.ok(v.ms > 44000 && v.ms <= 45000); }
+  assert.equal(JSON.stringify({ ...j.ve('b'), ms: 0 }), antes); // os outros jogaram, e para "b" nada mudou
+  assert.equal(j.ve('a').meu, 0); assert.equal(j.ve('c').meu, 1); assert.equal(j.ve('fora').meu, null);
+});
+
+test('lin_vira: relógio próprio, e o resultado de todos', () => {
+  const j = sozinho('linha', 3);
+  acerta(j, 'a'); j.passa();
+  for (const i of [...j.ids, 'fora']) { const v = j.ve(i); assert.equal(v.tempo, 14); assert.ok(v.ms > 13000 && v.ms <= 14000); assert.deepEqual(v.certo, { a: true, b: false, c: false }); }
+});
+
+test('viraram antes da hora ou o tempo acabou: a visão diz qual', () => {
+  const j = sozinho('linha', 3);
+  j.passa(); assert.equal(j.ve('a').cedo, true);
+  j.passa(); j.r.r.end = Date.now(); j.passa();
+  assert.equal(j.r.phase, 'lin_vira'); assert.equal(j.ve('a').cedo, false);
+});
+
+test('um tema só, 20 pessoas e segunda partida: nenhum fato repete dentro da partida', () => {
+  const j = sozinho('linha', 20, { linTemas: ['musica'] });
+  for (let p = 0; p < 2; p++) {
+    if (p) j.m.start.linha(j.r, j.r.players, j.ids);
+    const vi = j.ids.map((i) => j.ve(i).linha[0].t);
+    while (j.r.phase !== 'lin_fim') { if (j.r.phase === 'lin_poe') vi.push(j.ve('a').carta.t); j.passa(); }
+    assert.equal(vi.length, 35); assert.equal(new Set(vi).size, 35, `partida ${p + 1}`);
+  }
+});
+
+test('com 2 pessoas, a partida não começa', () => {
+  const j = sozinho('linha', 3);
+  assert.equal(j.m.few(j.r, 2), 'Linha do Tempo precisa de pelo menos 3 pessoas.'); assert.equal(j.m.few(j.r, 3), ''); assert.equal(j.m.few(j.r, 20), '');
+});
+
+test('o tempo de resposta conta uma vez por carta, só para quem escolheu', () => {
+  const l = [], m = monta([require('../jogos/linha')], ajuda({ clock: (r, p) => l.push(p.id) })), ids = ['a', 'b', 'c'], players = ids.map((id) => ({ id, score: 0 }));
+  const r = { kind: 'linha', cfg: { packs: ['geral'], ...m.DEF }, players };
+  m.start.linha(r, players, ids);
+  m.acts.lin_poe(r, players[0], { n: 1, at: 9 }); assert.deepEqual(l, []);
+  m.acts.lin_poe(r, players[0], { n: 1, at: 0 }); m.acts.lin_poe(r, players[0], { n: 1, at: 1 });
+  assert.deepEqual(l, ['a']);
+});
+
+/* ---------- quem chega no meio ---------- */
+const chega = (j, id) => { j.r.players.push({ id, name: id, score: 0, away: 0 }); return j.m.entra(j.r, id); };
+
+test('chegou com a carta na mesa: ganha a primeira carta e já joga, sem recomeçar', () => {
+  const j = sozinho('linha', 3), t = j.ve('a').carta.t;
+  acerta(j, 'a'); assert.ok(chega(j, 'd'));
+  assert.equal(j.r.phase, 'lin_poe'); assert.equal(n(j), 1); assert.equal(j.ve('a').carta.t, t); assert.equal(j.ve('a').meu, j.r.r.pos.a);
+  assert.equal(j.ve('d').linha.length, 1); assert.notEqual(j.ve('d').linha[0].t, t);
+  acerta(j, 'b'); acerta(j, 'c'); assert.equal(j.r.phase, 'lin_poe'); // espera também quem entrou
+  acerta(j, 'd'); assert.equal(j.r.phase, 'lin_vira'); assert.equal(j.ve('d').linha.length, 2);
+  assert.ok(!j.m.entra(j.r, 'd')); // já está dentro
+});
+
+test('chegou com a carta virada: assiste a esta e joga a próxima', () => {
+  const j = sozinho('linha', 3);
+  j.passa(); chega(j, 'd');
+  const v = j.ve('d');
+  assert.equal(v.fora, true); assert.ok(!('d' in v.certo) && !('d' in v.tam)); assert.ok(!('fora' in j.ve('a')));
+  for (const i of ['a', 'b', 'c']) j.faz(i, 'lin_vai', { n: 1 }); // não espera quem nem jogou
+  assert.equal(j.r.phase, 'lin_poe'); assert.equal(n(j), 2);
+  assert.ok(!j.ve('d').fora); assert.equal(j.ve('d').linha.length, 1); assert.equal(j.ve('a').tam.d, 1);
+});
+
+test('quem entrou tarde não paga prenda; com o resultado na tela, ninguém entra', () => {
+  const j = sozinho('linha', 3, { linAlvo: 5 });
+  acerta(j, 'a'); acerta(j, 'b'); j.passa(); chega(j, 'd'); j.passa();
+  while (j.r.phase !== 'lin_fim') { if (j.r.phase === 'lin_poe') { acerta(j, 'a'); acerta(j, 'b'); if (n(j) === 2) acerta(j, 'c'); } j.passa(); }
+  assert.deepEqual(j.r.r.delta, { a: 7, b: 7, c: 1, d: 0 });
+  assert.deepEqual(j.m.PAYS.linha(j.r.r), ['c']);
+  assert.ok(!j.m.vivo(j.r)); assert.ok(!chega(j, 'e'));
+});
+
+test('pelo servidor: entrar, assistir e ocupar o lugar de quem saiu, sem recomeçar', async () => {
+  const m = await abre(), a = await m.entra('Ana'), b = await m.entra('Beto', a.code), c = await m.entra('Caio', a.code);
+  a.manda({ t: 'kind', kind: 'linha' }); a.manda({ t: 'start' });
+  const joga = async (l, k) => { for (const x of l) { await x.espera((y) => y.st.phase === 'lin_poe' && y.st.n === k && !y.st.fora); const { linha, carta } = x.st; let at = 0; while (!cabe(linha, at, ANO.get(carta.t))) at++; x.manda({ t: 'lin_poe', n: k, at }); } await a.espera((y) => y.st.phase === 'lin_vira'); };
+  const segue = async (l, k) => { for (const x of l) x.manda({ t: 'lin_vai', n: k }); await a.espera((y) => y.st.phase === 'lin_poe' && y.st.n === k + 1); };
+  const poe = async (x) => { await a.espera((y) => y.st.entra?.ids.includes(x.st.me)); assert.equal(a.st.entra.modo, 'vivo'); a.manda({ t: 'poe', id: x.st.me, modo: 'vivo' }); await a.espera((y) => y.st.players.find((p) => p.id === x.st.me).playing); };
+  await joga([a, b, c], 1); await segue([a, b, c], 1);
+  const d = await m.entra('Duda', a.code), t = a.st.carta.t;
+  assert.equal(d.st.fora, true);
+  await poe(d); await d.espera((y) => !y.st.fora && y.st.linha.length === 1);
+  assert.equal(a.st.n, 2); assert.equal(a.st.carta.t, t); assert.equal(a.st.linha.length, 2);
+  await joga([a, b, c, d], 2);
+  const e = await m.entra('Elis', a.code);
+  await poe(e); await e.espera((y) => y.st.fora && y.st.phase === 'lin_vira');
+  await segue([a, b, c, d], 2); await e.espera((y) => !y.st.fora && y.st.linha?.length === 1);
+  for (const x of [d, e]) { x.manda({ t: 'leave' }); await a.espera((y) => !y.st.players.some((p) => p.id === x.st.me)); }
+  const f = await m.entra('Fabi', a.code), minha = JSON.stringify(a.st.linha);
+  await a.espera((y) => y.st.players.length === 4);
+  c.manda({ t: 'leave' }); await f.espera((y) => y.st.fora === false); await a.espera((y) => y.st.players.length === 3);
+  assert.equal(JSON.stringify(a.st.linha), minha); assert.equal(a.st.n, 3); assert.equal(a.st.phase, 'lin_poe'); assert.equal(a.st.notice.text, 'Fabi entrou no lugar de Caio.');
+  b.manda({ t: 'leave' }); await a.espera((y) => y.st.phase === 'lobby'); // com 2 não dá
+  assert.match(a.st.notice.text, /pelo menos 3/);
 });
 
 test('pelo servidor: partida inteira com 3 celulares, até o pódio e a revanche', async () => {

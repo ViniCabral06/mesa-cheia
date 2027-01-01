@@ -14,7 +14,7 @@ const { serve, aquece } = require('./arquivos');
 const { PARES } = require('./frases');
 const memo = require('./memoria');
 
-const PORT = Number(process.env.PORT) || 3000;
+let PORT = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 3000; // '0' (testes): o sistema escolhe, e o número certo só existe depois do ready
 const estrada = require('./estrada');
 const DATA = process.env.DATA_FILE || path.join(__dirname, 'data', 'salas.json');
 const HOST_GRACE = Number(process.env.HOST_GRACE) || 30000; // tempo até outro assumir o comando
@@ -214,7 +214,7 @@ function tidy(kind, raw) {
 }
 
 // quantas rodadas tem a partida: na Nota Secreta, uma por pessoa; o Desenho sem Fio e Detetive são uma volta só; Pérolas tem 3 rodadas (2 de duelos + final Pérola de Ouro)
-const totalRounds = (r) => jogos.has(r.kind) ? jogos.rodadas(r) : r.kind === 'golpe' ? r.cfg.gPartidas || 1 : ['desenho', 'proibida', 'tempos', 'detetive', 'surpresa'].includes(r.kind) ? 1 : r.kind === 'perolas' ? 3 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false || r.kind === 'contatinho' && r.cfg.ctModo === 'dez' ? r.players.length : r.cfg.rounds;
+const totalRounds = (r) => jogos.has(r.kind) ? jogos.rodadas(r) : r.kind === 'golpe' ? r.cfg.gPartidas || 1 : r.kind === 'dupla' && r.cfg.dupModo === 'cartela' ? 3 : ['desenho', 'proibida', 'tempos', 'detetive', 'surpresa'].includes(r.kind) ? 1 : r.kind === 'perolas' ? 3 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false || r.kind === 'contatinho' && r.cfg.ctModo === 'dez' ? r.players.length : r.cfg.rounds;
 
 function begin(r) {
   const e = !writes(r) && falta(r); if (e) return e; // antes de limpar: a recusa não pode apagar o placar do pódio
@@ -533,7 +533,9 @@ function removePlayer(r, pid) {
     return;
   }
   if (novos.has(r.kind)) {
-    if (x.ids.length > (r.kind === 'golpe' ? 1 : 3) && novos.leave(r, pid)) return auto(r);
+    // no limite de gente, quem estava esperando fica com o lugar, se o jogo deixa entrar no meio
+    const vem = jogos.has(r.kind) && x.ids.length <= Math.max(3, jogos.MIN[r.kind]) && presentes(r).find((q) => jogos.entra(r, q.id));
+    if (x.ids.length > (r.kind === 'golpe' ? 1 : 3) && novos.leave(r, pid)) { if (vem) r.notice = { id: id(4), text: `${vem.name} entrou no lugar de ${p.name}.` }; return auto(r); }
     r.notice = { id: id(4), text: 'Alguém saiu e a rodada recomeçou.' };
     const e = startRound(r, true); if (e) { toLobby(r); r.notice.text = e; }
     return;
@@ -588,6 +590,7 @@ function entraModo(r) {
   const x = r.r; if (!x || ['lobby', 'writing', 'final', 'tutorial'].includes(r.phase) || RESULTS.includes(r.phase)) return '';
   if (r.kind === 'golpe') return golpe.cabe(r) ? 'vivo' : '';
   if (r.kind === 'quemsou') return r.phase === 'play' && !x.found.length ? 'vivo' : '';
+  if (jogos.vivo(r)) return 'vivo';
   if (r.kind === 'cidade') return (x.day || 0) <= 1 && r.phase !== 'ended' ? 'refaz' : '';
   return r.round === 1 ? 'refaz' : '';
 }
@@ -709,7 +712,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', ordemModo: 'cada', ctModo: 'cupido', gFam: false, gChefe: 'dom', gTroca: 'falsario', gPartidas: 1, ...times.DEF, ...jogos.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', dupModo: 'lista', mentModo: 'fatos', ordemModo: 'cada', ctModo: 'cupido', gFam: false, gChefe: 'dom', gTroca: 'falsario', gPartidas: 1, ...times.DEF, ...jogos.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -901,6 +904,7 @@ function setCfg(r, c = {}) {
     ctModo: ['cupido', 'dez'].includes(c.ctModo) ? c.ctModo : r.cfg.ctModo || 'cupido',
     gFam: typeof c.gFam === 'boolean' ? c.gFam : !!r.cfg.gFam, gChefe: ['dom', 'agiota', 'banqueira'].includes(c.gChefe) ? c.gChefe : r.cfg.gChefe || 'dom', gTroca: ['falsario', 'informante', 'trapaceiro'].includes(c.gTroca) ? c.gTroca : r.cfg.gTroca || 'falsario', gPartidas: clamp(c.gPartidas, 1, 9, r.cfg.gPartidas || 1),
     juriModo: ['equipes', 'solo'].includes(c.juriModo) ? c.juriModo : r.cfg.juriModo || 'equipes',
+    dupModo: ['lista', 'cartela'].includes(c.dupModo) ? c.dupModo : r.cfg.dupModo || 'lista', mentModo: ['fatos', 'dicionario'].includes(c.mentModo) ? c.mentModo : r.cfg.mentModo || 'fatos',
     mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'som',
     ...jogos.setCfg(r.cfg, c),
     palModo: ['pronto', 'edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'pronto',
@@ -1155,7 +1159,7 @@ const hostActs = {
   poe(r, p, m) { // põe na rodada em curso quem chegou depois que ela começou
     const q = get(r, m.id), modo = entraModo(r);
     if (!q || !modo || modo !== m.modo || r.r.ids.includes(q.id)) return 'Agora não dá mais. Essa pessoa entra na próxima.';
-    if (modo === 'vivo') { r.kind === 'golpe' ? golpe.entra(r, q.id) : entraQuem(r, q); r.notice = null; return; }
+    if (modo === 'vivo') { r.kind === 'golpe' ? golpe.entra(r, q.id) : jogos.has(r.kind) ? jogos.entra(r, q.id) : entraQuem(r, q); r.notice = null; return; }
     const e = startRound(r, true); if (e) return e;
     r.notice = { id: id(4), text: `${q.name} entrou, e a rodada recomeçou.` };
   },
@@ -1369,7 +1373,7 @@ function lanUrl() {
 load();
 process.on('SIGINT', () => { saveNow(); process.exit(0); });
 process.on('SIGTERM', () => { saveNow(); process.exit(0); });
-const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { if (!publicUrl) publicUrl = lanUrl(); ok(); aquece(PRIMEIROS.map((k) => FILES[k]).filter(Boolean)); }); });
+const ready = new Promise((ok, no) => { server.once('error', no); server.listen(PORT, () => { PORT = server.address().port; if (!publicUrl) publicUrl = lanUrl(); ok(); aquece(PRIMEIROS.map((k) => FILES[k]).filter(Boolean)); }); });
 
-module.exports = { ready, PORT, lanUrl, setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
+module.exports = { ready, get PORT() { return PORT; }, lanUrl, setUrl(u) { publicUrl = u; for (const r of rooms.values()) push(r); } };
 if (require.main === module) ready.then(() => console.log(`Mesa Cheia em ${publicUrl}`), (e) => { console.error(e.message); process.exit(1); });

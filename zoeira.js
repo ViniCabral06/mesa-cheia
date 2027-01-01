@@ -1,6 +1,6 @@
 // Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio, Tribunal da Mesa e Sem Querer Querendo: as regras.
 // Mesma forma de novos.js e times.js; as telas ficam em public/zoeira.js e o conteúdo em papos.js.
-const { NUMEROS, FATOS_LOUCOS, DESAFIOS, TEMAS_BOMBA, CRIMES, PENAS } = require('./papos');
+const { NUMEROS, FATOS_LOUCOS, RAROS, DESAFIOS, TEMAS_BOMBA, CRIMES, PENAS } = require('./papos');
 const { FRASES_Q, CARTAS_Q } = require('./acervo/querendo');
 
 module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, tableOrder, unheard, played, pay, clock, boss, later }) => {
@@ -62,7 +62,7 @@ module.exports = ({ pick, shuffle, rnd, clean, same, get, clamp, valid, online, 
   /* ---------- Mentira Deslavada ---------- */
   const caps = (t, model) => { const f = [...t]; f[0] = model === model.toLowerCase() || model[0] === model[0].toLowerCase() ? f[0].toLowerCase() : f[0].toUpperCase(); return f.join(''); }; // a maiúscula não pode entregar qual é a verdadeira
   function mentira(r, list, ids) {
-    r.r = { ids, f: fresh(r, FATOS_LOUCOS, (x) => x.q), says: {}, opts: [], votes: {}, delta: {} };
+    r.r = { ids, f: fresh(r, r.cfg.mentModo === 'dicionario' ? RAROS : FATOS_LOUCOS, (x) => x.q), says: {}, opts: [], votes: {}, delta: {} };
     r.phase = 'inventa';
   }
   function toPick(r) { // junta mentiras iguais, limita a lista e completa com mentiras prontas

@@ -21,7 +21,7 @@ Object.assign(NEW_GAMES, {
   vaca: { name: 'Nem que a Vaca Tussa', line: 'Chute um número, suba o lance ou duvide.', art: artZ('-4 -20 208 200', vacaG(false)),
     how: ['Aparece uma pergunta que se responde com um número, como “quantos ossos tem o pescoço da girafa?”. Ninguém precisa saber a resposta.', 'A primeira pessoa dá um chute baixo. A próxima sobe pelo menos 10% ou grita “nem que a vaca tussa!”.', 'Duvidou, a resposta aparece. Se o último número passou da resposta, quem chutou leva o mico. Se não passou, o mico é de quem duvidou.'], pts: 'Quem ganha a disputa leva 2 pontos, ou 3 se o número for exato ou quase. Quem leva o mico não pontua, e quem ficou de fora ganha 1 se acertar o palpite.' },
   mentira: { name: 'Mentira Deslavada', line: 'Invente uma mentira que pareça verdade.', art: artT('<circle cx="28" cy="34" r="22" fill="#ffc83d"/><path d="M40 32l20 3q3 5-2 7l-20-1" fill="#ff9dba"/><path d="M14 22l8 3M34 25l8-4M18 47q8 5 15-1" fill="none"/><path d="M20 32v1M34 32v1" fill="none" stroke-width="5"/>'),
-    how: ['Aparece um fato verdadeiro e muito estranho, com um pedaço faltando.', 'Cada um completa com uma mentira, em segredo. Quanto mais convincente, melhor.', 'Todas as respostas aparecem misturadas com a verdadeira. Escolha a que você acha que é real.'], pts: 'Achar a verdade vale 2 pontos. Cada pessoa que cair na sua mentira vale 1.' },
+    how: ['Aparece um fato verdadeiro e muito estranho, com um pedaço faltando.', 'Cada um completa com uma mentira, em segredo. Quanto mais convincente, melhor.', 'Todas as respostas aparecem misturadas com a verdadeira. Escolha a que você acha que é real.', 'Nos ajustes dá para trocar os fatos pelo dicionário: sai uma palavra rara, como “xeta”, e cada um inventa o significado.'], pts: 'Achar a verdade vale 2 pontos. Cada pessoa que cair na sua mentira vale 1.' },
   duvido: { name: 'Duvido!', line: 'Diga quantos você consegue. Alguém vai duvidar.', art: artT('<path d="M8 6h48a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5H34L20 57V42H8a5 5 0 0 1-5-5V11a5 5 0 0 1 5-5z" fill="#ff5a4d"/><path d="M32 13v13" fill="none" stroke="#fff" stroke-width="7"/><path d="M32 35v.5" fill="none" stroke="#fff" stroke-width="7"/>'),
     how: ['Sai um tema, como “sabores de pizza”. A primeira pessoa diz quantos consegue falar em 30 segundos.', 'A próxima promete mais ou grita “duvido!”.', 'Duvidou, quem prometeu tem 30 segundos para provar. Uma pessoa conta, e o resto da mesa palpita se vai dar certo.'], pts: 'Quem prova ganha 3 pontos. Se falhar, quem duvidou leva os 3. Palpite certo vale 1, e quem conta também ganha 1.' },
   bomba: { name: 'Bomba-Relógio', line: 'Fale uma palavra e passe a bomba. Rápido!', art: artZ('-8 -6 212 200', bombaG),
@@ -36,8 +36,8 @@ Object.assign(NEW_PAYS, { querendo: 'quem fez menos pontos na rodada.', vaca: 'q
 function zoaOptions(R) {
   const k = S.st.kind, kids = S.st.cfg.packs.includes('criancas');
   const adult = kids ? ' Com o grupo Crianças marcado, o conteúdo adulto fica de fora.' : ' Tem coisa adulta no meio. Se houver criança, marque Crianças.';
-  const modo = k === 'tribunal' ? `<h2>Como é o julgamento?</h2><div class="modes chips" role="group">${[['equipes', 'Em equipes'], ['solo', 'Um contra um']].map(([v, t]) => `<button data-key="jm${v}" data-a="opta" data-k="juriModo" data-v="${v}" aria-pressed="${(S.st.cfg.juriModo || 'equipes') === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div>` : '';
-  return `${modo}<ul class="cfg">${R}</ul><p class="note">${{ vaca: 'Quem leva o mico começa a rodada seguinte.', mentira: `Fica melhor com 4 pessoas ou mais.${adult}`, duvido: `Quem perde começa a rodada seguinte.${adult}`, querendo: `Tem cartas para cada grupo marcado. Quem não gostar da mão escreve a própria.${adult}`, bomba: `Cada rodada é uma bomba. O tempo dela muda sempre.${adult}`, tribunal: `${S.st.cfg.juriModo === 'solo' ? 'Os fatos caem no meio da fala, a cada 25 segundos. A partir de 6 pessoas, o réu ganha um advogado.' : 'Precisa de 5 pessoas: duas acusam e duas defendem. As equipes têm tempo para combinar antes de falar. Com 4, vira um contra um.'}${adult}` }[k]}</p>`;
+  const modo = k === 'tribunal' ? `<h2>Como é o julgamento?</h2><div class="modes chips" role="group">${[['equipes', 'Em equipes'], ['solo', 'Um contra um']].map(([v, t]) => `<button data-key="jm${v}" data-a="opta" data-k="juriModo" data-v="${v}" aria-pressed="${(S.st.cfg.juriModo || 'equipes') === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div>` : k === 'mentira' ? `<h2>Mentir sobre o quê?</h2><div class="modes chips" role="group">${[['fatos', 'Fatos estranhos'], ['dicionario', 'Palavras raras']].map(([v, t]) => `<button data-key="mm${v}" data-a="opta" data-k="mentModo" data-v="${v}" aria-pressed="${(S.st.cfg.mentModo || 'fatos') === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div>` : '';
+  return `${modo}<ul class="cfg">${R}</ul><p class="note">${{ vaca: 'Quem leva o mico começa a rodada seguinte.', mentira: S.st.cfg.mentModo === 'dicionario' ? 'Sai uma palavra que existe de verdade, e cada um inventa o que ela quer dizer. Fica melhor com 4 pessoas ou mais.' : `Fica melhor com 4 pessoas ou mais.${adult}`, duvido: `Quem perde começa a rodada seguinte.${adult}`, querendo: `Tem cartas para cada grupo marcado. Quem não gostar da mão escreve a própria.${adult}`, bomba: `Cada rodada é uma bomba. O tempo dela muda sempre.${adult}`, tribunal: `${S.st.cfg.juriModo === 'solo' ? 'Os fatos caem no meio da fala, a cada 25 segundos. A partir de 6 pessoas, o réu ganha um advogado.' : 'Precisa de 5 pessoas: duas acusam e duas defendem. As equipes têm tempo para combinar antes de falar. Com 4, vira um contra um.'}${adult}` }[k]}</p>`;
 }
 
 /* ---------- lances ---------- */
@@ -90,16 +90,16 @@ function proved() {
 const lacuna = (q, w = '') => esc(q).replace('___', w ? `<mark>${esc(w)}</mark>` : '<i class="buraco" role="img" aria-label="espaço em branco"></i>');
 const fato = (s, w, h = 190) => `<blockquote class="fala fato" style="font-size:${roomy(s.q, 300, innerHeight < 700 ? h * 0.7 : h, 32)}px"><p>${lacuna(s.q, w)}</p></blockquote>`;
 function lying() {
-  const s = S.st, key = rkey('l');
+  const s = S.st, key = rkey('l'), dic = s.cfg.mentModo === 'dicionario';
   if (s.fora) return outside(key);
   if (s.said) return main('pink', key + 'ok', `<h1 class="big q">Mentira guardada</h1>${fato(s, s.said)}<p class="lead">${missing()} Cara de paisagem.</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
-  return main('pink', key, `<h1 class="big q">Complete com uma mentira</h1>${fato(s)}<form data-f="mente" class="form" id="nf"><label for="nt">A sua mentira</label><input id="nt" maxlength="40" autocomplete="off" autocapitalize="none" enterkeyhint="done"></form>`, `<button class="btn" form="nf">Guardar</button>${force('Seguir sem esperar')}`);
+  return main('pink', key, `<h1 class="big q">${dic ? 'Invente o significado' : 'Complete com uma mentira'}</h1>${fato(s)}<form data-f="mente" class="form" id="nf"><label for="nt">${dic ? 'O que você vai dizer que é' : 'A sua mentira'}</label><input id="nt" maxlength="40" autocomplete="off" autocapitalize="none" enterkeyhint="done"></form>`, `<button class="btn" form="nf">Guardar</button>${force('Seguir sem esperar')}`);
 }
 function truthPick() {
   const s = S.st, key = rkey('e');
   if (s.fora) return outside(key);
   if (s.my !== null) return main('sky', key + 'ok', `<h1 class="big q">Sua escolha</h1>${fato(s, s.opts[s.my].t)}<p class="lead">${missing('Falta 1 voto.', 'Faltam # votos.')}</p>${crowd(inPlay())}`, force('Revelar sem esperar'));
-  return main('sky', key, `<h1 class="big q">Qual é a verdade?</h1>${fato(s, '', 120)}<div class="opcoes">${s.opts.map((o, i) => `<button data-a="escolhe" data-v="${i}" ${o.own ? 'disabled' : ''}>${esc(o.t)}${o.own ? '<small>Sua mentira</small>' : ''}</button>`).join('')}</div>`, force('Revelar sem esperar'));
+  return main('sky', key, `<h1 class="big q">${s.cfg.mentModo === 'dicionario' ? 'Qual é o significado?' : 'Qual é a verdade?'}</h1>${fato(s, '', 120)}<div class="opcoes">${s.opts.map((o, i) => `<button data-a="escolhe" data-v="${i}" ${o.own ? 'disabled' : ''}>${esc(o.t)}${o.own ? '<small>Sua mentira</small>' : ''}</button>`).join('')}</div>`, force('Revelar sem esperar'));
 }
 function truthOut() {
   const s = S.st, key = rkey('E'), hit = Object.keys(s.votes).filter((i) => s.opts[s.votes[i]].v), mine = s.votes[s.me];
@@ -263,7 +263,11 @@ Object.assign(NEW_TUT, {
     ['pink', 'Achou demais? Duvide!', `${tDoll(c[3], 100, 150, 126)}${tPop(500, tSay(160, 74, 300, 'Nem que a vaca tussa!', 160).replace('font-size="28"', 'font-size="26"'))}`],
     ['green', 'Passou da resposta? O mico é seu.', `${tG('thop', 300, tArt(vacaG(true), 74, 0, 0.86))}${tPop(900, tCard(160, 150, 150, 'São 42'))}${tDoll(c[2], 20, 206, 84)}${tDoll(c[3], 216, 206, 84)}${tPop(1500, tCard(150, 246, 76, 'Mico', '#ff9dba'))}${tPop(1800, tPts(292, 216, '+2'))}`],
   ],
-  mentira: (c) => [
+  mentira: (c, cfg) => cfg.mentModo === 'dicionario' ? [
+    ['pink', 'A palavra existe. O que ela quer dizer?', `${tPop(250, `${tBox(4, 20, 312, 150, '#fff', 18)}${tText('“Xeta”', 160, 68, 42)}${tText('quer dizer', 160, 104)}${tBox(96, 118, 128, 38, '#ffc83d', 10)}`)}${tRow(c)}`],
+    ['yellow', 'Invente um significado que convença.', `${tQuad(c)}${TQ.map(([x, y], i) => tPop(300 + i * 450, tCard(x, y + 8, 136, ['Formiga', 'Careta', 'Flecha', 'Sapato'][i]))).join('')}`],
+    ['green', 'Ache o verdadeiro, ou engane alguém.', `${['Formiga', 'Beijo soprado', 'Careta'].map((w, i) => tG(i === 1 ? 'tpress' : '', 900, tBox(24, 4 + i * 58, 230, 50, i === 1 ? '#ffc83d' : '#fff', 14) + tText(w, 139, 38 + i * 58))).join('')}${tRow(c)}${tPop(1500, tPts(286, 88, '+2'))}${tPop(1900, tPts(286, 28, '+1'))}`],
+  ] : [
     ['pink', 'O fato é real. Falta um pedaço.', `${tPop(250, `${tBox(4, 20, 312, 150, '#fff', 18)}${tText('O cocô do vombate', 160, 66)}${tText('tem formato de', 160, 102)}${tBox(96, 118, 128, 38, '#ffc83d', 10)}`)}${tRow(c)}`],
     ['yellow', 'Complete com uma boa mentira.', `${tQuad(c)}${TQ.map(([x, y], i) => tPop(300 + i * 450, tCard(x, y + 8, 136, ['Estrela', 'Banana', 'Rosca', 'Pera'][i]))).join('')}`],
     ['green', 'Ache a verdade, ou engane alguém.', `${['Estrela', 'Cubo', 'Banana'].map((w, i) => tG(i === 1 ? 'tpress' : '', 900, tBox(24, 4 + i * 58, 230, 50, i === 1 ? '#ffc83d' : '#fff', 14) + tText(w, 139, 38 + i * 58))).join('')}${tRow(c)}${tPop(1500, tPts(286, 88, '+2'))}${tPop(1900, tPts(286, 28, '+1'))}`],

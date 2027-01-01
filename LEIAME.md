@@ -28,7 +28,7 @@ Cidade Dorme tem arquivo próprio: regras em `cidade.js` e telas em `public/cida
 
 Os jogos de times e o Mata-mata têm regras em `times.js`, telas em `public/times.js` e conteúdo em `cultura.js` (palavras, cartas proibidas, perguntas, filmes, séries). Cada time escolhe a própria cor na sala; as cores ficam em `COLORS` (servidor) e `TINTAS` (telas).
 
-Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio, Tribunal da Mesa e Sem Querer Querendo têm regras em `zoeira.js`, telas em `public/zoeira.js` e conteúdo em `papos.js` (perguntas com número, fatos, temas, crimes e sentenças; uma linha que começa com `+` é só para mesa sem crianças). Os fatos precisam ser verdadeiros: confira antes de incluir um.
+Nem que a Vaca Tussa, Mentira Deslavada, Duvido!, Bomba-Relógio, Tribunal da Mesa e Sem Querer Querendo têm regras em `zoeira.js`, telas em `public/zoeira.js` e conteúdo em `papos.js` (perguntas com número, fatos, temas, crimes e sentenças; uma linha que começa com `+` é só para mesa sem crianças). Os fatos precisam ser verdadeiros: confira antes de incluir um. A Mentira Deslavada também tem o modo de palavras raras (`mentModo: 'dicionario'`): são 80 em `RAROS`, em `acervo/papos.js`, cada uma com o endereço do verbete lido, que não sai do servidor.
 
 Os bonecos (pessoas e fantasias) ficam em `public/skins.js`: cada um é uma linha com nome, seção e peças do desenho.
 

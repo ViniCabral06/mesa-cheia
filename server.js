@@ -214,7 +214,7 @@ function tidy(kind, raw) {
 }
 
 // quantas rodadas tem a partida: na Nota Secreta, uma por pessoa; o Desenho sem Fio e Detetive são uma volta só; Pérolas tem 3 rodadas (2 de duelos + final Pérola de Ouro)
-const totalRounds = (r) => jogos.has(r.kind) ? jogos.rodadas(r) : r.kind === 'golpe' ? r.cfg.gPartidas || 1 : ['desenho', 'proibida', 'tempos', 'detetive', 'surpresa'].includes(r.kind) ? 1 : r.kind === 'perolas' ? 3 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false || r.kind === 'contatinho' && r.cfg.ctModo === 'dez' ? r.players.length : r.cfg.rounds;
+const totalRounds = (r) => jogos.has(r.kind) ? jogos.rodadas(r) : r.kind === 'golpe' ? r.cfg.gPartidas || 1 : r.kind === 'dupla' && r.cfg.dupModo === 'cartela' ? 3 : ['desenho', 'proibida', 'tempos', 'detetive', 'surpresa'].includes(r.kind) ? 1 : r.kind === 'perolas' ? 3 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false || r.kind === 'contatinho' && r.cfg.ctModo === 'dez' ? r.players.length : r.cfg.rounds;
 
 function begin(r) {
   const e = !writes(r) && falta(r); if (e) return e; // antes de limpar: a recusa não pode apagar o placar do pódio
@@ -712,7 +712,7 @@ function tutStep(r, i) {
 }
 
 /* ---------- o que cada celular enxerga ---------- */
-const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', ordemModo: 'cada', ctModo: 'cupido', gFam: false, gChefe: 'dom', gTroca: 'falsario', gPartidas: 1, ...times.DEF, ...jogos.DEF }; // ajustes que uma sala antiga ainda não tem
+const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', dupModo: 'lista', mentModo: 'fatos', ordemModo: 'cada', ctModo: 'cupido', gFam: false, gChefe: 'dom', gTroca: 'falsario', gPartidas: 1, ...times.DEF, ...jogos.DEF }; // ajustes que uma sala antiga ainda não tem
 function view(r, me) {
   const x = r.r, ph = r.phase;
   const inGame = x && !['lobby', 'writing', 'final'].includes(ph);
@@ -899,6 +899,7 @@ function setCfg(r, c = {}) {
     ctModo: ['cupido', 'dez'].includes(c.ctModo) ? c.ctModo : r.cfg.ctModo || 'cupido',
     gFam: typeof c.gFam === 'boolean' ? c.gFam : !!r.cfg.gFam, gChefe: ['dom', 'agiota', 'banqueira'].includes(c.gChefe) ? c.gChefe : r.cfg.gChefe || 'dom', gTroca: ['falsario', 'informante', 'trapaceiro'].includes(c.gTroca) ? c.gTroca : r.cfg.gTroca || 'falsario', gPartidas: clamp(c.gPartidas, 1, 9, r.cfg.gPartidas || 1),
     juriModo: ['equipes', 'solo'].includes(c.juriModo) ? c.juriModo : r.cfg.juriModo || 'equipes',
+    dupModo: ['lista', 'cartela'].includes(c.dupModo) ? c.dupModo : r.cfg.dupModo || 'lista', mentModo: ['fatos', 'dicionario'].includes(c.mentModo) ? c.mentModo : r.cfg.mentModo || 'fatos',
     mimModo: ['mimica', 'som'].includes(c.mimModo) ? c.mimModo : r.cfg.mimModo || 'som',
     ...jogos.setCfg(r.cfg, c),
     palModo: ['pronto', 'edit', 'rapido'].includes(c.palModo) ? c.palModo : r.cfg.palModo || 'pronto',

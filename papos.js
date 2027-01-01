@@ -231,4 +231,7 @@ Dormir com a consciência pesada por três noites
 Dar um abraço demorado em quem votou culpado
 `);
 
-module.exports = { PENAS, NUMEROS, FATOS_LOUCOS, DESAFIOS, TEMAS_BOMBA, CRIMES };
+/* palavras raras do modo dicionário da Mentira Deslavada, na mesma forma dos fatos; o endereço depois do # é só para quem confere */
+const RAROS = lines(MAIS.RAROS).map(({ t, adult }) => { const [q, r] = t.replace(/ # \S+$/, '').split(' = '), [v, ...m] = r.split(' | '); return { q, v, m, adult }; });
+
+module.exports = { PENAS, NUMEROS, FATOS_LOUCOS, RAROS, DESAFIOS, TEMAS_BOMBA, CRIMES };

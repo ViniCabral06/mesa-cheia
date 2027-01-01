@@ -821,7 +821,21 @@ function view(r, me) {
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const FORA = { id: '', name: '' }; // a TV vê a sala como alguém que está de fora
 const paraTvs = (code, msg) => { for (const ws of tvs.get(code) || []) send(ws, msg); };
-const telaTv = (r) => { if (tvs.has(r.code)) paraTvs(r.code, visaoTv(r, { base: (marca) => daSala(r, FORA, marca), visao: () => view(r, FORA) })); };
+function telaTv(r) {
+  const telas = tvs.get(r.code);
+  if (!telas) return;
+  const v = visaoTv(r, { base: (marca) => daSala(r, FORA, marca), visao: () => view(r, FORA) });
+  let primeira = true; // com várias TVs, o som sai só da que está ligada há mais tempo
+  for (const ws of telas) { desenhosTv(r, ws, v); send(ws, { ...v, caixa: primeira }); primeira = false; }
+}
+// a TV não pede nada: os desenhos do resultado, que a mesa toda já vê, vão junto, uma vez para cada tela
+function desenhosTv(r, ws, v) {
+  if (v.kind !== 'desenho' || v.phase !== 'arted') return;
+  const faltam = [...new Set([...v.best || [], ...v.rank || []].map((d) => d.id))].filter((id) => !ws.desenhos.has(id));
+  if (!faltam.length) return;
+  for (const id of faltam) ws.desenhos.add(id);
+  send(ws, { t: 'pics', pics: novos.pics(r, faltam) });
+}
 // ligar ou desligar uma TV só muda quem é a caixa de som: não mexe no relógio de validade da sala
 function reenvia(r) {
   for (const p of r.players) if (online(p)) send(socks.get(p.id), view(r, p));
@@ -830,7 +844,9 @@ function reenvia(r) {
 function tiraTv(ws) {
   const code = ws.tv, set = tvs.get(code), r = rooms.get(code);
   ws.tv = null;
-  if (!set?.delete(ws) || set.size) return;
+  const eraOSom = set?.values().next().value === ws;
+  if (!set?.delete(ws)) return;
+  if (set.size) { if (eraOSom && r) telaTv(r); return; }
   tvs.delete(code);
   if (r) reenvia(r);
 }
@@ -969,6 +985,7 @@ const entry = {
     if (set.size >= MAX_TVS) return 'Essa sala já tem TV demais ligada.';
     tvs.set(r.code, set.add(ws));
     ws.tv = r.code;
+    ws.desenhos = new Set();
     send(ws, { t: 'tv', code: r.code, ver: VER });
     reenvia(r);
   },
@@ -996,7 +1013,7 @@ const entry = {
       const old = socks.get(twin.id);
       old.alive = false; old.ping();
       setTimeout(() => {
-        if (ws.readyState !== 1 || ws.player || rooms.get(r.code) !== r || !r.players.includes(twin)) return;
+        if (ws.readyState !== 1 || ws.player || ws.tv || rooms.get(r.code) !== r || !r.players.includes(twin)) return;
         if (online(twin) && socks.get(twin.id).alive) send(ws, { t: 'error', text: `Já tem ${twin.name} na sala. Use um apelido.` });
         else attach(ws, r, twin);
       }, 1500);

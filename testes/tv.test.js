@@ -168,6 +168,8 @@ test('uma partida de cada jogo: nada secreto vai para a TV antes do resultado, e
   // o pavio da Bomba só acaba no relógio dele: aqui, em um instante
   const relogio = global.setTimeout;
   t.mock.method(global, 'setTimeout', (fn, ms, ...mais) => relogio(fn, ms >= 14000 && ms <= 60000 && a?.st.phase === 'acende' ? 150 : ms, ...mais));
+  // um estouro na visão cai no básico e passaria batido: aqui ele derruba o teste
+  const erro = t.mock.method(console, 'error', () => {});
   const { jogos } = require('../server.js');
   const sala = await mesa(8), { todos, m, sai } = sala;
   a = sala.a;
@@ -208,7 +210,124 @@ test('uma partida de cada jogo: nada secreto vai para a TV antes do resultado, e
     else if (!tvs(tv).some((x) => x.kind === kind && x.phase === a.st.phase)) erros.push(`${kind}: a TV não viu ${a.st.phase}`);
   }
   assert.deepEqual(erros, []);
+  assert.deepEqual(erro.mock.calls.map((c) => String(c.arguments[0]?.stack || c.arguments[0])), []);
   await sai(tv);
+});
+
+test('fases que o "seguir" pula: mais uma volta, chute, defesa, modo mesa, desempate e Minerva', async (t) => {
+  const erro = t.mock.method(console, 'error', () => {});
+  const { a, todos, m, sai } = await mesa(4);
+  const tv = await liga(m, a.code);
+  const vistas = new Set();
+  let lidas = tv.msgs.length;
+  async function ve() {
+    await Promise.all(todos.map(passou));
+    await passou(tv);
+    for (const msg of tv.msgs.slice(lidas)) if (msg.t === 'state') { confereTv(msg, todos, `${msg.kind} ${msg.phase}`); vistas.add(`${msg.kind} ${msg.phase}`); }
+    lidas = tv.msgs.length;
+  }
+  const todosMandam = async (fn) => { todos.forEach((c) => { const o = fn(c.st, c); if (o) c.manda(o); }); await ve(); };
+  // "seguir sem esperar" até chegar na fase pedida
+  async function ate(fase) {
+    for (let i = 0; i < 30 && a.st.phase !== fase; i++) { a.manda({ t: a.st.phase === 'tutorial' ? 'start' : 'force' }); await ve(); }
+    assert.equal(a.st.phase, fase);
+  }
+  async function comeca(kind, cfg) {
+    await fase(a, { t: 'lobby', kind }, (s) => s.phase === 'lobby' && s.kind === kind);
+    await fase(a, { t: 'cfg', cfg: { write: false, own: false, chaveOwn: false, rounds: 1, ...cfg } }, (s) => !s.cfg.write);
+    await fase(a, { t: 'start' }, (s) => s.phase !== 'lobby');
+  }
+
+  await comeca('impostor', {});
+  await ate('talk');
+  for (let i = 0; i < 12 && a.st.phase === 'talk'; i++) { a.manda({ t: 'turn', at: a.st.turn }); await ve(); }
+  assert.equal(a.st.phase, 'more');
+  await todosMandam(() => ({ t: 'more', v: 'b' }));
+  const imp = todos.find((c) => c.st.role === 'impostor').st.me;
+  await todosMandam((s) => ({ t: 'vote', target: s.me === imp ? s.order.find((i) => i !== imp) : imp }));
+  assert.equal(a.st.phase, 'guess');
+  await todosMandam((s) => s.me === imp && { t: 'guess', text: 'chute torto' });
+
+  await comeca('cidade', { court: true });
+  await ate('trial');
+  const reu = a.st.alive[1];
+  await todosMandam((s) => s.alive.includes(s.me) && { t: 'accuse', target: s.me === reu ? 'none' : reu });
+  assert.equal(a.st.phase, 'defense');
+  await ate('judge');
+
+  await comeca('disse', { fonte: 'mesa' });
+  await ate('confess');
+  await todosMandam((s) => ({ t: 'confess', text: 'resposta de ' + s.me }));
+  await ate('whose');
+  await ate('owned');
+
+  await comeca('chave', {});
+  await ate('duelo');
+  const metade = (c) => ({ t: 'duelo', m: c.st.m, v: todos.indexOf(c) % 2 });
+  await todosMandam((s, c) => metade(c));
+  assert.equal(a.st.phase, 'desempate');
+  await todosMandam((s, c) => metade(c));
+  await ate('minerva');
+  await ate('dfim');
+
+  const faltam = ['impostor more', 'impostor guess', 'cidade defense', 'cidade judge', 'disse confess', 'disse whose', 'disse owned', 'chave duelo', 'chave desempate', 'chave minerva'].filter((f) => !vistas.has(f));
+  assert.deepEqual(faltam, []);
+  assert.equal(erro.mock.callCount(), 0);
+  await sai(tv);
+});
+
+test('com várias TVs o som sai de uma só: a primeira ligada; se ela cair, da próxima', async () => {
+  const { a, m, sai } = await mesa(2);
+  const tvs = [await liga(m, a.code), await liga(m, a.code), await liga(m, a.code)];
+  await passou(tvs[0]);
+  assert.deepEqual(tvs.map((tv) => tv.st.caixa), [true, false, false]);
+  await tvs[0].sai();
+  await tvs[1].espera(() => tvs[1].st.caixa === true);
+  await passou(tvs[2]);
+  assert.equal(tvs[2].st.caixa, false);
+  assert.equal(a.st.caixa, false);
+  await sai(...tvs);
+});
+
+test('quem vira TV durante a espera do apelido repetido não entra como pessoa', async () => {
+  const { a, m, sai } = await mesa(1);
+  const b = await m.tv('ZZZZ');
+  b.manda({ t: 'join', code: a.code, name: 'Ana', g: 'f' });
+  b.manda({ t: 'tv', code: a.code });
+  await b.espera(() => b.st);
+  await new Promise((ok) => setTimeout(ok, 1700));
+  await passou(b);
+  assert.equal(b.msgs.some((x) => x.t === 'hello' || x.text?.startsWith('Já tem')), false);
+  await sai(b);
+});
+
+test('Desenho sem Fio: a TV recebe só os desenhos do resultado, uma vez', async () => {
+  const { a, todos, m, sai } = await mesa(4);
+  const tv = await liga(m, a.code);
+  await fase(a, { t: 'kind', kind: 'desenho' }, (s) => s.kind === 'desenho');
+  await fase(a, { t: 'start' }, (s) => s.phase !== 'lobby');
+  for (let i = 0; i < 30 && a.st.phase !== 'art'; i++) {
+    await Promise.all(todos.map(passou));
+    if (a.st.phase === 'draw') for (const [k, c] of todos.entries()) c.manda({ t: 'sketch', step: c.st.step, d: `0${k % 4}00100010.` });
+    await Promise.all(todos.map(passou));
+    a.manda({ t: a.st.phase === 'tutorial' ? 'start' : 'force' });
+    await passou(a);
+  }
+  await Promise.all(todos.map(passou));
+  assert.equal(a.st.phase, 'art');
+  await passou(tv);
+  assert.equal(tv.msgs.some((x) => x.t === 'pics'), false, 'antes do resultado, nenhum desenho');
+  // todo mundo vota no primeiro desenho que não é seu
+  for (const c of todos) c.manda({ t: 'art', v: c.st.gallery.find((d) => !d.own).id });
+  await tv.espera(() => tv.st.phase === 'arted' && tv.msgs.some((x) => x.t === 'pics'));
+  const publicos = new Set([...tv.st.best, ...tv.st.rank].map((d) => d.id));
+  const pics = () => tv.msgs.filter((x) => x.t === 'pics').flatMap((x) => Object.keys(x.pics));
+  assert.deepEqual(pics().sort(), [...publicos].sort());
+  const outra = await liga(m, a.code); // reenvia o estado às TVs
+  await passou(tv);
+  assert.deepEqual(pics().sort(), [...publicos].sort(), 'não manda de novo o que a TV já tem');
+  await outra.espera(() => outra.msgs.some((x) => x.t === 'pics'));
+  await sai(tv, outra);
 });
 
 test('no resultado a TV recebe o que a mesa toda vê; antes dele, quem está na vez', async () => {

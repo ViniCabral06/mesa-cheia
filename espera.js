@@ -230,7 +230,23 @@ const pares = {
 };
 
 /* ---------- Rabisco da Mesa: uma folha só, todos desenham juntos ---------- */
-const TRACOS = 400, NO_TRACO = 600, NA_FOLHA = 12000, TRECHOS = 8, NUMEROS = 240, CORES = 6;
+const TRACOS = 400, NO_TRACO = 600, NA_FOLHA = 12000, TRECHOS = 8, NUMEROS = 240, CORES = 8;
+
+const IDEIAS = ['Um bicho que não existe', 'O café da manhã de um dragão', 'Uma casa em cima de uma árvore', 'O sapato de um gigante',
+  'Um carro movido a melancia', 'Um peixe de óculos', 'O pior penteado do mundo', 'Um monstro com medo de cócegas', 'A festa das formigas',
+  'Um gato astronauta', 'O sanduíche mais alto do mundo', 'Uma nuvem de mau humor', 'Um robô aprendendo a dançar', 'As férias de um pinguim',
+  'Uma bicicleta para um polvo', 'Uma cidade no fundo do mar', 'Um cacto querendo um abraço', 'O bolo que deu muito errado',
+  'Uma galinha com superpoderes', 'Um elefante brincando de esconder', 'A máquina de fazer preguiça', 'Um vulcão de sorvete',
+  'O jacaré no dentista', 'Alguém da mesa virando bicho'];
+
+// a primeira tinta de cor que ninguém está usando; sem cor livre, a repetida muda de traço (número acima de CORES)
+function tinta(x, id) {
+  const usadas = [...x.tintas.values()], vagas = Array.from({ length: CORES * 3 }, (_, i) => i).filter((i) => !usadas.includes(i));
+  const novas = vagas.filter((i) => !usadas.some((u) => u % CORES === i % CORES)), de = novas.length ? novas : vagas;
+  const t = de.includes(x.lembra.get(id)) ? x.lembra.get(id) : de[0];
+  x.tintas.set(id, t); x.lembra.set(id, t);
+}
+const tintas = (x) => Object.fromEntries(x.tintas);
 
 // pares de 0 a 1; o que não é número cai fora, o que passa da folha fica na beirada
 function pontos(p, cabem) {
@@ -242,14 +258,15 @@ function pontos(p, cabem) {
   return q;
 }
 const rabisco = {
-  nasce: () => ({ f: 0, tracos: [], total: 0 }),
-  entra() {},
-  sai() {},
+  nasce: () => ({ f: 0, tracos: [], total: 0, tintas: new Map(), lembra: new Map(), ideia: rnd(IDEIAS.length) }),
+  entra: tinta,
+  sai(x, id) { x.tintas.delete(id); },
+  gente: (x) => ({ tintas: tintas(x) }), // a folha é pesada: quem já está só precisa saber quem chegou ou saiu
   joga(x, id, m) {
     if (m.f !== x.f) return; // "f" é o número da folha: o que era da velha não vai para a nova
     if (m.limpa === true) { x.f++; x.tracos = []; x.total = 0; return true; }
     if (!Array.isArray(m.l)) return;
-    const c = Number.isInteger(m.c) && m.c >= 0 && m.c < CORES ? m.c : 0, mais = [];
+    const c = x.tintas.get(id), mais = [];
     let sobram = NUMEROS;
     for (const trecho of m.l.slice(0, TRECHOS)) {
       const [s, p] = Array.isArray(trecho) ? trecho : [];
@@ -267,7 +284,7 @@ const rabisco = {
     while (x.tracos.length > TRACOS || x.total > NA_FOLHA) { x.total -= x.tracos.shift().p.length / 2; sai++; }
     return { f: x.f, mais, sai }; // só a novidade: a folha inteira vai uma vez, para quem entra
   },
-  visao: (x) => ({ f: x.f, tracos: x.tracos }),
+  visao: (x) => ({ f: x.f, tracos: x.tracos, tintas: tintas(x), ideia: IDEIAS[(x.ideia + x.f) % IDEIAS.length] }),
 };
 
 const JOGOS = { bola, cara, dedo, pares, rabisco };
@@ -311,7 +328,7 @@ function tira(s, k, id) {
   const j = s.jogos.get(k);
   if (!j?.ids.delete(id)) return;
   JOGOS[k].sai(j.x, id);
-  if (!j.ids.size) { para(j); s.jogos.delete(k); } else conta(s, k, true);
+  if (!j.ids.size) { para(j); s.jogos.delete(k); } else conta(s, k, JOGOS[k].gente?.(j.x) || true);
 }
 // os rostos de quem está em cada joguinho: só para quem pode jogar, e só quando muda
 function avisa(s) {
@@ -358,7 +375,12 @@ function trata(r, p, m, manda) {
     for (const outro of [...s.jogos.keys()]) if (outro !== k) tira(s, outro, p.id); // um joguinho por vez
     const j = s.jogos.get(k) || abre(s, k), novo = !j.ids.has(p.id);
     j.ids.add(p.id);
-    if (novo) { JOGOS[k].entra(j.x, p.id); conta(s, k, true); } else s.manda(p.id, { t: 'esp', k, ...JOGOS[k].visao(j.x, p.id) });
+    if (novo) JOGOS[k].entra(j.x, p.id);
+    if (novo && !JOGOS[k].gente) conta(s, k, true);
+    else {
+      s.manda(p.id, { t: 'esp', k, ...JOGOS[k].visao(j.x, p.id) });
+      if (novo) for (const i of j.ids) if (i !== p.id) s.manda(i, { t: 'esp', k, ...JOGOS[k].gente(j.x) });
+    }
     return avisa(s);
   }
   const s = salas.get(r.code);
@@ -368,11 +390,21 @@ function trata(r, p, m, manda) {
 }
 
 // no máximo 12 mensagens por segundo por conexão; sair sempre passa, para ninguém ficar preso no joguinho
+const POR_SEGUNDO = 12, RAJADA = 36;
 function freio(ws, m) {
   if (m.do === 'sai') return true;
   const agora = Date.now();
+  // lotes de desenho presos na rede chegam juntos, e o que fosse barrado viraria buraco no traço:
+  // guarda até 3 s de folga, com a média ainda em 12 por segundo
+  if (m.do === 'joga' && m.k === 'rabisco') {
+    const b = ws.tinta ||= { n: RAJADA, t: agora };
+    b.n = Math.min(RAJADA, b.n + ((agora - b.t) * POR_SEGUNDO) / 1000); b.t = agora;
+    if (b.n < 1) return false;
+    b.n--;
+    return true;
+  }
   ws.esp = (ws.esp || []).filter((t) => agora - t < 1000);
-  if (ws.esp.length >= 12) return false;
+  if (ws.esp.length >= POR_SEGUNDO) return false;
   ws.esp.push(agora);
   return true;
 }

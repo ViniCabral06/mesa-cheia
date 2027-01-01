@@ -659,11 +659,11 @@ test('Rabisco: os outros veem o traço enquanto ele é feito, e quem entra vê o
   const m = bancada(t, 3);
   m.entra('rabisco', 'p0', 'p1');
   risca(m, 'p0', 7, [0.1, 0.2, 0.3, 0.4]);
-  assert.deepEqual(m.ve('p1').mais, [{ de: 'p0', s: 7, c: 1, p: [0.1, 0.2, 0.3, 0.4] }]);
+  assert.deepEqual(m.ve('p1').mais, [{ de: 'p0', s: 7, c: 0, p: [0.1, 0.2, 0.3, 0.4] }]);
   risca(m, 'p0', 7, [0.5, 0.6]); // o resto do mesmo traço
   assert.deepEqual(m.ve('p1').mais[0].p, [0.5, 0.6]);
   m.entra('rabisco', 'p2');
-  assert.deepEqual(folha(m, 'p2'), [{ de: 'p0', s: 7, c: 1, p: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] }]);
+  assert.deepEqual(folha(m, 'p2'), [{ de: 'p0', s: 7, c: 0, p: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] }]);
 });
 
 test('Rabisco: traço gigante ou fora da folha é cortado', (t) => {
@@ -679,7 +679,7 @@ test('Rabisco: traço gigante ou fora da folha é cortado', (t) => {
   for (let i = 0; i < 20; i++) risca(m, 'p0', 3, Array(240).fill(0.5));
   assert.equal(le()[1].p.length, 1200, 'um traço para de crescer');
   risca(m, 'p0', 4, [0, 0], { c: 99 });
-  assert.equal(le()[2].c, 0);
+  assert.equal(le()[2].c, 0, 'a cor quem dá é o servidor');
 });
 
 test('Rabisco: no máximo 400 traços e um teto de pontos, saindo os mais antigos', (t) => {
@@ -707,4 +707,69 @@ test('Rabisco: folha nova apaga para todos, e traço da folha velha não volta',
   risca(m, 'p0', 1, [0.5, 0.5]); // ainda ia a caminho
   m.joga('p0', 'rabisco', { f: 0, limpa: true });
   assert.deepEqual([m.ve('p0').f, m.ve('p0').tracos], [1, []]);
+});
+
+test('Rabisco: cada pessoa tem a sua tinta, sem repetir enquanto houver cor livre', (t) => {
+  const m = bancada(t, 20), ids = m.r.players.map((p) => p.id);
+  m.todos('rabisco');
+  const tintas = () => { m.sai('p19', 'rabisco'); m.entra('rabisco', 'p19'); return m.ve('p19').tintas; };
+  let de = tintas();
+  assert.equal(new Set(ids.slice(0, 8).map((i) => de[i] % 8)).size, 8, 'oito cores diferentes antes de repetir');
+  assert.ok(ids.slice(0, 8).every((i) => de[i] < 8), 'as oito primeiras com traço cheio');
+  assert.equal(new Set(Object.values(de)).size, 20, 'quem repete a cor muda o traço');
+  risca(m, 'p3', 1, [0, 0], { c: de.p0 });
+  assert.equal(m.ve('p0').mais[0].c, de.p3, 'ninguém desenha com a tinta de outro');
+  m.sai('p2', 'rabisco');
+  assert.equal(m.ve('p0').tintas.p2, undefined, 'saiu: sai da lista');
+  m.entra('rabisco', 'p2');
+  assert.equal(m.ve('p0').tintas.p2, de.p2, 'quem volta pega a mesma, se ainda estiver livre');
+});
+
+test('Rabisco: a folha inteira vai só para quem entra; os outros recebem a lista de gente', (t) => {
+  const m = bancada(t, 3);
+  m.entra('rabisco', 'p0');
+  risca(m, 'p0', 1, [0.5, 0.5]);
+  m.entra('rabisco', 'p1');
+  assert.deepEqual(Object.keys(m.ve('p0')).sort(), ['k', 't', 'tintas']);
+  assert.deepEqual(Object.keys(m.ve('p0').tintas), ['p0', 'p1']);
+  assert.equal(m.ve('p1').tracos.length, 1);
+  m.sai('p1', 'rabisco');
+  assert.deepEqual(Object.keys(m.ve('p0')).sort(), ['k', 't', 'tintas']);
+  assert.deepEqual(Object.keys(m.ve('p0').tintas), ['p0']);
+});
+
+test('Rabisco: uma ideia no alto da folha, outra a cada folha nova', (t) => {
+  const m = bancada(t, 1);
+  m.entra('rabisco', 'p0');
+  const vistas = new Set();
+  for (let f = 0; f < 24; f++) {
+    const { ideia } = m.ve('p0');
+    assert.ok(ideia.length > 5 && ideia.length <= 40, ideia);
+    vistas.add(ideia);
+    m.joga('p0', 'rabisco', { f, limpa: true });
+  }
+  assert.equal(vistas.size, 24);
+});
+
+test('Rabisco: ninguém mexe no traço de outra pessoa com o mesmo número', (t) => {
+  const m = bancada(t, 2);
+  m.todos('rabisco');
+  risca(m, 'p0', 5, [0.1, 0.1]);
+  risca(m, 'p1', 5, [0.9, 0.9]);
+  m.sai('p1', 'rabisco');
+  m.entra('rabisco', 'p1');
+  assert.deepEqual(m.ve('p1').tracos.map((q) => [q.de, q.s, q.p]), [['p0', 5, [0.1, 0.1]], ['p1', 5, [0.9, 0.9]]]);
+});
+
+test('Rabisco: lotes que a rede atrasou passam juntos, mas a média continua em 12 por segundo', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  const ws = {}, lote = { do: 'joga', k: 'rabisco' };
+  const passam = (n) => Array.from({ length: n }, () => espera().freio(ws, lote)).filter(Boolean).length;
+  assert.equal(passam(30), 30, 'quase 4 segundos de lotes presos');
+  assert.ok(passam(200) <= 6);
+  let total = 0;
+  for (let i = 0; i < 100; i++) { t.mock.timers.tick(100); total += passam(5); }
+  assert.ok(total >= 115 && total <= 121, String(total));
+  t.mock.timers.tick(3600e3);
+  assert.equal(passam(200), 36, 'a folga não acumula sem fim');
 });

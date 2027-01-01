@@ -276,25 +276,30 @@ const jgPares = {
 };
 
 /* ---------- Rabisco da Mesa ---------- */
-// uma tinta por cor de roupa, na ordem de HUES; roupa branca rabisca de preto, para aparecer no papel
-const JG_TINTAS = ['#ff5a4d', '#f29b00', '#0c2e25', '#2f8fd0', '#ff5fa2', '#249a63'];
+// oito cores bem diferentes; o servidor diz quem usa qual, e acima de 8 a cor volta tracejada e depois pontilhada
+const JG_TINTAS = ['#e5383b', '#2f8fd0', '#249a63', '#f29b00', '#8338ec', '#ff5fa2', '#0c2e25', '#8b5a2b'];
+const jgTracejado = (c, w) => [[], [w / 40, w / 45], [0.1, w / 45]][Math.floor(c / 8)] || [];
 const JG_LAPIS = '<svg viewBox="0 0 72 60" aria-hidden="true"><path d="M5 47c10-18 18 8 27-6s12-2 16-4" fill="none" stroke="#2f8fd0" stroke-width="5" stroke-linecap="round"/><g stroke="#0c2e25" stroke-width="3.5" stroke-linejoin="round"><path d="M46 36l-2 12 12-3 13-30-10-8z" fill="#ffc83d"/><path d="M59 7l10 8 2-5q0-4-4-6t-6 0z" fill="#ff9dba"/><path d="M44 48l4-1-3-3z" fill="#0c2e25"/></g></svg>';
 
 const jgRabisco = {
   nome: 'Rabisco da Mesa',
-  como: 'Desenhem juntos na mesma folha, cada um na sua cor.',
+  como: 'Desenhem juntos na mesma folha, cada um com a sua tinta.',
   arte: () => `<span class="jg-arte rabisco">${JG_LAPIS}</span>`,
   monta(palco) {
-    const cor = lookOf(jgQuem(S.st.me))[3];
-    palco.innerHTML = `<div class="jg-mesona"><div class="jg-papel"><canvas aria-label="Folha de desenho"></canvas></div></div>
-      <div class="jg-pe"><span class="jg-tinta" style="--c:${JG_TINTAS[cor]}">${jgBoneco(S.st.me, true)}<b>sua cor</b></span><button type="button" class="jg-nova">Folha nova</button></div>`;
-    const papel = $('.jg-papel', palco), tela = $('canvas', palco), tinta = tela.getContext('2d'), nova = $('.jg-nova', palco);
-    let tracos = [], folha = 0, fila = [], agendado = 0, dedo = null, traco = null, certeza = 0, serie = Date.now() % 1e9;
+    palco.innerHTML = `<p class="jg-ideia" role="status"></p><div class="jg-mesona"><div class="jg-papel"><canvas aria-label="Folha de desenho"></canvas></div></div>
+      <div class="jg-pe"><ul class="jg-tintas" aria-label="Quem está desenhando"></ul><button type="button" class="jg-nova">Folha nova</button></div>`;
+    const papel = $('.jg-papel', palco), tela = $('canvas', palco), tinta = tela.getContext('2d'), nova = $('.jg-nova', palco), lista = $('.jg-tintas', palco);
+    let tracos = [], folha = 0, fila = [], voando = [], agendado = 0, quadro = 0, dedo = null, traco = null, certeza = 0, armada = 0, cor = 0, serie = Date.now() % 1e9;
     const penas = new Map(); // o rosto que anda na ponta do traço de cada um
     const linha = (p, c, de = 0) => { // desenha o traço p a partir do número "de"
       const w = tela.width, h = tela.height, i0 = Math.max(0, de - 2);
-      tinta.strokeStyle = tinta.fillStyle = JG_TINTAS[c] || JG_TINTAS[2];
-      tinta.lineWidth = w / 70; tinta.lineCap = tinta.lineJoin = 'round';
+      tinta.strokeStyle = tinta.fillStyle = JG_TINTAS[c % 8] || JG_TINTAS[6];
+      tinta.lineWidth = w / 70; tinta.lineJoin = 'round';
+      const falhas = jgTracejado(c, w);
+      tinta.setLineDash(falhas); tinta.lineCap = c >= 8 && c < 16 ? 'butt' : 'round';
+      let andado = 0; // o tracejado continua de onde o pedaço anterior parou
+      if (falhas.length) for (let i = 2; i <= i0; i += 2) andado += Math.hypot((p[i] - p[i - 2]) * w, (p[i + 1] - p[i - 1]) * h);
+      tinta.lineDashOffset = andado;
       if (p.length - i0 === 2) { tinta.beginPath(); tinta.arc(p[i0] * w, p[i0 + 1] * h, w / 140, 0, 7); tinta.fill(); return; }
       tinta.beginPath(); tinta.moveTo(p[i0] * w, p[i0 + 1] * h);
       for (let i = i0 + 2; i < p.length; i += 2) tinta.lineTo(p[i] * w, p[i + 1] * h);
@@ -303,9 +308,13 @@ const jgRabisco = {
     const tudo = () => {
       tinta.clearRect(0, 0, tela.width, tela.height);
       for (const t of tracos) linha(t.p, t.c);
-      for (const [, p] of fila) linha(p, cor); // o que ainda não foi para o servidor
+      // o meu que ainda não voltou do servidor: sem isto, ele some a cada redesenho
+      voando = voando.filter((v) => performance.now() - v.t < 5000);
+      for (const v of voando) linha(v.p, cor);
+      for (const [, p] of fila) linha(p, cor);
       if (traco) linha(traco.p, cor);
     };
+    const pede = () => { quadro ||= requestAnimationFrame(() => { quadro = 0; tudo(); }); }; // vários motivos, um redesenho só
     // a folha é sempre 3 por 4, para o desenho sair igual em todos os celulares
     const mede = () => {
       const w = Math.round(papel.clientWidth * (devicePixelRatio || 1)), h = Math.round(papel.clientHeight * (devicePixelRatio || 1));
@@ -323,7 +332,9 @@ const jgRabisco = {
         lote.push([s, parte]);
         if (!p.length) fila.shift();
       }
-      if (lote.length && palco.isConnected) jgManda('rabisco', { f: folha, c: cor, l: lote });
+      if (lote.length && palco.isConnected && jgManda('rabisco', { f: folha, l: lote })) {
+        for (const [s, p] of lote) voando.push({ s, p, t: performance.now() });
+      }
       if (fila.length) agenda();
     };
     const agenda = () => { agendado ||= setTimeout(manda, 130); };
@@ -359,8 +370,9 @@ const jgRabisco = {
     nova.addEventListener('click', () => { // dois toques: apaga o desenho de todo mundo
       if (!certeza) {
         nova.textContent = 'Apagar de todos?'; nova.classList.add('certeza');
+        armada = performance.now();
         certeza = setTimeout(volta, 3000);
-      } else { volta(); jgManda('rabisco', { f: folha, limpa: true }); }
+      } else if (performance.now() - armada >= 400) { volta(); jgManda('rabisco', { f: folha, limpa: true }); } // toque duplo sem querer não apaga
     });
     function volta() { clearTimeout(certeza); certeza = 0; nova.textContent = 'Folha nova'; nova.classList.remove('certeza'); }
     const pena = (de, x, y) => {
@@ -377,27 +389,39 @@ const jgRabisco = {
       clearTimeout(p.some);
       p.some = setTimeout(() => { p.el.hidden = true; }, 900);
     };
+    const quemDesenha = (tintas) => {
+      cor = tintas[S.st.me] ?? cor;
+      const ids = Object.keys(tintas).sort((a, b) => (b === S.st.me) - (a === S.st.me));
+      lista.innerHTML = ids.map((id) => `<li class="${id === S.st.me ? 'eu' : ''}">${jgBoneco(id, true)}<b>${jgNome(id)}</b><i data-t="${Math.floor(tintas[id] / 8)}" style="--c:${JG_TINTAS[tintas[id] % 8]}"></i></li>`).join('');
+    };
     return (d) => {
+      if (d.tintas) quemDesenha(d.tintas);
       if (d.tracos) {
         if (d.f !== folha) {
-          fila = []; traco = dedo = null;
+          fila = []; voando = []; traco = dedo = null;
+          volta(); // o "apagar de todos?" era da folha que já se foi
           jgAnima(papel, [{ transform: 'translateY(-14px) rotate(-3deg)', opacity: 0.3 }, { transform: 'none', opacity: 1 }], 260);
         }
         folha = d.f; tracos = d.tracos;
-        mede(); tudo();
+        $('.jg-ideia', palco).innerHTML = `Ideia: <b>${esc(d.ideia)}</b>`;
+        mede(); pede();
         return;
       }
-      if (d.f !== folha) return;
+      if (!d.mais || d.f !== folha) return;
       for (const m of d.mais) {
         let t = tracos.findLast((o) => o.s === m.s && o.de === m.de);
         const antes = t?.p.length || 0;
         if (!t) tracos.push(t = { de: m.de, s: m.s, c: m.c, p: [] });
         t.p.push(...m.p);
-        if (m.de === S.st.me) continue; // o meu já está na tela
+        if (m.de === S.st.me) { // o meu já está na tela
+          const i = voando.findIndex((v) => v.s === m.s);
+          if (i >= 0) voando.splice(i, 1);
+          continue;
+        }
         linha(t.p, t.c, antes);
         pena(m.de, m.p.at(-2), m.p.at(-1));
       }
-      if (d.sai) { tracos.splice(0, d.sai); tudo(); }
+      if (d.sai) { tracos.splice(0, d.sai); pede(); }
     };
   },
 };

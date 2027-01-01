@@ -43,4 +43,36 @@
 
 ## Parte 3
 
-- [ ] Relógio por pessoa: com gente hospedada, o tempo só corre depois do toque em "Sou Bruno". Depois disso, entram os jogos do quarto grupo.
+**O que muda na regra (`passa.js`):** dois tipos novos de fase.
+
+- `fila`: um por um, e cada pessoa ganha o tempo inteiro, contado do toque em "Sou Bruno". Acabou o tempo, vale o que ela já fez e o celular segue.
+- `roda`: a pessoa da vez sem cortina e sem relógio, quando tudo já é público.
+
+| Jogo | Como fica com um celular |
+|---|---|
+| Nem que a Vaca Tussa, Duvido! | Os lances rodam sem cortina. No Duvido!, a mesa palpita, quem prometeu aceita e quem conta segura o celular |
+| Tribunal | Quem fala segura o celular, e o relógio espera. O júri vota um por um |
+| Stop! | Cada um tem o seu tempo e só vê a letra na sua vez. Não há grito |
+| Duas Verdades e uma Mentira | Escrever e votar, um por um |
+| Desenho sem Fio | Cada etapa passa de mão em mão, com o tempo da sala para cada pessoa |
+| Foi Alguém da Mesa | Ficha, primeira pista (é quando se descobre o papel) e voto, um por um; as outras pistas são na mesa |
+| Fila do Boi, Corrida de Cavalinho | Escolha em segredo, resultado na mesa |
+| Só Mais Uma | Roda sem cortina: as mãos já são abertas |
+| Código Secreto | O autor de cada time escreve; depois, cada time chuta junto, com o celular |
+| Corte o Fio | Cada um vê os seus fios na sua vez |
+| Contatinho | Um por um; no desfile, o celular fica com quem apresenta |
+| Dublagem | Grava um por um; a mesa ouve junto |
+
+**Continuam fora** (o jogo é todo mundo ao mesmo tempo, ou seria esperar demais): Central de Comando, Na Lata, Quiz do Casarão, Golpe de Estado, Cidade Dorme, Quem Matou o Mostarda?, Infiltrado, Festa Surpresa.
+
+- [x] `passa.js`, `server.js`, `jogos/stop.js`: os dois tipos, o relógio por pessoa, os 14 jogos.
+- [x] Telas: rascunho de uma pessoa nunca aparece para a seguinte; botões da mesa.
+- [x] `testes/passa.test.js`: a partida inteira dos 14 jogos, o tempo que acaba na mão de alguém, a letra do Stop escondida.
+- [x] Conferência em 375x667, LEIAME, commit.
+
+## Parte 4: mesa sem som
+
+O botão "Sons" do menu já existe, mas só cala o próprio celular, e a TV toca sempre.
+
+- [x] Quem comanda liga "Mesa sem som", na sala e no menu, a qualquer hora: cala todos os celulares e a TV.
+- [x] Teste: só quem comanda muda, a TV recebe, e a escolha continua na partida seguinte.

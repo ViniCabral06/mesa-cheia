@@ -16,8 +16,8 @@ async function sala(kind, cfg, extra = nomes) {
   return { m, a };
 }
 // o que só a pessoa da vez pode ver
-const SO_DELE = ['word', 'mao', 'said', 'w', 'note', 'num', 'my', 'myVote', 'cart', 'casa', 'card', 'trap', 'names', 'k', 'cena', 'papel', 'falsa', 'prompts'];
-const vazio = (v) => v == null || v === false || (typeof v === 'object' && !Object.keys(v).length);
+const SO_DELE = ['word', 'mao', 'said', 'w', 'note', 'num', 'my', 'myVote', 'cart', 'casa', 'card', 'trap', 'names', 'k', 'cena', 'papel', 'falsa', 'prompts', 'letra', 'minhas', 'cod', 'meus', 'oito', 'sons', 'task', 'from', 'pic', 'ideias', 'culpa', 'provas', 'favor', 'segredo', 'idade', 'gosta'];
+const vazio = (v) => v == null || v === false || v === '' || (typeof v === 'object' && !Object.values(v).some((o) => o !== null));
 function joga(s) { // um toque de quem está com o celular, ou da mesa
   const outro = s.players.find((p) => p.id !== s.me && p.playing).id, n = s.round + s.players.findIndex((p) => p.id === s.me);
   switch (s.phase) {
@@ -77,6 +77,43 @@ function joga(s) { // um toque de quem está com o celular, ou da mesa
     case 'tra_vez': return { t: 'tra_risca', at: s.at, d: '10102020' };
     case 'tra_voto': return { t: 'tu_vota', id: outro };
     case 'tra_chute': return { t: 'tu_chuta', text: 'nada' };
+    case 'lance': return s.bids.length > 2 ? { t: 'naovai', at: s.bids.length } : { t: 'lance', n: (s.bids.at(-1)?.n || 0) + 5, at: s.bids.length };
+    case 'sera': return { t: 'palpita', v: 'sim' };
+    case 'palco': return s.me === s.who ? { t: 'subiu' } : { t: 'palpita', v: 'sim' };
+    case 'prova': assert.equal(s.me, s.juiz); return { t: 'conta', v: 1 };
+    case 'denuncia': case 'promotor': case 'advogado': assert.equal(s.me, s.on); return { t: 'sessao', at: s.phase };
+    case 'combina': return { t: 'combinado' };
+    case 'juri': return { t: 'juri', v: 'c' };
+    case 'sto_escolhe': return { t: 'sto_marca', l: s.estante[0].l.slice(0, s.cota) };
+    case 'sto_escreve': return { t: 'sto_grita', le: s.letra, l: s.cats.map(() => s.letra + 'abana') };
+    case 'sto_confere': return { t: 'sto_segue', c: s.c };
+    case 'ver_escreve': return { t: 'ver_diz', l: [`fiz ${s.me}`, `vi ${s.me}`, `comi ${s.me}`], falsa: 1 };
+    case 'ver_vota': return { t: 'ver_chuta', n: s.n, v: n % 3 };
+    case 'ver_revela': return { t: 'ver_segue', n: s.n };
+    case 'phrase': case 'tell': return { t: 'pass', step: s.step, text: `frase ${s.me}` };
+    case 'draw': return { t: 'pass', step: s.step, d: '0110102020.' };
+    case 'art': return { t: 'art', v: s.gallery.find((o) => !o.own).id };
+    case 'cri_ficha': return { t: 'cri_resp', v: s.qs.map((q, k) => (n + k) % q.ops.length) };
+    case 'cri_pista': return { t: 'tu_pronto', at: s.n };
+    case 'cri_voto': return { t: 'tu_vota', id: s.susp.find((i) => i !== s.me) };
+    case 'boi_escolhe': return { t: 'boi_carta', c: s.mao[0], n: s.vez };
+    case 'mais_escolhe': return { t: 'mais_quer', n: s.vez, v: s.vez > 2 ? 'para' : 'puxa' };
+    case 'cor_aposta': return { t: 'cor_joga', tipo: 'volta', v: n % 5, n: s.volta };
+    case 'cor_paga': return { t: 'cor_vai', n: s.volta };
+    case 'cod_pista': return { t: 'cod_pista', n: s.n, l: [0, 1, 2].map((i) => 'zxw' + 'bcdfghjk'[s.n - 1] + 'qpt'[i] + 'kkj') };
+    case 'cod_chute': return { t: 'cod_chute', n: s.n, alvo: s.pode.meu && !s.votos.meu[s.me] ? 'meu' : 'deles', l: [1, 2, 3] };
+    case 'fio_ve': return { t: 'fio_vi', at: s.meus.findIndex((o) => o[0]) };
+    case 'fio_vez': { assert.equal(s.me, s.daVez); const k = s.meus.findIndex((o) => o[0] && !o[1]); if (s.ajudas && k >= 0) return { t: 'fio_ajuda', n: s.n, at: k }; return { t: 'force' }; }
+    case 'ct_idade': return s.idade ? { t: 'ctIdade', par: 'mix' } : { t: 'ctIdade', v: 's' };
+    case 'ct_monta': return s.sol === s.me ? { t: 'ctQuero', quer: s.climaS[0] } : { t: 'ctMonta', l: s.mao.slice(0, 4) };
+    case 'ct_sabota': return { t: 'ctSabota', f: s.meus[0].f, l: s.meus[0].ruins.slice(0, 2) };
+    case 'ct_desfile': assert.equal(s.me, s.on); return { t: 'ctAnda', at: s.di * 2 + s.passo };
+    case 'ct_escolhe': return { t: 'ctEscolhe', f: s.faz.find((f) => f !== (s.match || s.aposta)) };
+    case 'dz_monta': return { t: 'dzMonta', l: s.oito.slice(0, 4) };
+    case 'dz_mas': return { t: 'dzMas', text: `defeito ${s.me} ${s.said?.length || 0}` };
+    case 'dz_vota': return s.sol === s.me && s.pior !== null ? { t: 'dzVota', nota: 3 } : { t: 'dzVota', v: s.opts.findIndex((o) => !o.own) };
+    case 'dub_grava': { const k = s.momentos.find((i) => !s.sons[i]); return k === undefined ? { t: 'dub_pronto', n: s.n } : { t: 'dub_som', k, pronto: 1, n: s.n }; }
+    case 'dub_vota': return { t: 'dub_vota', n: s.n, id: s.versoes.find((v) => !v.q.includes(s.me)).id };
     case 'tra_julga': case 'quei_julga': return { t: 'tu_julga', ok: false };
   }
 }
@@ -88,13 +125,13 @@ async function partida({ a }, kind) {
     fases.add(s.phase);
     if (s.passa) {
       assert.equal(s.me, ''); assert.equal(s.junto, true);
-      for (const k of SO_DELE) assert.ok(vazio(s[k]) || (k === 'w' && Array.isArray(s.w)) || (k === 'cena' && s.phase === 'mim_vota') || (k === 'cart' && kind === 'proibida'), `${kind} ${s.phase}: ${k} chegou antes do toque`);
+      for (const k of SO_DELE) assert.ok(vazio(s[k]) || (k === 'w' && Array.isArray(s.w)) || (k === 'cena' && (s.phase === 'mim_vota' || kind === 'dublagem')) || (k === 'cart' && kind === 'proibida') || (k === 'mao' && kind === 'contatinho' && !s.mao) || (k === 'k' && kind !== 'agentes'), `${kind} ${s.phase}: ${k} chegou antes do toque`);
       msg = { t: 'peguei', id: s.passa };
     } else {
       if (!s.junto) viu.add(s.me);
-      msg = s.junto && !['guess', 'talk', 'mar_mesa', 'dup_mesa', 'sort', 'lin_vira'].includes(s.phase) ? null : joga(s);
-      if (!msg) msg = { t: ['tutorial'].includes(s.phase) || !/result|tally|chosen|quoted|owned|verdade|perola|_fim|rated|sorted|espiado|campeao|dfim|per_res$/.test(s.phase) ? 'force' : 'next' };
-      if (!s.junto && JOGOS[kind][s.phase] && !['fala', 'esp_live'].includes(s.phase)) assert.notEqual(msg.t, 'force', `${kind} ${s.phase}: não sei jogar esta fase`);
+      msg = s.junto && !['guess', 'talk', 'mar_mesa', 'dup_mesa', 'sort', 'lin_vira', 'sto_confere', 'ver_revela', 'cor_paga', 'cri_pista'].includes(s.phase) ? null : joga(s);
+      if (!msg) msg = { t: ['tutorial'].includes(s.phase) || !/tossiu|provou|sentenca|arted|ct_match|result|tally|chosen|quoted|owned|verdade|perola|_fim|rated|sorted|espiado|campeao|dfim|per_res$/.test(s.phase) ? 'force' : s.phase === 'fio_fim' ? 'finish' : 'next' };
+      if (!s.junto && JOGOS[kind][s.phase] && !['fala', 'esp_live', 'fio_vez'].includes(s.phase)) assert.notEqual(msg.t, 'force', `${kind} ${s.phase}: não sei jogar esta fase`);
     }
     a.manda({ ...msg, como: s.me });
     await a.espera((c) => c.msgs.length > antes && c.msgs.slice(antes).some((x) => x.t === 'state' || x.t === 'error'));
@@ -118,7 +155,7 @@ test('Bomba-Relógio: sem cortina no meio da pressa, e a bomba anda com o celula
   for (let i = 0; i < 6; i++) { const { me, n } = a.st; a.manda({ t: 'passa', at: n, como: me }); await a.espera((c) => c.st.n !== n); assert.ok(!a.st.passa && a.st.me === a.st.cur && a.st.me !== me); }
   await a.sai();
 });
-for (const [nome, kind, cfg] of [['Ordem Secreta com a fila de cada um', 'ordem', { ordemModo: 'cada' }], ['Mímica em fila', 'mimica', { mimModo: 'mimica' }], ['Mata-mata de 8', 'chave', { tamanho: 8 }]]) test(nome, async () => {
+for (const [nome, kind, cfg] of [['Ordem Secreta com a fila de cada um', 'ordem', { ordemModo: 'cada' }], ['Mímica em fila', 'mimica', { mimModo: 'mimica' }], ['Mata-mata de 8', 'chave', { tamanho: 8 }], ['É um 10, mas…', 'contatinho', { ctModo: 'dez' }], ['Tribunal sozinho', 'tribunal', { juriModo: 'solo' }], ['Stop com as categorias de quem comanda', 'stop', { stopQuem: 'host' }]]) test(nome, async () => {
   const s = await sala(kind, { rounds: 1, ...cfg });
   await partida(s, kind);
   await s.a.sai();
@@ -196,7 +233,7 @@ test('o aparelho cai e volta com todos; quem arruma um celular fica com os ponto
 });
 
 test('jogo que pede um celular por pessoa é recusado, e a TV diz com quem está o celular', async () => {
-  const { m, a } = await sala('stop');
+  const { m, a } = await sala('nalata');
   a.manda({ t: 'start' }); await a.espera((c) => c.msgs.some((x) => x.t === 'error' && /celular por pessoa/.test(x.text)));
   assert.equal(a.st.phase, 'lobby');
   a.manda({ t: 'kind', kind: 'impostor' }); a.manda({ t: 'start' }); await a.espera((c) => c.st.passa);

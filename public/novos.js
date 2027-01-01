@@ -18,7 +18,9 @@ const NEW_SALA = {}; // kind -> () => roda a cada desenho da sala, com este jogo
 const NEW_SUSP = []; // resultados que seguram um suspense antes de aparecer
 const NEW_ESPIA = []; // fases em que dá para rever o papel
 const face = (k) => orn({ skin: k, g: 'm', av: 0 });
-const rkey = (k) => `${k}${S.st.game}.${S.st.round}.${S.st.notice?.id || ''}`;
+const deQuem = () => S.st.gente && !S.st.junto ? '.' + S.st.me : ''; // num celular dividido, o rascunho de uma pessoa não pode aparecer para a seguinte
+const chaveDe = (k) => `${k}${S.st.code}${S.st.game}.${S.st.round}${deQuem()}`;
+const rkey = (k) => `${k}${S.st.game}.${S.st.round}.${S.st.notice?.id || ''}${deQuem()}`;
 const inPlay = () => S.st.players.filter((p) => p.playing);
 const missing = (one = 'Falta 1 pessoa.', many = 'Faltam # pessoas.') => wait(inPlay().filter((p) => !p.done).length, one, many);
 const oneField = (label, max, hint, btnText, extra = '') => `<form data-f="say" class="form" id="nf"><label for="nt">${label}</label><input id="nt" maxlength="${max}" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="${hint}"></form>${extra}`;
@@ -180,7 +182,7 @@ function pic(k) {
   return '<div class="folha vazia"><p>Chegando…</p></div>';
 }
 function inkNow() { // o desenho desta etapa; sobrevive se a página recarregar
-  const k = `${S.st.code}.${S.st.game}.${S.st.step}`;
+  const k = `${S.st.code}.${S.st.game}.${S.st.step}${deQuem()}`;
   if (S.ink?.k !== k) { const kept = store.get('ink'); S.ink = kept?.k === k ? { tool: 'p', fill: false, r: [], ...kept, l: unpack(kept.d) } : { k, l: [], r: [], c: 0, w: 1, tool: 'p', fill: false }; }
   S.ink.r ||= []; S.ink.tool ||= 'p';
   return S.ink;

@@ -27,11 +27,14 @@ const jogo = (f) => {
 
   const cota = (r) => Math.max(2, Math.ceil(r.cfg.stopN / r.r.ids.length));
   function lista(r) { r.phase = 'sto_lista'; f.due(r, LISTA); }
+  const emFila = (r) => r.players.some((p) => p.dono); // um celular para mais de uma pessoa: cada um escreve na sua vez, com o seu tempo, e ninguém grita
+  const escreve = (r) => { r.phase = 'sto_escreve'; f.due(r, r.cfg.stopTempo); };
   function letra(r) {
     const todas = r.cfg.stopLetras === 'todas' ? TODAS_AS_LETRAS : FACEIS;
     let livres = todas.filter((l) => !r.stopJa.includes(l));
     if (!livres.length) { livres = todas.filter((l) => l !== r.stopJa.at(-1)); r.stopJa = []; }
     r.r.letra = pick(livres); r.stopJa.push(r.r.letra);
+    if (emFila(r)) return escreve(r); // a letra aparece na vez de cada um
     r.phase = 'sto_letra'; f.due(r, SORTEIO);
   }
   function trava(r, quem) { r.r.trava = true; r.r.gritou = quem; f.due(r, ENTREGA); }
@@ -116,9 +119,9 @@ const jogo = (f) => {
         lista(r);
       },
       sto_lista: letra,
-      sto_letra(r) { r.phase = 'sto_escreve'; f.due(r, r.cfg.stopTempo); },
+      sto_letra: escreve,
       sto_escreve(r) { // o tempo acabou ou seguiram sem esperar: trava e ainda recebe o que cada celular tem
-        if (!r.r.trava) return trava(r, null);
+        if (!r.r.trava && !emFila(r)) return trava(r, null);
         r.phase = 'sto_confere'; f.due(r, 0);
       },
       sto_confere: proxima,
@@ -152,7 +155,7 @@ const jogo = (f) => {
         const x = r.r;
         if (r.phase !== 'sto_escreve' || x.fim[p.id] || (m.le && m.le !== x.letra)) return;
         if (Array.isArray(m.l)) x.resp[p.id] = limpaL(r, m.l);
-        if (!x.trava) {
+        if (!x.trava && !emFila(r)) {
           const l = x.resp[p.id] || [], ruim = l.find((t) => t && !comeca(t, x.letra)), falta = r.stopVale.length - vazios(r) - feitas(l);
           if (ruim) return lisa(ruim)[0] === x.letra ? `“${ruim}” não vale para ${x.letra}: o artigo não conta.` : `“${ruim}” não começa com ${x.letra}.`;
           if (falta > 0) return `Preencha mais ${falta} para gritar Stop.`;

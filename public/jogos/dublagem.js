@@ -160,7 +160,7 @@ for (const t of ['visibilitychange', 'pagehide']) addEventListener(t, () => { if
 const dubK = () => { const l = S.st.momentos; return l.includes(dub.k) ? dub.k : l.find((k) => !S.st.sons[k]) ?? l[0]; };
 // guardada: redesenhar não recomeça a cena
 function dubMostra(k, em) { dub.pal = { n: S.st.n, v: (dub.pal?.v || 0) + 1, h: dubPalco(S.st.cena, k === null ? DUB_T : [0, 1, 2].map((i) => i < k ? -9 : i > k ? 999 : em)) }; }
-const dubMudo = () => mudo() ? '<button class="link" data-key="mudo" data-a="sons">O som deste celular está desligado. Ligar</button>' : '';
+const dubMudo = () => S.st.cfg.silencio ? semSom() : mudo() ? '<button class="link" data-key="mudo" data-a="sons">O som deste celular está desligado. Ligar</button>' : '';
 function dubGravaT() {
   const s = S.st, key = `dubG${s.n}`, pe = force('Seguir sem esperar'); dub.usou = true;
   if (s.fora) return outside(key, pe);

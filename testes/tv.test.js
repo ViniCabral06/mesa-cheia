@@ -51,7 +51,7 @@ function confereTv(msg, celulares, oQue) {
   const segredos = new Set();
   for (const c of celulares) for (const k of SEGREDOS) textos(c.st[k], segredos);
   const { cfg, kind, phase, url, code, players, sides, cartas, fam, ev, jog, bloq, ...resto } = msg; // o que sobra não tem por que citar nada disso
-  const ida = JSON.stringify(resto);
+  const ida = JSON.stringify([...textos(resto, new Set())]); // só os valores: a carta "Caixa" não é a chave "caixa"
   for (const s of segredos) assert.equal(ida.includes(JSON.stringify(s).slice(1, -1)), false, `${oQue}: "${s}" apareceu na TV`);
 }
 

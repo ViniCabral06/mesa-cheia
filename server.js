@@ -1324,7 +1324,7 @@ const telas = fs.existsSync(pub('jogos')) ? fs.readdirSync(pub('jogos')).filter(
 // o nome e o mínimo de cada jogo novo vão na página; o arquivo de cada um chega depois (public/telas.js)
 const TELAS = JSON.stringify(Object.fromEntries(jogos.KINDS.map((k) => [k, [jogos.NOMES[k], jogos.MIN[k]]]))).replace(/</g, '\\u003c');
 const FILES = {
-  '/': [pub('index.html'), 'text/html; charset=utf-8', (texto) => comSite(texto).replace('{{TELAS}}', () => TELAS)],
+  '/': [pub('index.html'), 'text/html; charset=utf-8', (texto) => comSite(texto).replace('{{TELAS}}', () => TELAS).replace('{{VER}}', () => VER)],
   '/style.css': [pub('style.css'), 'text/css; charset=utf-8'],
   '/skins.js': [pub('skins.js'), 'text/javascript; charset=utf-8'],
   '/rewind.js': [pub('rewind.js'), 'text/javascript; charset=utf-8'],

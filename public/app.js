@@ -21,6 +21,7 @@ const url = new URL(location.href);
 const _admKey = url.searchParams.get('admin') || '';
 if (_admKey) { url.searchParams.delete('admin'); history.replaceState(null, '', url.pathname + url.search); }
 const S = {
+  ver: VER, // a versão desta página, para recarregar se o servidor já for outro
   st: null, // última visão enviada pelo servidor
   adminKey: _admKey, adminTaps: 0,
   sess: store.get('sess'),
@@ -90,6 +91,10 @@ async function awake() { // evita que a tela apague no meio da rodada, onde o na
   try { lock = await navigator.wakeLock.request('screen'); } catch { /* sem permissão ou bateria fraca */ }
 }
 
+// uma recarga só por versão: no meio de uma publicação, a página antiga ainda pode voltar, e ela não pode ficar recarregando sem parar
+function jaRecarregou(ver) {
+  try { if (sessionStorage.getItem('mesa:ver') === ver) return true; sessionStorage.setItem('mesa:ver', ver); return false; } catch { return true; }
+}
 function hear(m) {
   if (/^(hello|gone|error)$/.test(m.t)) pending = null;
   if (m.t === 'state') {
@@ -104,7 +109,12 @@ function hear(m) {
   } else if (m.t === 'save') store.set('copy', { code: S.sess?.code, rev: m.rev, blob: m.blob });
   else if (m.t === 'heard') store.set('heard', m.blob); // o que esta mesa já ouviu, cifrado: vai junto para a próxima sala
   else if (m.t === 'need') { if (S.sess) resume(true); } else if (m.t === 'hello') {
-    if (S.ver && m.ver && S.ver !== m.ver) { store.set('sess', { code: m.code, token: m.token }); return location.reload(); }
+    if (S.ver && m.ver && S.ver !== m.ver && !jaRecarregou(m.ver)) { // a página é de outra versão: volta para a mesma sala com a nova
+      store.set('sess', { code: m.code, token: m.token }); store.set('name', S.name);
+      history.replaceState(null, '', '/?s=' + m.code);
+      sock.onmessage = null; // as telas daqui podem não conhecer o que vem a seguir
+      return location.reload();
+    }
     S.ver = m.ver;
     jgZera(); // conexão nova: nenhum joguinho aberto
     S.sess = { code: m.code, token: m.token }; resuming = true;

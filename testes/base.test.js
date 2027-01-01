@@ -52,7 +52,7 @@ test('todo jogo novo está completo', () => {
 
 test('a página já sai com o nome e o mínimo de cada jogo novo, para a tela que chega depois', async () => {
   const html = await (await fetch((await abre()).url)).text();
-  const telas = JSON.parse(html.match(/const TELAS = (\{.*\});/)[1]);
+  const telas = JSON.parse(html.match(/const TELAS = (\{.*\}), VER/)[1]);
   for (const d of defs) assert.deepEqual(telas[d.kind], [d.nome, d.min]);
   for (const d of defs) assert.ok(pub(`jogos/${d.kind}.js`).includes(`name: '${d.nome}'`), `${d.kind}: o nome na tela é outro`);
 });

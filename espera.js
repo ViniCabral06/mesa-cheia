@@ -16,9 +16,9 @@ const salas = new Map(); // código da sala -> { r, manda, jogos, recordes, vist
 const rnd = (n) => crypto.randomInt(n);
 const pick = (a) => a[rnd(a.length)];
 
-// no lobby, todo mundo; com partida andando, só quem chegou depois e espera a próxima
+// no lobby, todo mundo; com partida andando, quem chegou depois e quem o jogo deixou de folga (r.r.folga)
 const pode = (r, id) => !r.rew && r.players.some((p) => p.id === id)
-  && (r.phase === 'lobby' || (r.phase !== 'final' && !!r.r?.ids && !r.r.ids.includes(id)));
+  && (r.phase === 'lobby' || (r.phase !== 'final' && !!r.r?.ids && (!r.r.ids.includes(id) || !!r.r.folga?.includes(id))));
 
 /* ---------- Não Deixa Cair: a mesa contra o chão ---------- */
 const FOLGA = 300; // o que a rede pode atrasar um toque dado na hora

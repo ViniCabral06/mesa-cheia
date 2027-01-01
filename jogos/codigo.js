@@ -1,7 +1,7 @@
 /* Código Secreto: dois times, quatro palavras de cada lado e um código novo por rodada. A pista tem que servir para o seu time, com o outro lendo junto. */
 const { AGENTES } = require('../cultura');
 const PISTA = 90, PRIMEIRA = 120, CHUTE = 60, VIRA = 18, ASSUME = 60; // segundos. Na primeira rodada todos ainda estão lendo as palavras
-const ALVO = 2, RODADAS = 8, LETRAS = 20;
+const ALVO = 2, RODADAS = 8, EXTRAS = 2, LETRAS = 20;
 const LADOS = ['a', 'b'], outro = (t) => t === 'a' ? 'b' : 'a';
 
 // palavras da mesma família no mesmo time deixariam qualquer pista valendo para duas
@@ -15,7 +15,7 @@ natureza|Montanha Deserto Floresta Árvore Flor Rosa Grama Fazenda Caverna Casca
 viagem|Avião Trem Moto Bicicleta Carro Ônibus Foguete Navio Caminhão Trator Guincho Metrô Táxi Pedágio Túnel Estrada Motor Pneu Volante Buzina Semáforo Multa Garagem Oficina Gasolina Canoa Mala Hotel Turista Mirante Mapa Bússola Férias Praia Rua Ponte Trenó
 casa|Porta Janela Cama Mesa Cadeira Sofá Tapete Cortina Abajur Lustre Almofada Cobertor Armário Gaveta Telhado Muro Escada Chaminé Geladeira Fogão Espelho Campainha Elevador Aluguel Reforma Síndico Porteiro Vizinho Tijolo Cimento Chave Cadeado Banheiro Luz Vela Berço
 limpeza|Lixo Banheiro Sabão Toalha Escova Perfume Vassoura Balde Esponja Ralo Torneira Chuveiro Banheira Varal
-ferramenta|Tesoura Martelo Prego Serrote Parafuso Furadeira Corrente Gancho Corda Nó Oficina Tijolo Cimento Escada
+ferramenta|Chave Tesoura Martelo Prego Serrote Parafuso Furadeira Corrente Gancho Corda Nó Oficina Tijolo Cimento Escada
 roupa|Sapato Chapéu Óculos Camisa Vestido Bolsa Anel Coroa Pijama Chinelo Bota Meia Luva Cinto Gravata Colar Brinco Pulseira Batom Esmalte Peruca Seda Couro Lã Agulha Alfinete Zíper Bolso Costura Cabide Algodão Crochê Cartola Véu Fantasia Capa Máscara Armário Botão Mochila Mala Avental
 corpo|Sangue Osso Coração Cérebro Olho Orelha Nariz Boca Dente Língua Mão Dedo Pé Cabelo Barba Joelho Cotovelo Ombro Barriga Umbigo Costela Pulmão Estômago Músculo Bigode Careca Tatuagem Cicatriz Ruga Peruca Lágrima Sorriso Óculos Batom Esmalte
 saude|Hospital Médico Dentista Remédio Veneno Vacina Febre Gripe Tosse Espirro Raio-X Cirurgia Muleta Maca Sangue Farmácia Cicatriz Dieta Soluço Vírus Dente Osso
@@ -47,27 +47,51 @@ fabrica|Fábrica Chaminé Usina Petróleo Motor Robô Mina Gasolina
 metal|Ouro Prata Bronze Ímã Corrente Prego Moeda Âncora`.split('\n').map((l) => { const [k, v] = l.split('|'); return [k, v.split(' ').filter((w) => AGENTES.includes(w))]; }));
 const ADULTAS = ['Vinho', 'Cerveja', 'Ressaca', 'Cassino', 'Roleta', 'Balada', 'Divórcio', 'Refém', 'Diabo', 'Rolha', 'Brinde', 'Pólvora', 'Veneno', 'Imposto', 'Cheque'];
 const parentes = (a, b) => Object.values(FAMILIAS).some((l) => l.includes(a) && l.includes(b));
+const contida = (a, b) => junto(a).includes(junto(b)) || junto(b).includes(junto(a)); // Pólvora e Polvo: a pista de uma cairia na regra da outra
 
 /* ---------- o que não vale como pista ---------- */
-const liso = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const liso = (t) => String(t).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const um = (w) => w.length < 3 ? w : w.replace(/(oe|ae)s$/, 'ao').replace(/ns$/, 'm').replace(/([rz])es$/, '$1').replace(/s$/, ''); // plural simples
 const partes = (t) => liso(t).split(' ').filter(Boolean).map(um), junto = (t) => partes(t).join('');
-const NUMEROS = ['1', '2', '3', '4', 'um', 'dois', 'tres', 'quatro'];
-function contem(pista, palavra) { // “praiano” e “casa de praia” têm Praia dentro; palavra curta só conta inteira, para “solteiro” valer com Sol
-  const p = junto(palavra), l = partes(pista), j = l.join('');
-  return j === p || l.includes(p) || (p.length > 3 && j.includes(p)) || l.some((o) => o.length > 3 && p.includes(o));
+// tudo o que a palavra pode ser no singular e sem diminutivo: “anéis” é anel, “pãozinho” é pão
+function formas(w) {
+  const l = [w, um(w)];
+  if (/[aeou]is$/.test(w)) l.push(w.replace(/is$/, 'l')); // anéis, faróis, jornais
+  if (/is$/.test(w)) l.push(w.replace(/e?is$/, 'il')); // barris, fósseis
+  const z = w.match(/^(.+)zinh[oa](s?)$/); if (z) l.push(z[1], ...(z[2] ? formas(z[1] + 's') : []));
+  return l;
+}
+// “gatinho” e Gato, “vaquinha” e Vaca: o diminutivo guarda o gênero, então “caminho” não é Cama
+function miudo(o, p) {
+  const d = um(o).match(/^(.{2,})inh([oa])$/), r = p.replace(/[aeo]$/, ''), fim = p.at(-1), seco = (t) => t.replace(/qu$/, 'c').replace(/gu$/, 'g').replace(/i$/, '');
+  return !!d && r.length > 2 && seco(d[1]) === seco(r) && (fim === d[2] || !/[ao]$/.test(p));
+}
+const cru = (t) => liso(t).replace(/ /g, '');
+const mesma = (a, b) => junto(a) === junto(b) || formas(cru(a)).some((o) => o.length > 2 && formas(cru(b)).includes(o));
+// o número escondido: “n3”, “③”, “número três”. Com mais alguma coisa junto (“4 patas”), é uma pista de verdade
+const NUMEROS = ['um', 'uma', 'dois', 'duas', 'tres', 'quatro', 'i', 'ii', 'iii', 'iv'], ENCHE = ['no', 'num', 'nr', 'numero', 'os', 'as', 'pista', 'palavra', 'opcao'];
+function soNumero(t) {
+  const l = liso(t).replace(/(\p{N}+)/gu, ' $1 ').split(' ').filter(Boolean), num = (o) => /^([1-4])\1*$/.test(o) || NUMEROS.includes(o);
+  return NUMEROS.includes(l.join('')) || l.some(num) && l.every((o) => num(o) || ENCHE.includes(o) || (o.length === 1 && /\p{L}/u.test(o)));
+}
+// palavra de até 5 letras só barra quem começa com ela (“louro” vale com Ouro), e de até 3, só a palavra inteira (“solteiro” vale com Sol)
+function contem(pista, palavra) {
+  const p = junto(palavra), crus = liso(pista).split(' ').filter(Boolean), l = [...crus, ...partes(pista)], j = crus.join(''), alvo = formas(cru(palavra));
+  const dentro = (o, q) => q.length > 5 ? o.includes(q) : q.length > 3 && o.startsWith(q);
+  return [...l, j].some((o) => formas(o).some((q) => alvo.includes(q)) || miudo(o, p)) || l.some((o) => dentro(o, p) || dentro(p, o)) || (p.length > 5 && j.includes(p));
 }
 // por que esta pista não vale, ou vazio
 function motivo(t, palavras, antigas) {
-  const w = palavras.find((o) => contem(t, o)), v = antigas.find((o) => junto(o) === junto(t));
-  if (NUMEROS.includes(liso(t))) return `“${t}” não vale: a pista é sobre a palavra, não sobre o número.`;
+  if (!junto(t)) return `“${t}” não vale: use letras.`;
+  if (soNumero(t)) return `“${t}” não vale: a pista é sobre a palavra, não sobre o número.`;
+  const w = palavras.find((o) => contem(t, o)), v = antigas.find((o) => mesma(o, t));
   if (w) return junto(t) === junto(w) ? `“${t}” não vale: é uma das suas palavras.` : `“${t}” não vale: é parecida demais com ${w}.`;
   return v ? `Seu time já usou “${v}”. Invente outra pista.` : '';
 }
 function recusa(palavras, antigas, l) {
-  if (l.length !== 3 || l.some((t) => !junto(t))) return 'Escreva as três pistas.';
+  if (l.length !== 3 || l.some((t) => !String(t ?? '').trim())) return 'Escreva as três pistas.';
   const r = l.map((t) => motivo(t, palavras, antigas)).find(Boolean); if (r) return r;
-  return new Set(l.map(junto)).size < 3 ? 'Você escreveu a mesma pista duas vezes.' : '';
+  return l.some((t, i) => l.slice(0, i).some((o) => mesma(o, t))) ? 'Você escreveu a mesma pista duas vezes.' : '';
 }
 
 /* ---------- o chute do time ---------- */
@@ -94,18 +118,21 @@ const jogo = (f) => {
   function palavras(r) { // quatro por time, sem parentes dentro do time
     const livres = f.valid(r.cfg.packs).includes('criancas') ? AGENTES.filter((w) => !ADULTAS.includes(w)) : AGENTES;
     const fila = f.shuffle(f.unheard(r, livres, (w) => w, 60)), w = { a: [], b: [] };
-    for (const p of fila) { const t = LADOS.find((s) => w[s].length < 4 && !w[s].some((q) => parentes(p, q))); if (t) w[t].push(p); }
+    for (const p of fila) { const t = LADOS.find((s) => w[s].length < 4 && !w[s].some((q) => parentes(p, q) || contida(p, q))); if (t) w[t].push(p); }
     for (const p of [...w.a, ...w.b]) f.played(r, p);
     return w;
   }
+  const marca = (r, i) => '@' + chave(f.get(r, i)); // quem sai e volta ganha outro id, mas é a mesma pessoa
+  const viu = (r, t, i) => r.r.viu[t].includes(i) || r.r.viu[t].includes(marca(r, i));
   // escreve quem escreveu menos nesta partida; depois, quem está há mais tempo sem escrever, contando as partidas anteriores
   function escala(r, t, fora = []) {
     const x = r.r, l = time(r, t).filter((i) => !fora.includes(i)), on = l.filter((i) => ligado(r, i)), ult = (i) => f.get(r, i).codUlt || 0;
     const i = f.shuffle(on.length ? on : l).sort((a, b) => x.vez[a] - x.vez[b] || ult(a) - ult(b))[0];
-    x.vez[i]++; f.get(r, i).codUlt = r.codSeq = (r.codSeq || 0) + 1; x.autor[t] = i; x.viu[t].push(i);
+    x.vez[i]++; f.get(r, i).codUlt = r.codSeq = (r.codSeq || 0) + 1; x.autor[t] = i; x.viu[t].push(i, marca(r, i));
+    x.folga = x.n === 1 ? x.ids.filter((k) => !LADOS.some((s) => x.autor[s] === k)) : []; // na primeira rodada, a mais demorada, quem só espera pode ir para os joguinhos (espera.js)
   }
   function abre(r) {
-    const x = r.r; x.n++;
+    const x = r.r; x.n++; if (x.vem) x.extra++;
     Object.assign(x, { pistas: par(() => null), votos: par(() => ({})), rasc: {}, viu: par(() => []), troca: false, pulou: false });
     for (const t of LADOS) {
       do x.cod[t] = f.shuffle([1, 2, 3, 4]).slice(0, 3); while (x.hist[t].some((h) => igual(h.cod, x.cod[t])));
@@ -114,13 +141,15 @@ const jogo = (f) => {
     r.phase = 'cod_pista'; f.due(r, x.n === 1 ? PRIMEIRA : PISTA);
   }
   // os códigos que esta pessoa ainda pode chutar: quem viu o código do próprio time fica de fora desse
-  const chuta = (r, i) => { const x = r.r, t = ladoDe(r, i), o = outro(t); return [x.pistas[t] && !x.viu[t].includes(i) ? t : null, x.pistas[o] && x.n > 1 ? o : null].filter(Boolean); };
+  const chuta = (r, i) => { const x = r.r, t = ladoDe(r, i), o = outro(t); return [x.pistas[t] && !viu(r, t, i) ? t : null, x.pistas[o] && x.n > 1 ? o : null].filter(Boolean); };
   const pronto = (r, i) => chuta(r, i).every((t) => i in r.r.votos[t]);
   const chuteDe = (r, alvo, t) => maisVotado(Object.entries(r.r.votos[alvo]).filter(([i]) => ladoDe(r, i) === t).map(([, v]) => v));
+  // antes do tempo, só fecha com o chute de cada time no próprio código: tela que apagou não vira falha. Se ninguém do time pode mais votar, não há o que esperar
+  const chutaram = (r) => LADOS.every((t) => !r.r.pistas[t] || chuteDe(r, t, t) || !time(r, t).some((i) => !viu(r, t, i)));
   function mostra(r, mao) {
-    const x = r.r; x.pulou = mao;
+    const x = r.r; x.pulou = mao; x.folga = [];
     for (const t of LADOS) if (!x.pistas[t]) { // acabou o tempo: vale o que já estava escrito, se servir
-      const usadas = antigas(x, t), l = (x.rasc[x.autor[t]] || []).map((p) => { if (!junto(p) || motivo(p, x.w[t], usadas)) return ''; usadas.push(p); return p; });
+      const usadas = antigas(x, t), l = (x.rasc[x.autor[t]] || []).map((p) => { if (!p || motivo(p, x.w[t], usadas)) return ''; usadas.push(p); return p; });
       x.pistas[t] = l.some(Boolean) ? l : null;
     }
     if (!x.pistas.a && !x.pistas.b) return confere(r, mao);
@@ -130,18 +159,23 @@ const jogo = (f) => {
     const x = r.r;
     for (const t of LADOS) {
       const pistas = x.pistas[t], cod = x.cod[t], meu = chuteDe(r, t, t), deles = chuteDe(r, t, outro(t));
-      const falha = meu ? !igual(meu, cod) : !(pistas ? mao : x.pulou), inter = igual(deles, cod); // quem comanda seguiu sem esperar: não é culpa do time
-      x.hist[t].push({ pistas, cod, meu, deles, falha, inter });
+      const errou = meu ? !igual(meu, cod) : !(pistas ? mao : x.pulou), falha = errou && x.n > 1, inter = igual(deles, cod); // quem comanda seguiu sem esperar: não é culpa do time. A primeira rodada é de aquecimento
+      x.hist[t].push({ pistas, cod, meu, deles, errou, falha, inter });
       if (falha) x.falha[t]++;
       if (inter) x.inter[outro(t)]++;
     }
     x.acaba = acaba(x); r.phase = 'cod_vira'; f.due(r, VIRA);
   }
   function acaba(x) {
-    const bom = par((t) => x.inter[t] >= ALVO || x.falha[outro(t)] >= ALVO), saldo = (t) => x.inter[t] - x.falha[t];
-    if (bom.a && bom.b) return { win: null, por: 'juntas' };
-    for (const t of LADOS) if (bom[t]) return { win: t, por: x.inter[t] >= ALVO ? 'inter' : 'falha' };
-    return x.n < RODADAS ? null : { win: saldo('a') === saldo('b') ? null : saldo('a') > saldo('b') ? 'a' : 'b', por: 'limite' };
+    const bom = par((t) => x.inter[t] >= ALVO || x.falha[outro(t)] >= ALVO), d = x.inter.a - x.falha.a - x.inter.b + x.falha.b; // saldo de A menos o de B
+    x.vem = false;
+    if (!x.extra) {
+      if (bom.a !== bom.b) { const t = bom.a ? 'a' : 'b'; return { win: t, por: x.inter[t] >= ALVO ? 'inter' : 'falha' }; }
+      if (!bom.a && x.n < RODADAS) return null;
+    }
+    if (d) return { win: d > 0 ? 'a' : 'b', por: x.extra ? 'extra' : bom.a ? 'saldo' : 'limite' };
+    if (x.extra === EXTRAS) return { win: null, por: 'extra' };
+    x.vem = true; return null; // tudo igual: rodada extra
   }
   function fim(r) {
     const x = r.r; Object.assign(x, x.acaba);
@@ -156,7 +190,7 @@ const jogo = (f) => {
     rodadas: () => 1, // a partida inteira é uma rodada da sala
     start(r, list, ids) {
       acertaTimes(r, ids); r.tp = { a: 0, b: 0 };
-      r.r = { ids, n: 0, w: palavras(r), cod: {}, autor: {}, hist: par(() => []), falha: par(() => 0), inter: par(() => 0), vez: Object.fromEntries(ids.map((i) => [i, 0])), quem: Object.fromEntries(list.map((p) => [chave(p), p.tm])), tarde: {}, o: 0, acaba: null, win: null, por: '', delta: {} };
+      r.r = { ids, n: 0, extra: 0, vem: false, folga: [], w: palavras(r), cod: {}, autor: {}, hist: par(() => []), falha: par(() => 0), inter: par(() => 0), vez: Object.fromEntries(ids.map((i) => [i, 0])), quem: Object.fromEntries(list.map((p) => [chave(p), p.tm])), tarde: {}, o: 0, acaba: null, win: null, por: '', delta: {} };
       abre(r);
     },
     close: {
@@ -172,7 +206,7 @@ const jogo = (f) => {
     done(r, i) {
       const x = r.r;
       if (r.phase === 'cod_pista') return LADOS.every((t) => x.autor[t] !== i || !!x.pistas[t]);
-      return r.phase === 'cod_chute' && pronto(r, i);
+      return r.phase === 'cod_chute' && (pronto(r, i) || (!ligado(r, i) && chutaram(r))); // ninguém espera por tela apagada
     },
     leave(r, pid) { // os times são "a" e "b": a limpeza padrão poderia confundir com uma pessoa
       const x = r.r; x.ids = x.ids.filter((i) => i !== pid);
@@ -206,13 +240,13 @@ const jogo = (f) => {
         const x = r.r, t = ladoDe(r, p.id), de = alvo === 'meu' ? t : alvo === 'deles' ? outro(t) : null;
         if (r.phase !== 'cod_chute' || n !== x.n || !chuta(r, p.id).includes(de) || !tresNumeros(l)) return;
         if (!igual(x.votos[de][p.id]?.l, l)) x.votos[de][p.id] = { l, o: ++x.o };
-        if (x.ids.every((i) => !ligado(r, i) || pronto(r, i))) confere(r, false); // ninguém espera por tela apagada
       },
     },
     view(r, me) {
       const x = r.r, t = x.ids.includes(me.id) ? ladoDe(r, me.id) : null, ph = r.phase;
-      const v = { n: x.n, de: RODADAS, falha: x.falha, inter: x.inter, hist: x.hist, autor: x.autor };
+      const v = { n: x.n, de: RODADAS, extra: x.extra, falha: x.falha, inter: x.inter, hist: x.hist, autor: x.autor };
       if (t) v.minhas = x.w[t];
+      if (x.folga.includes(me.id)) v.folga = true;
       if (ph === 'cod_pista') {
         v.pronto = par((s) => !!x.pistas[s]);
         if (x.autor[t] === me.id) Object.assign(v, { cod: x.cod[t], rasc: x.rasc[me.id] || ['', '', ''], mandei: x.pistas[t] });
@@ -224,7 +258,7 @@ const jogo = (f) => {
           Object.assign(v, { pode: { meu: pode.includes(t), deles: pode.includes(outro(t)) }, votos: { meu: meus(t), deles: meus(outro(t)) }, chute: { meu: chuteDe(r, t, t), deles: chuteDe(r, outro(t), t) } });
         }
       }
-      if (ph === 'cod_vira') v.ultima = !!x.acaba;
+      if (ph === 'cod_vira') { v.ultima = !!x.acaba; v.vem = x.vem; }
       if (ph === 'cod_fim') Object.assign(v, { w: x.w, win: x.win, por: x.por });
       return v;
     },
@@ -240,4 +274,4 @@ const jogo = (f) => {
   };
 };
 
-module.exports = Object.assign(jogo, { FAMILIAS, ADULTAS, parentes, recusa, maisVotado, PISTA, CHUTE, VIRA });
+module.exports = Object.assign(jogo, { FAMILIAS, ADULTAS, parentes, contida, recusa, maisVotado, PISTA, PRIMEIRA, CHUTE, VIRA, ASSUME });

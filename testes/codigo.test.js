@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { sozinho, ajuda } = require('./jogo');
 const { abre } = require('./mesa');
 const { AGENTES } = require('../cultura');
-const { FAMILIAS, ADULTAS, parentes, recusa, maisVotado } = require('../jogos/codigo');
+const { FAMILIAS, ADULTAS, parentes, contida, recusa, maisVotado, PISTA, PRIMEIRA, CHUTE, VIRA, ASSUME } = require('../jogos/codigo');
 
 const outro = (t) => t === 'a' ? 'b' : 'a';
 const novo = (n = 4, cfg = {}) => sozinho('codigo', n, cfg);
@@ -28,6 +28,9 @@ function rodada(j, { a = [true, false], b = [true, false] } = {}) {
 }
 const segue = (j) => j.passa();
 const tira = (j, i) => { j.r.players = j.r.players.filter((p) => p.id !== i); const ok = j.m.leave(j.r, i); if (ok) j.m.auto(j.r); return ok; };
+const some = (j, i) => { j.r.players.find((p) => p.id === i).away = 1; j.m.auto(j.r); }; // o celular apagou: o servidor avisa o jogo
+const adivinham = (j, t) => time(j, t).filter((i) => i !== j.r.r.autor[t]);
+const falta = (j) => Math.round((j.r.r.end - Date.now()) / 1000);
 const chega = (j, id, extra = {}) => { j.r.players.push({ id, name: id, score: 0, away: 0, ...extra }); return j.m.entra(j.r, id); };
 
 test('as 4 palavras e o código não vão para o time rival nem para quem está de fora', () => {
@@ -85,6 +88,18 @@ test('pista não pode ser uma das 4 palavras nem repetir uma pista antiga do tim
   assert.equal(dita(j, 'b', [l[2], ...tres().slice(1)]), undefined); // a do outro time não conta
 });
 
+test('tabela de pistas: o que passa e o que não passa', () => {
+  const nao = { Praia: 'práia praias prainha praiano praião', Pão: 'pãozinho pães pãezinhos', Flor: 'flores florzinha florzinhas', Sol: 'solzinho sóis', Gato: 'gatinho gatinhos g.a.t.o', Vaca: 'vaquinha', Fogo: 'foguinho fogos', Carro: 'carrinho carros', Anel: 'anéis anelzinho aneizinhos', Farol: 'faróis', Jornal: 'jornais jornalista', Fóssil: 'fósseis', Hotel: 'hotéis hotelaria', Barril: 'barris', Ouro: 'ouros', Arco: 'arcos', Dente: 'dentes dentinho', Vela: 'velas velinha', Pena: 'penas peninha', Rei: 'reis', Cachorro: 'cachorrinho supercachorro', Trovão: 'trovões', Férias: 'feria', Tesoura: 'tesourinha' };
+  const sim = { Ouro: 'louro touro', Arco: 'barco', Dente: 'presidente', Vela: 'novela revelação', Pena: 'apenas', Cama: 'caminho', Sol: 'solteiro consolo', Lã: 'linha', Porta: 'importante', Rei: 'areia', Novela: 'vela', Tesouro: 'ouro', Pão: 'padeiro', Lobo: 'três_porquinhos', Mão: 'irmão', Trem: 'extremo', Mar: 'martelo', Relógio: 'segundo', Cachorro: '101_dálmatas', Vaca: '4_patas' };
+  for (const [m, tab] of [[true, nao], [false, sim]]) for (const [w, l] of Object.entries(tab)) for (const t of l.split(' ').map((q) => q.replace('_', ' '))) {
+    const r = recusa([w, 'Ximbica'], [], [t, 'hhh', 'jjj']); if (m) assert.match(r, /não vale/, `${t} deveria ser recusada com ${w}`); else assert.equal(r, '', `${t} deveria valer com ${w}`);
+  }
+  for (const t of ['3', 'três', 'n3', 'nº 3', 'número três', 'o 2', '③', '３', '3️⃣', '333', 't r ê s', 'pista 4', 'III', 'um']) assert.match(recusa(['Praia'], [], [t, 'hhh', 'jjj']), /número/, t);
+  for (const t of ['🐱', '!!!', '🔥🔥']) assert.match(recusa(['Praia'], [], [t, 'hhh', 'jjj']), /[Uu]se letras/, t);
+  assert.match(recusa(['Praia'], ['anel'], ['anéis', 'hhh', 'jjj']), /já usou/);
+  assert.match(recusa(['Praia'], [], ['anel', 'anéis', 'jjj']), /duas vezes/);
+});
+
 test('na primeira rodada ninguém intercepta', () => {
   const j = novo(4), x = j.r.r; pistas(j);
   const [g] = time(j, 'a').filter((i) => i !== x.autor.a);
@@ -93,13 +108,13 @@ test('na primeira rodada ninguém intercepta', () => {
   j.passa(); assert.deepEqual(x.inter, { a: 0, b: 0 });
 });
 
-test('duas interceptações vencem; duas falhas perdem; as duas coisas juntas empatam', () => {
+test('duas interceptações vencem; duas falhas perdem; se os dois chegam juntos, decide o saldo', () => {
   const casos = [
     [[{ a: [true, true] }, { a: [true, true] }], 'a', 'inter'],
     [[{ b: [false, false] }, { b: [false, false] }], 'a', 'falha'],
-    [[{ a: [true, true], b: [true, true] }, { a: [true, true], b: [true, true] }], null, 'juntas'],
-    [[{ a: [false, true] }, { a: [false, true] }], null, 'juntas'],
-    [[{ a: [false, false], b: [false, false] }, { a: [false, false], b: [false, false] }], null, 'juntas'],
+    // os dois chegaram juntos: decide o saldo, interceptações menos falhas
+    [[{ a: [true, true], b: [false, true] }, { a: [true, true], b: [true, true] }], 'a', 'saldo'],
+    [[{ a: [false, true], b: [false, false] }, { a: [false, true], b: [false, false] }], 'a', 'saldo'],
   ];
   for (const [l, win, por] of casos) {
     const j = novo(6); rodada(j); segue(j);
@@ -112,12 +127,29 @@ test('duas interceptações vencem; duas falhas perdem; as duas coisas juntas em
 });
 
 test('em 8 rodadas acaba, e vence quem tem mais interceptações menos falhas', () => {
-  for (const [p, win] of [[{}, null], [{ a: [true, true] }, 'a'], [{ a: [false, false] }, 'b'], [{ a: [false, true] }, null]]) {
+  for (const [p, win] of [[{ a: [true, true] }, 'a'], [{ a: [false, false] }, 'b'], [{ b: [true, true] }, 'b']]) {
     const j = novo(4); rodada(j); segue(j); rodada(j, p); segue(j);
-    for (let k = 3; k <= 8; k++) { assert.equal(j.r.r.n, k); rodada(j); segue(j); }
+    for (let k = 3; k <= 8; k++) { assert.equal(j.r.r.n, k); assert.equal(j.ve('fora').extra, 0); rodada(j); assert.equal(j.ve('fora').ultima, k === 8); segue(j); }
     assert.equal(j.r.phase, 'cod_fim'); assert.equal(j.r.r.win, win); assert.equal(j.r.r.por, 'limite');
     assert.deepEqual(Object.values(j.ve('fora').w).flat().length, 8); // no fim, todo mundo vê tudo
   }
+});
+
+test('saldo igual: rodada extra, no máximo duas, e ganha quem for melhor nela', () => {
+  const ateOito = (p) => { const j = novo(4); rodada(j); segue(j); rodada(j, p); segue(j); for (let k = 3; k <= 8; k++) { rodada(j); if (k < 8) segue(j); } return j; };
+  const extra = (j, n) => { assert.equal(j.ve('fora').ultima, false); assert.equal(j.ve('fora').vem, true); segue(j); assert.equal(j.r.phase, 'cod_pista'); assert.equal(j.ve('fora').extra, n); };
+  for (const p of [{}, { a: [false, true] }]) { const j = ateOito(p); extra(j, 1); rodada(j, { b: [true, true] }); assert.equal(j.ve('fora').ultima, true); segue(j); assert.equal(j.r.r.win, 'b'); assert.equal(j.r.r.por, 'extra'); assert.deepEqual(j.r.tp, { a: 0, b: 1 }); }
+  const j = ateOito({}); extra(j, 1); rodada(j, { a: [true, true], b: [true, true] }); extra(j, 2); rodada(j, { a: [false, false] }); segue(j); assert.equal(j.r.r.win, 'b');
+  const k = ateOito({}); extra(k, 1); rodada(k); extra(k, 2); rodada(k, { a: [false, false], b: [false, false] }); segue(k);
+  assert.equal(k.r.phase, 'cod_fim'); assert.equal(k.r.r.win, null); assert.equal(k.r.r.por, 'extra'); assert.deepEqual(k.r.tp, { a: 0, b: 0 }); assert.deepEqual(k.m.PAYS.codigo(k.r.r), []);
+  // os dois interceptaram duas vezes na mesma rodada, com saldo igual: também vai para a extra
+  const q = novo(6); rodada(q); segue(q); for (let c = 0; c < 2; c++) { rodada(q, { a: [true, true], b: [true, true] }); if (!c) segue(q); }
+  extra(q, 1); rodada(q, { a: [true, true] }); segue(q); assert.equal(q.r.r.win, 'a'); assert.deepEqual(q.r.r.inter, { a: 3, b: 2 });
+});
+
+test('a primeira rodada é de aquecimento: errar nela não conta falha', () => {
+  const j = novo(4); rodada(j, { a: [false, false] }); assert.deepEqual(j.r.r.falha, { a: 0, b: 0 }); assert.equal(j.r.r.hist.a[0].errou, true); assert.equal(j.r.r.hist.b[0].errou, false); segue(j);
+  rodada(j, { a: [false, false] }); assert.deepEqual(j.r.r.falha, { a: 1, b: 0 }); assert.equal(j.r.r.hist.a[1].errou, true);
 });
 
 test('o mesmo código não sai duas vezes para o mesmo time', () => {
@@ -168,12 +200,38 @@ test('toque atrasado da rodada anterior não vale na seguinte', () => {
 });
 
 test('acabou o tempo: vale o que estava escrito, e sem nada é falha', () => {
-  const j = novo(4), x = j.r.r;
-  j.faz(x.autor.a, 'cod_rasc', { n: 1, l: ['mola', x.w.a[0], ''] }); j.vence();
-  assert.equal(j.r.phase, 'cod_chute'); assert.deepEqual(x.pistas.a, ['mola', '', '']); assert.equal(x.pistas.b, null);
-  for (const i of time(j, 'b')) assert.ok(j.m.done(j.r, i));
+  const j = novo(4), x = j.r.r; rodada(j); segue(j);
+  j.faz(x.autor.a, 'cod_rasc', { n: 2, l: ['mola', x.w.a[0], ''] }); j.vence();
+  assert.equal(j.r.phase, 'cod_chute'); assert.deepEqual(x.pistas.a, ['mola', '', '']); assert.equal(x.pistas.b, null); assert.equal(j.ve('fora').pistas.b, null);
   j.vence(); assert.deepEqual(x.falha, { a: 1, b: 1 }); // um não chutou, o outro não deu pista
-  const k = novo(4); k.vence(); assert.equal(k.r.phase, 'cod_vira'); assert.deepEqual(k.r.r.falha, { a: 1, b: 1 });
+  const k = novo(4); rodada(k); segue(k); k.vence(); assert.equal(k.r.phase, 'cod_vira'); assert.deepEqual(k.r.r.falha, { a: 1, b: 1 });
+});
+
+test('um time sem pista não para a rodada: o outro joga, e quem ficou sem nada para votar já está pronto', () => {
+  const j = novo(4), x = j.r.r; dita(j, 'a'); j.vence(); assert.equal(j.r.phase, 'cod_chute');
+  for (const i of time(j, 'b')) assert.ok(j.m.done(j.r, i));
+  j.faz(adivinham(j, 'a')[0], 'cod_chute', { n: 1, alvo: 'meu', l: x.cod.a }); assert.equal(j.r.phase, 'cod_vira');
+  segue(j); dita(j, 'b'); j.passa(); assert.equal(j.r.phase, 'cod_chute'); assert.deepEqual(j.ve(time(j, 'a')[0]).pode, { meu: false, deles: true });
+  j.passa(); assert.deepEqual(x.falha, { a: 0, b: 0 }); // quem comanda seguiu: ninguém leva falha
+});
+
+test('do rascunho só vale o que passaria na regra: pista repetida fica uma vez', () => {
+  const j = novo(4), x = j.r.r; rodada(j); segue(j); const [velha] = x.hist.a[0].pistas;
+  j.faz(x.autor.a, 'cod_rasc', { n: 2, l: ['mola', 'Molas', velha] }); j.faz(x.autor.b, 'cod_rasc', { n: 2, l: ['🐱', '③', x.w.b[1]] }); j.vence();
+  assert.deepEqual(x.pistas.a, ['mola', '', '']); assert.equal(x.pistas.b, null);
+});
+
+test('cada fase tem o seu relógio, e a primeira rodada dá mais tempo para ler', () => {
+  assert.ok(PRIMEIRA > PISTA); const j = novo(4), perto = (n) => assert.ok(Math.abs(falta(j) - n) <= 1, `${j.r.phase}: ${falta(j)} em vez de ${n}`);
+  perto(PRIMEIRA); pistas(j); perto(CHUTE); j.passa(); perto(VIRA); segue(j); perto(PISTA);
+  j.r.players.find((p) => p.id === j.r.r.autor.a).away = 1; const k = novo(6); k.r.players.find((p) => p.id === k.r.r.autor.a).away = 1; k.vence();
+  assert.equal(k.r.phase, 'cod_pista'); assert.ok(Math.abs(falta(k) - ASSUME) <= 1);
+});
+
+test('pista tem no máximo 20 letras', () => {
+  const j = novo(4), x = j.r.r, g = 'zz' + 'bcdfghjklm'.repeat(4);
+  j.faz(x.autor.a, 'cod_rasc', { n: 1, l: [g, '', ''] }); assert.equal(x.rasc[x.autor.a][0].length, 20);
+  dita(j, 'a', [g, ...tres().slice(1)]); assert.equal(x.pistas.a[0].length, 20);
 });
 
 test('seguir sem esperar não castiga ninguém', () => {
@@ -192,6 +250,59 @@ test('quem escreve caiu: no fim do tempo a pista passa para outra pessoa do time
   const k = sozinho('codigo', 6, {}, [(f) => require('../jogos/codigo')({ ...f, online: (p) => !caiu.has(p.id) })]), y = k.r.r; caiu.clear(); pistas(k);
   const quem = ['a', 'b'].flatMap((t) => time(k, t).filter((i) => i !== y.autor[t])); caiu.add(quem[0]);
   for (const i of quem.slice(1)) k.faz(i, 'cod_chute', { n: 1, alvo: 'meu', l: y.cod[lado(k, i)] }); assert.equal(k.r.phase, 'cod_vira');
+});
+
+test('a troca de quem escreve acontece uma vez por rodada, e não quando já há rascunho', () => {
+  const j = novo(8), x = j.r.r, apaga = (i) => { j.r.players.find((p) => p.id === i).away = 1; }; dita(j, 'b');
+  apaga(x.autor.a); j.vence(); assert.equal(j.r.phase, 'cod_pista'); apaga(x.autor.a); j.vence(); assert.equal(j.r.phase, 'cod_chute'); assert.equal(x.pistas.a, null);
+  const k = novo(8), y = k.r.r, quem = y.autor.a; dita(k, 'b'); k.faz(quem, 'cod_rasc', { n: 1, l: ['mola', '', ''] }); k.r.players.find((p) => p.id === quem).away = 1; k.vence();
+  assert.equal(k.r.phase, 'cod_chute'); assert.equal(y.autor.a, quem); assert.deepEqual(y.pistas.a, ['mola', '', '']);
+});
+
+test('na vez de escrever, quem está com a tela acesa passa na frente', () => {
+  for (let c = 0; c < 15; c++) { const j = novo(8), x = j.r.r, dorme = time(j, 'a').filter((i) => i !== x.autor.a).slice(0, 2); for (const i of dorme) j.r.players.find((p) => p.id === i).away = 1; j.passa(); segue(j); assert.ok(!dorme.includes(x.autor.a)); }
+});
+
+test('celular que apaga na votação não vira falha na hora: só fecha antes do tempo com chute dos dois times', () => {
+  const j = novo(4), x = j.r.r; rodada(j); segue(j); pistas(j);
+  const [ga] = adivinham(j, 'a'), [gb] = adivinham(j, 'b'); some(j, ga); // era a única que podia chutar o código do time
+  for (const i of [x.autor.a, gb, x.autor.b]) { j.faz(i, 'cod_chute', { n: 2, alvo: 'meu', l: x.cod[lado(j, i)] }); j.faz(i, 'cod_chute', { n: 2, alvo: 'deles', l: errado(x.cod[outro(lado(j, i))]) }); }
+  assert.equal(j.r.phase, 'cod_chute'); assert.equal(x.falha.a, 0);
+  j.r.players.find((p) => p.id === ga).away = 0; j.faz(ga, 'cod_chute', { n: 2, alvo: 'deles', l: errado(x.cod.b) }); j.faz(ga, 'cod_chute', { n: 2, alvo: 'meu', l: x.cod.a }); // voltou a tempo
+  assert.equal(j.r.phase, 'cod_vira'); assert.equal(x.falha.a, 0);
+});
+
+test('alguém cai depois que os outros já votaram: a rodada fecha na hora', () => {
+  const j = novo(8), x = j.r.r; pistas(j); const quem = ['a', 'b'].flatMap((t) => adivinham(j, t));
+  for (const i of quem.slice(1)) j.faz(i, 'cod_chute', { n: 1, alvo: 'meu', l: x.cod[lado(j, i)] });
+  assert.equal(j.r.phase, 'cod_chute'); some(j, quem[0]); assert.equal(j.r.phase, 'cod_vira');
+});
+
+test('quem viu o código, saiu e voltou com outro id não vota nele', () => {
+  const j = novo(8), x = j.r.r; rodada(j); segue(j); const foi = x.autor.a, nome = j.r.players.find((p) => p.id === foi).name; pistas(j);
+  assert.equal(tira(j, foi), true); chega(j, 'volta', { name: nome }); assert.equal(lado(j, 'volta'), 'a');
+  assert.deepEqual(j.ve('volta').pode, { meu: false, deles: true });
+  j.faz('volta', 'cod_chute', { n: 2, alvo: 'meu', l: x.cod.a }); assert.deepEqual(x.votos.a, {});
+  j.passa(); segue(j); pistas(j); if (x.autor.a !== 'volta') assert.equal(j.ve('volta').pode.meu, true); // na rodada seguinte volta ao normal
+});
+
+test('o voto de quem saiu não conta', () => {
+  const j = novo(8), x = j.r.r; rodada(j); segue(j); pistas(j); const [p] = adivinham(j, 'a');
+  j.faz(p, 'cod_chute', { n: 2, alvo: 'meu', l: errado(x.cod.a) }); j.faz(p, 'cod_chute', { n: 2, alvo: 'deles', l: errado(x.cod.b) });
+  tira(j, p); assert.deepEqual(x.votos, { a: {}, b: {} });
+});
+
+test('quem chega entra na fila de escrever sem furar nem ficar devendo', () => {
+  const j = novo(8), x = j.r.r; for (let k = 0; k < 5; k++) { rodada(j); segue(j); }
+  tira(j, adivinham(j, 'a')[0]); const menos = Math.min(...time(j, 'a').map((i) => x.vez[i])); assert.ok(menos >= 1);
+  chega(j, 'nova'); assert.equal(lado(j, 'nova'), 'a'); assert.equal(x.vez.nova, menos);
+});
+
+test('enquanto a primeira pista é escrita, os joguinhos da espera ficam livres para os outros', () => {
+  const j = novo(6), x = j.r.r, livres = () => j.ids.filter((i) => j.ve(i).folga);
+  assert.deepEqual(livres(), j.ids.filter((i) => i !== x.autor.a && i !== x.autor.b)); assert.ok(!j.ve('fora').folga);
+  const antes = x.autor.a; tira(j, antes); assert.ok(!j.ve(x.autor.a).folga);
+  pistas(j); assert.deepEqual(livres(), []); j.passa(); segue(j); assert.deepEqual(livres(), []);
 });
 
 test('saiu quem escrevia: outra pessoa do time assume, com o tempo todo', () => {
@@ -234,10 +345,11 @@ test('quem saiu e voltou fica no time de antes: já conhece as palavras', () => 
 test('as 4 palavras de um time não são parentes, e nenhuma se repete entre os times', () => {
   for (const f of Object.values(FAMILIAS)) for (const w of f) assert.ok(AGENTES.includes(w), `${w} não está em AGENTES`);
   for (const w of ADULTAS) assert.ok(AGENTES.includes(w), w);
-  assert.ok(parentes('Praia', 'Mar')); assert.ok(parentes('Vaca', 'Cavalo')); assert.ok(!parentes('Praia', 'Violão'));
+  assert.ok(parentes('Praia', 'Mar')); assert.ok(parentes('Vaca', 'Cavalo')); assert.ok(!parentes('Praia', 'Violão')); assert.ok(parentes('Chave', 'Martelo'));
+  for (const [p, q] of [['Pólvora', 'Polvo'], ['Foca', 'Fofoca'], ['Panela', 'Anel']]) assert.ok(contida(p, q), p); assert.ok(!contida('Praia', 'Mar'));
   for (let k = 0; k < 300; k++) {
     const j = novo(4, { packs: k % 2 ? ['criancas'] : ['geral'] }), { w } = j.r.r; assert.equal(new Set([...w.a, ...w.b]).size, 8);
-    for (const t of ['a', 'b']) for (const p of w[t]) { for (const q of w[t]) assert.ok(p === q || !parentes(p, q), `${p} e ${q}`); if (k % 2) assert.ok(!ADULTAS.includes(p), p); }
+    for (const t of ['a', 'b']) for (const p of w[t]) { for (const q of w[t]) assert.ok(p === q || !parentes(p, q) && !contida(p, q), `${p} e ${q}`); if (k % 2) assert.ok(!ADULTAS.includes(p), p); }
   }
 });
 
@@ -272,4 +384,18 @@ test('pelo servidor: os times da sala valem na partida, com as cores, e o pódio
   const grupos = new Set(todos.map((z) => z.st.minhas.join())); assert.equal(grupos.size, 2);
   assert.equal(todos.filter((z) => z.st.cod).length, 2);
   a.manda({ t: 'lobby' }); await a.espera((z) => z.st.phase === 'lobby'); await Promise.all(todos.map((z) => z.sai()));
+});
+
+test('pelo servidor: quem cai por último na votação não segura a mesa, e o joguinho da espera abre na primeira pista', async () => {
+  const m = await abre(), a = await m.entra('Ana'), todos = [a]; for (const n of ['Bia', 'Caio', 'Duda', 'Edu', 'Fabi']) todos.push(await m.entra(n, a.code));
+  await a.espera((z) => z.st.players.length === 6); a.manda({ t: 'kind', kind: 'codigo' }); await a.espera((z) => z.st.kind === 'codigo'); a.manda({ t: 'start' });
+  await Promise.all(todos.map((z) => z.espera((y) => y.st.phase === 'cod_pista'))); const escreve = todos.filter((z) => z.st.cod), resto = todos.filter((z) => !z.st.cod);
+  assert.ok(resto.every((z) => z.st.folga) && escreve.every((z) => !z.st.folga));
+  resto[0].manda({ t: 'esp', do: 'entra', k: 'bola' }); await resto[0].espera((z) => z.msgs.some((x) => x.t === 'esp' && x.k === 'bola'));
+  escreve[0].manda({ t: 'esp', do: 'entra', k: 'bola' });
+  for (const z of escreve) z.manda({ t: 'cod_pista', n: 1, l: tres() }); await Promise.all(todos.map((z) => z.espera((y) => y.st.phase === 'cod_chute')));
+  assert.ok(!escreve[0].msgs.some((x) => x.t === 'esp' && x.k === 'bola')); assert.ok(resto.every((z) => !z.st.folga));
+  const cai = resto.find((z) => z !== a); for (const z of resto) if (z !== cai) z.manda({ t: 'cod_chute', n: 1, alvo: 'meu', l: [1, 2, 3] });
+  const vivo = resto.find((z) => z !== cai); await vivo.espera((z) => Object.values(z.st.votos?.meu || {}).length);
+  await cai.sai(); await vivo.espera((z) => z.st.phase === 'cod_vira'); await Promise.all(todos.filter((z) => z !== cai).map((z) => z.sai()));
 });

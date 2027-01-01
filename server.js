@@ -905,6 +905,7 @@ function detach(ws) {
   socks.delete(p.id);
   p.away = Date.now();
   espera.sai(r, p.id);
+  if (r.kind === 'codigo') auto(r); // se só faltava o voto de quem caiu, a rodada não espera
   push(r);
   setTimeout(() => { if (rooms.get(r.code) === r && !online(p) && r.owner === p.id) push(r); }, HOST_GRACE + 200);
 }

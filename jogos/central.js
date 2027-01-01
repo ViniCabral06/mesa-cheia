@@ -116,7 +116,7 @@ const jogo = (f) => {
 
   return {
     kind: 'central', nome: 'Central de Comando', min: 3, tut: 4,
-    timed: ['cen_joga'], results: ['cen_fim'], auto: ['cen_pronto'],
+    timed: ['cen_joga'], results: ['cen_fim'], tv: ['cen_fim'], auto: ['cen_pronto'],
     calado: ['cen_joga'],
     cfgPadrao: { cenRitmo: 'tranquilo', cenRodadas: 3 },
     cfg: (atual, c) => ({ cenRitmo: Object.hasOwn(RITMOS, c.cenRitmo) ? c.cenRitmo : atual.cenRitmo, cenRodadas: f.clamp(c.cenRodadas, 1, 20, atual.cenRodadas) }),

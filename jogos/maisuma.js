@@ -42,7 +42,7 @@ const jogo = (f) => {
 
   return {
     kind: 'maisuma', nome: 'Só Mais Uma', min: 3, tut: 3,
-    timed: ['mais_escolhe', 'mais_vira'], results: ['mais_fim'], auto: ['mais_escolhe'],
+    timed: ['mais_escolhe', 'mais_vira'], results: ['mais_fim'], tv: ['mais_escolhe', 'mais_vira', 'mais_fim'], auto: ['mais_escolhe'],
     start(r, list, ids) {
       const monte = f.shuffle(baralho(ids.length)), mao = {};
       for (const i of ids) mao[i] = monte.splice(monte.findIndex(Number.isInteger), 1); // a primeira é sempre um número

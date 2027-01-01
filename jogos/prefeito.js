@@ -30,7 +30,7 @@ const jogo = (f) => {
 
   return {
     kind: 'prefeito', nome: 'Palavra do Prefeito', min: 4, tut: 4,
-    skip: ['pre_papel'], timed: ['pre_pergunta'], results: ['pre_fim'], auto: ['pre_papel', 'pre_voto'], zera: ['prePref', 'preSab'],
+    skip: ['pre_papel'], timed: ['pre_pergunta'], results: ['pre_fim'], tv: ['pre_fim'], auto: ['pre_papel', 'pre_voto'], zera: ['prePref', 'preSab'],
     start(r, list, ids) {
       if (r.r?.pref && r.phase !== 'pre_fim') { conta(r, r.r.pref, 'prePref', -1); conta(r, r.r.sab, 'preSab', -1); } // rodada refeita: ninguém perde a vez
       const crianca = f.valid(r.cfg.packs).includes('criancas'), aqui = ids.filter((i) => f.online(f.get(r, i))), l = aqui.length > 1 ? aqui : ids;

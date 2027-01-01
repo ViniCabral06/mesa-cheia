@@ -33,7 +33,7 @@ const jogo = (f) => {
 
   return {
     kind: 'linha', nome: 'Linha do Tempo', min: 3, tut: 3,
-    timed: ['lin_poe', 'lin_vira'], results: ['lin_fim'], auto: ['lin_poe', 'lin_vira'],
+    timed: ['lin_poe', 'lin_vira'], results: ['lin_fim'], tv: ['lin_fim'], auto: ['lin_poe', 'lin_vira'],
     cfgPadrao: { linAlvo: 7, linTemas: [] },
     cfg(atual, c) {
       const l = CHAVES.filter((k) => (Array.isArray(c.linTemas) ? c.linTemas : atual.linTemas).includes(k));

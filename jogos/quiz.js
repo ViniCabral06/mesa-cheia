@@ -65,7 +65,7 @@ const jogo = (f) => {
 
   return {
     kind: 'quiz', nome: 'Quiz do Casarão', min: 3, tut: 4,
-    timed: Object.keys(T).map((k) => `qui_${k}`), results: ['qui_fim'],
+    timed: Object.keys(T).map((k) => `qui_${k}`), results: ['qui_fim'], tv: ['qui_fim'],
     auto: Object.keys(T).filter((k) => k !== 'corre').map((k) => `qui_${k}`), // a corrida dura o tempo de os bonecos andarem
     rodadas: () => 1,
     start(r, list, ids) {

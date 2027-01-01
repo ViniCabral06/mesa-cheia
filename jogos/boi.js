@@ -41,7 +41,7 @@ const jogo = (f) => {
 
   return {
     kind: 'boi', nome: 'Fila do Boi', min: 3, tut: 4,
-    timed: ['boi_escolhe', 'boi_mesa'], results: ['boi_fim'], auto: ['boi_escolhe'],
+    timed: ['boi_escolhe', 'boi_mesa'], results: ['boi_fim'], tv: ['boi_fim'], auto: ['boi_escolhe'],
     rodadas: () => 1,
     start(r, list, ids) {
       const n = ids.length > 10 ? 6 : 4, topo = MAO * (ids.length + 1) + n, monte = f.shuffle(Array.from({ length: topo }, (_, i) => i + 1)); // uma mão fica de reserva, para quem chegar: só com números novos, essa pessoa teria apenas cartas altas

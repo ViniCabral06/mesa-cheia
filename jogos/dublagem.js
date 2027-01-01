@@ -60,7 +60,7 @@ const jogo = (f) => {
 
   return {
     kind: 'dublagem', nome: 'Dublagem', min: 3, tut: 4,
-    timed: COM_SOM, results: ['dub_fim'], auto: ['dub_grava', 'dub_vota'],
+    timed: COM_SOM, results: ['dub_fim'], tv: ['dub_fim'], auto: ['dub_grava', 'dub_vota'],
     cfgPadrao: { dubRodadas: 2 }, cfg: (atual, c) => ({ dubRodadas: f.clamp(c.dubRodadas, 1, 3, atual.dubRodadas) }),
     rodadas: (r) => r.cfg.dubRodadas,
     faxina, audios,

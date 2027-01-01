@@ -83,7 +83,7 @@ const jogo = (f) => {
   const padrao = { stopQuem: 'mesa', stopCats: PRONTAS.classico, stopNossas: [], stopN: 8, stopLetras: 'faceis', stopTempo: 90 };
   return {
     kind: 'stop', nome: 'Stop!', min: 3, tut: 4,
-    timed: ['sto_lista', 'sto_letra', 'sto_escreve'], results: ['sto_fim'], auto: ['sto_escolhe', 'sto_lista', 'sto_escreve'],
+    timed: ['sto_lista', 'sto_letra', 'sto_escreve'], results: ['sto_fim'], tv: ['sto_fim'], auto: ['sto_escolhe', 'sto_lista', 'sto_escreve'],
     cfgPadrao: padrao,
     cfg(atual, c) {
       const um = (k, l) => l.includes(c[k]) ? c[k] : atual[k], crianca = kids(c.packs === undefined ? atual.packs : c.packs);

@@ -7,9 +7,38 @@ const { abre } = require('./mesa');
 const SEMPRE = ['t', 'tv', 'me', 'code', 'kind', 'phase', 'round', 'rounds', 'game', 'notice', 'url', 'host', 'cfg', 'players', 'caixa', 'rew', 'sides'];
 const PESSOA = ['id', 'name', 'g', 'av', 'skin', 'lk', 'nohat', 'cafe', 'score', 'wins', 'on', 'done', 'playing', 'tm'];
 const GOLPE = ['et', 'k', 'vez', 'order', 'cartas', 'moedas', 'fam', 'lado', 'cofre', 'monte', 'chefe', 'trocaC', 'cop', 'ev', 'evn', 'mortos', 'volta1', 'jog', 'bloq', 'caida', 'por', 'ms', 'tempo', 'espera', 'quem', 'prova', 'barram'];
-const RESULTADO = ['result', 'rated', 'tally', 'chosen', 'ended', 'quoted', 'owned', 'sorted', 'arted', 'espiado', 'exposto', 'campeao', 'tossiu', 'verdade', 'provou', 'bum', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'per_fim', 'mim_fim', 'ct_match', 'dz_fim', 'mar_fim', 'dup_fim', 'quei_fim', 'tra_fim', 'cri_fim', 'sur_fim', 'g_fim', 'final'];
+const RESULTADO = ['result', 'rated', 'tally', 'chosen', 'ended', 'quoted', 'owned', 'sorted', 'arted', 'espiado', 'exposto', 'campeao', 'tossiu', 'verdade', 'provou', 'bum', 'sentenca', 'perola', 'det_fim', 'pal_fim', 'esp_fim', 'per_fim', 'mim_fim', 'ct_match', 'dz_fim', 'mar_fim', 'dup_fim', 'quei_fim', 'tra_fim', 'cri_fim', 'sur_fim', 'g_fim', 'final',
+  'sto_fim', 'lin_fim', 'pre_fim', 'cor_fim', 'cen_fim', 'mais_fim', 'boi_fim', 'qui_fim', 'ver_fim', 'lat_fim', 'cod_fim', 'fio_fim', 'dub_fim'];
+// fases que a TV mostra com o jogo andando: o que quem está de fora vê nelas já é público. Entrou uma no jogo (tv: [...]), confira e ponha aqui
+const VIVAS = ['mais_escolhe', 'mais_vira'];
 // onde o celular de alguém guarda o que os outros não podem ler
 const SEGREDOS = ['word', 'other', 'names', 'card', 'w', 'falsa', 'segredo', 'mao', 'crush', 'nova'];
+
+/* Jogos novos e modos: o que o celular de cada um guarda e a mesa não pode ler, por fase. Uma lista de valores, procurados inteiros no que foi à TV. */
+const letras = (s) => [s.meu, ...s.meu];
+const palavras = (s) => [s.minhas, ...(s.minhas || []), s.cod, s.rasc];
+const central = (s) => [s.painel, s.ordem];
+const cartela = (s) => [s.said, s.cart, s.casa];
+const GUARDA = {
+  sto_escolhe: (s) => [s.meu], sto_escreve: letras, lin_poe: (s) => [s.linha], lin_vira: (s) => [s.linha],
+  pre_papel: (s) => [s.w, s.papel], pre_pergunta: (s) => [s.w, s.papel], pre_voto: (s) => [s.w, s.papel],
+  cor_aposta: (s) => [s.meu, s.final], cor_corre: (s) => [s.meu, s.final], cor_paga: (s) => [s.final], cen_pronto: central, cen_joga: central, cen_nivel: central,
+  mais_escolhe: (s) => [s.eu], boi_escolhe: (s) => [s.mao], boi_mesa: (s) => [s.mao], qui_corredor: (s) => [s.meu], ver_escreve: (s) => [s.meu, ...(s.meu?.l || [])],
+  cod_pista: palavras, cod_chute: palavras, cod_vira: palavras, fio_ve: (s) => [s.meus], fio_vez: (s) => [s.meus], fio_corta: (s) => [s.meus], dub_grava: (s) => [s.sons],
+  inventa: (s) => [s.said], dup_escreve: cartela, dup_mesa: cartela,
+};
+// o que só existe na visão de quem joga: para quem está de fora, vem vazio
+const SO_DE_QUEM_JOGA = ['meu', 'eu', 'mao', 'final', 'papel', 'w', 'minhas', 'cod', 'rasc', 'votos', 'chute', 'pode', 'painel', 'ordem', 'meus', 'linha', 'sons', 'certa', 'falsa'];
+const vazio = (v) => !v || (typeof v === 'object' && Object.values(v).every(vazio));
+function pedacos(v, out = new Set()) { // todo valor que existe dentro de v, em texto
+  out.add(JSON.stringify(v));
+  if (v && typeof v === 'object') for (const o of Object.values(v)) pedacos(o, out);
+  return out;
+}
+function procuraNovos(msg, celulares, oQue) {
+  const { t, code, kind, phase, url, cfg, players, notice, host, sides, ...resto } = msg, tem = pedacos(resto);
+  for (const c of celulares) if (c.st.phase === msg.phase || (c.st.phase === 'cen_nivel' && msg.phase === 'cen_joga')) for (const v of GUARDA[c.st.phase]?.(c.st) || []) assert.ok(vazio(v) || !tem.has(JSON.stringify(v)), `${oQue}: ${JSON.stringify(v)} apareceu na TV`);
+}
 
 const tvs = (c) => c.msgs.filter((m) => m.t === 'state');
 // garante que o servidor já leu tudo o que este aparelho mandou, e que já chegou o que ele enviou antes disso
@@ -45,6 +74,9 @@ function confereTv(msg, celulares, oQue) {
   for (const k of ['isAdmin', 'botAuto', 'botCount', 'myVote', 'words', 'ideas']) assert.ok(!msg[k] || msg[k].length === 0, `${oQue}: ${k}`);
   assert.equal(!!msg.resultado, RESULTADO.includes(msg.phase), `${oQue}: marca de resultado`);
   if (msg.resultado) return;
+  assert.equal(!!msg.vivo, VIVAS.includes(msg.phase), `${oQue}: marca de jogo ao vivo`);
+  procuraNovos(msg, celulares, oQue);
+  if (msg.vivo) return assert.deepEqual(SO_DE_QUEM_JOGA.filter((k) => !vazio(msg[k])), [], `${oQue}: coisa de quem joga`);
   const pode = [...SEMPRE, ...(msg.phase === 'lobby' ? ['sorteio'] : []), 'vezDe', 'ms', 'tempo', ...(msg.kind === 'golpe' && msg.phase === 'g_jogo' ? GOLPE : [])];
   assert.deepEqual(Object.keys(msg).filter((k) => !pode.includes(k)), [], `${oQue}: chave fora da lista`);
   for (const c of Object.values(msg.cartas || {})) for (const carta of c) if (!carta.up) assert.equal(carta.c, null, `${oQue}: carta fechada com nome`);
@@ -68,8 +100,29 @@ function jogaFase(c) {
     case 'vai': return s.who === eu && manda({ t: 'valendo' });
     case 'fala': return s.kind === 'tempos' && s.who === eu && manda({ t: 'carta', at: s.n, v: 'sim' });
     case 'ct_idade': manda({ t: 'ctIdade', v: 's' }); return manda({ t: 'ctIdade', par: 'mix' });
-    case 'mar_escreve': case 'dup_escreve': case 'quei_dica': return manda({ t: 'tu_diz', l: ['zebra', 'jiló', 'tambor'] });
+    case 'mar_escreve': case 'quei_dica': return manda({ t: 'tu_diz', l: ['zebra', 'jiló', 'tambor'] });
     case 'cri_ficha': return manda({ t: 'cri_resp', v: s.qs.map(() => 0) });
+  }
+}
+
+// o lance de cada um nos jogos novos. Quem é chamado não é a mesa toda: se todos jogassem, a fase fecharia antes de dar para procurar
+function jogaNovo(c, k) {
+  const s = c.st, manda = c.manda, tres = ['zebra', 'jiló', 'tambor'];
+  switch (s.phase) {
+    case 'sto_escolhe': return manda({ t: 'sto_marca', nova: `Coisa ${k}`, l: [] });
+    case 'sto_escreve': return manda({ t: 'sto_rasc', l: s.cats.map((_, i) => `${s.letra}aba${i}x${k}`) });
+    case 'lin_poe': return manda({ t: 'lin_poe', at: 0, n: s.n });
+    case 'cor_aposta': return manda({ t: 'cor_joga', tipo: k % 2 ? 'final' : 'volta', v: k % 5, n: s.volta });
+    case 'mais_escolhe': return manda({ t: 'mais_quer', v: 'para', n: s.vez });
+    case 'boi_escolhe': return manda({ t: 'boi_carta', c: s.mao[0], n: s.vez });
+    case 'qui_pergunta': return manda({ t: 'qui_resp', v: k % 4, n: s.passo });
+    case 'qui_corredor': return manda({ t: 'qui_marca', l: [true, k % 2 === 0, false], n: s.passo });
+    case 'ver_escreve': return manda({ t: 'ver_diz', l: tres.map((w, i) => `Eu já comi ${w} ${k} ${i}`), falsa: 1 });
+    case 'ver_vota': return manda({ t: 'ver_chuta', v: k % 3, n: s.n });
+    case 'cod_pista': return s.cod && manda({ t: 'cod_rasc', n: s.n, l: tres });
+    case 'dup_escreve': return manda({ t: 'tu_diz', l: tres, c: [0, 4, 8] });
+    case 'inventa': return manda({ t: 'inventa', text: `mentira cabeluda ${k}` });
+    case 'dub_grava': return s.momentos.forEach((m) => manda({ t: 'dub_som', k: m, pronto: (k + m) % 12, n: s.n }));
   }
 }
 
@@ -164,15 +217,15 @@ test('visão que estoura não para a TV: vai só o básico', (t) => {
   assert.equal(erro.mock.callCount(), 1);
 });
 
-test('uma partida de cada jogo: nada secreto vai para a TV antes do resultado, e o resultado aparece', async (t) => {
+// uma partida de cada [jogo, ajustes], com n pessoas e uma TV ligada
+async function partidas(t, n, quais, guardam) {
   let a = null;
   // o pavio da Bomba só acaba no relógio dele: aqui, em um instante
   const relogio = global.setTimeout;
   t.mock.method(global, 'setTimeout', (fn, ms, ...mais) => relogio(fn, ms >= 14000 && ms <= 60000 && a?.st.phase === 'acende' ? 150 : ms, ...mais));
   // um estouro na visão cai no básico e passaria batido: aqui ele derruba o teste
   const erro = t.mock.method(console, 'error', () => {});
-  const { jogos } = require('../server.js');
-  const sala = await mesa(8), { todos, m, sai } = sala;
+  const sala = await mesa(n), { todos, m, sai } = sala;
   a = sala.a;
   const tv = await liga(m, a.code);
   await fase(a, { t: 'cfg', cfg: { write: false, own: false, temposOwn: false, chaveOwn: false, rounds: 1, voltas: 1, gPartidas: 1 } }, (s) => s.cfg.rounds === 1);
@@ -182,9 +235,10 @@ test('uma partida de cada jogo: nada secreto vai para a TV antes do resultado, e
     for (const msg of tv.msgs.slice(lidas)) if (msg.t === 'state') confereTv(msg, todos, `${oQue} ${msg.phase}`);
     lidas = tv.msgs.length;
   };
-  const acabou = (p) => RESULTADO.includes(p);
-  for (const kind of jogos) {
+  const acabou = (p) => RESULTADO.includes(p), comSegredo = new Set();
+  for (const [kind, modo] of quais) {
     await fase(a, { t: 'lobby', kind }, (s) => s.phase === 'lobby' && s.kind === kind);
+    for (const k in modo) await fase(a, { t: 'cfg', cfg: modo }, (s) => s.cfg[k] === modo[k]);
     await passou(tv);
     confere(kind);
     await fase(a, { t: 'start' }, (s) => s.phase !== 'lobby');
@@ -196,9 +250,16 @@ test('uma partida de cada jogo: nada secreto vai para a TV antes do resultado, e
       // o estado de todos é o desta fase: é com ele que se procura o segredo
       confere(kind);
       vistas.push(a.st.phase);
+      // na Central, o começo de cada nível é uma folga que só o celular de quem joga conhece
+      if (a.st.phase === 'cen_nivel') { await a.espera((c) => c.st.phase === 'cen_joga', 9000); await Promise.all(todos.map(passou)); }
       const antes = a.st.phase;
       todos.forEach(jogaFase);
+      todos.slice(0, -1).forEach(jogaNovo);
       await Promise.all(todos.map(passou));
+      await passou(tv);
+      confere(kind);
+      // a procura funciona? No celular de quem joga o segredo está lá, e ela tem que achar
+      for (const c of todos) if (GUARDA[c.st.phase]?.(c.st).some((v) => !vazio(v))) { comSegredo.add(c.st.phase); assert.throws(() => procuraNovos(c.st, [c], ''), /apareceu na TV/, `${kind} ${c.st.phase}: o segredo passou batido`); }
       if (a.st.phase !== antes) continue;
       if (kind === 'tempos' && antes === 'fala') continue; // aqui a vez acaba quando as cartas acabam
       a.manda({ t: antes === 'tutorial' ? 'start' : 'force' });
@@ -211,7 +272,50 @@ test('uma partida de cada jogo: nada secreto vai para a TV antes do resultado, e
     else if (!tvs(tv).some((x) => x.kind === kind && x.phase === a.st.phase)) erros.push(`${kind}: a TV não viu ${a.st.phase}`);
   }
   assert.deepEqual(erros, []);
+  assert.deepEqual(guardam.filter((k) => !comSegredo.has(k)), [], 'fase em que não havia segredo nenhum para procurar');
   assert.deepEqual(erro.mock.calls.map((c) => String(c.arguments[0]?.stack || c.arguments[0])), []);
+  await sai(tv);
+}
+const NO_FIO = (k) => k.startsWith('fio_');
+
+test('uma partida de cada jogo: nada secreto vai para a TV antes do resultado, e o resultado aparece', async (t) => {
+  const { jogos } = require('../server.js');
+  // os dois modos novos são jogos que já existiam, com outra regra
+  await partidas(t, 8, [...jogos.filter((k) => k !== 'fio').map((k) => [k, {}]), ['dupla', { dupModo: 'cartela' }], ['mentira', { mentModo: 'dicionario' }]], Object.keys(GUARDA).filter((k) => !NO_FIO(k) && k !== 'cen_nivel'));
+});
+test('o mesmo no Corte o Fio, que só vai até 6 pessoas', (t) => partidas(t, 6, [['fio', {}]], Object.keys(GUARDA).filter(NO_FIO)));
+
+test('jogo de tempo real não enche a TV de mensagens, e quem liga no meio recebe a tela', async () => {
+  const { a, todos, m, sai } = await mesa(4);
+  const tv = await liga(m, a.code);
+  await fase(a, { t: 'kind', kind: 'central' }, (s) => s.kind === 'central');
+  await fase(a, { t: 'start' }, (s) => s.phase !== 'lobby');
+  for (let i = 0; i < 9 && a.st.phase !== 'cen_pronto'; i++) { a.manda({ t: 'start' }); await passou(a); }
+  await fase(a, { t: 'force' }, (s) => s.phase === 'cen_nivel');
+  await a.espera((c) => c.st.phase === 'cen_joga', 9000);
+  await passou(tv);
+  const antes = tvs(tv).length, celular = a.msgs.length;
+  for (let i = 0; i < 40; i++) { const c = todos[i % 4], p = c.st.painel?.[i % c.st.painel.length]; if (p) c.manda({ t: 'cen_mexe', c: p.id, v: p.tipo === 'chave' ? 1 - p.v : 1, q: i }); await passou(c); }
+  await passou(tv);
+  assert.ok(a.msgs.slice(celular).filter((x) => x.t === 'state').length > 5, 'a mesa mexeu de verdade');
+  assert.ok(tvs(tv).length - antes <= 2, `a TV recebeu ${tvs(tv).length - antes} telas`);
+  const outra = await liga(m, a.code);
+  assert.equal(outra.st.kind, 'central');
+  await sai(tv, outra);
+});
+
+test('sessão da Dublagem com TV: quem comanda continua sendo a caixa de som e tem o botão; a TV não recebe som', async () => {
+  const { a, todos, m, sai } = await mesa(3);
+  const tv = await liga(m, a.code);
+  await fase(a, { t: 'kind', kind: 'dublagem' }, (s) => s.kind === 'dublagem');
+  await fase(a, { t: 'start' }, (s) => s.phase !== 'lobby');
+  for (let i = 0; i < 9 && a.st.phase !== 'dub_grava'; i++) { a.manda({ t: 'start' }); await passou(a); }
+  await Promise.all(todos.map(passou));
+  assert.equal(a.st.caixa, false);
+  todos.forEach((c, k) => { jogaNovo(c, k); c.manda({ t: 'dub_pronto', n: c.st.n }); });
+  await a.espera((c) => c.st.phase === 'dub_passa');
+  await passou(tv);
+  assert.deepEqual([a.st.caixa, todos[1].st.caixa, tv.st.phase, tv.st.caixa, 'versoes' in tv.st], [true, false, 'dub_passa', false, false]);
   await sai(tv);
 });
 

@@ -35,6 +35,7 @@ body.tv { user-select: none; -webkit-user-select: none; }
 .tvprocura { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; font-size: 40px; font-weight: 700; }
 .tvprocura h1 { font-size: 96px; }
 .tvprocura .btn { margin-top: 28px; }
+.tvabre svg { width: 300px; height: 300px; }
 .tvgiro { display: flex; gap: 24px; }
 .tvgiro .orn { width: 180px; animation: tvpula 1.2s ease-in-out infinite; }
 .tvgiro .orn:nth-child(2) { animation-delay: .2s; } .tvgiro .orn:nth-child(3) { animation-delay: .4s; } .tvgiro .orn:nth-child(4) { animation-delay: .6s; }
@@ -151,7 +152,15 @@ body.tv { user-select: none; -webkit-user-select: none; }
 .tvfolha > :first-child { margin-top: 0; }
 .tvfolha h2:first-child { margin-top: 0; }
 .tvfolha h2 { break-after: avoid; margin: 18px 0 10px; }
-.tvfolha .btn, .tvfolha .link, .tvfolha .ammo, .tvfolha .depois, .tvfolha .waiting, .tvfolha .rwbar, .tvfolha .tourb { display: none; }
+.tvfolha [data-key="fora"], .tvfolha .btn, .tvfolha .link, .tvfolha .ammo, .tvfolha .depois, .tvfolha .waiting, .tvfolha .rwbar, .tvfolha .tourb { display: none; }
+
+/* Stop: escolher de quem é a ficha é com o dedo, no celular; aqui fica a de quem fez mais pontos */
+.tvfolha .stoquem [aria-selected="false"] { display: none; } .tvfolha .stoquem button { flex: none; width: auto; max-width: none; } .tvfolha .stoquem span { max-width: none; overflow: visible; }
+/* Quiz: nome inteiro embaixo de cada um; em mesa cheia, sem quantas casas faltaram */
+.tvfolha .quigente li { width: 118px; } .tvfolha .quigente:has(> li:nth-child(9)) small { display: none; } .tvfolha .quigente:has(> li:nth-child(9)) .quibon { width: 36px; }
+/* Só Mais Uma: com a letra no piso da TV, a cartinha cresce junto, e o zero de quem estourou dá lugar à palavra */
+.tvfolha .mailugar div i { width: auto; min-width: 21px; height: auto; padding: 2px 4px; }
+.tvfolha .mailugar.estourou em { display: none; }
 
 /* ---------- pódio ---------- */
 .tvfim { position: absolute; left: 56px; right: 56px; top: 206px; bottom: 30px; display: grid; grid-template-columns: 1fr 680px; gap: 56px; }

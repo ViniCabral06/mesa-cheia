@@ -99,7 +99,7 @@ const jogo = (f) => {
 
   return {
     kind: 'fio', nome: 'Corte o Fio', min: 3, max: 6, tut: 5,
-    timed: ['fio_ve', 'fio_vez', 'fio_corta'], results: ['fio_fim'], auto: ['fio_ve'],
+    timed: ['fio_ve', 'fio_vez', 'fio_corta'], results: ['fio_fim'], tv: ['fio_fim'], auto: ['fio_ve'],
     cfgPadrao: { fioNivel: 1 },
     cfg: (atual, c) => ({ fioNivel: f.clamp(c.fioNivel, 1, NIVEIS.length - 1, atual.fioNivel) }),
     rodadas: (r) => r.round + 1, // sempre cabe mais uma: quem comanda decide a hora do pódio

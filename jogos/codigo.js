@@ -186,7 +186,7 @@ const jogo = (f) => {
 
   return {
     kind: 'codigo', nome: 'Código Secreto', min: 4, tut: 4,
-    timed: ['cod_pista', 'cod_chute', 'cod_vira'], results: ['cod_fim'], auto: ['cod_pista', 'cod_chute'],
+    timed: ['cod_pista', 'cod_chute', 'cod_vira'], results: ['cod_fim'], tv: ['cod_fim'], auto: ['cod_pista', 'cod_chute'],
     rodadas: () => 1, // a partida inteira é uma rodada da sala
     start(r, list, ids) {
       acertaTimes(r, ids); r.tp = { a: 0, b: 0 };

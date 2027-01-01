@@ -1,7 +1,8 @@
 'use strict';
 /* Modo TV: a tela que a mesa toda vê. Aqui não se esconde nada de uma visão pronta: a da TV começa vazia
    e só copia o que está nestas listas. Jogo ou fase que ninguém listou manda só o básico, então um jogo
-   novo não vaza nada por esquecimento: para aparecer na TV, tem que entrar em RESULTADOS. */
+   novo não vaza nada por esquecimento: para aparecer na TV, tem que entrar em RESULTADOS ou, se for um jogo de
+   jogos/, dizer na própria definição as fases que a TV pode abrir (tv: ['fase'], ver jogos/base.js). */
 
 // as fases em que tudo o que quem está de fora vê já é público; todo jogo listado também mostra o pódio ("final")
 const RESULTADOS = {
@@ -23,16 +24,18 @@ const VEZ = { 'impostor talk': daRoda, 'nota ask': daRoda, 'quemsou play': daRod
 
 const copia = (de, chaves) => Object.fromEntries(chaves.filter((k) => de[k] !== undefined).map((k) => [k, de[k]]));
 
-/* base(conhecido): o que é da sala. visao(): o que vê quem está de fora, pedido só quando vai ser usado. */
-function visaoTv(r, { base, visao }) {
-  const conhece = Object.hasOwn(RESULTADOS, r.kind), b = base(conhece);
+/* base(conhecido): o que é da sala. visao(): o que vê quem está de fora, pedido só quando vai ser usado.
+   fases: o que um jogo de jogos/ declarou, { fase: 'resultado' ou 'vivo' } */
+function visaoTv(r, { base, visao, fases }) {
+  const antigo = Object.hasOwn(RESULTADOS, r.kind), conhece = antigo || !!fases, b = base(conhece);
   const v = { ...copia(b, SEMPRE), tv: true, me: '', caixa: true };
   // "já terminou" vem de cada jogo: num que ninguém listou, isso pode entregar um papel
   v.players = b.players.map((p) => ({ ...copia(p, PESSOA), ...(!conhece && { done: false }) }));
   if (r.phase === 'lobby' && r.sorteio) v.sorteio = r.sorteio;
   if (!conhece || FORA_DA_RODADA.includes(r.phase)) return v;
   try {
-    if (r.phase === 'final' || RESULTADOS[r.kind].includes(r.phase)) return { ...visao(), ...v, resultado: true }; // a tela da TV sabe que pode abrir a do celular
+    const abre = r.phase === 'final' || (antigo && RESULTADOS[r.kind].includes(r.phase)) ? 'resultado' : !antigo && Object.hasOwn(fases, r.phase) && fases[r.phase];
+    if (abre) return { ...visao(), ...v, [abre]: true }; // a tela da TV sabe que pode abrir a do celular
     const de = visao();
     // o tempo da bomba é segredo
     if (r.phase !== 'pavio') Object.assign(v, copia(de, ['ms', 'tempo']));

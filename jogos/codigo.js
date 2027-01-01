@@ -145,7 +145,7 @@ const jogo = (f) => {
   const pronto = (r, i) => chuta(r, i).every((t) => i in r.r.votos[t]);
   const chuteDe = (r, alvo, t) => maisVotado(Object.entries(r.r.votos[alvo]).filter(([i]) => ladoDe(r, i) === t).map(([, v]) => v));
   // antes do tempo, só fecha com o chute de cada time no próprio código: tela que apagou não vira falha. Se ninguém do time pode mais votar, não há o que esperar
-  const chutaram = (r) => LADOS.every((t) => !r.r.pistas[t] || chuteDe(r, t, t) || !time(r, t).some((i) => !viu(r, t, i)));
+  const temQuem = (r, t) => time(r, t).some((i) => !viu(r, t, i)), chutaram = (r) => LADOS.every((t) => !r.r.pistas[t] || chuteDe(r, t, t) || !temQuem(r, t));
   function mostra(r, mao) {
     const x = r.r; x.pulou = mao; x.folga = [];
     for (const t of LADOS) if (!x.pistas[t]) { // acabou o tempo: vale o que já estava escrito, se servir
@@ -159,7 +159,7 @@ const jogo = (f) => {
     const x = r.r;
     for (const t of LADOS) {
       const pistas = x.pistas[t], cod = x.cod[t], meu = chuteDe(r, t, t), deles = chuteDe(r, t, outro(t));
-      const errou = meu ? !igual(meu, cod) : !(pistas ? mao : x.pulou), falha = errou && x.n > 1, inter = igual(deles, cod); // quem comanda seguiu sem esperar: não é culpa do time. A primeira rodada é de aquecimento
+      const errou = meu ? !igual(meu, cod) : !(pistas ? mao || !temQuem(r, t) : x.pulou), falha = errou && x.n > 1, inter = igual(deles, cod); // quem comanda seguiu sem esperar, ou o time inteiro já tinha visto o código: não é culpa dele. A primeira rodada é de aquecimento
       x.hist[t].push({ pistas, cod, meu, deles, errou, falha, inter });
       if (falha) x.falha[t]++;
       if (inter) x.inter[outro(t)]++;

@@ -212,7 +212,14 @@ test('um time sem pista não para a rodada: o outro joga, e quem ficou sem nada 
   for (const i of time(j, 'b')) assert.ok(j.m.done(j.r, i));
   j.faz(adivinham(j, 'a')[0], 'cod_chute', { n: 1, alvo: 'meu', l: x.cod.a }); assert.equal(j.r.phase, 'cod_vira');
   segue(j); dita(j, 'b'); j.passa(); assert.equal(j.r.phase, 'cod_chute'); assert.deepEqual(j.ve(time(j, 'a')[0]).pode, { meu: false, deles: true });
-  j.passa(); assert.deepEqual(x.falha, { a: 0, b: 0 }); // quem comanda seguiu: ninguém leva falha
+  j.vence(); assert.deepEqual(x.falha, { a: 0, b: 1 }); // quem comanda seguiu sem a pista de A: só B, que não chutou, leva falha
+});
+
+test('o time inteiro já viu o código, porque quem podia chutar saiu: não espera nem leva falha', () => {
+  const j = novo(6), x = j.r.r; rodada(j); segue(j); dita(j, 'b'); const um = x.autor.a; j.r.players.find((p) => p.id === um).away = 1; j.vence(); const dois = x.autor.a;
+  tira(j, time(j, 'a').find((i) => i !== um && i !== dois)); dita(j, 'a'); assert.equal(j.r.phase, 'cod_chute');
+  for (const i of x.ids.filter((o) => o !== um)) { j.faz(i, 'cod_chute', { n: 2, alvo: 'meu', l: x.cod[lado(j, i)] }); j.faz(i, 'cod_chute', { n: 2, alvo: 'deles', l: errado(x.cod[outro(lado(j, i))]) }); }
+  assert.equal(j.r.phase, 'cod_vira'); assert.deepEqual(x.falha, { a: 0, b: 0 });
 });
 
 test('do rascunho só vale o que passaria na regra: pista repetida fica uma vez', () => {

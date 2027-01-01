@@ -56,7 +56,7 @@ function corPista(estado, estados, folga, o = {}) {
     gente[c] = `<i class="corgente ${casa ? '' : 'fica'} ${vai ? `vai s${o.salto % 2} ${o.efeito || ''}` : ''}" data-key="c${c}" style="--x:${(corX(casa) + dx).toFixed(3)};--y:${(corY(casa) + 0.13 - dy).toFixed(3)};z-index:${casa ? (vai ? 20 : 10) + k : 14 - (c >> 1)}"><span>${corDoll(c)}${corNum(c)}${o.lider === c ? COR_COROA : ''}</span></i>`;
   }));
   const quem = estado.map((l, i) => l.length ? `${i ? i === 17 ? 'na chegada' : `na casa ${i}` : 'na largada'}: ${l.map(corNome).join(', ')}` : '').filter(Boolean).join('; ');
-  return `<div class="corpista" data-key="pista" style="--h:${H.toFixed(3)};--folga:${folga}px"><div class="cordentro" role="${o.toca ? 'group' : 'img'}" aria-label="A pista. ${quem}">${corEstrada()}${o.pecas || ''}${gente.join('')}${o.toca || ''}</div></div>`;
+  return `<div class="corpista ${o.toca ? 'toca' : ''}" data-key="pista" style="--h:${H.toFixed(3)};--folga:${folga}px"><div class="cordentro" role="${o.toca ? 'group' : 'img'}" aria-label="A pista. ${quem}">${corEstrada()}${o.pecas || ''}${gente.join('')}${o.toca || ''}</div></div>`;
 }
 const corFrente = (e) => e.findLast((l) => l.length).at(-1);
 const corChave = () => `nC${S.st.code}${S.st.game}.${S.st.round}`;
@@ -119,7 +119,7 @@ function corCorre() {
       : [`${corNome(l.c)} anda ${l.casas}`, l.pilha.length > 1 ? `E leva ${lista(l.pilha.slice(1).map((c) => corEh(c) ? 'você' : corNome(c)))} nas costas.` : l.para === 17 ? 'Cruzou a chegada!' : `Vai para a casa ${l.meio}.`];
   return main('sky', corChave(), `<div class="cortopo" data-key="topo"><strong>Volta ${s.volta}</strong><ul class="corfila" data-key="fila" aria-hidden="true">${s.lances.map((o, i) => `<li class="${i < q.k ? 'foi' : i === q.k ? 'vez' : ''}">${corDoll(o.c, true)}</li>`).join('')}</ul></div>
     ${corPista(q.e, volta, 368, { vao: q.vao, salto: q.salto, efeito: q.efeito, pecas, lider: l || q.k < 0 ? null : corFrente(q.e) })}
-    <div class="corfala" data-key="fala" role="status">${l ? `<b class="cordado" data-key="d${q.k}">${l.casas}</b>` : ''}<p><b>${fala[0]}</b>${fala[1]}</p></div>${s.meu ? `<p class="corminha" data-key="minha"><i>${COR_I[s.meu.tipo]}</i><span><b>${corDiz(s.meu)}</b>Sua jogada</span></p>` : ''}`, force('Pular a corrida'), 'cors');
+    <div class="corfala" data-key="fala" role="status">${l ? `<b class="cordado" data-key="d${q.k}">${l.casas}</b>` : ''}<p><b>${fala[0]}</b>${fala[1]}</p></div>${s.meu ? `<p class="corminha fina" data-key="minha"><i>${COR_I[s.meu.tipo]}</i><span>${corDiz(s.meu)}</span></p>` : ''}`, force('Pular a corrida'), 'cors');
 }
 const corEh = (c) => corQuem(c).p === S.st.me;
 
@@ -137,6 +137,7 @@ const corLista = () => { const s = S.st; return `<ul class="corconta" data-key="
 function corMeu() {
   const s = S.st, j = s.meu, g = s.ganho?.[s.me];
   if (s.fora) return ['', ''];
+  if (!j && !(s.me in s.ganho)) return ['Você entrou agora', 'Jogue na próxima volta.']; // posto na mesa com a conta na tela
   if (!j) return ['Você não jogou', 'Sem jogada, sem ponto.'];
   if (j.tipo === 'volta') return g > 0 ? [`Acertou! ${corSinal(g)}`, g === 5 ? 'Só você apostou certo.' : 'Aposta certeira.'] : ['Errou: −1', `Você apostou em ${corEh(j.v) ? 'você' : corNome(j.v)}.`];
   if (j.tipo === 'final') return ['Aposta guardada', `${corNome(j.v)} tem que vencer a corrida.`];

@@ -1,7 +1,6 @@
 'use strict';
 /* Sobe o servidor numa porta livre, com os dados numa pasta temporária, e conecta celulares de mentira. */
 const fs = require('fs');
-const net = require('net');
 const os = require('os');
 const path = require('path');
 const WebSocket = require('ws');
@@ -41,20 +40,11 @@ function conecta(url) {
   return new Promise((ok, no) => { ws.once('open', () => ok(c)); ws.once('error', no); });
 }
 
-// o servidor sobe no require, então a porta livre tem que ser achada antes
-function portaLivre() {
-  return new Promise((ok, no) => {
-    const s = net.createServer().once('error', no);
-    s.listen(0, () => { const { port } = s.address(); s.close(() => ok(port)); });
-  });
-}
-
-let porta;
 async function abre() {
-  porta ??= portaLivre();
-  process.env.PORT = String(await porta);
-  const { ready, PORT } = require('../server.js');
-  await ready;
+  process.env.PORT = '0'; // o sistema escolhe a porta na hora de abrir: achar uma livre antes deixava outro teste pegá-la no meio
+  const servidor = require('../server.js');
+  await servidor.ready;
+  const { PORT } = servidor;
   const url = `http://localhost:${PORT}`, sockUrl = `ws://localhost:${PORT}`;
   return {
     url,

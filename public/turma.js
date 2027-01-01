@@ -38,9 +38,30 @@ const presente = (key, title, sub, cta) => { const eu = P(S.st.me).done, visto =
 const campos = (n, max, hint, label) => `<form data-f="tuDiz" class="form" id="tf">${Array.from({ length: n }, (_, i) => `<label for="tt${i}">${n > 1 ? `${label} ${i + 1}` : label}</label><input id="tt${i}" maxlength="${max}" autocomplete="off" autocapitalize="sentences" enterkeyhint="${i + 1 < n ? 'next' : 'done'}" placeholder="${hint[i] || ''}">`).join('')}</form>`;
 const minhas = (l) => `<ul class="tuminhas">${l.map((t, i) => `<li style="--i:${i}">${esc(t)}</li>`).join('')}</ul>`;
 const naoVale = (s) => s.nao ? `<p class="tunao" data-key="nv">Não vale: ${s.nao.map((t) => `<s>${esc(t)}</s>`).join(' ')}</p>${s.dobro > 1 ? '<p class="note"><b>Esta rodada vale o dobro!</b></p>' : ''}` : '';
+
+/* cartela do Só Nós Dois: o que está sendo escrito fica em S.ct e no aparelho, para a tela poder mudar sem perder nada */
+const NOVE = [0, 1, 2, 3, 4, 5, 6, 7, 8], MARCA = { e: ['estrela', '<svg viewBox="-20 -20 40 40" aria-hidden="true"><path d="M0-17l5 11 12 1.500-9 8 2.500 12L0 9.500l-10.500 6L-8 3.500l-9-8L-5-6z"/></svg>'], p: ['um ponto', '<svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="11"/></svg>'], r: ['riscada', ''] };
+function ctNow() {
+  const s = S.st, k = s.code + s.me + rkey('ct');
+  if (S.ct?.k !== k) { const g = store.get('cartela'); S.ct = g?.k === k ? g : { k, t: {}, on: NOVE.find((i) => !s.cart[i]) }; }
+  return S.ct;
+}
+const escritas = (c) => NOVE.filter((i) => (c.t[i] || '').trim());
+function cartela(casa, cls = '') { // casa(i) devolve [conteúdo, classe, atributos do botão, ou nada se não toca]
+  return `<div class="tucart ${cls}">${NOVE.map((i) => { const [t, c = '', at] = casa(i); return at === undefined ? `<div data-key="c${i}" class="tucasinha ${c}">${t}</div>` : `<button type="button" data-key="c${i}" class="tucasinha ${c}" data-a="ctCasa" data-v="${i}" ${at}>${t}</button>`; }).join('')}</div>`;
+}
+const casaFeita = (o, extra = '') => [`<span>${esc(o.t)}</span>${MARCA[o.c][1]}<i class="so-leitor">, ${MARCA[o.c][0]}</i>`, `${o.c} ${extra}`];
+function ctEscreve(key) {
+  const s = S.st, c = ctNow(), n = escritas(c).length, falta = 3 - n;
+  const q = `<h1 class="big q">${esc(s.q)}</h1>`;
+  if (s.said) return main('pink', key + 'ok', `${q}${cartela((i) => s.cart[i] ? casaFeita(s.cart[i]) : s.casa.includes(i) ? [`<span>${esc(s.said[s.casa.indexOf(i)])}</span>`, 'nova'] : [''])}<p class="lead mid">${missing()} Não conte o que escreveu.</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
+  return main('pink', key, `${q}<p class="lead">Escreva 3 coisas e escolha a casa de cada uma.</p>${cartela((i) => s.cart[i] ? casaFeita(s.cart[i]) : [`<span>${esc(c.t[i] || '')}</span>`, c.t[i] ? 'nova' : 'livre', `aria-pressed="${c.on === i}" aria-label="Casa ${i + 1}${c.t[i] ? `, ${esc(c.t[i])}` : ', vazia'}"`])}
+    <form data-f="ctProx" class="form" id="cf" data-key="cf"><label for="ci">${falta > 1 ? `Faltam ${falta}` : falta ? 'Falta 1' : 'Para mudar de lugar, toque em uma vazia.'}</label><input id="ci" maxlength="28" autocomplete="off" autocapitalize="sentences" enterkeyhint="${falta > 1 || (falta === 1 && !c.t[c.on]) ? 'next' : 'done'}" value="${esc(c.t[c.on] || '')}" placeholder="Escreva aqui"></form>`, btn('ctManda', 'Guardar') + force('Seguir sem esperar'), 'ctela');
+}
 function tuEscreve() {
   const s = S.st, m = s.kind === 'maria', key = rkey('uE');
   if (s.fora) return outside(key);
+  if (s.cart) return ctEscreve(key);
   const neg = m && s.ovelha === s.me ? `<div class="tuove" data-key="ov">${ovelha()}<p><b>Você está com a ovelha negra.</b> Acertar a maioria vale só 1 ponto.</p></div>` : '';
   if (s.said) return main(m ? 'sky' : 'pink', key + 'ok', `<h1 class="big q">${esc(s.q)}</h1>${minhas(s.said)}<p class="lead mid">${missing()} Não conte o que escreveu.</p>${crowd(inPlay())}`, force('Seguir sem esperar'));
   return main(m ? 'sky' : 'pink', key, `<h1 class="big q">${esc(s.q)}</h1>${naoVale(s)}<p class="lead">${m ? 'Escreva o que você acha que a maioria vai escrever.' : 'Escreva 3 coisas. Vale mais quando só uma pessoa pensa igual a você.'}</p>${neg}${campos(m ? 1 : 3, 28, [], m ? 'Sua resposta' : 'Coisa')}`, `<button class="btn" form="tf">Guardar</button>${force('Seguir sem esperar')}`);
@@ -63,10 +84,22 @@ function marFim() {
 function dupFim() {
   const s = S.st, key = rkey('uF');
   if (S.suspense) return main('pink', key + 's', suspense(inPlay().map((p) => p.id), 'Quem pensa igual?'));
+  const car = s.carts, pt = car ? 2 : 3;
   const d = s.g.filter((g) => g.by.length === 2), m = s.g.filter((g) => g.by.length > 2), so = s.g.filter((g) => g.by.length === 1), par = s.pares[0];
   return main(s.delta[s.me] ? 'green' : 'pink', key, `<div class="stage tight">${s.pares.length === 1 ? `<div class="tupar"><i>${orn(P(par[0]))}</i>${ctCora('bate2')}<i>${orn(P(par[1]))}</i></div>` : ''}<h1 class="big pop">${s.pares.length === 1 ? 'Mesma cabeça!' : d.length ? 'Deu dupla!' : 'Nenhuma dupla'}</h1><p class="lead">${s.pares.length === 1 ? `${primeira(lista(par.map(vc)))} ${s.npar > 1 ? `pensaram igual ${s.npar} vezes` : 'pensaram igual'}.` : esc(s.q)}</p></div>
-    ${d.length ? `<h2>Só duas pessoas: +3</h2>${grupos(d, () => 'ok')}` : ''}${m.length ? `<h2>Mais de duas: +1</h2>${grupos(m)}` : ''}${so.length ? `<h2>Ninguém mais disse</h2><p class="note">${so.map((g) => `${esc(g.t)} (${vc(g.by[0])})`).join(', ')}.</p>` : ''}
-    ${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
+    ${car ? minhaCartela() : ''}${d.length ? `<h2>Só duas pessoas: +${pt}</h2>${grupos(d, () => 'ok')}` : ''}${m.length ? `<h2>Mais de duas: +1</h2>${grupos(m)}` : ''}${so.length ? `<h2>Ninguém mais disse</h2><p class="note">${so.map((g) => `${esc(g.t)} (${vc(g.by[0])})`).join(', ')}.</p>` : ''}
+    ${car ? cartelas() : ''}${prendaCard()}<h2>Placar</h2>${scores()}`, onward(), 'result');
+}
+const FILEIRAS = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8]];
+const naCheia = (id, i) => FILEIRAS.some((l) => l.includes(i) && l.every((k) => 'ep'.includes(S.st.carts[id][k] || '-'))) ? 'cheia' : ''; // as que fecharam antes continuam verdes
+function minhaCartela() {
+  const s = S.st, n = s.cheias[s.me]?.length || 0;
+  if (!s.cart) return '';
+  return `<h2>Sua cartela</h2>${cartela((i) => s.cart[i] ? casaFeita(s.cart[i], naCheia(s.me, i)) : [''])}${n ? `<p class="lead mid"><b>${`Fechou ${n} fileira${n > 1 ? 's' : ''}`} sem risco: +${n * 2}</b></p>` : ''}`;
+}
+function cartelas() { // as marcas de todo mundo, sem o texto
+  const s = S.st, l = inPlay().filter((p) => p.id !== s.me && s.carts[p.id]);
+  return l.length ? `<h2>As outras cartelas</h2><ul class="tucarts">${l.map((p) => `<li data-key="k${p.id}">${cartela((i) => { const c = s.carts[p.id][i]; return c ? [`${MARCA[c][1]}<i class="so-leitor">${MARCA[c][0]}</i>`, `${c} ${naCheia(p.id, i)}`] : ['']; }, 'mini')}<p>${esc(p.name)}${s.cheias[p.id] ? ` <b>+${s.cheias[p.id].length * 2}</b>` : ''}</p></li>`).join('')}</ul>` : '';
 }
 
 /* ---------- Dica Queimada ---------- */
@@ -205,8 +238,10 @@ function surFim() {
 
 function tuOptions(R) {
   const k = S.st.kind, n = S.st.players.length;
-  const nota = { maria: 'Fica melhor com 5 pessoas ou mais.', dupla: 'Fica melhor com 5 pessoas ou mais.', queimada: `Com ${n} rodadas, todo mundo adivinha uma vez.`, traco: 'Fica melhor com 5 a 10 pessoas. Cada uma desenha com a sua cor.', crime: 'Funciona melhor com quem já se conhece. As fichas aparecem no final.', surpresa: 'Precisa de dois cômodos e de gente disposta a levantar. Uma partida leva uns 10 minutos.' }[k];
-  return `${k === 'surpresa' ? '' : `<ul class="cfg">${R}</ul>`}<p class="note">${nota}</p>`;
+  const car = k === 'dupla' && S.st.cfg.dupModo === 'cartela';
+  const modo = k === 'dupla' ? `<h2>Como vai ser?</h2><div class="modes chips" role="group">${[['lista', 'Lista'], ['cartela', 'Cartela']].map(([v, t]) => `<button data-key="dm${v}" data-a="opta" data-k="dupModo" data-v="${v}" aria-pressed="${(S.st.cfg.dupModo || 'lista') === v}" ${isHost() ? '' : 'disabled'}>${t}</button>`).join('')}</div>` : '';
+  const nota = { maria: 'Fica melhor com 5 pessoas ou mais.', dupla: car ? 'São 3 temas e uma cartela de 9 casas para cada pessoa. Linha ou coluna sem risco vale mais. Fica melhor com 5 pessoas ou mais.' : 'Fica melhor com 5 pessoas ou mais.', queimada: `Com ${n} rodadas, todo mundo adivinha uma vez.`, traco: 'Fica melhor com 5 a 10 pessoas. Cada uma desenha com a sua cor.', crime: 'Funciona melhor com quem já se conhece. As fichas aparecem no final.', surpresa: 'Precisa de dois cômodos e de gente disposta a levantar. Uma partida leva uns 10 minutos.' }[k];
+  return `${modo}${k === 'surpresa' || car ? '' : `<ul class="cfg">${R}</ul>`}<p class="note">${nota}</p>`;
 }
 Object.assign(NEW_SCREENS, {
   mar_escreve: tuEscreve, dup_escreve: tuEscreve, mar_mesa: tuMesa, dup_mesa: tuMesa, mar_fim: marFim, dup_fim: dupFim, quei_dica: queiDica, quei_ver: queiVer, quei_chute: queiChute, quei_julga: tuJulga, quei_fim: queiFim,
@@ -221,6 +256,16 @@ Object.assign(NEW_ACTS, {
   tuVota() { buzz([20, 40, 20]); if (S.pick) tell({ t: 'tu_vota', id: S.pick }); },
   tuPassa() { buzz(16); tell({ t: 'tu_chuta', passa: true }); },
   tuJulga(d) { buzz(20); tell({ t: 'tu_julga', ok: !!d.v }); },
+  ctCasa(d) {
+    const c = ctNow(), i = Number(d.v), era = c.on; buzz(10);
+    if (!c.t[i]?.trim() && escritas(c).length > 2) { if (!c.t[era]?.trim()) return toast('As 3 já estão escritas. Toque em uma para mudar.'); c.t[i] = c.t[era]; delete c.t[era]; } // as três prontas: a que está aberta muda de casa
+    ctAbre(i);
+  },
+  ctManda() {
+    const c = ctNow(), l = escritas(c);
+    if (l.length < 3) { if (c.t[c.on]?.trim()) ctAbre(NOVE.find((i) => !S.st.cart[i] && !c.t[i]?.trim())); return need('main:not(.bye) #ci', l.length === 2 ? 'Falta escrever 1.' : `Falta escrever ${3 - l.length}.`); }
+    buzz(20); $('main:not(.bye) #ci')?.blur(); tell({ t: 'tu_diz', l: l.map((i) => c.t[i].trim()), c: l });
+  },
   queiRisca(d) { buzz([20, 30, 20]); tell({ t: 'quei_risca', i: Number(d.v) }); },
   queiMostra() { buzz(20); tell({ t: 'quei_mostra' }); },
   traManda() { const o = riscoNow(); if (!o.p) return; buzz(20); tell({ t: 'tra_risca', at: S.st.at, d: hexT(o.p) }); },
@@ -233,6 +278,20 @@ Object.assign(NEW_ACTS, {
   surAposta(d) { buzz(16); tell({ t: 'sur_aposta', v: d.v }); },
   surMostra(d) { buzz(20); S.mostra = d.v || null; },
 });
+// abre uma casa para escrever; o campo é sempre o mesmo, para o teclado não fechar e abrir
+function ctAbre(i) {
+  const c = ctNow(); c.on = i; store.set('cartela', c); render();
+  const el = $('main:not(.bye) #ci'); if (!el) return;
+  el.value = c.t[i] || ''; el.focus({ preventScroll: el.getBoundingClientRect().bottom < innerHeight }); el.setSelectionRange(el.value.length, el.value.length);
+}
+document.addEventListener('input', (e) => { if (e.target.id !== 'ci') return; const c = ctNow(); if (e.target.value) c.t[c.on] = e.target.value; else delete c.t[c.on]; store.set('cartela', c); render(); });
+document.addEventListener('mousedown', (e) => { if (document.activeElement?.id === 'ci' && e.target.closest('[data-a=ctCasa]')) e.preventDefault(); });
+NEW_FORMS.ctProx = (f) => { // Enter: guarda na casa e abre a próxima vazia, ou fecha o teclado quando as três estão prontas
+  const c = ctNow(), el = $('#ci', f);
+  if (!c.t[c.on]?.trim()) return need(el, 'Escreva alguma coisa.');
+  if (escritas(c).length > 2) return el.blur();
+  const livre = (i) => !S.st.cart[i] && !c.t[i]?.trim(); ctAbre(NOVE.find((i) => i > c.on && livre(i)) ?? NOVE.find(livre));
+};
 NEW_FORMS.tuDiz = (f) => {
   const els = [...f.querySelectorAll('input')], vazio = els.find((e) => !e.value.trim());
   if (vazio) { if (document.activeElement !== vazio && document.activeElement?.value) return vazio.focus(); return need(vazio, 'Falta escrever aqui.'); }
@@ -245,7 +304,7 @@ Object.assign(NEW_GAMES, {
   maria: { name: 'Maria Vai com as Outras', line: 'Responda igual à maioria. Quem ficar só leva a ovelha negra.', art: icoT(`<g transform="translate(1 6) scale(.5)">${oveG}</g>`),
     how: ['Aparece uma pergunta, como “O melhor doce de festa”. Cada um escreve, em segredo, o que acha que a maioria vai escrever. As respostas óbvias demais não valem.', 'Quem comanda a sala junta as respostas que querem dizer a mesma coisa.', 'Quem estiver no maior grupo pontua. Se só uma pessoa ficou sozinha, ela leva a ovelha negra e passa a ganhar 1 ponto a menos, até outra pessoa ficar sozinha.'], pts: 'O maior grupo ganha 2 pontos. Se houver empate, cada grupo empatado ganha 1. Com a ovelha negra, 1 a menos. Se todo mundo responder igual, cada um ganha só 1 e a próxima rodada vale o dobro.' },
   dupla: { name: 'Só Nós Dois', line: 'Pense igual a uma pessoa. Só uma!', art: icoT(`<g stroke="${CI}" stroke-width="3"><circle cx="22" cy="32" r="18" fill="#ffc83d"/><circle cx="42" cy="32" r="18" fill="#8fd3f5" fill-opacity=".85"/></g><path d="M32 40q-9-7-6-12 4-4 6 1 2-5 6-1 3 5-6 12z" fill="#d3202a" ${cs(2.5)}/>`),
-    how: ['Aparece um tema, como “Coisas que tem na gaveta da cozinha”. Cada um escreve 3 coisas em segredo.', 'Quem comanda a sala junta as que querem dizer a mesma coisa.', 'Vale muito quando exatamente duas pessoas escreveram o mesmo. Nem óbvio demais, nem estranho demais.'], pts: 'Igual a uma pessoa só: 3 pontos para cada. Igual a duas ou mais: 1 ponto. Ninguém mais disse: nada.' },
+    how: ['Aparece um tema, como “Coisas que tem na gaveta da cozinha”. Cada um escreve 3 coisas em segredo.', 'Quem comanda a sala junta as que querem dizer a mesma coisa.', 'Vale muito quando exatamente duas pessoas escreveram o mesmo. Nem óbvio demais, nem estranho demais.', 'Nos ajustes dá para jogar com cartela: são 3 temas, e cada um escolhe em quais das 9 casas escreve. Quem pensou sozinho risca a casa.'], pts: 'Igual a uma pessoa só: 3 pontos para cada. Igual a duas ou mais: 1 ponto. Ninguém mais disse: nada. Na cartela, igual a uma só vale 2, igual a mais gente vale 1, e cada linha ou coluna cheia e sem risco vale mais 2.' },
   queimada: { name: 'Dica Queimada', line: 'Dê uma dica de uma palavra. Se alguém repetir, ela queima.', art: icoT(`<g transform="translate(6 4) scale(.88)">${fogoG}</g>`),
     how: ['Uma pessoa adivinha. O resto da mesa vê a palavra secreta.', 'Cada um escreve uma dica de uma palavra só. Dicas iguais queimam e somem!', 'A mesa pode queimar também as quase iguais, como “voo” e “voar”.', 'Quem adivinha só vê as dicas que sobraram. Dá para chutar ou passar.'], pts: 'Acertou: 2 pontos para quem adivinhou e 1 para cada pessoa com dica que sobrou. Com 3 jogadores, cada um dá 2 dicas.' },
   traco: { name: 'Traço Falso', line: 'Um desenho só, um traço de cada. E alguém não sabe o que é.', art: icoT(`<rect x="5" y="7" width="54" height="50" rx="7" fill="#fff" ${cs(3)}/><g fill="none" stroke-width="5" stroke-linecap="round"><path d="M14 44q8-24 18-8" stroke="#2d62c4"/><path d="M32 36q8-22 17-3" stroke="#1f8a4c"/><path d="M16 20q14-8 28 0" stroke="#d3222a" stroke-dasharray="2 8"/></g>`),
@@ -259,6 +318,7 @@ Object.assign(NEW_PAYS, { maria: 'quem ficou só, ou alguém que não pontuou.',
 
 const tOve = (x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="0 0 124 118">${oveG}</svg>`, tFogo = (x, y, w) => `<svg x="${x}" y="${y}" width="${w}" height="${w}" viewBox="0 0 60 62">${fogoG}</svg>`;
 const tRis = (d, c, at) => tPop(at, `<path d="${d}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`);
+const tCart = (t, at) => NOVE.map((i) => { const x = 10 + (i % 3) * 102, y = 72 + Math.floor(i / 3) * 74, cx = x + 48; return tBox(x, y, 96, 66, t[i] ? '#ffc83d' : '#fff', 14) + (t[i] ? tPop(at + Object.keys(t).indexOf(String(i)) * 400, tText(t[i], cx, y + 42, 22)) : ''); }).join('');
 const tPar = (c, l) => l.map(([i, t, cor], k) => tDoll(c[i], 14, k * 100, 84) + tPop(500 + k * 500, tCard(184, 28 + k * 100, 150, t, cor || '#fff'))).join('');
 Object.assign(NEW_TUT, {
   maria: (c) => [
@@ -266,7 +326,11 @@ Object.assign(NEW_TUT, {
     ['green', 'O maior grupo ganha 2 pontos.', `${tPar(c, [[0, 'Cajuzinho', '#ffc83d'], [1, 'Cajuzinho', '#ffc83d'], [2, 'Beijinho']])}${tPop(1900, tPts(292, 50, '+2'))}${tPop(2100, tPts(292, 150, '+2'))}`],
     ['red', 'Ficou só? A ovelha negra tira 1 ponto.', `${tG('thop', 400, tDoll(c[2], 20, 110, 130))}${tPop(900, tOve(158, 100, 150))}${tPop(300, tSay(130, 20, 200, 'Beijinho…', 86))}`],
   ],
-  dupla: (c) => [
+  dupla: (c, cfg) => cfg.dupModo === 'cartela' ? [
+    ['pink', 'Escreva 3 coisas, cada uma em uma casa.', `${tBox(4, 4, 312, 56, '#ffc83d', 18)}${tText('Coisas da cozinha', 160, 42, 28)}${tCart({ 0: 'Peneira', 4: 'Abridor', 5: 'Garfo' }, 500)}`],
+    ['green', 'Igual a uma pessoa só: estrela, 2 pontos.', `${tDoll(c[0], 20, 100, 110)}${tDoll(c[1], 190, 100, 110)}${tPop(500, tCard(78, 40, 146, 'Peneira', '#ffc83d'))}${tPop(900, tCard(242, 40, 146, 'Peneira', '#ffc83d'))}${tPop(1500, tPts(160, 160, '+2'))}${tPop(2100, tText('Mais gente? 1 ponto.', 160, 268, 28))}`],
+    ['sky', 'Sozinho risca. Linha sem risco: mais 2.', `${tCart({ 0: 'Peneira', 1: 'Colher', 2: 'Pia', 4: 'Abridor' }, 200)}${tPop(1900, '<path d="M116 208L204 152" stroke="#d3222a" stroke-width="9" stroke-linecap="round"/>')}${tPop(2400, tPts(270, 50, '+2'))}`],
+  ] : [
     ['pink', 'Escreva 3 coisas sobre o tema.', `${tBox(4, 4, 312, 60, '#ffc83d', 18)}${tText('Coisas da cozinha', 160, 44, 28)}${['Peneira', 'Abridor', 'Garfo'].map((t, i) => tPop(600 + i * 400, tCard(210, 84 + i * 62, 180, t))).join('')}${tDoll(c[0], 8, 120, 96)}`],
     ['green', 'Só mais uma pessoa pensou igual? 3 pontos!', `${tDoll(c[0], 20, 100, 110)}${tDoll(c[1], 190, 100, 110)}${tPop(500, tCard(78, 40, 146, 'Peneira', '#ffc83d'))}${tPop(900, tCard(242, 40, 146, 'Peneira', '#ffc83d'))}${tPop(1500, tPts(160, 160, '+3'))}`],
     ['red', 'Muita gente pensou igual? Só 1 ponto.', `${c.map((p, i) => tPop(400 + i * 250, tCard(TX[i], 120, 74, 'Garfo').replace('font-size="28"', 'font-size="22"'))).join('')}${tRow(c)}${tPop(1700, tPts(160, 60, '+1'))}`],

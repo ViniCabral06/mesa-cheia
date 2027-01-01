@@ -42,17 +42,18 @@ const jogo = (f) => {
     },
     close: {
       pre_papel: (r) => perguntar(r, 1),
-      pre_pergunta: (r) => votar(r, 'tempo'),
+      pre_pergunta: (r) => votar(r, r.r.end - Date.now() > 250 ? 'mesa' : 'tempo'), // com tempo sobrando, foi a mesa que quis votar
       pre_voto(r) {
         const x = r.r, n = {};
         for (const t of Object.values(x.votes)) n[t] = (n[t] || 0) + 1;
         x.achou = x.porque === 'achou';
         x.pego = !!n[x.sab] && x.ids.every((i) => i === x.sab || (n[i] || 0) < n[x.sab]); // o mais votado, sem empate
-        for (const i of x.ids) x.delta[i] = i === x.sab ? (x.pego ? 0 : x.achou ? 2 : 3) : (x.achou ? 1 : 0) + (x.pego ? 1 : 0);
+        for (const i of x.ids) x.delta[i] = i === x.sab ? (x.pego ? 0 : x.achou ? 2 : 3) : (x.achou ? 1 : 0) + (x.pego ? 1 : 0) + (x.votes[i] === x.sab ? 1 : 0);
         f.pay(r); r.phase = 'pre_fim';
       },
     },
     done: (r, i) => r.phase === 'pre_papel' ? !!r.r.viu[i] : r.phase === 'pre_voto' && !!r.r.votes[i],
+    entra() {}, // quem chega no meio é morador: papel, voto e resposta só existem para quem tem
     leave(r, pid) {
       const x = r.r;
       for (const i in x.votes) if (x.votes[i] === pid) delete x.votes[i];
@@ -70,11 +71,11 @@ const jogo = (f) => {
         x.falas.push(m.v);
         if (m.v !== 'quente' && feitas(x) >= MAX) votar(r, 'respostas');
       },
-      pre_desfaz(r, p) { // a última resposta; na votação, o toque que levou até ela
+      pre_desfaz(r, p, m) { // { n } apaga a resposta de número n, só se ainda for a última; { volta } sai da votação
         const x = r.r;
         if (p.id !== x.pref) return;
-        if (r.phase === 'pre_pergunta') { x.falas.pop(); return; }
-        if (r.phase !== 'pre_voto' || x.porque === 'tempo') return;
+        if (r.phase === 'pre_pergunta') { if (m.n === x.falas.length) x.falas.pop(); return; }
+        if (!m.volta || r.phase !== 'pre_voto' || x.porque === 'tempo') return;
         if (x.porque === 'respostas') x.falas.pop();
         x.votes = {}; perguntar(r, x.sobra);
       },

@@ -141,7 +141,7 @@ module.exports = ({ pick, rnd, id, get, online, acts, hostActs, push, socks, new
       }
       /* turma.js */
       const W = ['Pastel', 'Bolo', 'Praia', 'Sol', 'Gato', 'Queijo', 'Mar', 'Areia'], w3 = (n) => { const i = rnd(W.length); return Array.from({ length: n }, (_, q) => W[(i + q) % W.length]); };
-      if (['mar_escreve', 'dup_escreve', 'quei_dica'].includes(ph) && !x.says[b.id] && b.id !== x.alvo) return acts.tu_diz(r, b, { l: w3(k === 'dupla' ? 3 : x.cada || 1) });
+      if (['mar_escreve', 'dup_escreve', 'quei_dica'].includes(ph) && !x.says[b.id] && b.id !== x.alvo) return acts.tu_diz(r, b, { l: w3(k === 'dupla' ? 3 : x.cada || 1), c: x.casa && Array.from({ length: 9 }, (_, q) => q).filter((q) => !r.cart?.[b.id]?.[q]).slice(0, 3) });
       if (ph === 'mar_mesa' || ph === 'dup_mesa') return acts.tu_conta(r, b, {});
       if (ph === 'quei_ver') return acts.quei_mostra(r, b, {});
       if (ph === 'quei_chute' || ph === 'tra_chute') return acts.tu_chuta(r, b, rnd(2) ? { passa: true } : { text: pick(W) });

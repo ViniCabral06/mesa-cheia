@@ -27,18 +27,19 @@ const prePapel = () => NEW_SECRET.prefeito() ? `<button class="btn alt hold" dat
 /* ---------- os papéis ---------- */
 NEW_SECRET.prefeito = () => ({
   prefeito: ['A palavra é', S.st.w, 'Responda só pelos botões.'],
-  sabotador: ['Você sabota! A palavra é', S.st.w, 'Atrapalhe sem dar na vista.'],
+  sabotador: ['Você sabota! A palavra é', S.st.w, S.st.phase === 'pre_voto' ? 'Vote em alguém para disfarçar.' : 'Atrapalhe sem dar na vista.'],
   morador: ['Você é', 'Morador', 'Descubra a palavra e quem sabota.'],
 })[S.st.papel] || null;
 function prePapelTela() {
   const s = S.st, key = rkey('eP');
-  if (s.fora) return outside(key);
+  if (s.fora) return outside(key, force('Seguir sem esperar'));
   const eu = P(s.me).done, visto = S.peeked === key, meu = s.pref === s.me;
   return main('green', key, `<div class="prequem" data-key="quem">${preDoll(P(s.pref))}<p>${meu ? '<b>A prefeitura é sua!</b>Só você responde às perguntas.' : `<b>${esc(P(s.pref).name)} está na prefeitura</b>e vai responder às perguntas.`}</p></div>${gift(eu ? 'Guarde segredo' : 'Segure o presente', eu ? missing() : 'Esconda a tela dos outros antes.', eu)}`,
     eu ? force('Seguir sem esperar') : btn('preVi', 'Já vi', visto ? '' : 'disabled'), 'reveal prepapel');
 }
 
 /* ---------- as perguntas ---------- */
+// daqui até a votação, a tela de quem sabota é igual à dos moradores: alguém pode olhar de lado. A dica fica no papel que se segura
 function prePergunta() {
   const s = S.st, key = rkey('eQ'), ult = s.falas.at(-1);
   if (s.papel === 'prefeito') return main('yellow', key + 'p', `${cron()}
@@ -51,18 +52,18 @@ function prePergunta() {
     <div class="prefala" data-key="fala">${preDoll(P(s.pref))}<div class="prebalao ${ult || 'nada'}" data-key="b${s.falas.length}${ult || ''}" style="--c:${c}" role="status">${art}<b>${t}</b></div></div>
     <p class="prenome" data-key="nome">${esc(P(s.pref).name)} responde pelos botões</p>
     ${prePlacar()}${preFichas()}<p class="note mid" data-key="resta">${preResta()}.</p>
-    <p class="lead preajuda" data-key="aj">${s.papel === 'sabotador' ? 'Pergunte também, mas leve a mesa para longe da palavra. Se ninguém notar, você ganha.' : 'Perguntem em voz alta coisas de sim ou não. Quem souber a palavra, fale! E fique de olho: alguém está atrapalhando.'}</p>`,
+    <p class="lead preajuda" data-key="aj">${s.fora ? 'Você entra na próxima rodada. Enquanto isso, só assista: quem sabe a palavra está na mesa.' : 'Perguntem em voz alta coisas de sim ou não. Quem souber a palavra, fale! E fique de olho: alguém está atrapalhando.'}</p>`,
   prePapel() + force('Ir para a votação'), 'premesa');
 }
 
 /* ---------- a votação ---------- */
-const PRE_FIM = { achou: 'Acharam a palavra!', respostas: 'Acabaram as respostas!', tempo: 'Acabou o tempo!' };
+const PRE_FIM = { achou: 'Acharam a palavra!', respostas: 'Acabaram as respostas!', tempo: 'Acabou o tempo!', mesa: 'Hora de votar!' };
 const preVolta = () => S.st.volta ? `<button class="link" data-key="volta" data-a="preVolta">${S.arm === 'preVolta' ? 'Toque de novo para voltar' : 'Foi sem querer: voltar às perguntas'}</button>` : '';
 function preVoto() {
   const s = S.st, key = rkey('eV');
-  if (s.fora) return outside(key);
+  if (s.fora) return outside(key, force('Revelar sem esperar'));
   if (s.meu) return main('pink', key + 'ok', `<h1 class="big q">Seu voto: ${esc(P(s.meu).name)}</h1><p class="lead">${missing('Falta 1 voto.', 'Faltam # votos.')} Quem sabota ainda pode estar rindo.</p>${crowd(inPlay())}`, preVolta() + prePapel() + force('Revelar sem esperar'));
-  return main('pink', key, `<p class="presub">${PRE_FIM[s.porque]}</p><h1 class="big q">Quem é o sabotador?</h1><p class="lead">${s.papel === 'sabotador' ? 'É você. Vote em alguém para disfarçar.' : 'Quem fez pergunta esquisita ou levou a mesa para o lado errado?'}</p>${ballot(inPlay().filter((p) => p.id !== s.me && p.id !== s.pref))}`,
+  return main('pink', key, `<p class="presub">${PRE_FIM[s.porque]}</p><h1 class="big q">Quem é o sabotador?</h1><p class="lead">Quem fez pergunta esquisita ou levou a mesa para o lado errado?</p>${ballot(inPlay().filter((p) => p.id !== s.me && p.id !== s.pref))}`,
     btn('preVota', S.pick ? `É ${esc(P(S.pick).name)}` : 'Escolha alguém', S.pick ? '' : 'disabled') + preVolta() + force('Revelar sem esperar'));
 }
 
@@ -70,10 +71,10 @@ function preVoto() {
 function preFim() {
   const s = S.st, key = rkey('eF'), eu = s.sab === s.me;
   if (S.suspense) return main('pink', key + 's', suspense(inPlay().filter((p) => p.id !== s.pref).map((p) => p.id), 'O sabotador era…'));
-  const nome = eu ? 'Você!' : P(s.sab).name, conta = s.pego ? (s.achou ? 'A mesa achou a palavra e pegou quem sabotava: 2 pontos para cada.' : 'A palavra escapou, mas o sabotador foi pego: 1 ponto para cada um da mesa.') : s.achou ? 'A mesa achou a palavra e ganha 1 ponto cada. Mas o sabotador escapou e leva 2.' : 'Ninguém achou a palavra nem o sabotador, que leva 3 pontos.';
+  const nome = eu ? 'Você!' : P(s.sab).name, conta = s.pego ? (s.achou ? 'A mesa achou a palavra e pegou quem sabotava: 2 pontos para cada.' : 'A palavra escapou, mas o sabotador foi pego: 1 ponto para cada um da mesa.') : s.achou ? 'A mesa achou a palavra e ganha 1 ponto cada. Mas o sabotador escapou e leva 2.' : 'A palavra escapou, e o sabotador também: ele leva 3 pontos.', certo = s.votes[s.me] === s.sab, bonus = certo ? ' Você votou certo e ganha mais 1!' : Object.values(s.votes).includes(s.sab) ? ' Quem votou no sabotador ganha mais 1.' : '';
   const votos = Object.keys(s.votes);
   return main(s.pego ? 'green' : 'red', key, `<div class="stage tight">${RAYS}<div class="unmask"><i style="--i:0">${orn(P(s.sab))}</i></div><p class="presub">O sabotador ${s.pego ? 'foi pego' : 'escapou'}</p><h1 class="big pop" style="font-size:${fit(nome, 330, 60)}px">${esc(nome)}</h1></div>
-    <div class="tag" data-key="w"><p>${s.achou ? 'A mesa acertou a palavra' : 'Ninguém disse a palavra'}</p><strong style="font-size:${fit(s.w, 270, 42)}px">${esc(s.w)}</strong></div><p class="lead">${conta}</p>
+    <div class="tag" data-key="w"><p>${s.achou ? 'A mesa acertou a palavra' : 'Ninguém disse a palavra'}</p><strong style="font-size:${fit(s.w, 270, 42)}px">${esc(s.w)}</strong></div><p class="lead">${conta}${bonus}</p>
     ${prendaCard()}${votos.length ? `<h2>Os votos</h2><ul class="votes">${votos.map((i) => `<li data-key="o${i}"><span>${you(i)}${i === s.pref ? '<small>na prefeitura</small>' : ''}</span><b class="${s.votes[i] === s.sab ? 'hit' : ''}">${you(s.votes[i])}</b></li>`).join('')}</ul>` : ''}
     <h2>Placar</h2>${scores()}`, onward(), 'result');
 }
@@ -85,18 +86,18 @@ NEW_OPTIONS.prefeito = (R) => { const n = S.st.players.length, r = S.st.cfg.roun
 /* ---------- ligações com o app ---------- */
 NEW_RESULTS.push('pre_fim'); NEW_SUSP.push('pre_fim'); NEW_ESPIA.push('pre_pergunta', 'pre_voto');
 Object.assign(NEW_SCREENS, { pre_papel: prePapelTela, pre_pergunta: prePergunta, pre_voto: preVoto, pre_fim: preFim });
-let preToque = 0; // dois toques seguidos no susto valem um
+let preToque = 0, preTira = 0; // dois toques seguidos no susto valem um
 Object.assign(NEW_ACTS, {
   preVi() { buzz(16); tell({ t: 'pre_vi' }); },
   preDiz(d) { const t = performance.now(); if (t - preToque < 280) return; preToque = t; buzz(d.v === 'achou' ? [30, 40, 90] : 22); tell({ t: 'pre_diz', v: d.v }); },
-  preDesfaz() { buzz(12); tell({ t: 'pre_desfaz' }); },
-  preVolta() { if (armed('preVolta')) { buzz(16); tell({ t: 'pre_desfaz' }); } },
+  preDesfaz() { const t = performance.now(); if (t - preTira < 400) return; preTira = t; buzz(12); tell({ t: 'pre_desfaz', n: S.st.falas.length }); },
+  preVolta() { if (armed('preVolta')) { buzz(16); tell({ t: 'pre_desfaz', volta: true }); } },
   preVota() { if (!S.pick) return; buzz(20); tell({ t: 'pre_vota', id: S.pick }); },
 });
 
 Object.assign(NEW_GAMES, {
   prefeito: { name: 'Palavra do Prefeito', line: 'Só sim, não ou talvez. E alguém sabota as perguntas.', art: preArte,
-    how: ['Uma pessoa vai para a prefeitura e recebe uma palavra. O sabotador, que ninguém sabe quem é, também recebe.', 'A mesa tem 4 minutos para perguntar em voz alta. A prefeitura não fala: responde só pelos botões, até 36 vezes.', 'Achou que sabe? Diga a palavra. O sabotador tenta levar todo mundo para longe, sem dar na vista.', 'No fim, todos votam em quem parece ter sabotado.'], pts: 'Achar a palavra vale 1 ponto para a mesa, e pegar o sabotador vale mais 1. Se escapar, o sabotador ganha 2, ou 3 se ninguém achou a palavra.' },
+    how: ['Uma pessoa vai para a prefeitura e recebe uma palavra. O sabotador, que ninguém sabe quem é, também recebe.', 'A mesa tem 4 minutos para perguntar em voz alta. A prefeitura não fala: responde só pelos botões, até 36 vezes.', 'Achou que sabe? Diga a palavra. O sabotador tenta levar todo mundo para longe, sem dar na vista.', 'No fim, todos votam em quem parece ter sabotado.'], pts: 'Achar a palavra vale 1 ponto para a mesa, e pegar o sabotador vale mais 1. Quem votou no sabotador ganha outro, mesmo se ele escapar. Aí o sabotador ganha 2, ou 3 se ninguém achou a palavra.' },
 });
 NEW_PAYS.prefeito = 'o sabotador, se for pego. Se escapar, alguém que errou o voto.';
 
@@ -106,6 +107,6 @@ Object.assign(NEW_TUT, {
     ['sky', 'O prefeito sabe a palavra. O sabotador também.', `${tPref(c[0], 104, 0, 112)}${tPop(500, tCard(160, 112, 150, 'Vulcão', '#ffc83d'))}${tRow(c.slice(1).concat(CAST[3]), 214)}${tPop(1300, tCard(TX[1], 176, 110, 'Vulcão', '#d3222a', '#fff'))}`],
     ['yellow', 'Perguntem em voz alta. Ele só aperta botões.', `${tPop(200, tSay(112, 6, 210, 'É um bicho?', 60))}${tDoll(c[1], 16, 74, 84)}${tPref(c[0], 210, 74, 92)}${tPop(1200, `${tBox(12, 196, 142, 88, PRE_R.sim[1], 20)}${tText('Sim', 83, 252, 36)}`)}${tPop(1200, tG('tpress', 2000, `${tBox(166, 196, 142, 88, PRE_R.nao[1], 20)}${tText('Não', 237, 252, 36)}`))}`],
     ['pink', 'O sabotador atrapalha sem dar na vista.', `${tPop(300, tSay(160, 8, 280, 'Será que é de comer?', 160))}${tDoll(c[2], 100, 78, 120)}${tDoll(c[1], 4, 214, 76)}${tDoll(c[3], 240, 214, 76)}${tPop(1500, tCard(160, 230, 150, 'Hum…'))}`],
-    ['green', 'No fim, votem em quem sabotou.', `${tDoll(c[2], 98, 8, 124)}${[0, 1, 3].map((k, i) => tDoll(c[k], [8, 122, 236][i], 218, 76)).join('')}${[[78, 176, 42], [160, 182, 0], [242, 176, -42]].map(([x, y, r], i) => tFly(500 + i * 400, [-30, 0, 30][i], 40, tArrow(x, y, r))).join('')}${tPop(2000, tPts(258, 40, '+1'))}`],
+    ['green', 'Votem em quem sabotou. Voto certo vale ponto!', `${tDoll(c[2], 98, 8, 124)}${[0, 1, 3].map((k, i) => tDoll(c[k], [8, 122, 236][i], 218, 76)).join('')}${[[78, 176, 42], [160, 182, 0], [242, 176, -42]].map(([x, y, r], i) => tFly(500 + i * 400, [-30, 0, 30][i], 40, tArrow(x, y, r))).join('')}${tPop(2000, tPts(258, 40, '+1'))}`],
   ],
 });

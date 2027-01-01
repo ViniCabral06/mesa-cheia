@@ -1005,8 +1005,22 @@ function render() {
   over();
   cues();
   sheetBack();
+  avisaVoto();
   setTimeout(hintMore, 60);
 }
+
+// só aparece se a votação começar abaixo da primeira tela; offsetTop não muda com a rolagem nem com a animação de entrada
+function avisaVoto() {
+  const tela = $('main:not(.bye)'), b = tela && $('.irvoto', tela), v = b && $('.votacao', tela);
+  if (!v) return;
+  b.hidden = true; // medido sem o atalho, senão ele mesmo empurraria a votação
+  let y = 0;
+  for (let e = v; e && e !== tela; e = e.offsetParent) y += e.offsetTop;
+  // precisa caber o título e a primeira fileira de cartões acima do rodapé
+  b.hidden = y + 110 <= innerHeight - ($('.cta', tela)?.offsetHeight || 0);
+}
+addEventListener('resize', avisaVoto);
+document.fonts?.ready.then(avisaVoto);
 
 /* ---------- não se perder: voltar e "tem mais embaixo" ---------- */
 // o Voltar do celular fecha a folha branca em vez de sair do jogo

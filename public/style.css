@@ -521,18 +521,20 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 @media (min-width: 520px) { .emo-on .final .depois, .emo-on .final .score, .emo-on .final .votes:not(.titulos) { padding-inline: 68px; } } /* na tela larga o emote entra mais na coluna */
 .depois .btn { min-height: 52px; font-size: 19px; text-wrap: balance; }
 .irvoto { min-height: 44px; font-size: 18px; margin-top: 10px; }
+.irvoto[hidden] { display: none; } /* o .btn é bloco: sem isto o hidden não vale */
 .votacao h2 { margin: 4px 0 8px; font-size: 21px; text-wrap: balance; }
-.prox { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; list-style: none; margin: 0 0 8px; padding: 0; }
-.prox button { display: grid; grid-template-columns: 30px 1fr; grid-template-rows: 1fr auto; gap: 2px 6px; align-items: center; width: 100%; height: 100%; padding: 5px 8px; text-align: left; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; }
+.prox { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0 0 8px; padding: 0; }
+.prox button { display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 2px 6px; align-items: center; width: 100%; height: 100%; padding: 5px 8px; text-align: left; background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; }
 .prox button[aria-pressed="true"] { background: #ffc83d; }
 .prox button > svg { grid-area: 2 / 1; width: 30px; height: 30px; }
-.prox b { grid-area: 1 / 1 / 2 / -1; font: 400 17px/1.15 Festa, sans-serif; overflow-wrap: anywhere; }
-.prox i { grid-area: 2 / 2; display: flex; align-items: center; font-style: normal; }
-.prox i span { width: 20px; margin-right: -2px; } .prox i .orn { display: block; width: 100%; height: 22px; }
+.prox b { grid-area: 1 / 1 / 2 / -1; font: 400 17px/1.15 Festa, sans-serif; min-width: 0; }
+.prox i { grid-area: 2 / 2; display: flex; flex-wrap: wrap; align-items: center; min-width: 0; font-style: normal; }
+.prox i { row-gap: 6px; padding-top: 3px; } .prox i span { width: 20px; margin-right: -4px; } .prox i .orn { display: block; width: 100%; height: 22px; }
 .prox i em { margin-left: 4px; font-style: normal; font-weight: 800; font-size: 14px; }
 .votacao .btn { min-height: 52px; font-size: 19px; }
 .emo-on .final .votacao { padding-right: 46px; } /* o botão de emote flutua à direita, sem cobrir cartões nem rostos */
 @media (min-width: 520px) { .emo-on .final .votacao { padding-inline: 68px; } }
+@media (max-width: 360px) { .prox button { padding-inline: 4px; } .prox b { font-size: 14px; } } /* em 320 px o nome cabe sem partir palavra */
 @media (max-height: 860px) {
   .final .col { height: 60px; padding-top: 3px; }
   .final .p1 .col { height: 92px; padding-top: 12px; }

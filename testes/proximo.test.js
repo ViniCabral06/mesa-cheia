@@ -210,6 +210,20 @@ test('no pódio há até quatro opções, e a primeira é o jogo que acabou', as
   await sai();
 });
 
+// com duas pessoas no ar só o Golpe cabe: sem sorteio no meio, o resultado é um só
+test('as opções que acompanham o jogo que acabou são só as que cabem em quem está na sala', async () => {
+  const { a, todos, sai } = await mesa(3);
+  await manda(a, { t: 'cfg', cfg: { write: false } }, (s) => !s.cfg.write);
+  await manda(a, { t: 'kind', kind: 'provavel' }, (s) => s.kind === 'provavel');
+  await manda(a, { t: 'start' }, (s) => s.phase !== 'lobby');
+  await todos[2].sai();
+  await a.espera(() => a.st.players.some((p) => !p.on));
+  await manda(a, { t: 'force' }, (s) => s.phase !== 'likely');
+  await manda(a, { t: 'finish' }, (s) => s.phase === 'final');
+  assert.deepEqual(a.st.prox.ops, ['provavel', 'golpe']);
+  await sai();
+});
+
 test('as opções dão preferência ao que ainda não saiu na noite', async () => {
   const { a, sai } = await mesa(3);
   await podio(a, 'nunca');
@@ -227,9 +241,11 @@ test('voto troca, e kind fora das opções é ignorado', async () => {
   const [um, dois] = b.st.prox.ops;
   await vota(b, um);
   await vota(b, dois);
+  await vota(b, um);
   for (const kind of ['cidade-que-nao-existe', '__proto__', 'constructor', 'toString', undefined, 3, ['provavel']]) b.manda({ t: 'voto', kind });
-  await vota(b, um); // as mensagens chegam em ordem: as de cima já passaram
-  await a.espera(() => a.st.prox.votos[b.st.me] === um);
+  // nada de voto bom depois, que esconderia o ruim: a troca de visual só serve para saber que as de cima já passaram
+  b.manda({ t: 'look', lk: '0000' });
+  await a.espera(() => a.st.players.some((p) => p.id === b.st.me && p.lk === '0000'));
   assert.deepEqual(a.st.prox.votos, { [b.st.me]: um });
   assert.equal(b.msgs.some((x) => x.t === 'error'), false);
   await sai();

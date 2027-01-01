@@ -223,6 +223,9 @@ function tidy(kind, raw) {
 const totalRounds = (r) => r.kind === 'golpe' ? r.cfg.gPartidas || 1 : ['desenho', 'proibida', 'tempos', 'detetive', 'surpresa'].includes(r.kind) ? 1 : r.kind === 'perolas' ? 3 : ['agentes', 'infiltrado', 'chave'].includes(r.kind) ? r.cfg.voltas ?? times.DEF.voltas : r.kind === 'nota' && r.cfg.todos !== false || r.kind === 'contatinho' && r.cfg.ctModo === 'dez' ? r.players.length : r.cfg.rounds;
 
 function begin(r) {
+  // a recusa vem antes de apagar o pódio: pontos e votos de quem está olhando ficam como estavam
+  const { erro } = chamada(r);
+  if (erro && !writes(r)) return erro;
   delete r.prox;
   r.round = 0; r.pool = []; r.used = []; r.r = null; r.last = null; r.tp = { a: 0, b: 0 }; r.first = undefined;
   for (const p of r.players) { p.score = 0; p.chief = p.reu = p.prom = p.adv = p.leitor = p.pal = p.esp = p.ent = p.mim = 0; p.words = null; p.gave = 0; p.hot = 0; p.mao = []; }
@@ -323,13 +326,19 @@ function draw(r, avoid = []) {
   return got;
 }
 
-function startRound(r, redo) {
+// quem entra na próxima rodada, ou por que ela não pode começar; só olha, não mexe na sala
+function chamada(r) {
   const now = Date.now();
   const list = r.players.filter((p) => (online(p) || now - p.away < AWAY_LIMIT) && !(r.kind === 'cidade' && p.cafe));
-  if (r.kind === 'cidade' && list.length < city.MIN) return 'Cidade Dorme precisa de pelo menos 4 pessoas jogando, sem contar café com leite.';
-  if (list.length < minGente(r.kind)) return FEW;
+  if (r.kind === 'cidade' && list.length < city.MIN) return { erro: 'Cidade Dorme precisa de pelo menos 4 pessoas jogando, sem contar café com leite.' };
+  if (list.length < minGente(r.kind)) return { erro: FEW };
   const falta = [times, zoeira, festa, turma].map((m) => m.few(r, list.length)).find(Boolean);
-  if (falta) return falta;
+  return falta ? { erro: falta } : { list };
+}
+
+function startRound(r, redo) {
+  const { list, erro } = chamada(r);
+  if (erro) return erro;
   if (!redo) r.round++;
   else if (['proibida', 'tempos'].includes(r.kind)) r.tp = { a: 0, b: 0 }; // a rodada é a partida inteira
   START[r.kind](r, list, list.map((p) => p.id));

@@ -2,4 +2,5 @@
 module.exports = [
   require('./stop'),
   require('./linha'),
+  require('./central'),
 ];

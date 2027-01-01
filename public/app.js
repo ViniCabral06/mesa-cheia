@@ -350,10 +350,10 @@ const chosenOne = (id) => S.pick === id || !!S.picks?.includes(id);
 const ABAS = {
   misterio: ['Mistério', 'Papéis secretos, pistas e desconfiança.', ['cidade', 'impostor', 'golpe', 'infiltrado', 'detetive', 'crime', 'traco']],
   palavra: ['Palavras', 'Dicas, adivinhação e rapidez.', ['quemsou', 'proibida', 'tempos', 'agentes', 'queimada', 'bomba', 'impostor', 'nota', 'stop', 'linha']],
-  zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['stop', 'contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca']],
+  zoeira: ['Zoeira', 'Para rir, mentir e passar vergonha.', ['stop', 'central', 'contatinho', 'querendo', 'tribunal', 'perolas', 'mentira', 'duvido', 'vaca']],
   turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave']],
   palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos']],
-  times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal']],
+  times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal', 'central']],
   estrada: ['Estrada', 'Para jogar no carro, até sem internet.', []],
   todos: ['Todos', '', null],
 };

@@ -793,7 +793,12 @@ const backups = new Map();
 function push(r) {
   r.touched = Date.now(); r.rev = (r.rev || 0) + 1;
   mark(r); rewTick(r);
-  for (const p of r.players) if (online(p)) send(socks.get(p.id), view(r, p));
+  const calado = jogos.calado(r);
+  for (const p of r.players) if (online(p)) {
+    const ws = socks.get(p.id), v = view(r, p), visto = calado ? JSON.stringify(v, (k, o) => k === 'ms' ? undefined : o) : null;
+    if (!calado || ws.visto !== visto) send(ws, v); // jogo de tempo real: quem não teve mudança não redesenha nada
+    ws.visto = visto;
+  }
   adminBots.schedule(r);
   save();
   if (!backups.has(r.code)) backups.set(r.code, setTimeout(() => { backups.delete(r.code); if (rooms.get(r.code) === r) backup(r); }, 900));
@@ -848,7 +853,7 @@ function restore(r) {
 function attach(ws, r, p) {
   const old = socks.get(p.id);
   if (old && old !== ws) { old.player = old.room = null; send(old, { t: 'replaced' }); old.close(); }
-  ws.player = p; ws.room = r;
+  ws.player = p; ws.room = r; ws.visto = null;
   socks.set(p.id, ws);
   p.away = 0; p.back = Date.now();
   if (r.kind === 'cidade' && r.phase === 'night' && !nightT.has(r)) city.arm(r);

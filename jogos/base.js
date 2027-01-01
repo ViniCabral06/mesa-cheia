@@ -6,6 +6,7 @@
      skip: ['fase'],                             // fases em que "Essa já saiu? Pular" vale
      timed: ['fase'], results: ['fase'],
      auto: ['fase'],                             // fecha sozinha quando todos terminaram
+     calado: ['fase'],                           // tempo real: o celular só recebe a visão quando ela muda (ms não conta como mudança)
      zera: ['campo'],                            // campos de cada pessoa que voltam a 0 quando a partida começa
      cfgPadrao: {}, cfg(atual, c),               // cfg devolve só as chaves deste jogo, já validadas
      rodadas(r),                                 // o normal é r.cfg.rounds
@@ -75,7 +76,7 @@ function monta(lista, ajuda) {
   return {
     QUIETO, KINDS: defs.map((d) => d.kind), RESULTS, TIMED, MIN: mapa((d) => d.min), SKIP: mapa((d) => d.skip || []), TUT: mapa((d) => d.tut),
     DEF: Object.assign({}, ...defs.map((d) => d.cfgPadrao)), PAYS: mapa((d) => d.pays || menores), zera: junta('zera'),
-    has: (k) => por.has(k), start: mapa((d) => d.start), settle() {}, next: () => false,
+    has: (k) => por.has(k), calado: (r) => !!por.get(r.kind)?.calado?.includes(r.phase), start: mapa((d) => d.start), settle() {}, next: () => false,
     done, auto, arm, force: fecha,
     few(r, n) {
       const d = por.get(r.kind); if (!d) return '';

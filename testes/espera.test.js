@@ -773,3 +773,28 @@ test('Rabisco: lotes que a rede atrasou passam juntos, mas a média continua em 
   t.mock.timers.tick(3600e3);
   assert.equal(passam(200), 36, 'a folga não acumula sem fim');
 });
+
+/* ---------- o lado do celular ---------- */
+// roda public/espera.js fora do navegador, só para as contas que não dependem de tela
+function celular(nomes) {
+  const solto = { addEventListener() {}, append() {}, setAttribute() {} };
+  const ctx = require('vm').createContext({
+    document: { createElement: () => ({ ...solto }), body: solto, addEventListener() {} }, calm: { matches: true },
+    HAIR: Array(8).fill(''), HUES: Array(6).fill(''),
+  });
+  return require('vm').runInContext(`${fs.readFileSync(require.resolve('../public/espera.js'), 'utf8')}\n;({ ${nomes} })`, ctx);
+}
+
+test('Pega a Cara: Penetra nunca tem a roupa nem o cabelo de quem está na sala, nem o verde do campo', () => {
+  const { jgPenetras } = celular('jgPenetras');
+  for (let n = 1; n <= 3; n++) for (let t = 0; t < 200; t++) {
+    const sorte = (m) => Math.floor(Math.random() * m);
+    const sala = Array.from({ length: n }, () => [sorte(6), sorte(8), sorte(4), sorte(6)]);
+    const penetras = jgPenetras(sala).slice(0, 4 - n).map((lk) => [...lk].map(Number));
+    assert.equal(penetras.length, 4 - n);
+    for (const [, cabelo, , roupa] of penetras) {
+      assert.ok(cabelo < 8 && roupa < 6 && roupa !== 5, `${cabelo} ${roupa}`);
+      assert.ok(sala.every((v) => v[1] !== cabelo && v[3] !== roupa), JSON.stringify({ sala, penetras }));
+    }
+  }
+});

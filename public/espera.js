@@ -10,7 +10,19 @@ const jgManda = (k, o) => tell({ t: 'esp', do: 'joga', k, ...o });
 function jgToque() { buzz(12); if (S.st.kind !== 'cidade' || S.st.phase === 'lobby') som('pancada'); }
 // quem completa o elenco do Pega a Cara em sala pequena
 const JG_PENETRAS = { x1: { g: 'f', av: 41, name: 'Penetra' }, x2: { g: 'm', av: 30, name: 'Penetra' }, x3: { g: 'm', av: 19, name: 'Penetra' } };
-const jgQuem = (id) => S.st.players.find((p) => p.id === id) || JG_PENETRAS[id] || JG_PENETRAS.x1;
+const JG_CAMPO = 5; // o verde do campo, em HUES
+// um visual por Penetra, sem a roupa nem o cabelo de ninguém da sala, para não confundir quem procura o próprio boneco
+function jgPenetras(sala) {
+  const livres = (total, usados) => [...Array(total).keys()].filter((i) => !usados.has(i));
+  const roupas = livres(HUES.length, new Set([JG_CAMPO, ...sala.map((v) => v[3])])), cabelos = livres(HAIR.length, new Set(sala.map((v) => v[1])));
+  return [0, 1, 2].map((i) => `${i}${cabelos[i % cabelos.length]}${i + 1}${roupas[i % roupas.length] ?? 0}`);
+}
+function jgQuem(id) {
+  const p = S.st.players.find((q) => q.id === id);
+  if (p) return p;
+  const i = Math.max(0, Object.keys(JG_PENETRAS).indexOf(id));
+  return { ...Object.values(JG_PENETRAS)[i], lk: jgPenetras(S.st.players.map(lookOf))[i] };
+}
 const jgBoneco = (id, cara) => orn({ ...jgQuem(id), id: '' }, '', cara); // sem data-p: emote e arremesso não miram aqui
 const jgNome = (id) => id === S.st.me ? 'você' : esc(jgQuem(id).name);
 const jgAnima = (el, quadros, ms, o) => calm.matches ? null : el.animate(quadros, { duration: ms, easing: 'ease-out', ...o });
@@ -135,7 +147,7 @@ const jgCara = {
         if (f && el.dataset.n !== String(f.n)) {
           el.dataset.n = f.n; el.dataset.id = f.id;
           pop.className = 'jg-pop';
-          pop.innerHTML = jgBoneco(f.id) + CARETA;
+          pop.innerHTML = jgBoneco(f.id) + CARETA + (f.id === S.st.me ? '<b class="jg-voce">VOCÊ</b>' : '');
           void pop.offsetWidth; // recomeça o pulo mesmo no buraco que acabou de esvaziar
           pop.classList.add('vivo');
         } else if (!f && el.dataset.n) {
@@ -147,7 +159,7 @@ const jgCara = {
       const rank = [...d.placar].sort((a, b) => b.pts - a.pts), top = rank.slice(0, 4);
       const eu = rank.find((p) => p.id === S.st.me);
       if (eu && !top.includes(eu)) top[3] = eu;
-      placar.innerHTML = top.map((p) => `<li class="${p.id === S.st.me ? 'eu' : ''}">${jgBoneco(p.id, true)}<b>${p.pts}</b></li>`).join('');
+      placar.innerHTML = top.map((p) => `<li class="${p.id === S.st.me ? 'eu' : ''}">${jgBoneco(p.id, true)}<b>${p.pts}</b><small>${jgNome(p.id)}</small></li>`).join('');
       const agora = performance.now() + d.resta;
       if (Math.abs(agora - fim) > 1500) { // rodada nova ou acabei de entrar
         fim = agora;

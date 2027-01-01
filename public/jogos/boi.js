@@ -12,9 +12,9 @@ const BOI_COR = { 1: '#fff', 2: '#ffe27a', 3: '#ffb56b', 5: '#ffa3bb', 7: '#ff7a
 // brinco: a etiqueta com o furo em cima. O valor em bois vai escrito, não só na cor
 function boiTag(c) {
   const n = boisDe(c);
-  return `<svg viewBox="0 0 60 46" aria-hidden="true"><path d="M21 6q0-4 4-4h10q4 0 4 4h12q7 0 7 7v24q0 7-7 7H9q-7 0-7-7V13q0-7 7-7z" fill="${BOI_COR[n]}" stroke="${DK}" stroke-width="3.500" stroke-linejoin="round"/><circle cx="30" cy="8" r="2.400" fill="${DK}"/>${dT(c, c > 99 ? 24 : 23, 36, c > 99 ? 21 : 27)}<g transform="translate(43 15) scale(.52)" fill="${DK}">${BOI_MINI}</g>${dT(n, 48.5, 38, 14)}</svg>`;
+  return `<svg viewBox="0 0 60 46" aria-hidden="true"><path d="M21 6q0-4 4-4h10q4 0 4 4h12q7 0 7 7v24q0 7-7 7H9q-7 0-7-7V13q0-7 7-7z" fill="${BOI_COR[n]}" stroke="${DK}" stroke-width="3.500" stroke-linejoin="round"/><circle cx="30" cy="8" r="2.400" fill="${DK}"/>${dT(c, c > 99 ? 24 : 23, 36, c > 99 ? 21 : 27)}<g transform="translate(42.500 14) scale(.62)" fill="${DK}">${BOI_MINI}</g>${dT(n, 48.5, 38.5, 14)}</svg>`;
 }
-const boiGado = (n) => n === 1 ? '1 boi' : `${n} bois`;
+const boiGado = (n) => !n ? 'nenhum boi' : n === 1 ? '1 boi' : `${n} bois`;
 // onde a carta entraria com as filas de agora; a mesma conta do servidor
 function boiOnde(filas, c) {
   const fim = filas.map((l) => l.at(-1)), perto = Math.max(...fim.filter((x) => x < c)), b = filas.map(boiSoma);
@@ -51,9 +51,8 @@ function boiEscolhe() {
   const topo = `<div class="boitopo" data-key="topo"><strong>Carta ${s.vez} de ${s.vezes}</strong>${cron()}</div>`, pasto = boiCurral(s.filas, { alvo: a, c });
   if (s.fora) return main('green', boiChave(), `${topo}${pasto}<p class="lead" data-key="fora">Você entra na próxima partida. Enquanto isso, torça contra alguém.</p>${boiConta(s.bois)}`, force('Entrar sem esperar'), 'boi');
   if (s.eu) return main('green', boiChave(), `${topo}${pasto}<p class="boiregra" data-key="regra" role="status"><b>Você jogou a ${s.eu}</b>${missing()}</p>${boiConta(s.bois)}<div data-key="mesa">${crowd(inPlay())}</div>`, force('Entrar sem esperar'), 'boi');
-  const r = boiRegra(c, a);
-  return main('green', boiChave(), `${topo}${pasto}<p class="boiregra" data-key="regra" role="status"><b>${r[0]}</b>${r[1]}</p>
-    <ul class="boimao" data-key="mao" aria-label="Sua mão">${s.mao.map((n) => `<li data-key="m${n}"><button data-a="boiV" data-v="${n}" aria-pressed="${c === n}" aria-label="${n}, ${boiGado(boisDe(n))}">${boiTag(n)}</button></li>`).join('')}</ul>${boiConta(s.bois)}`,
+  const r = boiRegra(c, a), mais = Math.max(...Object.values(s.bois)), eu = s.bois[s.me], tem = !mais ? 'Ninguém levou boi ainda.' : `Você tem ${boiGado(eu)}. ${eu === mais ? 'É quem mais tem!' : `Quem mais tem está com ${mais}.`}`;
+  return main('green', boiChave(), `${topo}${pasto}<p class="boiregra" data-key="regra" role="status"><b>${r[0]}</b>${r[1]}</p><ul class="boimao" data-key="mao" aria-label="Sua mão">${s.mao.map((n) => `<li data-key="m${n}"><button data-a="boiV" data-v="${n}" aria-pressed="${c === n}" aria-label="${n}, ${boiGado(boisDe(n))}">${boiTag(n)}</button></li>`).join('')}</ul><p class="boitem" data-key="tem">${tem}</p>`,
   btn('boiJoga', c === null ? 'Toque numa carta' : `Jogar a ${c}`, `data-key="ok" ${c === null ? 'disabled' : ''}`), 'boi');
 }
 
@@ -82,9 +81,7 @@ function boiMesa() {
     : l ? l.bois ? [`${quem} levou ${boiGado(l.bois)}!`, l.c < Math.min(...s.filas.map((f) => f.at(-1))) && q.treme !== undefined && q.filas[l.fila].length < 5 ? `A ${l.c} é menor que todas.` : 'O gado foi junto.'] : [`${quem}: ${l.c}`, 'Entrou na fila.']
       : [!meu ? 'Todas entraram.' : meu.bois ? `Você levou ${boiGado(meu.bois)}!` : 'Você escapou desta!', pior.bois && pior !== meu ? `${pior.by ? you(pior.by) : 'Quem saiu'} levou ${boiGado(pior.bois)}.` : pior.bois ? '' : 'Ninguém levou nada.'];
   const espera = s.lances.slice(Math.max(0, q.k), Math.max(0, q.k) + 7);
-  return main('green', boiChave(), `<div class="boitopo" data-key="topo"><ul class="boiespera" data-key="espera" aria-label="As próximas cartas">${espera.length ? espera.map((o) => `<li class="${o === l ? 'vez' : ''} ${o.by === s.me ? 'eu' : ''}" data-key="w${o.c}">${o.by ? orn(P(o.by), '', true) : ''}<b>${o.c}</b></li>`).join('') : `<li class="fecha" data-key="fecha">Porteira fechada.</li>`}</ul></div>
-    ${boiCurral(q.filas, { donos: q.donos, nova: q.foi ? l.c : null, treme: q.treme, porta: l?.c })}
-    <p class="boiregra mesa ${l?.bois ? 'levou' : ''}" data-key="regra" role="status"><b>${fala[0]}</b>${fala[1]}</p>${boiConta(q.b)}`, force('Pular a entrada'), 'boi');
+  return main('green', boiChave(), `<div class="boitopo" data-key="topo"><ul class="boiespera" data-key="espera" aria-label="As próximas cartas">${espera.length ? espera.map((o) => `<li class="${o === l ? 'vez' : ''} ${o.by === s.me ? 'eu' : ''}" data-key="w${o.c}">${o.by ? orn(P(o.by), '', true) : ''}<b>${o.c}</b></li>`).join('') : `<li class="fecha" data-key="fecha">Porteira fechada.</li>`}</ul></div>${boiCurral(q.filas, { donos: q.donos, nova: q.foi ? l.c : null, treme: q.treme, porta: l?.c })}<p class="boiregra mesa ${l?.bois ? 'levou' : ''}" data-key="regra" role="status"><b>${fala[0]}</b>${fala[1]}</p>${boiConta(q.b)}`, force('Pular a entrada'), 'boi');
 }
 
 /* ---------- o fim ---------- */
@@ -94,7 +91,7 @@ function boiFim() {
   const l = inPlay().filter((p) => p.id in s.bois).sort((a, b) => s.bois[a.id] - s.bois[b.id]), menos = s.bois[l[0].id], mais = s.bois[l.at(-1).id];
   const m = l.filter((p) => s.bois[p.id] === menos).map((p) => p.id), v = l.filter((p) => s.bois[p.id] === mais).map((p) => p.id);
   const t = menos === mais ? 'Empate geral no pasto!' : m.length > 1 ? 'Empate no pasto!' : m[0] === s.me ? 'Você venceu!' : `${P(m[0]).name} venceu!`;
-  return main(m.includes(s.me) ? 'yellow' : 'sky', key, `<div class="stage tight"><div class="boidono">${BOI}<b>${mais}</b></div><h1 class="big pop" style="font-size:${fit(t, 330, 50)}px">${esc(t)}</h1><p class="lead">Menos gado: ${boiGado(menos)}.${menos === mais ? '' : ` Quem encheu o pasto: ${v.length > 3 ? `${v.length} pessoas` : lista(v.map(vc))}, com ${boiGado(mais)}.`}</p></div>
+  return main(m.includes(s.me) ? 'yellow' : 'sky', key, `<div class="stage tight"><div class="boidono">${BOI}<b>${menos}</b></div><h1 class="big pop" style="font-size:${fit(t, 330, 50)}px">${esc(t)}</h1><p class="lead">Menos gado: ${boiGado(menos)}.${menos === mais ? '' : ` Quem encheu o pasto: ${v.length > 3 ? `${v.length} pessoas` : lista(v.map(vc))}, com ${boiGado(mais)}.`}</p></div>
     ${prendaCard()}<h2>Placar</h2><p class="note">Cada um ganha a diferença entre ${boiGado(mais)} e os seus.</p>${scores()}${boiConta(s.bois)}`, onward(), 'result boi');
 }
 
@@ -122,7 +119,7 @@ const tFila = (y, l) => `${tBox(6, y, 308, 62, '#7cc08a', 14)}${l.map((c, i) => 
 Object.assign(NEW_TUT, {
   boi: (c) => [
     ['green', 'Todo mundo escolhe uma carta em segredo.', `${[8, 27, 46].map((n, i) => tPop(200 + i * 250, boiEtiq(n, 22 + i * 96, i === 1 ? 8 : 24, 84))).join('')}${tG('tpress', 1300, tBox(106, 0, 108, 86, 'none', 16))}${tRow(c, 180)}`],
-    ['sky', 'Ela entra depois do número menor mais perto.', `${tFila(40, [12, 24])}${tFila(118, [41])}${tFly(1000, 60, 150, boiEtiq(27, 112, 53, 47))}${tDoll(c[0], 124, 208, 78)}`],
+    ['sky', 'Ela entra atrás do menor mais perto.', `${tFila(40, [12, 24])}${tFila(118, [41])}${tFly(1000, 60, 150, boiEtiq(27, 112, 53, 47))}${tDoll(c[0], 124, 208, 78)}`],
     ['pink', 'A sexta da fila leva o gado inteiro!', `${tFila(30, [12, 24, 27, 30, 33])}${tFly(900, 0, 150, boiEtiq(38, 262, 43, 47))}${tDoll(c[1], 60, 150, 110)}${tPop(1700, `${boiSolto(190, 150, 70)}${tPts(270, 196, '12')}`)}`],
     ['yellow', 'Menos bois, mais pontos. Cuidado com a 55!', `${[[7, 1], [25, 2], [40, 3], [33, 5], [55, 7]].map(([n, b], i) => tPop(200 + i * 300, `${boiEtiq(n, 8 + (i % 3) * 104 + (i > 2 ? 50 : 0), i > 2 ? 100 : 8, 92)}`)).join('')}${tDoll(c[2], 60, 196, 86)}${tPop(1900, boiSolto(180, 200, 72))}`],
   ],

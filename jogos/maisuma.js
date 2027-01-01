@@ -4,10 +4,11 @@ const SETE = 7, BONUS = 15;
 
 // n cópias do número n: carta alta vale mais e repete mais
 const baralho = (pessoas) => Array.from({ length: Math.ceil(pessoas / 6) }, () => [...Array.from({ length: 10 }, (_, k) => Array(k + 1).fill(k + 1)).flat(), ...Array(3).fill('chance'), ...Array(3).fill('dobro')]).flat();
+// o segundo Dobro não conta: valendo quatro vezes, uma carta de sorte decidia a partida na mesa grande
 const numeros = (mao) => mao.filter(Number.isInteger);
 function soma(mao) {
   const n = numeros(mao);
-  return n.reduce((a, b) => a + b, 0) * 2 ** mao.filter((c) => c === 'dobro').length + (new Set(n).size >= SETE ? BONUS : 0);
+  return n.reduce((a, b) => a + b, 0) * (mao.includes('dobro') ? 2 : 1) + (new Set(n).size >= SETE ? BONUS : 0);
 }
 
 const jogo = (f) => {

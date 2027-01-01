@@ -38,7 +38,7 @@ test('repetiu, zera; com Segunda Chance, só perde a chance', () => {
 });
 
 test('Dobro dobra a soma, e o bônus de 15 entra depois', () => {
-  assert.equal(soma([4, 9]), 13); assert.equal(soma([4, 'dobro', 9]), 26); assert.equal(soma(['chance', 5]), 5);
+  assert.equal(soma([4, 9]), 13); assert.equal(soma([4, 'dobro', 9]), 26); assert.equal(soma(['chance', 5]), 5); assert.equal(soma([4, 'dobro', 9, 'dobro']), 26); // só um conta
   assert.equal(soma([1, 2, 3, 4, 5, 6, 'dobro', 7]), 71);
   const j = mesa({ a: [1, 2, 3, 4, 5, 6, 'dobro'], b: [8], c: [9] }, [7]);
   decide(j, { b: 'para', c: 'para', a: 'puxa' }); j.passa();

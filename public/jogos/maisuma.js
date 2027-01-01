@@ -20,7 +20,7 @@ const maiNome = (c) => MAI_DIZ[c] || String(c);
 
 /* ---------- contas, iguais às do servidor ---------- */
 const maiNums = (l) => l.filter(Number.isInteger);
-const maiSoma = (l) => maiNums(l).reduce((a, b) => a + b, 0) * 2 ** l.filter((c) => c === 'dobro').length + (new Set(maiNums(l)).size > 6 ? 15 : 0);
+const maiSoma = (l) => maiNums(l).reduce((a, b) => a + b, 0) * (l.includes('dobro') ? 2 : 1) + (new Set(maiNums(l)).size > 6 ? 15 : 0);
 // a virada tem dois tempos: as costas tremendo e a carta aberta. É função do relógio, então quem recarrega cai no tempo certo
 const MAI_TREME = 1000;
 let maiProx = 0;
@@ -68,7 +68,7 @@ function maiFala(d, aberta) {
   if (d.est === 'estourou') return ['Estourou!', d.nova ? `Saiu outro ${d.nova}. Foi tudo embora.` : 'Nesta rodada não sobrou nada.'];
   if (sete?.length) return [`${lista(sete.map(vc))} fechou sete!`, 'A rodada acabou. Quem não estourou guarda os pontos.'];
   if (d.salvou) return ['Ufa!', `Outro ${d.nova}, mas a Segunda Chance salvou.`];
-  if (d.nova === 'dobro') return ['Dobro!', 'Sua soma vale duas vezes.'];
+  if (d.nova === 'dobro') return s.maos[s.me].includes('dobro') ? ['Outro Dobro!', 'Só um conta, mas pelo menos você não estourou.'] : ['Dobro!', 'Sua soma vale duas vezes.'];
   if (d.nova === 'chance') return ['Segunda Chance!', 'Ela salva você de um número repetido.'];
   if (d.nova) return [`Passou! Mais ${d.nova}.`, 'Esse você ainda não tinha.'];
   if (d.est === 'parou') return ['Você parou.', 'Agora é só assistir aos gulosos.'];
@@ -84,15 +84,15 @@ function maiJogo() {
     if (!escolhe && aberta && d.nova !== undefined) { buzz(d.est === 'estourou' ? [120, 50, 220] : d.est === 'sete' ? [40, 40, 40, 40, 200] : 20); if (d.est === 'sete') confetti(); else if (d.nova === 'dobro') sparks(innerWidth / 2, innerHeight * 0.35); }
     else if (!escolhe && !aberta && d.gira) buzz([12, 90, 12, 90, 12, 90, 12]);
   }
-  const limpa = d.mao.filter((c) => c !== 'costas'), nums = maiNums(d.est === 'estourou' || d.salvou ? s.maos[s.me] : limpa), total = d.est === 'estourou' ? 0 : maiSoma(d.salvou ? s.maos[s.me] : limpa), fala = maiFala(d, aberta), joga = escolhe && d.est === 'joga';
+  const limpa = d.mao.filter((c) => c !== 'costas'), nums = maiNums(d.est === 'estourou' || d.salvou ? s.maos[s.me] : limpa), total = d.est === 'estourou' ? 0 : maiSoma(d.salvou ? s.maos[s.me] : limpa), fala = maiFala(d, aberta), joga = d.est === 'joga' && (escolhe || d.nova !== undefined || d.gira), preso = s.eu || !escolhe; // na virada os botões ficam, presos, para a tela não pular
   const risco = [...nums].sort((a, b) => a - b), sete = new Set(nums).size;
   const texto = fala ? `<b>${fala[0]}</b>${fala[1]}` : `<b>Não pode repetir</b>${limpa.includes('chance') ? `Se sair outro ${maiOu(risco)}, a Segunda Chance salva uma vez.` : `Outro ${maiOu(risco)} estoura.`}`;
   const tom = d.est === 'estourou' ? 'red' : d.est === 'parou' ? 'green' : d.est === 'sete' ? 'pink' : 'yellow';
   return main(tom, maiChave(), `${relogio}
-    <ul class="maimao ${d.est} ${d.mao.length > 8 ? 'cheia' : d.mao.length > 3 ? 'meia' : ''}" data-key="mao" aria-label="Sua mão">${maiCartas(d)}</ul>
+    <ul class="maimao ${d.est} ${d.est !== 'joga' && d.nova === undefined ? 'quieta' : ''} ${d.mao.length > 8 ? 'cheia' : d.mao.length > 3 ? 'meia' : ''}" data-key="mao" aria-label="Sua mão">${maiCartas(d)}</ul>
     <div class="maiconta" data-key="conta"><p class="maitotal"><b data-key="t${total}">${total}</b>${total === 1 ? 'ponto' : 'pontos'}</p><p class="maisete" role="img" aria-label="${sete} de 7 números diferentes">${Array.from({ length: 7 }, (_, k) => `<i class="${k < sete ? 'on' : ''}"></i>`).join('')}<small>${sete} de 7 diferentes</small></p></div>
     <p class="maifala" data-key="fala" role="status">${texto}</p>
-    ${joga ? `<div class="maibts" data-key="bts"><button class="btn alt" data-a="maiPara" ${s.eu ? 'disabled' : ''} aria-pressed="${s.eu === 'para'}">Parar com ${total}</button><button class="btn" data-a="maiPuxa" ${s.eu ? 'disabled' : ''} aria-pressed="${s.eu === 'puxa'}">Só mais uma!</button></div>` : ''}
+    ${joga ? `<div class="maibts" data-key="bts"><button class="btn alt" data-a="maiPara" ${preso ? 'disabled' : ''} aria-pressed="${s.eu === 'para'}">Parar com ${total}</button><button class="btn" data-a="maiPuxa" ${preso ? 'disabled' : ''} aria-pressed="${s.eu === 'puxa'}">Só mais uma!</button></div>` : ''}
     <h2 data-key="h">A mesa</h2>${maiMesa(aberta)}`, pe, 'mais');
 }
 
@@ -116,7 +116,7 @@ const maiSolta = (c, x, y, w, g = 0) => `<svg x="${x}" y="${y}" width="${w}" hei
 const maiArte = `<svg viewBox="0 0 120 120" aria-hidden="true">${maiSolta(7, 4, 22, 50, -12)}${maiSolta(10, 34, 12, 54)}${maiSolta('costas', 68, 24, 50, 13)}</svg>`;
 Object.assign(NEW_GAMES, {
   maisuma: { name: 'Só Mais Uma', line: 'Puxa ou para? Número repetido estoura tudo.', art: maiArte,
-    how: ['Cada pessoa começa com uma carta. Todos decidem ao mesmo tempo, em 10 segundos: puxar só mais uma ou parar. Quem não escolhe, para.', 'As cartas vão de 1 a 10, e o baralho tem tantas cópias quanto o número: um só 1 e dez do 10. Carta alta vale mais e repete mais.', 'Repetiu um número que já tem, estourou: perde os pontos da rodada. A Segunda Chance salva de uma repetida. O Dobro dobra a soma.', 'Sete números diferentes: mais 15 pontos, e a rodada acaba para todos na hora.'],
+    how: ['Cada pessoa começa com uma carta. Todos decidem ao mesmo tempo, em 10 segundos: puxar só mais uma ou parar. Quem não escolhe, para.', 'As cartas vão de 1 a 10, e o baralho tem tantas cópias quanto o número: um só 1 e dez do 10. Carta alta vale mais e repete mais.', 'Repetiu um número que já tem, estourou: perde os pontos da rodada. A Segunda Chance salva de uma repetida. O Dobro dobra a soma, uma vez só.', 'Sete números diferentes: mais 15 pontos, e a rodada acaba para todos na hora.'],
     pts: 'Quem parou, ou não estourou até o fim, ganha a soma das próprias cartas.' },
 });
 NEW_PAYS.maisuma = 'alguém que estourou.';

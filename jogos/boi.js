@@ -1,6 +1,6 @@
 /* Fila do Boi: todos escolhem uma carta em segredo, e a sexta de cada fila leva o gado inteiro. A partida é uma mão só. */
 const MAO = 8, CABE = 5, ESCOLHE = 30;
-const PASSO = 0.9, TODAS = 8, FOLGA = 2.8; // segundos: por carta, no máximo para todas, e o que sobra para ver o fim
+const PASSO = 0.9, TODAS = 8, FOLGA = 2.4; // segundos: por carta, no máximo para todas, e o que sobra para ver o fim
 
 const bois = (c) => c === 55 ? 7 : c > 10 && c < 100 && c % 11 === 0 ? 5 : c % 10 === 0 ? 3 : c % 10 === 5 ? 2 : 1;
 const conta = (l) => l.reduce((a, c) => a + bois(c), 0);

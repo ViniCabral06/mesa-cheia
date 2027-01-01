@@ -171,6 +171,9 @@ body.tv { user-select: none; -webkit-user-select: none; }
 .tvresto .orn { width: 56px; } .tvresto span { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tvresto b { font: 400 36px/1 Festa, sans-serif; }
 .tvresto.muitos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .tvresto.muitos li { min-width: 0; padding: 0 16px 0 6px; font-size: 28px; } .tvresto.muitos span { flex: 1; min-width: 0; text-align: left; } .tvresto.muitos .orn { width: 44px; flex: none; } .tvresto.muitos b { font-size: 30px; }
+/* mesa cheia: o pódio encolhe para as quatro ou cinco linhas de baixo caberem */
+.tvfim section:has(.muitos) .tvpodio { margin-top: 44px !important; }
+.tvfim section:has(.muitos) .tvpodio div { height: 84px; } .tvfim section:has(.muitos) .tvpodio .p0 div { height: 120px; } .tvfim section:has(.muitos) .tvpodio .p2 div { height: 60px; } .tvfim section:has(.muitos) .tvpodio b { font-size: 56px; }
 .tvfim aside { display: flex; flex-direction: column; justify-content: center; text-align: center; pointer-events: none; }
 .tvfim aside > p { margin-top: 14px; font-size: 34px; font-weight: 800; }
 .tvfim .votacao h2 { font-size: 52px; margin: 0 0 20px; }
@@ -178,7 +181,7 @@ body.tv { user-select: none; -webkit-user-select: none; }
 .tvfim .prox button { grid-template-columns: 72px minmax(0, 1fr); gap: 10px 14px; height: 244px; padding: 18px; border-width: 6px; border-radius: 32px; }
 .tvfim .prox button > svg { width: 72px; height: 72px; }
 .tvfim .prox b { font-size: 40px; align-self: center; }
-.tvfim .prox i { row-gap: 14px; padding-top: 20px; } .tvfim .prox i span { width: 50px; margin-right: -8px; } .tvfim .prox i .orn { height: 54px; } .tvfim .prox i em { font-size: 30px; margin-left: 14px; }
+.tvfim .prox i { row-gap: 14px; padding-top: 20px; } .tvfim .prox i span { width: 46px; margin-right: -9px; } .tvfim .prox i .orn { height: 50px; } .tvfim .prox i em { font-size: 30px; margin-left: 14px; }
 
 /* ---------- o que passa por cima ---------- */
 #tvsom { position: fixed; z-index: 55; left: 50%; top: 0; translate: -50% 0; padding: calc(var(--z, 1) * 6px) calc(var(--z, 1) * 28px) calc(var(--z, 1) * 10px); border: 0; border-radius: 0 0 999px 999px; background: rgba(12, 46, 37, .88); color: #fff; font-weight: 800; font-size: calc(var(--z, 1) * 28px); line-height: 1.2; white-space: nowrap; cursor: pointer; }

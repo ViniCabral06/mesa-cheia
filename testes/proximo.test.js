@@ -115,7 +115,7 @@ test('o que o sorteio oferece é exatamente o que dá para começar com 2, 3, 4,
     for (const criancas of [false, true]) {
       await manda(a, { t: 'cfg', cfg: { packs: [criancas ? 'criancas' : 'geral'] } }, (s) => s.cfg.packs.includes('criancas') === criancas);
       const cabe = cabem(a.code);
-      if (n === 20 && !criancas) assert.deepEqual(cabe, jogos.filter((k) => k !== 'nalata')); // com 20 cabem todos, até os que entrarem depois. Só o Na Lata tem teto: 12
+      if (n === 20 && !criancas) assert.deepEqual(cabe, jogos.filter((k) => !['nalata', 'fio'].includes(k))); // com 20 cabem todos, até os que entrarem depois. Só o Na Lata (12) e o Corte o Fio (6) têm teto
       for (let i = 0; i < 5; i++) assert.ok(cabe.includes(await sorteia(a)), 'o sorteio saiu do que cabe');
       for (const kind of jogos) {
         const onde = `${kind} com ${n} pessoas${criancas ? ' e Crianças' : ''}`;

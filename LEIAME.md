@@ -15,7 +15,7 @@ Fila do Boi tem regras em `jogos/boi.js` e telas em `public/jogos/boi.js`. `poe(
 
 Duas Verdades e uma Mentira tem regras em `jogos/verdades.js` e telas em `public/jogos/verdades.js`. As ideias são começos de frase, em `acervo/verdades.txt`, um por linha (com `+ ` na frente, somem quando o grupo Crianças está marcado). Em mesa grande só 10 pessoas têm a vez; quem sobrou fica em `r.verFalta` e sai na frente na partida seguinte.
 
-Na Lata tem regras em `jogos/nalata.js` e telas e símbolos em `public/jogos/nalata.js`. As categorias vêm de `acervo/stop.txt`, menos as de `FORA`, que pedem mais do que um grito. Quando dois símbolos batem, o servidor espera `NOTA` segundos antes de abrir a fase `lat_duelo`; até lá, nada na visão muda de forma, e cada um tem que notar sozinho.
+Na Lata tem regras em `jogos/nalata.js` e telas e símbolos em `public/jogos/nalata.js`. As categorias vêm de `acervo/stop.txt`, menos as de `FORA`, que pedem mais do que um grito. `TETOS` são os limites de viradas sem duelo, sorteados a cada vez para ninguém contar. Quando dois símbolos batem, o servidor espera `NOTA` segundos antes de abrir a fase `lat_duelo`; até lá, nada na visão muda de forma, e cada um tem que notar sozinho.
 
 Para incluir um jogo: as regras em `jogos/nome.js` (o começo de `jogos/base.js` diz o que vai nele) e uma linha em `jogos/index.js`; as telas em `public/jogos/nome.js`, o visual em `public/jogos.css` e o jogo em uma das `ABAS`. Não precisa de tag em `public/index.html`.
 

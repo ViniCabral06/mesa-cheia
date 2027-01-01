@@ -62,7 +62,7 @@ const jogo = (f) => {
 
   return {
     kind: 'corrida', nome: 'Corrida de Cavalinho', min: 3, tut: 4,
-    timed: ['cor_aposta', 'cor_corre', 'cor_paga'], results: ['cor_fim'], auto: ['cor_aposta', 'cor_paga'],
+    timed: ['cor_aposta', 'cor_corre', 'cor_paga'], results: ['cor_fim'], tv: ['cor_fim'], auto: ['cor_aposta', 'cor_paga'],
     rodadas: () => 1,
     start(r, list, ids) {
       const ja = r.corJa || [], gente = [...f.shuffle(ids.filter((i) => !ja.includes(i))), ...f.shuffle(ids.filter((i) => ja.includes(i)))].slice(0, N);

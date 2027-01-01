@@ -743,6 +743,8 @@ function tutStep(r, i) {
 /* ---------- o que cada celular enxerga ---------- */
 const NEW_CFG = { todos: true, twin: false, alvo: true, dica: true, fonte: 'famosos', mundo: 'br', drawTempo: 60, mimModo: 'som', juriModo: 'equipes', dupModo: 'lista', mentModo: 'fatos', ordemModo: 'cada', ctModo: 'cupido', gFam: false, gChefe: 'dom', gTroca: 'falsario', gPartidas: 1, ...times.DEF, ...jogos.DEF }; // ajustes que uma sala antiga ainda não tem
 const andando = (r) => !!r.r && !['lobby', 'writing', 'final'].includes(r.phase);
+// na sessão da Dublagem as gravações tocam no celular de quem comanda, com TV ou sem: nenhum áudio vai para a TV
+const somNoCelular = (r) => r.phase === 'dub_passa';
 // o que é da sala, igual para quem quer que olhe; "marca" diz se mostra quem já terminou
 function daSala(r, me, marca = true) {
   const x = r.r, ph = r.phase, inGame = andando(r);
@@ -752,7 +754,7 @@ function daSala(r, me, marca = true) {
         : ph === 'rate' ? !!x.rates[p.id] : false;
   const v = {
     t: 'state', code: r.code, kind: r.kind, phase: ph, round: r.round, rounds: totalRounds(r), cfg: { ...city.DEF, ...NEW_CFG, ...r.cfg, packs: valid(r.cfg.packs) }, game: r.game, notice: r.notice || null, url: publicUrl,
-    me: me.id, host: hostId(r), caixa: hostId(r) === me.id && !tvs.has(r.code), co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
+    me: me.id, host: hostId(r), caixa: hostId(r) === me.id && (!tvs.has(r.code) || somNoCelular(r)), co: get(r, r.co) ? r.co : null, pula: canSkip(r, me) && skippable(r) && x.ids.includes(me.id),
     players: r.players.map((p) => ({ id: p.id, name: p.name, g: p.g, av: p.av, skin: p.skin || '', lk: p.lk || '', nohat: !!p.nohat, cafe: !!p.cafe, score: p.score, wins: p.wins || 0, on: online(p), done: done(p), playing: !inGame || x.ids.includes(p.id) })),
   };
   if (teamed(r)) { times.place(r); Object.assign(v, times.sides(r)); v.players.forEach((q, i) => { q.tm = r.players[i].tm; }); }
@@ -829,12 +831,19 @@ function view(r, me) {
 const send = (ws, o) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const FORA = { id: '', name: '' }; // a TV vê a sala como alguém que está de fora
 const paraTvs = (code, msg) => { for (const ws of tvs.get(code) || []) send(ws, msg); };
+const semRelogio = (v) => JSON.stringify(v, (k, o) => k === 'ms' ? undefined : o);
 function telaTv(r) {
   const telas = tvs.get(r.code);
   if (!telas) return;
-  const v = visaoTv(r, { base: (marca) => daSala(r, FORA, marca), visao: () => view(r, FORA) });
+  const v = visaoTv(r, { base: (marca) => daSala(r, FORA, marca), visao: () => view(r, FORA), fases: jogos.TV[r.kind] });
+  const calado = jogos.calado(r);
   let primeira = true; // com várias TVs, o som sai só da que está ligada há mais tempo
-  for (const ws of telas) { desenhosTv(r, ws, v); send(ws, { ...v, caixa: primeira }); primeira = false; }
+  for (const ws of telas) {
+    desenhosTv(r, ws, v);
+    const tela = { ...v, caixa: primeira && !somNoCelular(r) }, visto = calado ? semRelogio(tela) : null;
+    if (!calado || ws.visto !== visto) send(ws, tela); // jogo de tempo real: a TV também só recebe o que mudou
+    ws.visto = visto; primeira = false;
+  }
 }
 // a TV não pede nada: os desenhos do resultado, que a mesa toda já vê, vão junto, uma vez para cada tela
 function desenhosTv(r, ws, v) {
@@ -870,7 +879,7 @@ function push(r) {
   mark(r); rewTick(r);
   const calado = jogos.calado(r);
   for (const p of r.players) if (online(p)) {
-    const ws = socks.get(p.id), v = view(r, p), visto = calado ? JSON.stringify(v, (k, o) => k === 'ms' ? undefined : o) : null;
+    const ws = socks.get(p.id), v = view(r, p), visto = calado ? semRelogio(v) : null;
     if (!calado || ws.visto !== visto) send(ws, v); // jogo de tempo real: quem não teve mudança não redesenha nada
     ws.visto = visto;
   }
@@ -1001,7 +1010,7 @@ const entry = {
     if (set.size >= MAX_TVS) return 'Essa sala já tem TV demais ligada.';
     tvs.set(r.code, set.add(ws));
     ws.tv = r.code;
-    ws.desenhos = new Set();
+    ws.desenhos = new Set(); ws.visto = null;
     send(ws, { t: 'tv', code: r.code, ver: VER });
     reenvia(r);
   },

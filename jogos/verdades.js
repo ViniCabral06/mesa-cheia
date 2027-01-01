@@ -28,7 +28,7 @@ const jogo = (f) => {
 
   return {
     kind: 'verdades', nome: 'Duas Verdades e uma Mentira', min: 3, tut: 3,
-    timed: ['ver_escreve', 'ver_vota', 'ver_revela'], results: ['ver_fim'], auto: ['ver_escreve', 'ver_vota'],
+    timed: ['ver_escreve', 'ver_vota', 'ver_revela'], results: ['ver_fim'], tv: ['ver_fim'], auto: ['ver_escreve', 'ver_vota'],
     cfgPadrao: { verVezes: 10 },
     cfg: (atual, c) => ({ verVezes: VEZES.includes(c.verVezes) ? c.verVezes : atual.verVezes }),
     rodadas: () => 1,

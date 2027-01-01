@@ -187,6 +187,44 @@ const TV_DICA = { // [título, explicação] por fase; fase que não está aqui 
   desempate: ['Deu empate', 'Votem de novo no celular'],
   aposta: ['Façam suas apostas', 'No celular'],
   prefere: ['Qual ficou melhor?', 'Votem no celular'],
+  sto_escolhe: ['Escolham as categorias', 'Cada um marca as suas no celular'],
+  sto_lista: ['Saiu a lista', 'Confiram as categorias no celular'],
+  sto_letra: ['Qual vai ser a letra?', 'Dedos prontos no celular'],
+  sto_escreve: ['Valendo!', 'Quem preencher tudo grita Stop'],
+  sto_confere: ['Vale ou não vale?', 'Confiram as respostas no celular'],
+  lin_poe: ['Antes ou depois?', 'Ponham a carta na sua linha'],
+  lin_vira: ['Virou o ano!', 'Vejam no celular quem acertou'],
+  pre_papel: ['Vejam o seu papel', 'No celular, sem deixar o vizinho espiar'],
+  pre_pergunta: ['Perguntem ao prefeito', 'Em voz alta: só vale sim ou não'],
+  pre_voto: ['Hora de votar', 'Voto secreto, no celular'],
+  cor_aposta: ['Façam suas jogadas', 'Aposta, casca ou turbo, em segredo'],
+  cor_corre: ['Correndo!', 'Torçam em voz alta'],
+  cor_paga: ['Fim da volta', 'Vejam no celular quem acertou'],
+  cen_pronto: ['Conheçam o seu painel', 'A cozinha já vai abrir'],
+  cen_joga: ['Gritem as ordens!', 'O botão pode estar com qualquer um'],
+  boi_escolhe: ['Escolham uma carta', 'Em segredo, no celular'],
+  boi_mesa: ['Abre a porteira!', 'As cartas entram uma a uma'],
+  ver_escreve: ['Duas verdades e uma mentira', 'Escrevam no celular'],
+  ver_vota: ['Qual é a mentira?', 'Votem no celular'],
+  ver_revela: ['Era mentira!', 'Agora conta a história'],
+  lat_vira: ['Olho nos símbolos', 'Igualou, grite primeiro'],
+  lat_duelo: ['Duelo!', 'Quem falou primeiro? Votem no celular'],
+  qui_pergunta: ['Hora da pergunta', 'Respondam no celular'],
+  qui_certa: ['Saiu a resposta', 'Confiram no celular'],
+  qui_prova: ['Hora da prova', 'Quem errou joga, o resto torce'],
+  qui_prova_fim: ['Quem escapou?', 'Confiram no celular'],
+  qui_largada: ['A porta abriu!', 'Preparem-se para correr'],
+  qui_corredor: ['Corram!', 'Marquem o que faz parte do tema'],
+  qui_corre: ['Correndo para a porta', 'Vejam no celular quem andou'],
+  cod_pista: ['As pistas vêm aí', 'Um de cada time está escrevendo'],
+  cod_chute: ['Qual é o código?', 'Cada time chuta no celular'],
+  cod_vira: ['Os códigos abriram', 'Confiram no celular'],
+  fio_ve: ['Mostrem um fio', 'Cada um escolhe o seu no celular'],
+  fio_vez: ['Qual fio cortar?', 'Pensem juntos, sem contar os seus'],
+  fio_corta: ['Cortou!', 'Vejam no celular o que saiu'],
+  dub_grava: ['Gravando!', 'Cada um faz os seus sons no celular'],
+  dub_passa: ['Silêncio na sala!', 'A cena passa nos celulares'],
+  dub_vota: ['Qual foi a melhor?', 'Votem no celular'],
 };
 const TV_VEZ = { talk: 'fala uma palavra', ask: 'faz a pergunta', play: 'pergunta agora' };
 const TV_TONS = ['sky', 'yellow', 'green', 'red'];
@@ -208,6 +246,9 @@ function tvEsperaJogo() {
   const s = S.st;
   return tvMain(tvTom(s), `tvj${s.game}.${s.kind}.${s.phase}.${s.round}`, `${tvTopo()}<div class="tvmeio ${s.ms === undefined ? '' : 'comrel'}" data-key="meio">${tvMeio()}${tvRelogio()}</div>${tvFila()}`, 'tvjogando');
 }
+
+// o arquivo do jogo ainda não chegou (public/telas.js insiste até ele vir)
+const tvAbrindo = () => tvMain('sky', `tvabre${S.st.kind}`, `<div class="tvprocura" role="status"><div class="tvabre">${tvArte()}</div><h1>Abrindo ${tvNome().replace(/([^?!])$/, '$1…')}</h1><p data-key="av">${telaAviso(S.st.kind)}</p></div>`);
 
 /* ---------- Golpe ao vivo ---------- */
 function tvGolpe() {
@@ -301,6 +342,8 @@ function telaTv() {
     if (s.rew) return tvFolha(rewind());
     if (S.show) return tvShow();
     if (s.phase === 'lobby') return tvLobby();
+    if (faltaTela()) return tvAbrindo();
+    if (s.vivo) return tvFolha(SCREENS[s.phase]());
     if (s.resultado) return s.phase === 'final' && !s.whole ? tvPodio() : tvFolha(SCREENS[s.phase]());
     if (s.kind === 'golpe' && s.phase === 'g_jogo' && s.cartas) return tvGolpe();
   } catch (e) { console.error(e); } // tela que estourar vira a de espera: a TV nunca fica quebrada

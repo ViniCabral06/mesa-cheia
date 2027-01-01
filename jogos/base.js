@@ -5,6 +5,7 @@
      tut,                                        // número de cenas do tutorial
      skip: ['fase'],                             // fases em que "Essa já saiu? Pular" vale
      timed: ['fase'], results: ['fase'],
+     tv: ['fase'],                               // Modo TV: as fases em que tudo o que a view dá a quem está de fora já é público. Sem esta linha, a TV não mostra nem o pódio; na dúvida, não liste
      auto: ['fase'],                             // fecha sozinha quando todos terminaram
      calado: ['fase'],                           // tempo real: o celular só recebe a visão quando ela muda (ms não conta como mudança)
      zera: ['campo'],                            // campos de cada pessoa que voltam a 0 quando a partida começa
@@ -84,6 +85,7 @@ function monta(lista, ajuda) {
 
   return {
     QUIETO, KINDS: defs.map((d) => d.kind), NOMES: mapa((d) => d.nome), RESULTS, TIMED, MIN: mapa((d) => d.min), SKIP: mapa((d) => d.skip || []), TUT: mapa((d) => d.tut),
+    TV: mapa((d) => d.tv && Object.fromEntries(d.tv.map((k) => [k, d.results.includes(k) ? 'resultado' : 'vivo']))), // kind -> { fase: que tela a TV abre }
     DEF: Object.assign({}, ...defs.map((d) => d.cfgPadrao)), PAYS: mapa((d) => d.pays || menores), zera: junta('zera'),
     has: (k) => por.has(k), calado: (r) => !!por.get(r.kind)?.calado?.includes(r.phase), start: mapa((d) => d.start), settle() {}, next: () => false,
     done, auto, arm, vence: (r) => fecha(r), force: (r) => fecha(r, true), vivo, entra, // vence: o que o relógio faz; force: alguém tocou em seguir

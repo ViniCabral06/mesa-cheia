@@ -63,7 +63,7 @@ const jogo = (f) => {
 
   return {
     kind: 'nalata', nome: 'Na Lata', min: 3, max: 12, tut: 4,
-    timed: ['lat_vira', 'lat_duelo'], results: ['lat_fim'], calado: ['lat_vira', 'lat_duelo'],
+    timed: ['lat_vira', 'lat_duelo'], results: ['lat_fim'], tv: ['lat_fim'], calado: ['lat_vira', 'lat_duelo'],
     rodadas: () => 1,
     start(r, list, ids) {
       const zero = () => Object.fromEntries(ids.map((i) => [i, 0]));

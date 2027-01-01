@@ -4,11 +4,11 @@ const assert = require('node:assert/strict');
 const { sozinho, ajuda } = require('./jogo');
 const { monta } = require('../jogos/base');
 const { abre } = require('./mesa');
-const { NIVEIS, COPIAS, MESA, AJUDAS } = require('../jogos/fio');
+const { NIVEIS, COPIAS, MESA, AJUDAS, EXPLODE } = require('../jogos/fio');
 
 // uma mesa arrumada: os números que não aparecem contam como já cortados, na mão da última pessoa. 3.5 é vermelho
-function mesa(maos, vez = 'a') {
-  const j = sozinho('fio', Object.keys(maos).length, { fioNivel: 2 }), x = j.r.r, l = Object.values(maos).flat();
+function mesa(maos, vez = 'a', fioNivel = 4) {
+  const j = sozinho('fio', Object.keys(maos).length, { fioNivel }), x = j.r.r, l = Object.values(maos).flat();
   j.passa();
   for (const i in maos) x.fios[i] = maos[i].map((v) => ({ v, c: false, m: false }));
   for (let v = 1; v <= x.ate; v++) for (let k = l.filter((n) => n === v).length; k < COPIAS; k++) x.fios[j.ids.at(-1)].push({ v, c: true, m: false });
@@ -56,8 +56,8 @@ test('a dica do começo: um fio azul à escolha, e quem demora mostra um qualque
   x.fios.a[0] = { v: 1.5, c: false, m: false };
   assert.match(j.faz('a', 'fio_vi', { at: 0 }), /vermelho/);
   j.faz('a', 'fio_vi', { at: 99 }); assert.ok(!j.ve('a').dei);
-  j.faz('a', 'fio_vi', { at: 2 }); j.faz('a', 'fio_vi', { at: 3 });
-  assert.deepEqual(x.fios.a.map((o) => o.m).indexOf(true), 2); assert.equal(x.fios.a.filter((o) => o.m).length, 1);
+  const { v } = x.fios.a[2]; j.faz('a', 'fio_vi', { at: 2 }); j.faz('a', 'fio_vi', { at: 7 });
+  assert.equal(x.fios.a.find((o) => o.m).v, v); assert.equal(x.fios.a.filter((o) => o.m).length, 1);
   assert.ok(j.m.done(j.r, 'a')); assert.equal(j.r.phase, 'fio_ve');
   j.vence();
   assert.equal(j.r.phase, 'fio_vez');
@@ -92,9 +92,19 @@ test('apontar vermelho explode na hora', () => {
   assert.deepEqual(j.ve('c').fios.b, [[1, 1], [0, 1]], 'no fim, a mesa vê tudo');
 });
 
-test('o detonador aguenta o número de pessoas menos 1, e mais um no nível 1', () => {
+test('nos níveis 2 e 3 o vermelho gasta dois erros e fica à vista; só explode se o detonador não aguentar', () => {
+  assert.equal(EXPLODE, 4);
+  for (const nv of [2, 3]) {
+    const j = mesa({ a: [1, 1, 2], b: [1, 1.5, 2], c: [1, 2, 2, 2.5] }, 'a', nv), x = j.r.r; assert.equal(j.ve('a').explode, false);
+    aponta(j, 'a', 1, 'b', 1); suspense(j);
+    assert.equal(x.lance.res, 'vermelho'); assert.ok(!x.lance.bum); assert.equal(x.erros, 2); assert.deepEqual(j.ve('c').fios.b[1], [0, 1]);
+    segue(j); assert.equal(x.vez, 'b'); aponta(j, 'b', 1, 'c', 3); suspense(j); assert.ok(x.lance.bum); segue(j); assert.equal(x.venceu, false);
+  }
+});
+
+test('o detonador: um por pessoa no nível 1, três nos níveis 2 e 3, e depois o número de pessoas menos 1', () => {
+  for (const n of [3, 4, 5, 6]) assert.deepEqual([1, 2, 3, 4, 5, 6].map((fioNivel) => sozinho('fio', n, { fioNivel }).r.r.aguenta), [n, 3, 3, n - 1, n - 1, n - 1]);
   const j = mesa({ a: [1, 3, 3, 3], b: [1, 2, 2, 2], c: [1, 1, 2, 3] }), x = j.r.r;
-  assert.equal(x.aguenta, 2); assert.equal(sozinho('fio', 5, { fioNivel: 1 }).r.r.aguenta, 5);
   aponta(j, 'a', 1, 'b', 1); segue(j); aponta(j, 'b', 1, 'a', 1); segue(j); assert.equal(j.r.phase, 'fio_vez');
   aponta(j, 'c', 1, 'a', 2); suspense(j); assert.ok(x.lance.bum); segue(j); assert.equal(j.r.phase, 'fio_fim');
 });
@@ -171,13 +181,13 @@ test('dá para ganhar: 300 partidas de quem joga olhando tudo, nível 6, todas v
 });
 
 test('vitória dá 3 a cada um e leva ao próximo nível; derrota não dá nada e fica no mesmo', () => {
-  const j = mesa({ a: [1, 1], b: [1, 1], c: [] }), x = j.r.r;
+  const j = mesa({ a: [1, 1], b: [1, 1], c: [] }, 'a', 2), x = j.r.r;
   aponta(j, 'a', 1, 'b', 0); segue(j); assert.equal(x.vez, 'b'); aponta(j, 'b', 1, 'a', 1); segue(j);
   assert.equal(j.r.phase, 'fio_fim'); assert.deepEqual(x.delta, { a: 3, b: 3, c: 3 }); assert.deepEqual(j.r.players.map((p) => p.score), [3, 3, 3]);
   assert.equal(j.ve('a').nivel, 2); assert.equal(j.ve('a').prox, 3); assert.deepEqual(j.m.PAYS.fio(x), []);
   j.m.start.fio(j.r, j.r.players, j.ids); assert.equal(j.r.r.nivel, 3);
   const k = mesa({ a: [1, 1], b: [1, 1.5], c: [1] }); aponta(k, 'a', 1, 'b', 1); segue(k);
-  assert.equal(k.ve('a').prox, 2); assert.deepEqual(k.m.PAYS.fio(k.r.r), ['a', 'b', 'c'], 'a prenda sai no sorteio entre todos');
+  assert.equal(k.ve('a').prox, 4); assert.deepEqual(k.ve('a').boom, { id: 'b', at: 1 }); assert.deepEqual(k.m.PAYS.fio(k.r.r), ['a', 'b', 'c'], 'a prenda sai no sorteio entre todos');
   const u = sozinho('fio', 3, { fioNivel: 6 }); u.passa(); while (u.r.phase !== 'fio_fim') if (u.r.phase === 'fio_vez') vidente(u); else u.vence();
   assert.equal(u.ve('a').prox, 6);
 });
@@ -189,7 +199,7 @@ test('o nível fica entre 1 e 6', () => {
 test('saiu quem estava na vez: os fios dele ficam abertos à mesa e a vez segue', () => {
   const j = mesa({ a: [1, 3.5], b: [1, 2], c: [1, 2], d: [1, 2, 2] }), x = j.r.r;
   assert.ok(j.m.leave(j.r, 'a'));
-  assert.equal(j.r.phase, 'fio_vez'); assert.equal(x.vez, 'b'); assert.deepEqual(j.ve('b').fios[MESA], [[1, 1], [0, 1]]); assert.ok(!x.fios.a);
+  assert.equal(j.r.phase, 'fio_vez'); assert.equal(x.vez, 'b'); assert.deepEqual(j.ve('b').fios[MESA], [[1, 1], [0, 1]]); assert.ok(!x.fios.a); assert.deepEqual(j.ve('b').foi, { a: 'A' }, 'o nome de quem saiu fica para as frases');
   assert.match(aponta(j, 'b', 1, MESA, 1), /vermelho/);
   aponta(j, 'b', 1, MESA, 0); assert.equal(x.lance.res, 'cortou'); segue(j); assert.equal(x.vez, 'c');
 });
@@ -267,4 +277,96 @@ test('pelo servidor: três celulares dão a dica, o primeiro joga e ninguém vê
   vez.manda({ t: 'fio_ajuda', n: 1, at: vez.st.meus.findIndex(([n, e]) => n && !e) });
   await a.espera((x) => x.st.phase === 'fio_corta' && x.st.lance.res === 'ajuda');
   await a.espera((x) => x.st.phase === 'fio_vez' && x.st.n === 2, 6000);
+});
+
+/* ---------- o que já passou com o código quebrado ---------- */
+// chave nova na visão precisa entrar aqui de propósito: é assim que um segredo vaza sem ninguém notar
+test('cada fase manda só as chaves de sempre, e o suspense não adianta o resultado', () => {
+  const base = ['aguenta', 'ate', 'delta', 'erros', 'explode', 'fios', 'foi', 'nivel', 'verm'], chaves = (o) => Object.keys(o).filter((k) => !['ms', 'tempo'].includes(k)).sort();
+  const jogo = [...base, 'ajudas', 'daVez', 'disse', 'lance', 'meus', 'mira', 'n', 'ordem'].sort();
+  assert.deepEqual(chaves(sozinho('fio', 3).ve('a')), [...base, 'dei', 'meus'].sort());
+  for (const at of [0, 1, 2]) { // certo, vermelho e errado: no suspense, tudo igual
+    const j = mesa({ a: [1, 1, 2], b: [1, 1.5, 2], c: [1, 2, 2] });
+    assert.deepEqual(chaves(j.ve('c')), jogo); assert.equal(j.ve('b').ajudas, AJUDAS);
+    aponta(j, 'a', 1, 'b', at);
+    for (const i of ['a', 'b', 'c']) { assert.deepEqual(chaves(j.ve(i)), jogo); assert.deepEqual(j.ve(i).lance, { de: 'a', v: 1, alvo: 'b', at }); }
+    assert.equal(j.ve('c').fios.b[at], 0);
+  }
+  const j = mesa({ a: [1, 1], b: [1, 1.5], c: [1] }); aponta(j, 'a', 1, 'b', 1); segue(j);
+  assert.deepEqual(chaves(j.ve('a')), [...base, 'boom', 'prox', 'venceu'].sort());
+});
+
+test('ajuda, corte sozinho e mira: atrasados ou fora da vez não valem', () => {
+  const j = mesa({ a: [1, 1, 2], b: [3, 3, 2], c: [2, 2] }), x = j.r.r, n = x.n;
+  for (const [i, k] of [['a', n - 1], ['a', undefined], ['b', n]]) {
+    j.faz(i, 'fio_ajuda', { n: k, at: 0 }); j.faz(i, 'fio_ultimos', { n: k, meu: i === 'a' ? 1 : 3 }); j.faz(i, 'fio_mira', { n: k, id: 'c', at: 0 });
+    assert.equal(j.r.phase, 'fio_vez'); assert.equal(x.mira, null); assert.equal(x.ajudas[i], AJUDAS);
+  }
+  j.faz('a', 'fio_ultimos', { n, meu: 1 }); assert.equal(x.lance.res, 'cortou');
+});
+
+test('fio cortado, vermelho usado como número e fio já visto não valem', () => {
+  const j = mesa({ a: [1, 1.5, 2], b: [1, 2, 1], c: [2, 2, 1] }), x = j.r.r, n = x.n;
+  x.fios.b[0].c = true; aponta(j, 'a', 1, 'b', 0); j.faz('a', 'fio_mira', { n, id: 'b', at: 0 }); assert.equal(x.mira, null);
+  aponta(j, 'a', 1.5, 'b', 1); j.faz('a', 'fio_ultimos', { n, meu: 1.5 });
+  x.fios.a[0].m = true; j.faz('a', 'fio_ajuda', { n, at: 0 }); x.fios.a[2].c = true; j.faz('a', 'fio_ajuda', { n, at: 2 });
+  assert.equal(j.r.phase, 'fio_vez'); assert.equal(x.ajudas.a, AJUDAS); assert.equal(x.n, n);
+});
+
+test('a mira some quando a vez muda, e cada vez tem o próprio número', () => {
+  const j = mesa({ a: [1, 2], b: [1, 2], c: [1, 1, 2, 2] }), x = j.r.r, n = x.n;
+  j.faz('a', 'fio_mira', { n, id: 'b', at: 1 }); x.mira && j.vence(); segue(j);
+  assert.equal(x.mira, null); assert.equal(x.n, n + 1);
+});
+
+test('sobras: cortado o último par da mão, o resto do número nos fios abertos sai junto, sem esperar a vez', () => {
+  const j = mesa({ a: [1, 2, 2], b: [1, 1, 1, 3], c: [2, 3, 3], d: [2, 3] }), x = j.r.r;
+  j.m.leave(j.r, 'b'); assert.deepEqual(j.ve('a').fios[MESA].map(([v]) => v).slice(0, 4), [1, 1, 1, 3]);
+  aponta(j, 'a', 1, MESA, 0);
+  assert.ok(x.fios[MESA].filter((o) => o.v === 1).every((o) => o.c)); assert.ok(!x.fios[MESA].find((o) => o.v === 3).c);
+  const k = mesa({ a: [1, 2], b: [1, 1, 1], c: [2], d: [2, 2] }); k.r.r.fios.a[0].c = true;
+  k.m.leave(k.r, 'b'); assert.ok(k.r.r.fios[MESA].every((o) => o.c), 'também na hora em que a pessoa sai');
+});
+
+test('os fios de quem saiu ficam em ordem, mesmo com duas pessoas saindo', () => {
+  const j = mesa({ a: [1, 5, 9], b: [2, 3.5, 7], c: [1, 2, 5], d: [7, 9], e: [1] }), x = j.r.r;
+  j.m.leave(j.r, 'b'); j.m.leave(j.r, 'a');
+  const l = x.fios[MESA].map((o) => o.v); assert.deepEqual(l, [1, 2, 3.5, 5, 7, 9]);
+});
+
+test('o que alguém disse errando some quando um fio desse número sai da mão dela', () => {
+  const j = mesa({ a: [1, 1, 2], b: [1, 2, 3], c: [1, 2, 2, 3] }), x = j.r.r;
+  aponta(j, 'a', 1, 'b', 1); segue(j); assert.deepEqual(x.disse.a, [1]);
+  aponta(j, 'b', 1, 'a', 0); suspense(j); assert.deepEqual(x.disse.a, []);
+});
+
+test('uma jogada de verdade zera a conta da mesa parada', () => {
+  for (const joga of [(j) => j.faz('b', 'fio_ajuda', { n: j.r.r.n, at: 0 }), (j) => { aponta(j, 'b', 1, 'a', 0); j.vence(); }]) {
+    const j = mesa({ a: [1, 2], b: [1, 2], c: [1, 1, 2, 2] }), x = j.r.r;
+    for (const p of j.r.players) p.away = 1;
+    j.vence(); assert.equal(x.parados, 1); segue(j); joga(j); assert.equal(x.parados, 0);
+  }
+});
+
+test('quem só recebeu vermelho não segura a dica do começo', () => {
+  const j = sozinho('fio', 3, { fioNivel: 4 }); j.r.r.fios.a = [{ v: 1.5, c: false, m: false }];
+  assert.ok(j.m.done(j.r, 'a')); assert.ok(!j.m.done(j.r, 'b'));
+  for (const i of ['b', 'c']) j.faz(i, 'fio_vi', { at: j.r.r.fios[i].findIndex((o) => o.v % 1 === 0) });
+  assert.equal(j.r.phase, 'fio_vez'); assert.ok(j.r.r.fios.a.every((o) => !o.m));
+});
+
+test('duas ajudas para cada um, e um minuto por vez', () => {
+  const j = sozinho('fio', 3); assert.equal(AJUDAS, 2); assert.deepEqual(j.r.r.ajudas, { a: 2, b: 2, c: 2 });
+  assert.equal(j.ve('a').tempo, 60); j.passa(); assert.equal(j.ve('a').tempo, 60);
+});
+
+test('entre fios iguais, qual sai é sorteio: a posição não conta onde estão os outros', () => {
+  const vistos = { corte: new Set(), ajuda: new Set(), dica: new Set() };
+  for (let k = 0; k < 80; k++) {
+    const j = mesa({ a: [2, 2, 2], b: [2], c: [1] }), x = j.r.r;
+    aponta(j, 'a', 2, 'b', 0); j.vence(); vistos.corte.add(x.lance.meu);
+    const q = mesa({ a: [2, 2, 2], b: [2], c: [1] }); q.faz('a', 'fio_ajuda', { n: q.r.r.n, at: 0 }); vistos.ajuda.add(q.r.r.lance.at); assert.ok(q.r.r.fios.a[q.r.r.lance.at].m);
+    const d = sozinho('fio', 3); d.r.r.fios.a = [2, 2, 2].map((v) => ({ v, c: false, m: false })); d.faz('a', 'fio_vi', { at: 0 }); vistos.dica.add(d.r.r.fios.a.findIndex((o) => o.m));
+  }
+  for (const k in vistos) assert.equal(vistos[k].size, 3, k);
 });

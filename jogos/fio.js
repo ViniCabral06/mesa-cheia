@@ -3,6 +3,7 @@
 const DICA = 60, VEZ = 60, SUSPENSE = 2.2, MOSTRA = 3.2, CERTO = 1.8, BUM = 4; // segundos
 const COPIAS = 4, MESA = 'mesa'; // MESA: os fios abertos de quem foi embora
 const NIVEIS = [null, [6, 0], [8, 1], [9, 1], [10, 2], [12, 2], [12, 3]]; // [números, vermelhos]
+const EXPLODE = 4, SUSTO = 2, FOLGA = 3; // o nível em que o vermelho passa a explodir na hora. Nos níveis 2 e 3 ele gasta SUSTO erros, e o detonador aguenta FOLGA em qualquer mesa
 const PONTOS = 3, AJUDAS = 2; // AJUDAS: vezes em que cada um pode mostrar um fio em lugar de cortar. Sem isso, a mesa era obrigada a apontar no escuro, e o vermelho decidia quase toda partida
 
 const DUVIDA = 0.25; // distância do palpite a partir da qual o robô prefere mostrar um fio
@@ -64,7 +65,9 @@ const jogo = (f) => {
     if (venceu) r.cfg.fioNivel = Math.min(NIVEIS.length - 1, x.nivel + 1); // a próxima partida já começa no nível seguinte
     f.pay(r); r.phase = 'fio_fim';
   }
-  const erra = (x) => ++x.erros > x.aguenta;
+  const erra = (x, n = 1) => (x.erros += n) > x.aguenta;
+  // entre fios iguais, sorteia um que a mesa ainda não viu: pegar sempre o da esquerda contava onde estão os outros
+  const sorteia = (x, i, v) => { const m = meus(x, i, v), l = m.filter((o) => !o.m); return f.pick(l.length ? l : m); };
   function lance(r, l) { // com suspense, o resultado só existe depois dele
     const x = r.r, o = l.alvo && x.fios[l.alvo][l.at];
     x.parados = 0; x.lance = l; x.mira = null; r.phase = 'fio_corta';
@@ -75,13 +78,14 @@ const jogo = (f) => {
     const x = r.r, l = x.lance, o = l.alvo && x.fios[l.alvo][l.at], certo = !o || o.m;
     if (!o) { const m = meus(x, l.de, l.v); l.qt = m.length; for (const u of m) u.c = true; l.res = 'cortou'; }
     else if (o.v === l.v) {
-      const m = meus(x, l.de, l.v), u = m.find((q) => !q.m) || m[0]; // o mostrado fica: é a próxima certeza da mesa
+      const u = sorteia(x, l.de, l.v); // o mostrado fica: é a próxima certeza da mesa
       o.c = u.c = true; l.res = 'cortou'; l.meu = x.fios[l.de].indexOf(u);
       for (const i of [l.de, l.alvo]) if (x.disse[i]) x.disse[i] = x.disse[i].filter((n) => n !== l.v);
     } else {
       o.m = true;
-      if (!azul(o)) { l.res = 'vermelho'; l.bum = true; }
-      else { l.res = 'errou'; l.saiu = o.v; l.bum = erra(x); x.disse[l.de] = [...new Set([...(x.disse[l.de] || []), l.v])]; }
+      if (azul(o)) { l.res = 'errou'; l.saiu = o.v; l.bum = erra(x); } else { l.res = 'vermelho'; l.bum = x.nivel >= EXPLODE || erra(x, SUSTO); }
+      x.disse[l.de] = [...new Set([...(x.disse[l.de] || []), l.v])];
+      if (l.bum) x.boom = { id: l.alvo, at: l.at };
     }
     sobras(x);
     f.due(r, l.bum ? BUM : certo ? CERTO : MOSTRA);
@@ -105,7 +109,7 @@ const jogo = (f) => {
       const roda = f.rotate(f.tableOrder(r, ids), f.rnd(ids.length));
       f.shuffle(monte).forEach((v, k) => fios[roda[k % roda.length]].push({ v, c: false, m: false }));
       for (const i of ids) fios[i].sort((a, b) => a.v - b.v);
-      r.r = { ids, delta: {}, nivel, ate, verm, fios, ordem: roda, vez: roda.at(-1), n: 0, erros: 0, aguenta: ids.length - (nivel > 1), parados: 0, dei: {}, ajudas: Object.fromEntries(ids.map((i) => [i, AJUDAS])), disse: {}, mira: null, lance: null };
+      r.r = { ids, delta: {}, nivel, ate, verm, fios, ordem: roda, vez: roda.at(-1), n: 0, erros: 0, aguenta: nivel === 1 ? ids.length : nivel < EXPLODE ? FOLGA : ids.length - 1, parados: 0, dei: {}, ajudas: Object.fromEntries(ids.map((i) => [i, AJUDAS])), disse: {}, mira: null, lance: null, nomes: Object.fromEntries(list.map((p) => [p.id, p.name])), foi: {} };
       r.phase = 'fio_ve'; f.due(r, DICA);
     },
     close: {
@@ -120,10 +124,11 @@ const jogo = (f) => {
     done: (r, i) => r.phase === 'fio_ve' ? !!r.r.dei[i] || !podeJogar(r.r, i) : r.phase !== 'fio_vez' || i !== r.r.vez,
     // os fios de quem sai ficam abertos à mesa: ninguém perde uma posição que já conhecia, e nada trava
     leave(r, pid) {
-      const x = r.r, l = x.lance, era = x.vez === pid;
+      const x = r.r, l = x.lance, era = x.vez === pid, nome = x.nomes[pid];
       x.fios[MESA] = [...(x.fios[MESA] || []), ...x.fios[pid].map((o) => ({ ...o, m: true }))].sort((a, b) => a.v - b.v);
       if (era) x.vez = x.ordem.at(x.ordem.indexOf(pid) - 1); // a vez segue de onde estava
       if (!f.tira(r, pid)) return false;
+      x.foi[pid] = nome;
       if (x.mira?.id === pid) x.mira = null;
       sobras(x);
       if (r.phase === 'fio_vez' && (era || ganhou(x))) proximo(r);
@@ -136,14 +141,15 @@ const jogo = (f) => {
         const x = r.r, o = x.fios[p.id][at];
         if (r.phase !== 'fio_ve' || x.dei[p.id] || !Number.isInteger(at) || !o) return;
         if (!azul(o)) return 'O vermelho fica em segredo. Mostre um fio com número.';
-        o.m = true; x.dei[p.id] = true;
+        sorteia(x, p.id, o.v).m = true; x.dei[p.id] = true;
       },
       fio_ajuda(r, p, { n, at }) { // em lugar de cortar, abre um fio seu
         const x = r.r, o = Number.isInteger(at) && x.fios[p.id][at];
         if (r.phase !== 'fio_vez' || p.id !== x.vez || n !== x.n || !o || o.c || o.m || !(x.ajudas[p.id] > 0)) return;
         if (!azul(o)) return 'O vermelho fica em segredo. Mostre um fio com número.';
-        x.ajudas[p.id]--; o.m = true; x.parados = 0; x.mira = null;
-        x.lance = { de: p.id, res: 'ajuda', saiu: o.v, at }; r.phase = 'fio_corta'; f.due(r, MOSTRA);
+        const u = sorteia(x, p.id, o.v);
+        x.ajudas[p.id]--; u.m = true; x.parados = 0; x.mira = null;
+        x.lance = { de: p.id, res: 'ajuda', saiu: o.v, at: x.fios[p.id].indexOf(u) }; r.phase = 'fio_corta'; f.due(r, MOSTRA);
       },
       fio_mira(r, p, { n, id, at }) { // o que a pessoa da vez está apontando, ao vivo. O número que ela pensa em usar não sai do celular dela
         const x = r.r, o = id !== p.id && Object.hasOwn(x.fios, id) && Number.isInteger(at) && x.fios[id][at];
@@ -172,8 +178,8 @@ const jogo = (f) => {
     },
     view(r, me) {
       const x = r.r, fim = r.phase === 'fio_fim';
-      const v = { nivel: x.nivel, ate: x.ate, verm: x.verm, erros: x.erros, aguenta: x.aguenta, fios: Object.fromEntries(Object.entries(x.fios).map(([i, l]) => [i, l.map((o) => publico(fim ? { ...o, m: true } : o))])) };
-      if (fim) return { ...v, venceu: x.venceu, prox: r.cfg.fioNivel };
+      const v = { nivel: x.nivel, ate: x.ate, verm: x.verm, erros: x.erros, aguenta: x.aguenta, explode: x.nivel >= EXPLODE, foi: x.foi, fios: Object.fromEntries(Object.entries(x.fios).map(([i, l]) => [i, l.map((o) => publico(fim ? { ...o, m: true } : o))])) };
+      if (fim) return { ...v, venceu: x.venceu, prox: r.cfg.fioNivel, boom: x.boom };
       if (x.fios[me.id] && me.id !== MESA) v.meus = x.fios[me.id].map((o) => [azul(o) ? o.v : 0, o.c ? 2 : o.m ? 1 : 0]);
       if (r.phase === 'fio_ve') return { ...v, dei: !!x.dei[me.id] };
       return { ...v, n: x.n, ajudas: x.ajudas[me.id], daVez: x.vez, ordem: x.ordem, disse: x.disse, mira: x.mira, lance: x.lance };
@@ -191,4 +197,4 @@ const jogo = (f) => {
   };
 };
 
-module.exports = Object.assign(jogo, { NIVEIS, COPIAS, MESA, AJUDAS, palpite });
+module.exports = Object.assign(jogo, { NIVEIS, COPIAS, MESA, AJUDAS, EXPLODE, palpite });

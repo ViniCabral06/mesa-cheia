@@ -45,7 +45,7 @@ function latVira() {
   const s = S.st, eu = s.mesa[s.me], l = inPlay().filter((p) => p.id !== s.me && s.mesa[p.id]), fila = Math.ceil(l.length / 2), min = Math.ceil(restaMs() / 60000);
   if (eu && S.latV !== s.game + '.' + eu.v) { if (S.latV?.startsWith(s.game + '.')) buzz(25); S.latV = s.game + '.' + eu.v; }
   const aviso = s.comeca ? '<b>Celulares no centro, tela para cima!</b>' : `Viu um igual? Grite! Até ${s.alvo} pontos, ${min > 1 ? `faltam ${Math.min(8, min)} min` : 'último minuto'}.`;
-  return main('night', `latV${s.code}${s.game}`, `<p class="latdica ${s.comeca ? 'comeca' : ''}" data-key="dica">${s.fora || !eu ? 'Você está só olhando desta vez.' : aviso}</p>${eu ? latCartao({ id: s.me }, fila > 4 ? 'lado' : 'alto') : ''}<ul class="latmesa f${fila}" data-key="mesa">${l.map((p) => latCartao(p, '', fila)).join('')}</ul>`, force('Encerrar a partida'), `lat ${fila > 4 ? 'latcheia' : ''}`);
+  return main('night', `latV${s.code}${s.game}`, `<p class="latdica ${s.comeca ? 'comeca' : ''}" data-key="dica">${s.fora || !eu ? s.cheia ? 'A mesa está cheia. Você entra na próxima.' : 'Você está só olhando desta vez.' : aviso}</p>${eu ? latCartao({ id: s.me }, fila > 4 ? 'lado' : 'alto') : ''}<ul class="latmesa f${fila}" data-key="mesa">${l.map((p) => latCartao(p, '', fila)).join('')}</ul>`, force('Encerrar a partida'), `lat ${fila > 4 ? 'latcheia' : ''}`);
 }
 
 /* ---------- o duelo, que a tela só confirma depois de dar tempo de notar ---------- */
@@ -64,7 +64,7 @@ function latDuelo() {
   const meu = s.votos[s.me], quem = (i) => Object.values(s.votos).filter((v) => v === i).length, julga = !s.fora;
   const lado = (i, o) => `<button class="latlado" data-key="l${i}" data-a="latPonto" data-id="${i}" aria-pressed="${meu === i}" ${julga ? '' : 'disabled'} style="${latCor(simb)}">${orn(P(i))}<span><b style="font-size:${fit(P(i).name, 190, latBaixa() ? 32 : 38)}px">${esc(P(i).name)}</b><small>tem que dizer</small><strong>${esc(cat(o))}</strong></span>${quem(i) ? `<u>${quem(i)} ${quem(i) > 1 ? 'votos' : 'voto'}</u>` : ''}</button>`;
   return main('yellow', key, `<div class="lattopo" data-key="topo"><h1 class="big q">${julga ? 'Quem falou primeiro?' : 'Duelo na mesa!'}</h1>${cron()}</div><div class="latlados" data-key="lados">${lado(a, b)}${lado(b, a)}</div>
-    <p class="latnota" data-key="nota" role="status">${!julga ? 'Você está só olhando desta vez.' : meu ? 'Falta mais um juiz concordar. Dá para mudar.' : s.pede > 1 ? 'Vale quando dois juízes concordam.' : 'Você é o juiz: a sua palavra vale.'}</p>`,
+    <p class="latnota" data-key="nota" role="status">${!julga ? s.cheia ? 'A mesa está cheia. Você entra na próxima.' : 'Você está só olhando desta vez.' : meu ? 'Falta mais um juiz concordar. Dá para mudar.' : s.pede > 1 ? 'Vale quando dois juízes concordam.' : 'Você é o juiz: a sua palavra vale.'}</p>`,
   (julga ? `<button class="link" data-key="ng" data-a="latPonto" data-id="ninguem" aria-pressed="${meu === 'ninguem'}">${meu === 'ninguem' ? 'Você disse: ninguém acertou' : 'Ninguém acertou'}</button>` : '') + force('Seguir sem ponto'), 'lat latjuiz');
 }
 

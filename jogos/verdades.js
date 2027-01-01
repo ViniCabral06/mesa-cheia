@@ -2,7 +2,7 @@
 const { readFileSync } = require('fs'), { join } = require('path');
 const ESCREVE = 180, VOTA = 45, VOTA_CHEIA = 30, HISTORIA = 75; // segundos
 const CHEIA = 8; // acima disso, o voto é mais curto
-const FRASE = 80, SUGERE = 15, ENGANA = 3;
+const FRASE = 80, SUGERE = 15, ENGANA = 3, SEM_VEZ = 2; // SEM_VEZ empata a partida: com 20 pessoas e 10 vezes, quem só vota vence metade delas
 const VEZES = [6, 10, 0]; // quantas pessoas têm a vez; 0 é todo mundo
 
 // começos de frase, um por linha; "+ " = fora do grupo Crianças
@@ -33,7 +33,7 @@ const jogo = (f) => {
     cfg: (atual, c) => ({ verVezes: VEZES.includes(c.verVezes) ? c.verVezes : atual.verVezes }),
     rodadas: () => 1,
     start(r, list, ids) {
-      r.r = { ids, delta: Object.fromEntries(ids.map((i) => [i, 0])), ideias: Object.fromEntries(ids.map((i) => [i, ideias(r)])), ditas: {}, ok: {}, fila: [], n: 0, hist: [], chutes: {}, tarde: {} };
+      r.r = { ids, delta: Object.fromEntries(ids.map((i) => [i, 0])), ideias: Object.fromEntries(ids.map((i) => [i, ideias(r)])), ditas: {}, ok: {}, fila: [], sem: [], n: 0, hist: [], chutes: {}, tarde: {} };
       r.phase = 'ver_escreve'; f.due(r, ESCREVE);
     },
     close: {
@@ -42,9 +42,13 @@ const jogo = (f) => {
         for (const i in x.ditas) if (recusa(x.ditas[i])) { if (!mao) delete x.ditas[i]; } // com o tempo esgotado, o que estava completo na tela vale
         const l = f.shuffle(x.ids.filter((i) => x.ditas[i] && !recusa(x.ditas[i])));
         if (!l.length) { if (mao) return 'Ninguém terminou as três frases ainda.'; x.nada = true; return fim(r); }
-        const antes = r.verFalta || [], vez = r.cfg.verVezes || l.length; // quem ficou sem vez na partida passada sai na frente
-        l.sort((a, b) => antes.includes(b) - antes.includes(a));
-        x.fila = l.slice(0, vez); r.verFalta = l.slice(vez);
+        // quantas partidas cada um espera a vez: quem espera há mais tempo sai na frente (sala antiga guardava só a lista)
+        const antes = Array.isArray(r.verFalta) ? Object.fromEntries(r.verFalta.map((i) => [i, 1])) : r.verFalta || {}, vez = r.cfg.verVezes || l.length;
+        const falta = r.verFalta = Object.fromEntries(Object.entries(antes).filter(([i]) => f.get(r, i)));
+        l.sort((a, b) => (falta[b] || 0) - (falta[a] || 0));
+        x.fila = l.slice(0, vez); x.sem = l.slice(vez);
+        for (const i of x.fila) delete falta[i];
+        for (const i of x.sem) { falta[i] = (falta[i] || 0) + 1; x.delta[i] += SEM_VEZ; }
         proxima(r);
       },
       ver_vota(r) {
@@ -98,9 +102,9 @@ const jogo = (f) => {
     view(r, me) {
       const x = r.r;
       if (r.phase === 'ver_escreve') return { meu: x.ditas[me.id] || null, ideias: x.ideias[me.id] || [], vezes: r.cfg.verVezes };
-      if (r.phase === 'ver_fim') return { hist: x.hist, nada: !!x.nada, faro: Object.fromEntries(Object.entries(x.chutes).map(([i, l]) => [i, [l.filter(Boolean).length, l.length]])) };
-      const v = { n: x.n, de: x.n + x.fila.length, autor: x.autor, frases: x.ordem.map((k) => x.ditas[x.autor].l[k]), meu: x.votos[me.id] ?? null };
-      return r.phase === 'ver_revela' ? { ...v, falsa: x.ordem.indexOf(x.ditas[x.autor].falsa), votos: x.votos } : v;
+      if (r.phase === 'ver_fim') return { hist: x.hist, nada: !!x.nada, sem: x.sem || [], faro: Object.fromEntries(Object.entries(x.chutes).map(([i, l]) => [i, [l.filter(Boolean).length, l.length]])) };
+      const v = { n: x.n, de: x.n + x.fila.length, autor: x.autor, frases: x.ordem.map((k) => x.ditas[x.autor].l[k]), meu: x.votos[me.id] ?? null, sem: !!x.sem?.includes(me.id) };
+      return r.phase === 'ver_revela' ? { ...v, rufa: new Set(Object.values(x.votos)).size < 2 ? 1700 : undefined, falsa: x.ordem.indexOf(x.ditas[x.autor].falsa), votos: x.votos } : v;
     },
     bot(r, b, acts) {
       const x = r.r;

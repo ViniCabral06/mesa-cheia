@@ -174,7 +174,7 @@ function changed(prev, m) {
       if (toca) som('suspense');
       S.suspense = true;
       buzz([40, 160, 40, 160, 40, 160, 40]);
-      setTimeout(() => { if (!S.suspense) return; S.suspense = false; render(); buzz(200); confetti(); if (toca) som('revela'); }, m.phase === 'rated' ? 1700 : m.phase === 'det_fim' ? 7000 : m.phase === 'ct_match' ? 3600 : 2400);
+      setTimeout(() => { if (!S.suspense) return; S.suspense = false; render(); buzz(200); confetti(); if (toca) som('revela'); }, m.rufa || m.phase === 'rated' ? 1700 : m.phase === 'det_fim' ? 7000 : m.phase === 'ct_match' ? 3600 : 2400);
     }
   }
   if (m.phase === 'bum') buzz([500, 80, 300]);

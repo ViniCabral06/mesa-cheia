@@ -845,6 +845,10 @@ input { scroll-margin-bottom: 110px; }
   .tcap { margin-top: 2px; } .tctl button { min-height: 44px; } .tut .btn { min-height: 48px; padding: 4px 22px; } .tut .cta { padding: 8px 0; } .tut .waiting { padding: 8px 0; }
 }
 
+/* o arquivo do jogo ainda não chegou (telas.js): o aviso só aparece se demorar */
+.abre .body { justify-content: center; align-items: center; text-align: center; } .abre .body svg { width: 96px; margin-bottom: 18px; } .abre .big { font-size: 40px; }
+.abre .body > * { animation: up 320ms var(--out) 500ms both; }
+
 /* emotes: só para quem espera, pequenos e no máximo dois por vez */
 .emote { display: block; width: 100%; overflow: visible; stroke: var(--ink); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
 .emo-on .s > .body { padding-bottom: 62px; }

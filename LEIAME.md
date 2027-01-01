@@ -13,7 +13,9 @@ Só Mais Uma tem regras em `jogos/maisuma.js` e telas em `public/jogos/maisuma.j
 
 Fila do Boi tem regras em `jogos/boi.js` e telas em `public/jogos/boi.js`. `poe(filas, carta)` diz onde uma carta entra e o que ela leva; `boiOnde`, na tela, faz a mesma conta para mostrar onde a carta escolhida cairia agora. Mudou uma, mude a outra.
 
-Para incluir um jogo: uma entrada em `START` e as fases em `server.js`, e uma entrada em `GAMES` e as telas em `public/app.js`.
+Para incluir um jogo: as regras em `jogos/nome.js` (o começo de `jogos/base.js` diz o que vai nele) e uma linha em `jogos/index.js`; as telas em `public/jogos/nome.js`, o visual em `public/jogos.css` e o jogo em uma das `ABAS`. Não precisa de tag em `public/index.html`.
+
+As telas de `public/jogos/` e o `jogos.css` não pesam na abertura: `public/telas.js` traz tudo logo depois que a tela inicial aparece, com o jogo da sala na frente, e insiste se a rede falhar. Até lá, o nome e o mínimo de pessoas vêm na própria página (`{{TELAS}}`, preenchido por `server.js`), então as listas, a votação e a retrospectiva já mostram o jogo; partida e tutorial esperam com "Abrindo…". Por isso um arquivo de `public/jogos/` não pode usar nada de outro: eles chegam em qualquer ordem. `testes/arquivos.test.js` tem dois tetos: 330 KB para a tela inicial e 110 KB para o conjunto dos jogos novos.
 
 Modo Estrada (`/estrada`) é uma página à parte, que roda inteira no celular e abre sem internet: telas e regras em `public/estrada.js`, conteúdo em `public/estrada-listas.js`, visual em `public/estrada.css`. Cada toque é um lance guardado no aparelho; com sinal, `estrada.js` (servidor) só junta os lances de todos, e cada celular refaz a conta. `public/sw.js` guarda os arquivos para abrir sem sinal.
 

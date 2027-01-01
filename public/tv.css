@@ -128,30 +128,38 @@ body.tv { user-select: none; -webkit-user-select: none; }
 
 /* ---------- Golpe ao vivo: a sala do celular, grande ---------- */
 .tvs.gd .tvtopo { color: #f3d58a; }
-.tvgd { position: absolute; left: 580px; top: 190px; width: 760px; height: 434px; transform: scale(2.05); transform-origin: 50% 0; color: #f6e8cf; }
-.tvgd .gd-pavio { width: 480px; margin: 0 auto; }
-.tvgd .gd-sala { width: 100%; height: 408px; margin: 20px 0 0; transition: none; }
+.tvgd { position: absolute; left: 520px; top: 214px; width: 880px; height: 425px; transform: scale(2); transform-origin: 50% 0; color: #f6e8cf; }
+.tvgd .gd-pavio { position: absolute; left: 200px; top: -16px; width: 480px; margin: 0; }
+.tvgd .gd-sala { width: 100%; height: 425px; margin: 0; transition: none; }
 .tvgd .gd-sala .gd-fumo { display: none; }
+.tvgd .gd-sala .gd-tampo { inset: 17% 10% 13%; }
+.tvgd .gd-sala .gd-centro { top: 49%; width: 240px; }
 /* na TV sobra espaço e ninguém toca: o boneco cresce, e as cartas e as moedas saem de cima do rosto */
-.tvgd .gd-sala .gd-l { width: 96px; margin-left: -48px; scale: 1; }
-.tvgd .gd-sala .gd-av { width: 60px; height: 60px; }
-.tvgd .gd-sala .gd-av .orn { left: 4px; width: 46px; height: 51px; }
-.tvgd .gd-sala .gd-mini { margin-top: -3px; }
-.tvgd .gd-sala .gd-nome { font-size: 14px; max-width: 96px; }
-.tvgd .gd-sala .gd-l > .gd-din { right: -10px; top: -2px; font-size: 15px; }
+.tvgd .gd-sala .gd-l { width: 116px; margin-left: -58px; scale: 1; }
+.tvgd .gd-sala .gd-av { width: 76px; height: 76px; }
+.tvgd .gd-sala .gd-av .orn { left: 5px; width: 60px; height: 66px; }
+.tvgd .gd-sala .gd-mini { margin-top: -6px; }
+.tvgd .gd-sala .gd-c.mi { width: 36px; }
+.tvgd .gd-sala .gd-nome { font-size: 18px; max-width: 116px; }
+.tvgd .gd-sala .gd-l > .gd-din { right: -6px; top: -2px; font-size: 18px; }
+/* com 10 ou mais a roda aperta: o nome continua em 28 px */
+.tvgd .gd-sala.lotada .gd-l { width: 88px; margin-left: -44px; } .tvgd .gd-sala.lotada .gd-tampo { inset: 30% 3% 27%; }
+.tvgd .gd-sala.lotada .gd-centro { top: 46%; }
+.tvgd .gd-sala.lotada ~ .tvbanco { left: 90%; bottom: 42%; }
+.tvgd .gd-sala.lotada .gd-av { width: 52px; height: 52px; } .tvgd .gd-sala.lotada .gd-av .orn { left: 3px; width: 40px; height: 45px; }
+.tvgd .gd-sala.lotada .gd-c.mi { width: 26px; } .tvgd .gd-sala.lotada .gd-nome { font-size: 14px; max-width: 88px; } .tvgd .gd-sala.lotada .gd-l > .gd-din { font-size: 15px; }
 .tvbanco { position: absolute; left: 50%; bottom: 0; translate: -50% 0; }
 
 /* ---------- resultados: a tela do celular aberta em colunas ---------- */
 .tvarea { position: absolute; left: 56px; right: 56px; top: 206px; bottom: 30px; }
-.tvfolha.body { position: absolute; left: 50%; top: 50%; display: block; flex: none; height: auto; min-height: 0; max-width: none; margin: 0; overflow: visible; padding: 0; column-gap: 56px; pointer-events: none; }
-.tvfolha.body > * { break-inside: avoid; }
-.tvfolha.body > h2 { break-after: avoid; }
-/* lista comprida (Quem era quem, placar de mesa cheia) continua na coluna ao lado */
-.tvfolha.body > :is(ul, ol):has(> li:nth-child(7)) { break-inside: auto; }
-.tvfolha.body > :is(ul, ol) > li { break-inside: avoid; }
+.tvfolha.body { position: absolute; left: 50%; top: 50%; display: flex; flex-flow: column wrap; justify-content: center; align-content: center; flex: none; min-height: 0; max-width: none; margin: 0; overflow: visible; padding: 0; gap: 18px 56px; pointer-events: none; }
+.tvfolha.body > * { flex: none; width: 372px; margin: 0; }
+.tvfolha.body > .tvlarga { width: 800px; }
+.tvfolha .tvlarga:is(ul, ol), .tvfolha .tvlarga > :is(ul, ol) { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; align-content: start; }
+.tvfolha .tvsem { grid-column: auto; display: block; opacity: .8; font-weight: 800; }
 .tvfolha > :first-child { margin-top: 0; }
 .tvfolha h2:first-child { margin-top: 0; }
-.tvfolha h2 { break-after: avoid; margin: 18px 0 10px; }
+.tvfolha h2 { margin: 0 0 10px; }
 .tvfolha [data-key="fora"], .tvfolha .btn, .tvfolha .link, .tvfolha .ammo, .tvfolha .depois, .tvfolha .waiting, .tvfolha .rwbar, .tvfolha .tourb { display: none; }
 
 /* Stop: escolher de quem é a ficha é com o dedo, no celular; aqui fica a de quem fez mais pontos */

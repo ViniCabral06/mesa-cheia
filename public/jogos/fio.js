@@ -35,6 +35,7 @@ function fioPainel() { // o detonador e o que ainda falta cortar
 }
 const fioCls = (o) => !o ? 'fecha' : `${o[1] === 2 ? 'corte' : 'vista'} ${o[0] ? '' : 'verm'}`;
 const fioMini = (l, alvo) => `<span class="fiomini">${l.map((o, k) => `<i class="${fioCls(o)} ${k === alvo ? 'mira' : ''}">${o ? o[0] || '!' : ''}</i>`).join('')}</span>`;
+// botão e fio parado têm data-key diferente: o app não troca a tag de quem ficou, e o antigo sobraria na tela
 // quem está sendo apontado agora: o lance, a mira ao vivo ou a escolha deste celular
 function fioAlvo() {
   const s = S.st, e = fioEsc(), l = s.lance;
@@ -46,24 +47,24 @@ function fioLinha(id, aberta, alvo) {
   const nome = `<b>${p ? orn(p, '', true) : ''}<span>${fioNome(id)}</span>${disse.length ? `<small>disse ${lista(disse)}</small>` : ''}</b>`;
   if (!aberta) return `<li data-key="p${id}" class="${s.daVez === id ? 'vez' : ''}"><button data-a="fioAbre" data-id="${id}" aria-label="Ver os fios ${fioDe(id)}">${nome}${fioMini(l, at)}</button></li>`;
   return `<li data-key="p${id}" class="aberta ${s.daVez === id ? 'vez' : ''}">${nome}<div class="fiofios">${l.map((o, k) => {
-    const cls = `${fioCls(o)} ${k === at ? `mira ${s.lance && !s.lance.res ? 'treme' : ''}` : ''}`, txt = o ? o[0] || '!' : `${k + 1}º`, diz = o ? `${o[0] || 'vermelho'}, ${o[1] === 2 ? 'cortado' : 'à vista'}` : `${k + 1}º fio, fechado`;
-    return minha && !(o && (o[1] === 2 || !fioTenho(o[0]))) ? `<button data-key="w${k}" data-a="fioMira" data-id="${id}" data-at="${k}" class="${cls}" aria-pressed="${k === at}" aria-label="${diz}">${txt}</button>` : `<i data-key="w${k}" class="${cls}" role="img" aria-label="${diz}">${txt}</i>`;
+    const cls = `${fioCls(o)} ${k === at ? `mira ${s.lance && !s.lance.res ? 'fiotre' : ''}` : ''}`, txt = o ? o[0] || '!' : `${k + 1}º`, diz = o ? `${o[0] || 'vermelho'}, ${o[1] === 2 ? 'cortado' : 'à vista'}` : `${k + 1}º fio, fechado`;
+    return minha && !(o && (o[1] === 2 || !fioTenho(o[0]))) ? `<button data-key="b${k}" data-a="fioMira" data-id="${id}" data-at="${k}" class="${cls}" aria-pressed="${k === at}" aria-label="${diz}">${txt}</button>` : `<i data-key="w${k}" class="${cls}" role="img" aria-label="${diz}">${txt}</i>`;
   }).join('')}</div></li>`;
 }
 function fioMesa() {
   const s = S.st, todos = s.ordem.filter((i) => s.fios[i]), eu = todos.indexOf(s.me), l = [...todos.slice(eu + 1), ...todos.slice(0, Math.max(0, eu))], alvo = fioAlvo(), e = fioEsc();
   if (s.fios.mesa) l.push('mesa');
   const abre = alvo && l.includes(alvo.id) && (s.lance || !e.id) ? alvo.id : l.includes(e.id) ? e.id : l.includes(S.fioA) ? S.fioA : l[0];
-  return `<ul class="fiomesa ${l.length > 4 ? 'dupla' : ''}" data-key="mesa">${l.map((id) => fioLinha(id, id === abre, alvo)).join('')}</ul>`;
+  return `<ul class="fiomesa ${l.length > 4 ? 'fioduas' : ''}" data-key="mesa">${l.map((id) => fioLinha(id, id === abre, alvo)).join('')}</ul>`;
 }
 // os próprios fios, na ordem; iguais seguidos viram um botão só
 function fioMeus(pode) {
   const s = S.st, e = fioEsc(), alvo = fioAlvo(), g = [];
   s.meus.forEach(([v, est], at) => { const u = g.at(-1); if (u && v && u.v === v && u.est === est) u.ats.push(at); else g.push({ v, est, ats: [at] }); });
   return `<section class="fiomeus" data-key="meus"><h2>Seus fios <small>${pode ? 'toque em um número' : 'não mostre a tela'}</small></h2><div class="fiofios">${g.map(({ v, est, ats }) => {
-    const mira = alvo?.id === s.me && ats.includes(alvo.at), cls = `${est === 2 ? 'corte' : est === 1 ? 'vista' : 'meu'} ${v ? '' : 'verm'} ${mira ? `mira ${s.lance && !s.lance.res ? 'treme' : ''}` : ''}`, txt = `${v || '!'}${ats.length > 1 ? `<small>×${ats.length}</small>` : ''}`;
+    const mira = alvo?.id === s.me && ats.includes(alvo.at), cls = `${est === 2 ? 'corte' : est === 1 ? 'vista' : 'fiomeu'} ${v ? '' : 'verm'} ${mira ? `mira ${s.lance && !s.lance.res ? 'fiotre' : ''}` : ''}`, txt = `${v || '!'}${ats.length > 1 ? `<small>×${ats.length}</small>` : ''}`;
     const diz = `${v || 'vermelho'}${ats.length > 1 ? `, ${ats.length} fios` : ''}${est === 2 ? ', cortado' : est ? ', a mesa já viu' : ''}`;
-    return pode && v && est !== 2 ? `<button data-key="m${ats[0]}" data-a="fioNum" data-v="${v}" data-at="${ats[0]}" class="${cls}" aria-pressed="${e.meu === v}" aria-label="${diz}">${txt}</button>` : `<i data-key="m${ats[0]}" class="${cls}" role="img" aria-label="${diz}">${txt}</i>`;
+    return pode && v && est !== 2 ? `<button data-key="b${ats[0]}" data-a="fioNum" data-v="${v}" data-at="${ats[0]}" class="${cls} ${ats.length > 1 ? 'varios' : ''}" aria-pressed="${e.meu === v}" aria-label="${diz}">${txt}</button>` : `<i data-key="m${ats[0]}" class="${cls}" role="img" aria-label="${diz}">${txt}</i>`;
   }).join('')}</div></section>`;
 }
 const fioTopo = (t, sub, lado) => `<div class="fiotopo" data-key="topo"><div role="status"><h1>${t}</h1><p>${sub}</p></div>${lado}</div>`;
@@ -86,7 +87,7 @@ function fioDiz() { // [título, frase]
     return [`Vez de ${nome(s.daVez)}`, !s.mira ? 'Pensando no que cortar…' : s.mira.id === s.me ? `Apontou para o seu ${s.mira.at + 1}º fio. Cara de paisagem!` : `Apontando para o ${s.mira.at + 1}º fio ${fioDe(s.mira.id)}.`];
   }
   const eu = l.de === s.me, erros = `O detonador andou: ${s.erros} de ${s.aguenta}.`;
-  if (!l.res) return [`${eu ? 'Você disse' : `${nome(l.de)} disse`}: ${l.v}!`, `No ${l.at + 1}º fio ${fioDe(l.alvo)}. Ninguém respira…`];
+  if (!l.res) return [`Será um ${l.v}?`, `${you(l.de)} vai cortar o ${l.at + 1}º fio ${fioDe(l.alvo)}…`];
   if (l.res === 'cortou') return l.alvo ? ['Cortou!', `Saiu um ${l.v} ${fioDe(l.de)} e um ${fioDe(l.alvo)}.`] : [`${eu ? 'Você fechou' : `${nome(l.de)} fechou`} o ${l.v}!`, `Tinha na mão ${fioConta(l.qt, 'o último', `os # últimos`)}.`];
   if (l.res === 'errou') return [`Ops, era um ${l.saiu}!`, erros];
   if (l.res === 'ajuda') return [`${you(l.de)} mostrou um ${l.saiu}`, 'Preferiu não cortar. O detonador não mexeu.'];
@@ -100,7 +101,7 @@ function fioEfeito() { // uma vez por lance
   if (!l) { if (fioMinha()) { buzz([80, 50, 80]); som('vez'); } return; }
   if (!l.res) { buzz([12, 200, 12, 200, 12, 200, 12, 160, 12, 120, 12]); return som('suspense'); }
   if (l.bum) { buzz([400, 80, 300]); som('estouro'); if (!calm.matches) confetti(160); return; }
-  if (l.res === 'cortou') { buzz([20, 40, 60]); if (!calm.matches) sparks(innerWidth / 2, innerHeight * 0.35); } else buzz(l.res === 'ajuda' ? 20 : [140, 60, 140]);
+  buzz(l.res === 'cortou' ? [20, 40, 60] : l.res === 'ajuda' ? 20 : [140, 60, 140]);
 }
 function fioJogo() {
   const s = S.st, l = s.lance, minha = fioMinha(), e = fioEsc(), key = 'fioM' + fioChave();
@@ -110,7 +111,7 @@ function fioJogo() {
   const abre = minha && e.meu && s.ajudas > 0 && s.meus.some(([v, est]) => v === e.meu && !est);
   const pe = !minha ? l ? '' : s.fora || isHost() ? force(`Passar a vez de ${esc(P(s.daVez).name)}${P(s.daVez).on ? ' (conta um erro)' : ''}`) : ''
     : `${so ? btn('fioCorta', fioConta(fioTenho(e.meu), `Cortar o último ${e.meu}`, `Cortar os # últimos ${e.meu}`), 'data-key="ok"')
-      : btn('fioCorta', !e.meu ? 'Escolha um número seu' : e.at === null ? `Aponte quem tem outro ${e.meu}` : `Cortar: ${certo ? `o ${e.meu}` : `o ${e.at + 1}º é ${e.meu}`}, ${e.id === 'mesa' ? 'da mesa' : esc(P(e.id).name)}`, `data-key="ok" ${e.meu && e.at !== null ? '' : 'disabled'}`)}
+      : btn('fioCorta', !e.meu ? 'Escolha um número seu' : e.at === null ? `Aponte quem tem outro ${e.meu}` : `Cortar o ${e.meu}: ${certo ? '' : `${e.at + 1}º fio `}${fioDe(e.id)}`, `data-key="ok" ${e.meu && e.at !== null ? '' : 'disabled'}`)}
       ${s.ajudas > 0 ? `<button class="link" data-key="ajuda" data-a="fioAjuda" ${abre ? '' : 'disabled'}>${e.arma ? 'Toque de novo para confirmar' : abre ? `Não cortar: mostrar meu ${e.meu} (${fioConta(s.ajudas, 'resta 1', 'restam #')})` : `Sem certeza? Dá para mostrar um fio seu (${s.ajudas})`}</button>` : ''}`;
   return main(minha || l?.de === s.me ? 'yellow' : 'sky', key, `${fioTopo(t, sub, l ? `<div class="fiolado ${l.res ? l.res === 'cortou' ? 'corta' : '' : 'abre'}">${FIO_TESOURA}</div>` : cron())}
     ${fioPainel()}${fioMesa()}${s.meus ? fioMeus(minha) : '<p class="note" data-key="fora">Você está assistindo e entra na próxima partida.</p>'}`, pe, 'fio');
@@ -118,10 +119,10 @@ function fioJogo() {
 
 /* ---------- o fim ---------- */
 function fioFim() {
-  const s = S.st, key = rkey('fioF'), v = s.venceu, t = v ? 'Marmita desarmada!' : 'A marmita venceu!', sobe = s.prox > s.nivel;
+  const s = S.st, key = rkey('fioF'), v = s.venceu, t = v ? 'Bomba desarmada!' : 'A bomba venceu!', sobe = s.prox > s.nivel;
   if (v && S.fioC !== key) { S.fioC = key; setTimeout(() => confetti(), 400); }
   const pe = !isHost() ? onward() : btn('next', v ? sobe ? `Encarar o nível ${s.prox}` : 'Desarmar outra vez' : 'Tentar de novo') + `<button class="link" data-key="fin" data-a="finish">${S.arm === 'finish' ? 'Toque de novo para confirmar' : 'Encerrar e ver o pódio'}</button>`;
-  return main(v ? 'green' : 'red', key, `<div class="stage tight">${v ? RAYS : ''}<div class="fiofim">${fioArte(v ? 'riso' : 'bum', v ? 'ok!' : '0:00')}</div><h1 class="big pop" style="font-size:${fit(t, 330, 48)}px">${t}</h1><p class="lead">${v ? `Nível ${s.nivel} vencido ${s.erros ? `com ${fioConta(s.erros, '1 erro', '# erros')}` : 'sem nenhum erro'}. 3 pontos para cada um. ${sobe ? '' : 'Não existe nível mais difícil que este!'}` : `Nível ${s.nivel}. Todo mundo perde junto, e ninguém tem culpa: marmita é assim mesmo.`}</p></div>
+  return main(v ? 'green' : 'red', key, `<div class="stage tight">${v ? RAYS : ''}<div class="fiofim">${fioArte(v ? 'riso' : 'bum', v ? 'ok!' : '0:00')}</div><h1 class="big pop" style="font-size:${fit(t, 330, 48)}px">${t}</h1><p class="lead">${v ? `Nível ${s.nivel} vencido ${s.erros ? `com ${fioConta(s.erros, '1 erro', '# erros')}` : 'sem nenhum erro'}. 3 pontos para cada um. ${sobe ? '' : 'Não existe nível mais difícil que este!'}` : `Nível ${s.nivel}. Todo mundo perde junto, e ninguém tem culpa: bomba é assim mesmo.`}</p></div>
     ${prendaCard()}${s.prenda ? '<p class="note">A prenda saiu no sorteio entre a mesa toda.</p>' : ''}<h2>O que cada um tinha</h2><ul class="fiomesa fiotudo">${Object.entries(s.fios).map(([id, l]) => `<li><b>${id === 'mesa' ? '' : orn(P(id), '', true)}<span>${fioNome(id)}</span></b>${fioMini(l, -1)}</li>`).join('')}</ul><h2>Placar</h2>${scores()}`, pe, 'result fio');
 }
 

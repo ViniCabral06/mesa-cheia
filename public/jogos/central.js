@@ -75,7 +75,7 @@ function cenComanda() {
   const o = S.st.ordem;
   if (!o) return `<div class="cenord vazia" data-key="o0"><p class="cennome" style="font-size:34px">Respire: já vem outra ordem.</p></div>`;
   const p = cenPrazo(o), selo = o.por === 'fez' ? '<em class="censelo boa">Cumprida!</em>' : o.por === 'venceu' ? '<em class="censelo ruim">Queimou!</em>' : o.por === 'troca' ? '<em class="censelo">Trocou!</em>' : '';
-  const maior = innerHeight >= 700 ? 60 : !o.depois ? 52 : S.st.cozinhas.length > 1 ? 40 : 46; // tela baixa: o nome em duas linhas e o número da roda precisam caber juntos
+  const maior = innerHeight >= 700 ? 60 : innerHeight <= 600 ? (o.depois ? 30 : 44) : !o.depois ? 52 : S.st.cozinhas.length > 1 ? 40 : 46; // tela baixa: o nome em duas linhas e o número da roda precisam caber juntos
   return `<div class="cenord ${o.por}" data-key="o${o.n}" aria-live="assertive"><div class="cenprazo" role="timer" aria-label="Prazo da ordem"><i data-key="p${p.k}" style="${cenBarra(p)}"></i></div>
     <p class="cenverbo">${esc(o.antes)}</p><p class="cennome" style="font-size:${fit(o.nome, Math.min(innerWidth, 460) - 76, maior)}px">${esc(o.nome)}</p>${o.depois ? `<p class="cennum">${esc(o.depois)}</p>` : ''}${selo}</div>`;
 }

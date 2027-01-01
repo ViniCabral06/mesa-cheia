@@ -16,7 +16,8 @@ async function sala(kind, cfg, extra = nomes) {
   return { m, a };
 }
 // o que só a pessoa da vez pode ver
-const SO_DELE = ['word', 'mao', 'said', 'w', 'note', 'num', 'my', 'myVote', 'cart', 'casa'];
+const SO_DELE = ['word', 'mao', 'said', 'w', 'note', 'num', 'my', 'myVote', 'cart', 'casa', 'card', 'trap', 'names', 'k', 'cena', 'papel', 'falsa', 'prompts'];
+const vazio = (v) => v == null || v === false || (typeof v === 'object' && !Object.keys(v).length);
 function joga(s) { // um toque de quem está com o celular, ou da mesa
   const outro = s.players.find((p) => p.id !== s.me && p.playing).id, n = s.round + s.players.findIndex((p) => p.id === s.me);
   switch (s.phase) {
@@ -40,24 +41,60 @@ function joga(s) { // um toque de quem está com o celular, ou da mesa
     case 'quei_dica': return { t: 'tu_diz', l: [`zu${n}x`, `vu${n}k`] };
     case 'quei_ver': return { t: 'quei_mostra' };
     case 'quei_chute': return { t: 'tu_chuta', text: 'nada a ver' };
-    case 'quei_julga': return { t: 'tu_julga', ok: false };
+    case 'ask': return s.espia ? { t: 'espiou' } : { t: 'turn', at: s.turn };
+    case 'rate': return { t: 'rate', v: 1 + n % 9 };
+    case 'hint': return { t: 'hint', text: 'coisa do tema' };
+    case 'sort': return s.junto ? { t: 'force' } : { t: 'agree' };
+    case 'play': assert.deepEqual(Object.keys(s.names), [s.testa]); return { t: 'found', at: s.turn };
+    case 'veto': return { t: 'veto', v: [] };
+    case 'aposta': return { t: 'aposta', v: n % 4 };
+    case 'repesca': return { t: 'repesca', v: s.ws[0] };
+    case 'duelo': case 'desempate': return { t: 'duelo', m: s.m, v: n % 2 };
+    case 'minerva': return { t: 'minerva', v: 0 };
+    case 'dica': return { t: 'dica', w: 'Xyzw' + 'abcdefghij'[s.clues.length % 10], n: 1 };
+    case 'aponta': assert.equal(s.k, undefined); return { t: 'aponta', i: s.o.findIndex((o) => !o), at: s.last?.n || 0 };
+    case 'pre_papel': return { t: 'pre_vi' };
+    case 'pre_pergunta': return { t: 'pre_diz', v: s.falas.length > 2 ? 'achou' : 'sim' };
+    case 'pre_voto': return { t: 'pre_vota', id: s.players.find((p) => p.id !== s.me && p.id !== s.pref).id };
+    case 'lin_poe': return { t: 'lin_poe', n: s.n, at: n % (s.linha.length + 1) };
+    case 'lin_vira': return { t: 'lin_vai', n: s.n };
+    case 'vai': return { t: 'valendo' };
+    case 'fala': return s.ok > 1 ? { t: 'force' } : { t: 'carta', v: 'sim', at: s.n };
+    case 'mim_cena': case 'mim_passa': case 'mim_atua': return { t: 'mimGo' };
+    case 'mim_chute': return { t: 'mimGuess', text: `chute ${s.me}` };
+    case 'mim_vota': return { t: 'mimVote', hit: 's', star: s.modo === 'radio' ? 'ninguem' : s.chain.find((i) => i !== s.me) };
+    case 'pal_prep': return s.me === s.speaker ? { t: 'palStyle', style: s.styleOpts[0] } : { t: 'palSlide', v: 0 };
+    case 'pal_show': return { t: 'palNext' };
+    case 'pal_vota': return { t: 'palVote', rate: 4, best: s.slides.findIndex((o) => o.by !== s.me) };
+    case 'esp_arm': return { t: 'espArm', v: 0 };
+    case 'esp_live': return s.espia ? { t: 'espiou' } : { t: 'force' };
+    case 'esp_check': return { t: 'espCheck', v: '2' };
+    case 'esp_pesca': return { t: 'espFish', w: s.fishOpts.slice(0, 3) };
+    case 'per_resp': { const q = s.tasks.find((o) => !o.ans); return { t: 'perAns', k: q.k, text: `frase ${s.me} ${q.k}` }; }
+    case 'per_duelo': return { t: 'perVote', v: 0 };
+    case 'per_ouro_vota': return { t: 'perVote', id: s.ouroList.find((o) => o.id !== s.me).id };
+    case 'tra_ver': return { t: 'tu_pronto' };
+    case 'tra_vez': return { t: 'tra_risca', at: s.at, d: '10102020' };
+    case 'tra_voto': return { t: 'tu_vota', id: outro };
+    case 'tra_chute': return { t: 'tu_chuta', text: 'nada' };
+    case 'tra_julga': case 'quei_julga': return { t: 'tu_julga', ok: false };
   }
 }
 async function partida({ a }, kind) {
   const viu = new Set(), fases = new Set(); let preso = 0;
   a.manda({ t: 'start' }); await a.espera((c) => c.st.phase !== 'lobby');
-  for (let i = 0; i < 400 && a.st.phase !== 'final'; i++) {
+  for (let i = 0; i < 900 && a.st.phase !== 'final'; i++) {
     const s = a.st, antes = a.msgs.length; let msg;
     fases.add(s.phase);
     if (s.passa) {
       assert.equal(s.me, ''); assert.equal(s.junto, true);
-      for (const k of SO_DELE) assert.ok(s[k] == null || (k === 'cart' && !s.cart) || (k === 'mao' && !s.mao.length), `${kind} ${s.phase}: ${k} chegou antes do toque`);
+      for (const k of SO_DELE) assert.ok(vazio(s[k]) || (k === 'w' && Array.isArray(s.w)) || (k === 'cena' && s.phase === 'mim_vota') || (k === 'cart' && kind === 'proibida'), `${kind} ${s.phase}: ${k} chegou antes do toque`);
       msg = { t: 'peguei', id: s.passa };
     } else {
       if (!s.junto) viu.add(s.me);
-      msg = s.junto && !['guess', 'talk', 'mar_mesa', 'dup_mesa'].includes(s.phase) ? null : joga(s);
-      if (!msg) msg = { t: ['tutorial'].includes(s.phase) || !/result|tally|chosen|quoted|owned|verdade|perola|_fim/.test(s.phase) ? 'force' : 'next' };
-      if (!s.junto && JOGOS[kind].includes(s.phase)) assert.notEqual(msg.t, 'force', `${kind} ${s.phase}: não sei jogar esta fase`);
+      msg = s.junto && !['guess', 'talk', 'mar_mesa', 'dup_mesa', 'sort', 'lin_vira'].includes(s.phase) ? null : joga(s);
+      if (!msg) msg = { t: ['tutorial'].includes(s.phase) || !/result|tally|chosen|quoted|owned|verdade|perola|_fim|rated|sorted|espiado|campeao|dfim|per_res$/.test(s.phase) ? 'force' : 'next' };
+      if (!s.junto && JOGOS[kind][s.phase] && !['fala', 'esp_live'].includes(s.phase)) assert.notEqual(msg.t, 'force', `${kind} ${s.phase}: não sei jogar esta fase`);
     }
     a.manda({ ...msg, como: s.me });
     await a.espera((c) => c.msgs.length > antes && c.msgs.slice(antes).some((x) => x.t === 'state' || x.t === 'error'));
@@ -65,14 +102,54 @@ async function partida({ a }, kind) {
     assert.ok(!erro || ++preso < 3, `${kind} ${s.phase}: ${erro?.text}`);
   }
   assert.equal(a.st.phase, 'final', `${kind} parou em ${a.st.phase}`);
-  assert.equal(viu.size, 5, `${kind}: todos pegaram o celular`);
+  if (Object.keys(JOGOS[kind]).some((f) => JOGOS[kind][f] === 'todos' && fases.has(f))) assert.equal(viu.size, 5, `${kind}: todos pegaram o celular`);
   return fases;
 }
-for (const kind of Object.keys(JOGOS)) test(`${kind}: a partida inteira em um celular`, async () => {
+for (const kind of Object.keys(JOGOS).filter((k) => k !== 'bomba')) test(`${kind}: a partida inteira em um celular`, async () => {
   const s = await sala(kind, { rounds: 2 });
   const fases = await partida(s, kind);
-  assert.ok([...fases].some((f) => JOGOS[kind].includes(f)));
+  assert.ok([...fases].some((f) => JOGOS[kind][f]));
   await s.a.sai();
+});
+test('Bomba-Relógio: sem cortina no meio da pressa, e a bomba anda com o celular', async () => {
+  const { a } = await sala('bomba', { rounds: 1 });
+  a.manda({ t: 'start' }); await a.espera((c) => c.st.phase === 'acende');
+  assert.ok(a.st.aberto && a.st.me === a.st.cur); a.manda({ t: 'acende', como: a.st.me }); await a.espera((c) => c.st.phase === 'pavio');
+  for (let i = 0; i < 6; i++) { const { me, n } = a.st; a.manda({ t: 'passa', at: n, como: me }); await a.espera((c) => c.st.n !== n); assert.ok(!a.st.passa && a.st.me === a.st.cur && a.st.me !== me); }
+  await a.sai();
+});
+for (const [nome, kind, cfg] of [['Ordem Secreta com a fila de cada um', 'ordem', { ordemModo: 'cada' }], ['Mímica em fila', 'mimica', { mimModo: 'mimica' }], ['Mata-mata de 8', 'chave', { tamanho: 8 }]]) test(nome, async () => {
+  const s = await sala(kind, { rounds: 1, ...cfg });
+  await partida(s, kind);
+  await s.a.sai();
+});
+test('o relógio espera a cortina e quem decora, e some quando todos passam o celular', async () => {
+  const { m, a } = await sala('prefeito', { rounds: 1 }), tv = await m.tv(a.code);
+  a.manda({ t: 'start' });
+  while (a.st.phase !== 'pre_pergunta') { const n = a.msgs.length; a.manda(a.st.passa ? { t: 'peguei', id: a.st.passa } : a.st.phase === 'pre_papel' ? { t: 'pre_vi' } : { t: 'ping' }); await a.espera((c) => c.msgs.length > n); }
+  assert.ok(a.st.passa); assert.equal(a.st.ms, undefined);
+  await new Promise((ok) => setTimeout(ok, 1200));
+  a.manda({ t: 'peguei', id: a.st.passa }); await a.espera((c) => c.st.ms);
+  assert.ok(a.st.ms > 239500, `o tempo correu na cortina: ${a.st.ms}`);
+  await tv.espera((c) => c.st.ms > 239000);
+  a.manda({ t: 'pre_diz', v: 'sim', como: a.st.me }); await a.espera((c) => c.st.falas.length === 1); assert.ok(a.st.ms < 240000);
+  a.manda({ t: 'kind', kind: 'linha' }); a.manda({ t: 'lobby', kind: 'linha' }); await a.espera((c) => c.st.phase === 'lobby');
+  a.manda({ t: 'start' }); await a.espera((c) => c.st.phase === 'lin_poe'); a.manda({ t: 'peguei', id: a.st.passa }); await a.espera((c) => c.st.linha);
+  assert.equal(a.st.ms, undefined);
+  await Promise.all([a, tv].map((x) => x.sai()));
+});
+test('Quem Sou Eu? com parte da mesa em outro celular: ninguém do aparelho dividido vê o próprio nome', async () => {
+  const { m, a } = await sala('quemsou', { rounds: 1 }), b = await m.entra('Zeca', a.code);
+  a.manda({ t: 'start' }); await b.espera((c) => c.st.phase === 'play');
+  const vistos = new Set();
+  for (let i = 0; i < 6; i++) {
+    const s = b.st, vez = s.order[s.turn % s.order.length]; await a.espera((c) => c.st.turn === s.turn);
+    assert.ok(Object.keys(a.st.names).every((k) => k === vez)); vistos.add(vez);
+    if (vez === s.me) { assert.deepEqual(Object.keys(a.st.names), [vez]); a.manda({ t: 'turn', at: s.turn, como: a.st.me }); } else { assert.equal(a.st.passa, vez); assert.deepEqual(a.st.names, {}); b.manda({ t: 'turn', at: s.turn }); }
+    await b.espera((c) => c.st.turn !== s.turn);
+  }
+  assert.equal(vistos.size, 6);
+  await Promise.all([a, b].map((x) => x.sai()));
 });
 test('temas escritos pela mesa: cada um escreve na sua vez', async () => {
   const s = await sala('impostor', { rounds: 1, write: true, words: 1 });

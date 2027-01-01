@@ -39,7 +39,7 @@
 
 ## Parte 2
 
-- [ ] Jogos de uma pessoa por vez e os que pedem ajuste de tela, um commit por jogo, cada um entrando em `JOGOS` com a partida inteira no teste.
+- [x] Jogos de uma pessoa por vez e os que pedem ajuste de tela (feitos em um commit só, porque dividem a mesma regra de relógio e de cortina), cada um entrando em `JOGOS` com a partida inteira no teste.
 
 ## Parte 3
 

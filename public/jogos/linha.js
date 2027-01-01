@@ -75,7 +75,7 @@ function linVira() {
   }
   const eu = P(s.me).done;
   return main(s.fora ? 'sky' : ok ? 'green' : 'pink', key, `<p class="linsusp viu" data-key="t1" role="status">${s.fora ? `Foi em ${s.ano}!` : ok ? 'Acertou!' : s.meu !== null ? 'Errou!' : s.cedo ? 'Viraram antes!' : 'Acabou o tempo!'}</p>${linCarta(linRoda(s.ano), s.fora || ok ? '' : 'cai')}${meio}<h2 class="linacertou" data-key="h2">Quem acertou</h2>${linMesa(true)}`,
-    (s.fora ? '' : eu ? `<p class="waiting">${missing()}</p>` : btn('linVai', ultima, 'data-key="vai"')) + force('Seguir sem esperar'), 'linvira');
+    (s.junto ? btn('linVai', ultima) : s.fora ? '' : eu ? `<p class="waiting">${missing()}</p>` : btn('linVai', ultima, 'data-key="vai"')) + (s.junto ? '' : force('Seguir sem esperar')), 'linvira');
 }
 
 /* ---------- o fim ---------- */

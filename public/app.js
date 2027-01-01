@@ -407,7 +407,7 @@ const ABAS = {
   turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave', 'verdades']],
   palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos', 'dublagem']],
   times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'codigo', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal', 'central']],
-  um: ['Um celular', 'O celular passa de mão em mão. Com a TV ligada, ela mostra os resultados.', ['impostor', 'provavel', 'nunca', 'isso', 'disse', 'mentira', 'querendo', 'maria', 'dupla', 'queimada']],
+  um: ['Um celular', 'O celular passa de mão em mão. Com a TV ligada, ela mostra os resultados.', ['impostor', 'provavel', 'nunca', 'isso', 'disse', 'mentira', 'querendo', 'maria', 'dupla', 'queimada', 'nota', 'ordem', 'quemsou', 'chave', 'agentes', 'prefeito', 'linha', 'proibida', 'tempos', 'bomba', 'mimica', 'palestra', 'especialista', 'perolas', 'traco']],
   estrada: ['Estrada', 'Para jogar no carro, até sem internet.', []],
   todos: ['Todos', '', null],
 };
@@ -435,12 +435,12 @@ function bar() {
   const s = S.st;
   const t = s.vez && s.voltas && /^cas_/.test(s.phase) ? `Rodada ${s.vez} de ${s.voltas}` : s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : s.kind === 'golpe' && s.rounds === 1 ? 'Golpe' : s.kind === 'codigo' ? s.extra ? 'Rodada extra' : `Rodada ${s.n}/${s.de}` : ['proibida', 'tempos', 'linha', 'corrida', 'boi', 'verdades', 'nalata', 'quiz', 'fio'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
   const mine = s.sides && s.phase !== 'lobby' && meuT(); // nos jogos de times, a bolinha lembra a sua cor
-  const menu = '<button data-a="menu" aria-label="Abrir menu da sala">Menu</button>', daMao = s.gente && !s.junto && !['lobby', 'final', 'tutorial'].includes(s.phase); // no celular dividido, com uma pessoa só
-  return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${daMao ? `<b>Com ${esc(P(s.me).name)}</b>` : s.passa ? menu : `${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : isHost() ? '' : '<button data-a="tour">Jogos</button>'}${s.junto ? '' : '<button data-a="closet">Fantasias</button>'}${menu}`}</nav></header>`;
+  const menu = '<button data-a="menu" aria-label="Abrir menu da sala">Menu</button>', daMao = s.gente && !s.junto && !s.aberto && !s.testa && !['lobby', 'final', 'tutorial'].includes(s.phase); // no celular dividido, com uma pessoa só
+  return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${daMao ? `<b>Com ${esc(P(s.me).name)}</b>` : s.passa ? menu : `${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : isHost() ? '' : '<button data-a="tour">Jogos</button>'}${s.junto || s.aberto || s.testa ? '' : '<button data-a="closet">Fantasias</button>'}${menu}`}</nav></header>`;
 }
 const skipBtn = () => `<button class="link pula" data-key="pula" data-a="pular">${S.arm === 'pular' ? 'Toque de novo para sortear outra' : 'Essa já saiu? Pular'}</button>`; // só host e co-anfitrião recebem
 const adminBar = () => S.st?.isAdmin ? `<div class="admin-bar" data-key="adm"><b>Admin (${S.st.botCount || 0} bots)</b><button data-a="admAdd" data-n="1">+1 Bot</button><button data-a="admAdd" data-n="3">+3 Bots</button><button data-a="admAuto" aria-pressed="${!!S.st.botAuto}">Auto: ${S.st.botAuto ? 'ON' : 'OFF'}</button><button data-a="admClear">Limpar</button></div>` : '';
-const main = (tone, key, body, cta = '', cls = '') => `<main class="s ${cls}" data-tone="${FESTA && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? tomFesta(tone) : tone}" data-key="${key}">${!S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? CEU : ''}${S.st ? bar() : ''}${adminBar()}<div class="body">${S.st && S.st.phase !== 'lobby' && !S.show && !S.st.folga && jgPode() ? jgFaixa() : ''}${body}${S.st?.pula && !S.show ? skipBtn() : ''}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`;
+const main = (tone, key, body, cta = '', cls = '') => { if (S.st?.espia) cta = btn('espiou', 'Decorei'); return `<main class="s ${cls}" data-tone="${FESTA && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? tomFesta(tone) : tone}" data-key="${key}">${!S.st?.rew && (!S.st || ['lobby', 'final'].includes(S.st.phase)) ? CEU : ''}${S.st ? bar() : ''}${adminBar()}<div class="body">${S.st && S.st.phase !== 'lobby' && !S.show && !S.st.folga && jgPode() ? jgFaixa() : ''}${body}${S.st?.pula && !S.show ? skipBtn() : ''}</div>${cta ? `<div class="cta">${cta}</div>` : ''}</main>`; };
 
 // a mesa pode escrever “impostor” como palavra: aí ela vai entre aspas e o papel diz que a pessoa não é
 const isImp = (w) => /impost[oô]r/i.test(w || '');
@@ -563,8 +563,16 @@ function semCelular() {
       <div class="looks">${[['f', 'Mulher', 26], ['m', 'Homem', 5]].map(([g, t, av]) => `<button type="button" data-a="adota" data-g="${g}" aria-label="Pôr na mesa: ${t.toLowerCase()}">${orn({ g, av, lk: '' })}<span>${t}</span></button>`).join('')}</div></form></div>`;
 }
 function cortina() {
-  const p = P(S.st.passa), de = S.st.gente.filter((i) => P(i).done && P(i).playing).length, n = S.st.gente.filter((i) => P(i).playing).length;
-  return main('night', `passa${S.st.game}.${S.st.round}.${S.st.phase}.${p.id}`, `<div class="stage">${bust(p, 'passa' + p.id, true)}<p class="lead">Passe o celular para</p><h1 class="big pop" style="font-size:${fit(p.name, 340, 76)}px">${esc(p.name)}</h1><p>${de ? `${de} de ${n} já ${de === 1 ? 'foi' : 'foram'}. ` : ''}Os outros não olham.</p></div>`, btn('peguei', `Sou ${esc(p.name)}`));
+  const s = S.st, p = P(s.passa), n = s.gente.filter((i) => P(i).playing).length, de = s.gente.filter((i) => P(i).done && P(i).playing).length, nome = esc(p.name);
+  const sub = s.testa ? `${nome} encosta o celular na testa, sem olhar. Os outros respondem.` : `${de && de < n && UM_TODOS.includes(s.phase) ? `${de} de ${n} já ${de === 1 ? 'foi' : 'foram'}. ` : ''}Os outros não olham.`;
+  return main('night', `passa${s.game}.${s.round}.${s.phase}.${p.id}`, `<div class="stage">${bust(p, 'passa' + p.id, true)}<p class="lead">Passe o celular para</p><h1 class="big pop" style="font-size:${fit(p.name, 340, 76)}px">${nome}</h1><p>${sub}</p></div>`, btn('peguei', s.testa ? 'Está na testa' : `Sou ${nome}`));
+}
+// as fases em que todos do aparelho passam um por um: só nelas a contagem quer dizer alguma coisa
+const UM_TODOS = ['reveal', 'more', 'vote', 'likely', 'choose', 'quote', 'confess', 'whose', 'inventa', 'escolhe', 'completa', 'prefere', 'mar_escreve', 'dup_escreve', 'quei_dica', 'hint', 'veto', 'aposta', 'duelo', 'pre_papel', 'pre_voto', 'lin_poe', 'per_resp', 'tra_ver', 'tra_voto'];
+function testa() { // Quem Sou Eu? num celular só: a tela é de quem está de frente para quem pergunta
+  const s = S.st, p = P(s.testa), nome = s.names[s.testa];
+  return main('yellow', `testa${s.game}.${s.turn}`, `${s.ms !== undefined ? cron() : ''}<div class="stage testa"><p class="lead">${esc(p.name)} é</p><h1 class="big" data-key="n" style="font-size:${roomy(nome, 320, innerHeight < 700 ? 130 : 220, 96)}px">${esc(nome)}</h1><p>${s.streak ? `Sim! Pergunte de novo (${s.streak} de 5).` : `${esc(p.name)} pergunta, e os outros respondem só sim ou não.`}</p></div>`,
+    `<div class="duo3"><button class="btn" data-a="sim">Sim, continua</button><button class="btn alt" data-key="passa" data-a="passa">${S.arm === 'passa' + s.turn ? 'Toque de novo para passar' : 'Não, passa a vez'}</button></div><button class="btn alt" data-key="found" data-a="found">${S.arm === 'found' + s.turn ? 'Toque de novo: acertou mesmo' : `${esc(p.name)} acertou!`}</button>`);
 }
 
 function lobby() {
@@ -767,7 +775,7 @@ function ask() {
   return main(mine ? 'yellow' : 'sky', key + (mine ? 'me' : ''), `<div class="stage" data-key="stage">${bust(P(who), `p${who}`, mine)}<h1 class="big pop" data-key="h${s.turn}" style="font-size:${fit(title, 330, innerHeight < 700 ? 40 : 56)}px">${esc(title)}</h1>
       <div class="quem" data-key="l">${orn(giver)}<p class="lead">${mine && s.cat ? `Pergunte para ${esc(giver.name)}.` : mine ? `Peça a ${esc(giver.name)} algo com a nota secreta: um carro, um filme, alguém da mesa.` : `${esc(giver.name)} sabe a nota, de 1 a 10. Escute a resposta.`} ${step}</p></div>
       ${mine && s.cat ? `<div class="tag" data-key="cat${s.cat}"><p>Que tal perguntar por</p><strong style="font-size:${fit(s.cat, 280, 40)}px">${esc(s.cat)}</strong><p>com essa nota?</p></div>` : ''}</div>`,
-    (mine ? `<button class="btn alt" data-a="cat">${s.cat ? 'Outra sugestão' : 'Sugerir pergunta'}</button>` : '') + (isHost() ? `<button class="link" data-a="turn">${esc(giver.name)} já respondeu</button>` : '') + (isHost() && s.turn >= 2 ? '<button class="link" data-a="goRate">Já dá pra chutar!</button>' : '') + force('Ir para os chutes'), 'talk');
+    (mine ? `<button class="btn alt" data-a="cat">${s.cat ? 'Outra sugestão' : 'Sugerir pergunta'}</button>` : '') + (isHost() || s.aberto ? `<button class="${s.aberto ? 'btn' : 'link'}" data-a="turn">${esc(giver.name)} já respondeu</button>` : '') + (isHost() && s.turn >= 2 ? '<button class="link" data-a="goRate">Já dá pra chutar!</button>' : '') + force('Ir para os chutes'), 'talk');
 }
 function rate() {
   const s = S.st, key = `n${s.game}.${s.round}`, list = s.players.filter((p) => s.order.includes(p.id)), left = list.filter((p) => !p.done).length;
@@ -1022,7 +1030,7 @@ const faltaTela = () => falta(S.st.kind) && !['lobby', 'final'].includes(S.st.ph
 function render() {
   const app = $('#app');
   const box = document.createElement('div');
-  box.innerHTML = S.tv !== null ? telaTv() : S.st ? (S.st.rew ? rewind() : S.show ? show() : S.st.passa ? cortina() : faltaTela() ? abrindo() : SCREENS[S.st.phase]()) : home();
+  box.innerHTML = S.tv !== null ? telaTv() : S.st ? (S.st.rew ? rewind() : S.show ? show() : S.st.passa ? cortina() : S.st.testa ? testa() : faltaTela() ? abrindo() : SCREENS[S.st.phase]()) : home();
   const neu = box.firstElementChild;
   const olds = [...app.children].filter((c) => !c.classList.contains('bye'));
   const old = olds[olds.length - 1], was = flipFrom();
@@ -1136,6 +1144,7 @@ const A = {
     S.st.kind = d.k; tell({ t: 'kind', kind: d.k });
   },
   sorteia() { tell({ t: 'sorteia' }); },
+  espiou() { buzz(15); tell({ t: 'espiou' }); },
   peguei() { buzz(15); tell({ t: 'peguei', id: S.st.passa }); },
   adota(d) { const el = $('#sc'); if (!el.value.trim()) return need('#sc', 'Escreva o nome da pessoa.'); tell({ t: 'adota', name: el.value, g: d.g }); el.value = ''; },
   solta(d) { if (armed('solta' + d.id)) tell({ t: 'solta', id: d.id }); },

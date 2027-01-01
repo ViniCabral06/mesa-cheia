@@ -761,7 +761,9 @@ const andando = (r) => !!r.r && !['lobby', 'writing', 'final'].includes(r.phase)
 // na sessão da Dublagem as gravações tocam no celular de quem comanda, com TV ou sem: nenhum áudio vai para a TV
 const somNoCelular = (r) => r.phase === 'dub_passa';
 // o que é da sala, igual para quem quer que olhe; "marca" diz se mostra quem já terminou
+const etapa = (r) => `${r.phase}.${r.r.step ?? ''}`; // no Desenho sem Fio, a mesma fase volta várias vezes
 function feito(r, p) { // já fez a parte dela nesta fase?
+  if (r.r?.passou?.[p.id] && r.r.passou[p.id] === etapa(r)) return true; // o tempo dela acabou
   const x = r.r, ph = r.phase, inGame = andando(r);
   return inGame && r.kind === 'cidade' ? city.done(r, p.id) : inGame && novos.has(r.kind) ? novos.done(r, p.id) : ph === 'writing' ? !!p.words
     : ph === 'reveal' ? x.seen.includes(p.id)
@@ -851,7 +853,8 @@ function view(r, me) {
 /* Um celular só: o que vai para um aparelho com mais de uma pessoa. O segredo de alguém só sai daqui depois do toque dela (peguei). */
 const divide = (r, p) => r.players.some((q) => q.dono === p.id);
 const daVez = (r, p) => passa.vez(r, passa.gente(r, p), (q) => feito(r, q));
-const naMao = (q, ws) => q.modo === 'aberto' || ws.mao === q.p.id;
+const solto = (q) => q.modo === 'aberto' || q.modo === 'roda';
+const naMao = (q, ws) => solto(q) || ws.mao === q.p.id;
 const semTempo = (v) => { delete v.ms; delete v.tempo; return v; };
 // neste aparelho o relógio espera? Na cortina, enquanto alguém decora e nas fases em que cada um faz a sua parte
 const parada = (r, p, ws) => { if (!andando(r) || r.phase === 'tutorial') return false; if (passa.semRelogio(r)) return true; const q = daVez(r, p); return !!q && (!!q.espia || !naMao(q, ws)); };
@@ -868,6 +871,22 @@ function freia(r) { // segura ou solta o relógio da fase; chamada antes de mand
   }
   return para;
 }
+// fase em fila: cada pessoa ganha o tempo inteiro, contado do toque dela
+function contaFila(r, p, ws, q) {
+  const x = r.r, seg = x.sec || x.tempo, k = `${etapa(r)}.${q.p.id}`;
+  if (!seg) return {};
+  if (ws.fila?.x !== x || ws.fila.k !== k) {
+    clearTimeout(ws.fila?.t);
+    const eu = ws.fila = { x, k, fim: Date.now() + seg * 1000 };
+    eu.t = setTimeout(() => {
+      if (ws.fila !== eu || rooms.get(r.code) !== r || r.r !== x || socks.get(p.id) !== ws || ws.mao !== q.p.id || `${etapa(r)}.${q.p.id}` !== k) return;
+      (x.passou ||= {})[q.p.id] = etapa(r); ws.mao = null; fechaFila(r); push(r);
+    }, seg * 1000).unref();
+  }
+  return { ms: Math.max(0, ws.fila.fim - Date.now()), tempo: seg };
+}
+// quem ficou sem tempo não agiu, então o jogo sozinho não saberia que a fase acabou
+function fechaFila(r) { if (r.r?.passou && passa.fila(r) && r.r.ids.every((i) => feito(r, get(r, i) || { id: i }))) novos.force(r); }
 function visao(r, p, ws) { const v = aVisao(r, p, ws); ws.eu = v.me; return v; } // ws.eu: em nome de quem esta tela toca
 function aVisao(r, p, ws) {
   if (!divide(r, p)) { ws.mao = null; const v = view(r, p); return r.r?.pausa || (passa.semRelogio(r) && r.players.some((q) => q.dono)) ? semTempo(v) : v; }
@@ -879,8 +898,9 @@ function aVisao(r, p, ws) {
     ws.mao = q.p.id;
     if (q.espia) v.espia = true;
     if (q.testa) Object.assign(v, { testa: q.p.id, names: { [q.p.id]: r.r.names[q.p.id] } }); // os outros deste aparelho também estão olhando
-    if (q.modo === 'aberto') { v.aberto = true; if (hostId(r) === p.id) v.host = v.me; }
-    return calma ? semTempo(v) : v;
+    if (solto(q)) { v.aberto = true; if (hostId(r) === p.id) v.host = v.me; }
+    if (calma) semTempo(v);
+    return q.modo === 'fila' ? Object.assign(v, contaFila(r, p, ws, q)) : v;
   }
   ws.mao = null;
   // a mesa olha junto: a visão de quem está de fora, com os botões de quem comanda
@@ -893,6 +913,7 @@ function aVisao(r, p, ws) {
   else if (r.phase === 'guess') Object.assign(v, { role: 'palavra', word: r.r.word }); // pegaram o impostor: a mesa julga o chute
   if (calma) semTempo(v);
   // quem está de fora pode saber disto, mas aqui a tela é também de quem não pode
+  if (r.kind === 'stop') { if (r.phase === 'sto_escreve') v.letra = ''; else if (lista.some((o) => o.id === v.conf)) v.conf = ''; } // a letra só aparece na vez de cada um
   if (r.kind === 'especialista' && r.phase !== 'esp_fim') delete v.trap;
   if (r.phase === 'play') { const vez = r.r.order[r.r.turn % r.r.order.length]; v.names = q ? {} : { [vez]: r.r.names[vez] }; v.testa = vez; }
   return v;
@@ -1051,6 +1072,7 @@ function detach(ws) {
 function setCfg(r, c = {}) {
   c = c || {};
   r.cfg = {
+    silencio: !!r.cfg.silencio,
     rounds: clamp(c.rounds, 1, 20, r.cfg.rounds),
     words: clamp(c.words, 1, 10, r.cfg.words),
     laps: clamp(c.laps, 1, 4, r.cfg.laps),
@@ -1144,7 +1166,7 @@ const entry = {
   },
 };
 
-const DO_DONO = ['look', 'dry', 'leave', 'solta', 'pular', 'prendaSwap', 'prendaDone']; // num celular dividido, o que é sempre do dono dele
+const DO_DONO = ['papel', 'look', 'dry', 'leave', 'solta', 'pular', 'prendaSwap', 'prendaDone']; // num celular dividido, o que é sempre do dono dele
 const acts = {
   peguei() {}, // “Sou Bruno”: quem trata é handle()
   words(r, p, m) {
@@ -1358,6 +1380,7 @@ const hostActs = {
   },
   cafe(r, p, m) { const q = get(r, m.id); if (q && r.phase === 'lobby') q.cafe = !q.cafe; }, // só assiste ao Cidade Dorme
   cfg(r, p, m) { if (r.phase === 'lobby') setCfg(r, m.cfg); },
+  silencio(r, p, m) { r.cfg.silencio = m.v === true; }, // vale a qualquer hora, para todos os celulares e a TV
   kind(r, p, m) { if (r.phase === 'lobby' && Object.prototype.hasOwnProperty.call(START, m.kind)) r.kind = m.kind; },
   sorteia(r) { // só escolhe: quem comanda ainda toca em jogar
     if (r.phase !== 'lobby') return;
@@ -1484,9 +1507,10 @@ function handle(ws, m) {
   }
   // joguinhos de espera: não passam por push() nem save()
   if (m.t === 'esp') return espera.freio(ws, m) ? espera.trata(r, p, m, mandaEsp) : undefined;
-  if (m.t === 'sketch') return novos.sketch(r, p, m); // rascunho do desenho: só guarda, caso a mesa siga sem esperar
+  const dela = (divide(r, p) && get(r, ws.eu)) || p; // num celular dividido, quem está com ele
+  if (m.t === 'sketch') return m.como === undefined || m.como === ws.eu ? novos.sketch(r, dela, m) : undefined; // rascunho do desenho: só guarda, caso a mesa siga sem esperar
   if (m.t === 'pics') return send(ws, { t: 'pics', pics: novos.pics(r, m.ids) }); // cada desenho viaja uma vez por celular
-  if (m.t === 'audios') return send(ws, { t: 'audios', audios: jogos.audios(r, p, m.ids) }); // os sons da Dublagem: quem está na sala pede, e cada um viaja uma vez
+  if (m.t === 'audios') return send(ws, { t: 'audios', audios: jogos.audios(r, dela, m.ids) }); // os sons da Dublagem: quem está na sala pede, e cada um viaja uma vez
   if (m.t === 'lib') return r.phase === 'writing' && LIB_KINDS.includes(r.kind) ? send(ws, { t: 'lib', key: r.game + r.kind, packs: shelf(r, p) }) : undefined;
   let err;
   if (own(acts, m.t)) {
@@ -1499,9 +1523,11 @@ function handle(ws, m) {
       eu = q ? q.testa || q.p : passa.mesa(r, l, p);
       if (r.phase === 'ask' && m.t === 'turn') eu = l.find((o) => o.id === r.r.giver) || p; // quem respondeu foi quem tem a nota
       if (m.t === 'falta') eu = l.find((o) => o.tm !== r.r.t) || eu; // o outro time ouviu, no mesmo celular
-      if (passa.JUNTOS.includes(m.t)) { const x = r.r, ph = r.phase, n = x.turn; for (const o of l) if (r.r === x && r.phase === ph && x.turn === n && o.id !== (m.t === 'queimou' && x.who)) err = acts[m.t](r, o, m) || err; eu = null; }
+      if (m.t === 'ver_segue') eu = l.find((o) => o.id === r.r?.autor) || eu;
+      if (passa.junta(m.t, q)) { const x = r.r, ph = r.phase, n = x.turn; for (const o of l) if ((m.t !== 'cod_chute' || o.tm === q.p.tm) && r.r === x && r.phase === ph && x.turn === n && o.id !== (m.t === 'queimou' && x.who)) err = acts[m.t](r, o, m) || err; eu = null; }
     }
     if (eu) err = acts[m.t](r, eu, m);
+    fechaFila(r);
   }
   else if (own(hostActs, m.t)) err = hostId(r) === p.id ? hostActs[m.t](r, p, m) : 'Só quem comanda a sala pode fazer isso.';
   else return;

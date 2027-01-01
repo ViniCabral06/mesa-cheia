@@ -59,7 +59,7 @@ function corPista(estado, estados, folga, o = {}) {
   return `<div class="corpista ${o.toca ? 'toca' : ''}" data-key="pista" style="--h:${H.toFixed(3)};--folga:${folga}px"><div class="cordentro" role="${o.toca ? 'group' : 'img'}" aria-label="A pista. ${quem}">${corEstrada()}${o.pecas || ''}${gente.join('')}${o.toca || ''}</div></div>`;
 }
 const corFrente = (e) => e.findLast((l) => l.length).at(-1);
-const corChave = () => `nC${S.st.code}${S.st.game}.${S.st.round}`;
+const corChave = () => chaveDe('nC');
 
 /* ---------- a jogada ---------- */
 function corEsc() {
@@ -149,7 +149,7 @@ function corPaga() {
     ${corPista(s.pista, [s.pista], 400, { lider: s.lider })}
     <div class="corfala paga" data-key="fala" role="status">${corNum(s.lider)}<p><b>${corNome(s.lider)} ${corEh(s.lider) ? 'lidera' : 'na frente'}</b>${a ? `<strong>${a}</strong> ${b}` : ''}</p></div>
     <h2 data-key="h">Nesta volta</h2>${corLista()}`,
-  (s.fora ? '' : eu ? `<p class="waiting" data-key="esp">${missing()}</p>` : btn('corVai', 'Próxima volta', 'data-key="vai"')) + force('Seguir sem esperar'), 'cors');
+  (s.fora && !s.junto ? '' : eu ? `<p class="waiting" data-key="esp">${missing()}</p>` : btn('corVai', 'Próxima volta', 'data-key="vai"')) + force('Seguir sem esperar'), 'cors');
 }
 
 /* ---------- a chegada ---------- */

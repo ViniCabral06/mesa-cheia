@@ -42,7 +42,7 @@ function verEscreve() {
 }
 
 /* ---------- a mesa caça a mentira ---------- */
-const verChave = (k) => `${k}${S.st.code}${S.st.game}.${S.st.n}.${S.st.autor}`;
+const verChave = (k) => `${k}${S.st.code}${S.st.game}.${S.st.n}.${S.st.autor}${deQuem()}`;
 const verNome = (i) => fit(P(i).name, innerWidth - 150, 38);
 function verQuem(sub) { // de quem são as frases
   const s = S.st, eu = s.autor === s.me;
@@ -78,7 +78,7 @@ function verRevela() {
   return main(eu ? caiu.length ? 'green' : 'sky' : s.meu === s.falsa ? 'green' : s.meu === null ? 'sky' : 'red', key, `<div class="verplaca" data-key="placa" role="status"><h1 style="font-size:${Math.min(40, Math.floor(335 / (t.length * 0.56)))}px">${t}</h1><p>${sub}</p></div>
     <div class="verlista" data-key="l">${s.frases.map((f, i) => `<div class="verfrase ${i === s.falsa ? 'falsa' : 'certa'}" data-key="t${i}" style="--c:${VER_COR[i]}"><span>${esc(f)}</span><div><em>${i === s.falsa ? 'Mentira' : i === vs ? 'Verdade: conte essa!' : 'Verdade'}</em>${quem(i).length ? verCaras(quem(i), i === vs ? 3 : 6) : ''}</div></div>`).join('')}</div>
     <div class="verconta" data-key="conta">${orn(P(s.autor), '', true)}<p><b>${eu ? 'Conte a história!' : `Conta, ${esc(P(s.autor).name)}!`}</b><span>${VER_PERGUNTA[(s.n + s.game * 3) % VER_PERGUNTA.length]}</span></p></div>`,
-  eu ? btn('verSegue', s.n < s.de ? 'Contei! Próxima pessoa' : 'Contei! Ver os pontos', 'data-key="ok"') : isHost() ? force('Seguir para a próxima') : `<p class="waiting">${esc(P(s.autor).name)} conta e passa a vez</p>`, 'vervota verfinal');
+  eu || s.junto && s.gente.includes(s.autor) ? btn('verSegue', s.n < s.de ? 'Contei! Próxima pessoa' : 'Contei! Ver os pontos', 'data-key="ok"') : isHost() ? force('Seguir para a próxima') : `<p class="waiting">${esc(P(s.autor).name)} conta e passa a vez</p>`, 'vervota verfinal');
 }
 
 /* ---------- o fim ---------- */

@@ -212,7 +212,7 @@ const { som, podeTocar, tiqueDe, SONS, mudo, saidaDoSom } = (() => {
   if (typeof document !== 'undefined') for (const tipo of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(tipo, acorda, { capture: true, passive: true });
 
   // a TV não tem botão de som: o "Sons" desligado de quem jogou neste navegador não pode calar a mesa
-  const mudo = () => { if (typeof EH_TV !== 'undefined' && EH_TV) return false; try { return !!store.get('semSom'); } catch { return false; } };
+  const mudo = () => { if (typeof S !== 'undefined' && S.st?.cfg?.silencio) return true; if (typeof EH_TV !== 'undefined' && EH_TV) return false; try { return !!store.get('semSom'); } catch { return false; } };
 
   const tocou = {}; // quando cada som saiu pela última vez, no relógio do áudio
 

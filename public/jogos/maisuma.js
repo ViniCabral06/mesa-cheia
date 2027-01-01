@@ -58,7 +58,7 @@ function maiMesa(aberta) { // quem ainda puxa vem na frente
   return `<ul class="maimesa" data-key="mesa">${[...l.filter(joga), ...l.filter((p) => !joga(p))].map((p) => maiLugar(p, maiDe(p.id, aberta))).join('')}</ul>`;
 }
 const maiOu = (l) => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ou ${l.at(-1)}`;
-const maiChave = () => `mM${S.st.code}${S.st.game}.${S.st.round}`;
+const maiChave = () => chaveDe('mM');
 
 /* ---------- a rodada: escolher e virar são a mesma tela ---------- */
 function maiFala(d, aberta) {
@@ -77,7 +77,7 @@ function maiFala(d, aberta) {
 function maiJogo() {
   const s = S.st, aberta = maiAberta(), escolhe = s.phase === 'mais_escolhe', relogio = `<div class="maitopo" data-key="topo">${escolhe ? cron() : `<p class="maivirando">${aberta ? 'Virou!' : 'Virando…'}</p>`}</div>`;
   const pe = escolhe ? force('Virar sem esperar') : '';
-  if (s.fora || !s.maos[s.me]) return main('sky', maiChave(), `${relogio}<p class="lead" data-key="fora">${isHost() ? 'Você ainda não está na partida. Toque em “Pôr na mesa” para entrar agora.' : `Peça para ${esc(P(s.host).name)} pôr você na mesa: dá para entrar agora, sem parar o jogo.`}</p>${maiMesa(aberta)}`, pe, 'mais');
+  if (s.fora || !s.maos[s.me]) return main('sky', maiChave(), `${relogio}<p class="lead" data-key="fora">${s.junto ? '' : isHost() ? 'Você ainda não está na partida. Toque em “Pôr na mesa” para entrar agora.' : `Peça para ${esc(P(s.host).name)} pôr você na mesa: dá para entrar agora, sem parar o jogo.`}</p>${maiMesa(aberta)}`, pe, 'mais');
   const d = maiDe(s.me, aberta), toca = `${s.vez}${s.phase}${aberta}`;
   if (S.maiT !== toca) { // uma vez por virada
     S.maiT = toca;

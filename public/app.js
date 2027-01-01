@@ -407,7 +407,7 @@ const ABAS = {
   turma: ['Turma', 'Quem conhece quem de verdade?', ['provavel', 'nunca', 'isso', 'maria', 'dupla', 'disse', 'ordem', 'chave', 'verdades']],
   palco: ['Palco', 'Desenho, mímica e apresentação.', ['desenho', 'mimica', 'palestra', 'especialista', 'traco', 'tempos', 'dublagem']],
   times: ['Times', 'A mesa se divide em equipes.', ['agentes', 'codigo', 'proibida', 'tempos', 'infiltrado', 'surpresa', 'tribunal', 'central']],
-  um: ['Um celular', 'O celular passa de mão em mão. Com a TV ligada, ela mostra os resultados.', ['impostor', 'provavel', 'nunca', 'isso', 'disse', 'mentira', 'querendo', 'maria', 'dupla', 'queimada', 'nota', 'ordem', 'quemsou', 'chave', 'agentes', 'prefeito', 'linha', 'proibida', 'tempos', 'bomba', 'mimica', 'palestra', 'especialista', 'perolas', 'traco']],
+  um: ['Um celular', 'O celular passa de mão em mão. Com a TV ligada, ela mostra os resultados.', ['impostor', 'provavel', 'nunca', 'isso', 'disse', 'mentira', 'querendo', 'maria', 'dupla', 'queimada', 'nota', 'ordem', 'quemsou', 'chave', 'agentes', 'prefeito', 'linha', 'proibida', 'tempos', 'bomba', 'mimica', 'palestra', 'especialista', 'perolas', 'traco', 'vaca', 'duvido', 'tribunal', 'stop', 'verdades', 'desenho', 'crime', 'boi', 'maisuma', 'corrida', 'codigo', 'fio', 'contatinho', 'dublagem']],
   estrada: ['Estrada', 'Para jogar no carro, até sem internet.', []],
   todos: ['Todos', '', null],
 };
@@ -433,7 +433,7 @@ function onward() { // rodapé dos resultados
 const suspense = (ids, text) => `<div class="stage"><div class="parade">${ids.slice(0, 7).map((i, k) => `<i style="--i:${k}">${orn(P(i))}</i>`).join('')}</div><h1 class="big">${text}</h1></div>`;
 function bar() {
   const s = S.st;
-  const t = s.vez && s.voltas && /^cas_/.test(s.phase) ? `Rodada ${s.vez} de ${s.voltas}` : s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : s.kind === 'golpe' && s.rounds === 1 ? 'Golpe' : s.kind === 'codigo' ? s.extra ? 'Rodada extra' : `Rodada ${s.n}/${s.de}` : ['proibida', 'tempos', 'linha', 'corrida', 'boi', 'verdades', 'nalata', 'quiz', 'fio'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
+  const t = s.aberto && ['lance', 'denuncia', 'mais_escolhe', 'ct_desfile'].includes(s.phase) ? `Vez de ${esc(P(s.me).name)}` : s.vez && s.voltas && /^cas_/.test(s.phase) ? `Rodada ${s.vez} de ${s.voltas}` : s.kind === 'cidade' && cityPhase(s.phase) ? `${s.phase === 'night' ? 'Noite' : 'Dia'} ${s.day}` : s.kind === 'cidade' && s.phase !== 'lobby' ? GAMES.cidade.name : ['lobby', 'writing', 'final', 'play', 'tutorial'].includes(s.phase) ? (s.phase === 'lobby' ? `Sala ${s.code}` : GAMES[s.kind].name) : s.kind === 'desenho' ? (['phrase', 'draw', 'tell'].includes(s.phase) ? stepNo() : GAMES.desenho.name) : s.kind === 'golpe' && s.rounds === 1 ? 'Golpe' : s.kind === 'codigo' ? s.extra ? 'Rodada extra' : `Rodada ${s.n}/${s.de}` : ['proibida', 'tempos', 'linha', 'corrida', 'boi', 'verdades', 'nalata', 'quiz', 'fio'].includes(s.kind) ? GAMES[s.kind].name : s.sides ? `Rodada ${s.round}/${s.rounds}` : `Rodada ${s.round} de ${s.rounds}`;
   const mine = s.sides && s.phase !== 'lobby' && meuT(); // nos jogos de times, a bolinha lembra a sua cor
   const menu = '<button data-a="menu" aria-label="Abrir menu da sala">Menu</button>', daMao = s.gente && !s.junto && !s.aberto && !s.testa && !['lobby', 'final', 'tutorial'].includes(s.phase); // no celular dividido, com uma pessoa só
   return `<header class="bar"><span>${mine ? `<i class="meu" style="${corT(mine)}" role="img" aria-label="Seu time: ${nomeT(mine)}"></i>` : ''}${t}</span><nav>${daMao ? `<b>Com ${esc(P(s.me).name)}</b>` : s.passa ? menu : `${isHost() && s.phase !== 'lobby' ? '<button data-a="shelf">Jogos</button>' : isHost() ? '' : '<button data-a="tour">Jogos</button>'}${s.junto || s.aberto || s.testa ? '' : '<button data-a="closet">Fantasias</button>'}${menu}`}</nav></header>`;
@@ -463,7 +463,7 @@ function paper(small = false) {
   return `<div class="paper"><p>${a}</p><strong style="font-size:${w.length < 3 ? 84 : fit(w, small ? 250 : 200, 52)}px">${esc(w)}</strong><p>${b}</p></div>`;
 }
 const gift = (title, text, calmly) => `<div class="gift ${S.hold ? 'open' : ''} ${calmly ? 'calm' : ''}" data-hold role="button" tabindex="0" aria-label="Segure para espiar"><div class="gtext"><h1 class="big">${title}</h1><p>${text}</p></div>${paper()}<div class="gbox">${BOX}</div><div class="glid">${LID}</div></div>`;
-const peekBtn = (t = 'Segure para rever sua palavra') => secret() ? `<button class="link hold" data-key="peek" data-hold>${t}</button>` : '';
+const peekBtn = (t = 'Segure para rever sua palavra') => secret() && !S.st.junto ? `<button class="link hold" data-key="peek" data-hold>${t}</button>` : '';
 const rules = (k) => falta(k) ? `<p class="note">Abrindo as regras. ${telaAviso(k)}</p>` : `<button class="btn alt tsee" data-a="solo" data-k="${k}">Ver o tutorial</button><ol class="how">${GAMES[k].how.map((t) => `<li>${t}</li>`).join('')}</ol><p>${GAMES[k].pts}</p>`;
 
 /* ---------- entrada ---------- */
@@ -555,6 +555,8 @@ function options() {
     <p class="note">${!c.write ? 'Ninguém escreve nada: as palavras saem dos temas marcados acima.' : `${lack > 0 ? `Com ${n === 1 ? '1 pessoa' : n + ' pessoas'} dá ${total === 1 ? '1 palavra' : total + ' palavras'} para ${c.rounds} rodadas. ${lack === 1 ? 'A que falta' : `As ${lack} que faltam`} o jogo tira dos temas marcados acima.` : `${total} palavras no sorteio para ${c.rounds === 1 ? '1 rodada' : c.rounds + ' rodadas'}.`} O impostor nunca pega uma palavra que ele escreveu.`}${c.impostors > cap ? ` Com esse grupo, só ${cap === 1 ? 'cabe 1 impostor' : `cabem ${cap} impostores`}.` : ''}</p>`;
 }
 /* ---------- um celular só: quem não tem aparelho joga neste ---------- */
+// quem comanda cala a mesa inteira: todos os celulares e a TV
+const semSom = () => isHost() ? `<div class="line emoset" data-key="semsom"><span>Mesa sem som<small>Cala todos os celulares e a TV</small></span><button class="sw" role="switch" aria-checked="${!!S.st.cfg.silencio}" aria-label="Mesa sem som" data-a="silencio"><i></i></button></div>` : S.st.cfg.silencio ? '<p class="note" data-key="semsom">Quem comanda deixou a mesa sem som.</p>' : '';
 function semCelular() {
   const s = S.st, l = s.players.filter((p) => p.dono === s.me);
   return `<div class="semcel" data-key="semcel"><h2>Alguém sem celular?</h2><p>Joga neste aqui: o celular passa de mão em mão e cada um vê só o seu.</p>
@@ -564,11 +566,11 @@ function semCelular() {
 }
 function cortina() {
   const s = S.st, p = P(s.passa), n = s.gente.filter((i) => P(i).playing).length, de = s.gente.filter((i) => P(i).done && P(i).playing).length, nome = esc(p.name);
-  const sub = s.testa ? `${nome} encosta o celular na testa, sem olhar. Os outros respondem.` : `${de && de < n && UM_TODOS.includes(s.phase) ? `${de} de ${n} já ${de === 1 ? 'foi' : 'foram'}. ` : ''}Os outros não olham.`;
+  const sub = s.testa ? `${nome} encosta o celular na testa, sem olhar. Os outros respondem.` : `${de && de < n && UM_TODOS.includes(s.phase) ? `${de} de ${n} já ${de === 1 ? 'foi' : 'foram'}. ` : ''}${s.phase === 'cod_chute' ? 'O time inteiro olha junto. O outro time, não.' : 'Os outros não olham.'}`;
   return main('night', `passa${s.game}.${s.round}.${s.phase}.${p.id}`, `<div class="stage">${bust(p, 'passa' + p.id, true)}<p class="lead">Passe o celular para</p><h1 class="big pop" style="font-size:${fit(p.name, 340, 76)}px">${nome}</h1><p>${sub}</p></div>`, btn('peguei', s.testa ? 'Está na testa' : `Sou ${nome}`));
 }
 // as fases em que todos do aparelho passam um por um: só nelas a contagem quer dizer alguma coisa
-const UM_TODOS = ['reveal', 'more', 'vote', 'likely', 'choose', 'quote', 'confess', 'whose', 'inventa', 'escolhe', 'completa', 'prefere', 'mar_escreve', 'dup_escreve', 'quei_dica', 'hint', 'veto', 'aposta', 'duelo', 'pre_papel', 'pre_voto', 'lin_poe', 'per_resp', 'tra_ver', 'tra_voto'];
+const UM_TODOS = ['reveal', 'more', 'vote', 'likely', 'choose', 'quote', 'confess', 'whose', 'inventa', 'escolhe', 'completa', 'prefere', 'mar_escreve', 'dup_escreve', 'quei_dica', 'hint', 'veto', 'aposta', 'duelo', 'pre_papel', 'pre_voto', 'lin_poe', 'per_resp', 'tra_ver', 'tra_voto', 'sera', 'juri', 'sto_escolhe', 'sto_escreve', 'ver_escreve', 'phrase', 'draw', 'tell', 'art', 'cri_ficha', 'cri_pista', 'cri_voto', 'boi_escolhe', 'cor_aposta', 'fio_ve', 'ct_idade', 'ct_escolhe', 'dz_vota', 'dub_grava', 'dub_vota'];
 function testa() { // Quem Sou Eu? num celular só: a tela é de quem está de frente para quem pergunta
   const s = S.st, p = P(s.testa), nome = s.names[s.testa];
   return main('yellow', `testa${s.game}.${s.turn}`, `${s.ms !== undefined ? cron() : ''}<div class="stage testa"><p class="lead">${esc(p.name)} é</p><h1 class="big" data-key="n" style="font-size:${roomy(nome, 320, innerHeight < 700 ? 130 : 220, 96)}px">${esc(nome)}</h1><p>${s.streak ? `Sim! Pergunte de novo (${s.streak} de 5).` : `${esc(p.name)} pergunta, e os outros respondem só sim ou não.`}</p></div>`,
@@ -589,7 +591,7 @@ function lobby() {
       <p>${boss ? 'Arraste cada um para o seu lugar.' : `${esc(P(s.host).name)} arruma os lugares.`}</p>
       ${table()}
       ${boss && n > 1 ? `<button class="link left" data-key="cobtn" data-a="menu">${s.co ? `Co-anfitrião: ${esc(P(s.co).name)}. Trocar` : 'Escolher um co-anfitrião'}</button>` : s.co ? `<p class="note">Co-anfitrião: ${esc(you(s.co))}</p>` : ''}
-      ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}${semCelular()}
+      ${n > 1 ? ammo() : ''}${s.sides ? teamBox() : ''}${semSom()}${semCelular()}
       <div class="racks"><button class="rack prack" data-key="prack" data-a="prendas">${TOAST}<span><b>Prendas</b>${s.prendas.on ? 'Ligadas' : 'Desligadas'}</span></button></div>`,
     jogo: () => boss ? `<h2>Escolha o jogo</h2><button class="btn alt" data-key="sorteia" data-a="sorteia">Sortear um jogo</button>${prateleira((k, g, x) => `<li data-key="g${k}"><button data-a="kind" data-k="${k}" aria-pressed="${s.kind === k}">${g.art}<b>${g.name}</b>${x}</button></li>`, 'grid')}<p class="picked" data-key="pk${s.kind}"><b>${G.name.replace(/([^?])$/, '$1.')}</b> ${G.line}</p>${how}`
       : `<ul class="games"><li><div>${G.art}<span><b>${G.name}</b>${G.line}</span></div></li></ul><button class="btn alt tourb" data-a="tour">Conhecer os outros jogos</button>${how}${setup}`,
@@ -948,7 +950,7 @@ function over() {
       ${isHost() && s.players.length > 1 ? '<button class="btn alt" data-a="mesa">Mexer nos lugares</button>' : ''}
       ${isHost() && s.players.length > 1 ? `<h2>Co-anfitrião</h2><p>Também pode pular a rodada quando a palavra ou a pergunta já saiu, e assume a sala se você cair.</p><div class="modes chips cos" role="group" aria-label="Co-anfitrião">${s.players.filter((p) => p.id !== s.me).map((p) => `<button data-key="co${p.id}" data-a="co" data-id="${p.id}" aria-pressed="${s.co === p.id}">${esc(p.name)}</button>`).join('')}</div>` : ''}
       <div class="line emoset"><span>Emotes da mesa<small>Aparecem só enquanto você espera</small></span><button class="sw" role="switch" aria-checked="${!muted()}" aria-label="Emotes da mesa" data-a="emotes"><i></i></button></div>
-      <div class="line emoset"><span>Sons<small>A mesa toca no celular de quem comanda; a sua vez, no seu</small></span><button class="sw" role="switch" aria-checked="${!mudo()}" aria-label="Sons" data-a="sons"><i></i></button></div>
+      <div class="line emoset"><span>Sons deste celular<small>A mesa toca no celular de quem comanda; a sua vez, no seu</small></span><button class="sw" role="switch" aria-checked="${!store.get('semSom')}" aria-label="Sons" data-a="sons"><i></i></button></div>${semSom()}
       <h2>Como se joga ${GAMES[s.kind].name}</h2>${rules(s.kind)}
       <button class="btn alt" data-a="leave">${S.arm === 'leave' ? 'Toque de novo para sair' : 'Sair da sala'}</button>`}</section></div>`;
   }
@@ -1210,7 +1212,8 @@ const A = {
   how() { S.how = !S.how; },
   nocode() { S.invited = false; S.code = ''; history.replaceState(null, '', '/'); },
   emotes() { store.set('semEmotes', muted() ? null : true); },
-  sons() { const liga = mudo(); store.set('semSom', liga ? null : true); if (liga) som('vez'); },
+  silencio() { buzz(12); tell({ t: 'silencio', v: !S.st.cfg.silencio }); },
+  sons() { const liga = !!store.get('semSom'); store.set('semSom', liga ? null : true); if (liga) som('vez'); },
   menu() { S.menu = !S.menu; S.arm = null; },
   mesa() { S.mesa = !S.mesa; S.menu = false; S.arm = null; S.drag = S.order = null; },
   deixa() { S.deixa = [...(S.deixa || []), ...novatos().map((i) => S.st.game + i)]; },

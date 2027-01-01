@@ -8,6 +8,8 @@ const CEN_LING = [[0, 60, 330], [46, 58, 230], [92, 66, 300], [146, 56, 200], [1
 const cenLabareda = (x, l, a) => `M${x - 14} 402Q${x - 8} ${402 - a * 0.45} ${x + l * 0.2} ${402 - a * 0.62}Q${x + l * 0.3} ${402 - a * 0.8} ${x + l * 0.55} ${402 - a}Q${x + l * 0.6} ${402 - a * 0.7} ${x + l * 0.95} ${402 - a * 0.5}Q${x + l + 16} ${402 - a * 0.3} ${x + l + 12} 402z`;
 const CEN_FOGO = `<svg viewBox="0 0 360 400" preserveAspectRatio="none" aria-hidden="true">${CEN_LING.map(([x, l, a], i) => `<g class="cenling" style="--i:${i}"><path d="${cenLabareda(x, l, a)}" fill="#ff5a4d"/><path d="${cenLabareda(x + 10, l - 20, a * 0.66)}" fill="#ff9a3d"/><path d="${cenLabareda(x + 18, l - 36, a * 0.38)}" fill="#ffe27a"/></g>`).join('')}</svg>`;
 const cenFogo = (f) => `<div class="cenfogo" data-key="fogo" style="--f:${f.toFixed(2)}">${CEN_FOGO}</div>`;
+const CEN_LUVA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21v-7Q2 11 4 8q2-2 4 1V5q0-3 5-3t6 5v7l-2 7z" fill="#ffc83d" ${cs(2.5)}/><path d="M7 17h10" ${cs(2)}/></svg>`;
+const CEN_GOELA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v5h4l9 5V4L7 10z" fill="#8fd0f0" ${cs(2.5)}/><path d="M19 8l3-2M20 12h3M19 16l3 2" ${cs(2)}/></svg>`;
 const CEN_BRASA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2q7 7 6 13a6 6 0 0 1-12 0q0-4 3-6 0 3 2 3 2-4 1-10z" fill="#ff5a4d" stroke="#0c2e25" stroke-width="2.500" stroke-linejoin="round"/></svg>';
 
 /* os três controles: alavanca, botão de mola e roda de 0 a 5 */
@@ -29,6 +31,7 @@ function cenVal(c) {
   return s.phase === 'cen_pronto' || (l.q > (s.toque || 0) && performance.now() - l.em < 2500) ? l.v : c.v; // mensagem perdida: em 2,5 s volta ao que o servidor sabe
 }
 function cenManda(c, v) {
+  if (cenTravado()) return cenLoc.delete(c.id);
   const l = { v, q: cenQ = Math.max(Date.now(), cenQ + 1), em: performance.now(), fase: S.st.phase };
   cenLoc.set(c.id, l); S.cenUlt = c.id;
   if (S.st.phase !== 'cen_joga') return; // antes de começar, é só treino
@@ -43,7 +46,10 @@ function cenControle(c, i, vivo) {
   const diz = c.tipo === 'roda' ? `${c.nome}, em ${v}` : `${dica} ${c.art} ${c.nome}`, longa = Math.max(...c.nome.split(/[\s-]/).map((p) => [...p].length)) > 10;
   return `<li data-key="c${c.id}" style="--i:${i}"><button class="cenctl ${c.tipo} ${v ? 'on' : ''} ${g ? 'gira' : ''}" ${vivo ? `data-cen="${c.id}"` : 'tabindex="-1"'} aria-label="${diz}">${c.tipo === 'chave' ? cenChave(v) : c.tipo === 'botao' ? CEN_BOTAO : cenRoda(v, g ? cenG.ang : cenAng(v))}<b class="${longa ? 'longa' : ''}">${esc(c.nome)}</b><small>${dica}</small></button></li>`;
 }
-const cenPainel = (vivo) => `<ul class="cenpainel ${vivo ? '' : 'parado'}" data-key="painel" aria-label="Seus controles">${S.st.painel.map((c, i) => cenControle(c, i, vivo)).join('')}</ul>`;
+function cenPainel(vivo) {
+  const aviso = cenAviso();
+  return `<ul class="cenpainel ${vivo ? '' : 'parado'} ${aviso ? 'travado' : ''}" data-key="painel" aria-label="Seus controles">${S.st.painel.map((c, i) => cenControle(c, i, vivo)).join('')}${aviso}</ul>`;
+}
 const cenBaldes = (n, max) => `<span class="cenbaldes" role="img" aria-label="${n} de ${max} baldes">${Array.from({ length: max }, (_, i) => `<i data-key="b${i}${i < n}">${cenBalde(i < n)}</i>`).join('')}</span>`;
 function cenTopo() {
   const s = S.st, z = s.cozinhas[s.coz];
@@ -52,35 +58,52 @@ function cenTopo() {
 }
 
 /* ---------- a comanda ---------- */
-// o prazo de cada ordem é medido uma vez: a barra corre sozinha, e uma visão nova não a faz pular
-function cenPrazo(o) {
-  const fim = performance.now() + o.ms;
-  if (S.cenO?.n !== o.n || Math.abs(S.cenO.fim - fim) > 900) S.cenO = { n: o.n, k: (S.cenO?.k || 0) + 1, fim, t: o.t, corrido: o.t - o.ms };
-  return S.cenO;
+// O fim de cada prazo é medido uma vez por visão: redesenhar não devolve tempo. A barra corre sozinha, e uma visão nova não a faz pular
+function cenPrazo(o, onde = 'cenO') {
+  o.fimAt ??= performance.now() + o.ms;
+  const a = S[onde];
+  if (a?.n !== o.n || Math.abs(a.fim - o.fimAt) > 900) S[onde] = { n: o.n, k: (a?.k || 0) + 1, fim: o.fimAt, t: o.t, corrido: o.t - (o.fimAt - performance.now()) };
+  return S[onde];
+}
+// com movimento reduzido a barra não corre: cada desenho já a põe no tamanho certo
+function cenBarra(p) {
+  if (!calm.matches) return `animation-duration:${p.t}ms;animation-delay:-${Math.max(0, p.corrido).toFixed(0)}ms`;
+  const r = Math.max(0, Math.min(1, (p.fim - performance.now()) / p.t));
+  return `transform:scaleX(${r.toFixed(3)});background:${r > 0.5 ? '#2f9e6b' : r > 0.25 ? '#f0a020' : '#d3222a'}`;
 }
 function cenComanda() {
   const o = S.st.ordem;
   if (!o) return `<div class="cenord vazia" data-key="o0"><p class="cennome" style="font-size:34px">Respire: já vem outra ordem.</p></div>`;
   const p = cenPrazo(o), selo = o.por === 'fez' ? '<em class="censelo boa">Cumprida!</em>' : o.por === 'venceu' ? '<em class="censelo ruim">Queimou!</em>' : o.por === 'troca' ? '<em class="censelo">Trocou!</em>' : '';
   const maior = innerHeight >= 700 ? 60 : !o.depois ? 52 : S.st.cozinhas.length > 1 ? 40 : 46; // tela baixa: o nome em duas linhas e o número da roda precisam caber juntos
-  return `<div class="cenord ${o.por}" data-key="o${o.n}" aria-live="assertive"><div class="cenprazo" role="timer" aria-label="Prazo da ordem"><i data-key="p${p.k}" style="animation-duration:${p.t}ms;animation-delay:-${Math.max(0, p.corrido).toFixed(0)}ms"></i></div>
+  return `<div class="cenord ${o.por}" data-key="o${o.n}" aria-live="assertive"><div class="cenprazo" role="timer" aria-label="Prazo da ordem"><i data-key="p${p.k}" style="${cenBarra(p)}"></i></div>
     <p class="cenverbo">${esc(o.antes)}</p><p class="cennome" style="font-size:${fit(o.nome, Math.min(innerWidth, 460) - 76, maior)}px">${esc(o.nome)}</p>${o.depois ? `<p class="cennum">${esc(o.depois)}</p>` : ''}${selo}</div>`;
 }
 if (typeof setInterval !== 'undefined') setInterval(() => { // com movimento reduzido, a barra anda de meio em meio segundo
-  if (typeof S === 'undefined' || S.st?.phase !== 'cen_joga' || !S.cenO || !calm.matches) return;
-  const i = $('main:not(.bye) .cenprazo i'); if (i) i.style.transform = `scaleX(${Math.max(0, (S.cenO.fim - performance.now()) / S.cenO.t).toFixed(3)})`;
+  if (typeof S === 'undefined' || S.st?.phase !== 'cen_joga' || !calm.matches) return;
+  for (const [q, p] of [['.cenprazo i', S.cenO], ['.centrava i', S.cenTv]]) { const i = p && $(`main:not(.bye) ${q}`); if (i) i.style.cssText = cenBarra(p); }
 }, 500);
+// mexi no que ninguém pediu: o meu painel para um instante
+const cenTravado = () => { const t = S.st?.trava; return !!t && cenPrazo(t, 'cenTv').fim > performance.now(); };
+function cenAviso() {
+  if (!cenTravado()) return '';
+  const p = S.cenTv;
+  if (S.cenSoltaK !== p.k) { S.cenSoltaK = p.k; setTimeout(() => { if (S.st?.phase === 'cen_joga') render(); }, p.fim - performance.now() + 30); } // o servidor não avisa que destravou
+  return `<li class="centrava" data-key="tv${p.k}" role="alert"><div><b>Ninguém pediu!</b><span>Painel travado. Espere um grito.</span><p><i style="${cenBarra(p)}"></i></p></div></li>`;
+}
 
 // acerto, erro, balde gasto e queda: cada um tem o próprio jeito de tremer
 function cenSente() {
   const s = S.st, z = s.cozinhas[s.coz], a = S.cenV, k = rkey('') + s.coz;
-  S.cenV = { k, n: s.ordem?.n, fez: s.fez, vida: z.vida, nivel: z.nivel, fim: z.caiu || z.salva };
+  S.cenV = { k, n: s.ordem?.n, fez: s.fez, vida: z.vida, nivel: z.nivel, fim: z.caiu || z.salva, trava: s.trava?.n || 0 };
+  if (a?.k !== k || z.nivel !== a.nivel || (z.caiu || z.salva) !== a.fim) S.cenBate = 0; // o clarão do balde perdido não atravessa para a tela seguinte
   if (a?.k !== k) return;
   if (s.fez > a.fez) { // cumpri a ordem de alguém
     const el = $(`main:not(.bye) [data-cen="${S.cenUlt}"]`), b = el?.getBoundingClientRect();
     buzz([25, 35, 70]);
     if (b) { sparks(b.x + b.width / 2, b.y + b.height / 3, 22); setTimeout(() => { const e = $(`main:not(.bye) [data-cen="${S.cenUlt}"]`); if (!e) return; const t = document.createElement('em'); t.className = 'cenboa'; t.textContent = 'Boa!'; t.style.cssText = `left:${b.x + b.width / 2}px;top:${b.y + 6}px`; document.body.append(t); setTimeout(() => t.remove(), 800); }); }
   }
+  if (s.trava && s.trava.n !== a.trava) buzz([90, 40, 90]);
   if (z.caiu && !a.fim) return buzz([400, 90, 400]);
   if (z.salva && !a.fim) { buzz([60, 50, 60, 50, 240]); return confetti(); }
   if (z.nivel > a.nivel) { buzz([50, 50, 50, 50, 160]); return confetti(60); }
@@ -117,10 +140,18 @@ function cenFim() {
   const boa = varias ? s.melhor.some((i) => s.cozinhas[i] === minha) : um.salva, m = s.melhor.map((i) => CEN_COZ[i][0]);
   const t = l.every((z) => z.salva) ? 'A ceia está salva!' : !varias ? um.caiu ? 'A cozinha caiu!' : 'Fogo apagado!' : m.length > 1 ? 'Empate no fogão!' : `${m[0]} foi mais longe!`;
   const sub = !varias ? um.salva ? `Vocês passaram os ${s.niveis} níveis. A vó está orgulhosa.` : `Vocês chegaram ao nível ${um.nivel}, com ${um.feitos} de ${um.meta} ordens dele cumpridas.` : 'Cada um ganha o nível da própria cozinha. Quem foi mais longe leva mais 3; no mesmo nível, valem as ordens cumpridas nele.';
-  const topo = (o) => { const v = Math.max(0, ...Object.values(o)); return v ? [Object.keys(o).filter((i) => o[i] === v), v] : null; }, f = topo(s.fez), q = topo(s.queima);
-  const nota = (r, nome, arte, texto) => r ? `<li>${arte}<p><b>${nome}</b>${r[0].length > 3 ? `${r[0].length} pessoas` : lista(r[0].map(you))}: ${texto(r[1])}.</p></li>` : '';
+  const conta = (o, z) => Math.max(0, ...z.ids.map((i) => o[i] || 0)), nomes = (ids) => ids.length < 4 ? lista(ids.map(you)) : ids.includes(s.me) ? `Você e mais ${ids.length - 1}` : `${ids.length} pessoas`;
+  const nota = (nome, ponto, arte, quem, o, texto) => { // uma linha por cozinha
+    const q = l.filter((z) => conta(o, z) && quem(z).length);
+    return q.length ? `<li>${arte}<p><b>${nome}${ponto ? ' <em>+1</em>' : ''}</b>${q.map((z) => `<span>${varias ? `${CEN_COZ[s.cozinhas.indexOf(z)][0].split(' ').at(-1)}: ` : ''}${nomes(quem(z))}, ${texto(conta(o, z))}</span>`).join('')}</p></li>` : '';
+  };
+  const notas = nota('Mão na massa', 1, CEN_LUVA, (z) => z.mao, s.atendeu, (n) => n === 1 ? 'atendeu 1 pedido dos outros' : `${n} pedidos dos outros`)
+    + nota('Goela de ouro', 1, CEN_GOELA, (z) => z.goela, s.grito, (n) => n === 1 ? '1 ordem cumprida' : `${n} ordens cumpridas`)
+    + nota('Deixou queimar', 0, CEN_BRASA, (z) => z.ids.filter((i) => s.queima[i] === conta(s.queima, z)), s.queima, (n) => n === 1 ? '1 ordem vencida no painel' : `${n} ordens vencidas no painel`);
+  const cr = Object.entries(s.cracha).filter(([i]) => P(i)).sort(([a], [b]) => (b === s.me) - (a === s.me));
   return main(boa ? 'green' : 'red', key, `${boa || um.salva ? '' : cenFogo(0.9)}<div class="stage tight">${cenPeru(boa && !(minha || um).caiu)}<h1 class="big pop" style="font-size:${fit(t, 330, 46)}px">${t}</h1><p class="lead">${sub}</p></div>
-    ${prendaCard()}${varias ? `<h2>As cozinhas</h2>${cenPlacar(true)}` : ''}${f || q ? `<ul class="cennotas">${nota(f, 'Mão mais rápida', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1L4 14h7l-2 9 11-14h-7z" fill="#ffc83d" stroke="#0c2e25" stroke-width="2.500" stroke-linejoin="round"/></svg>', (n) => n === 1 ? 'cumpriu 1 ordem' : `${n} ordens cumpridas`)}${nota(q, 'Deixou queimar', CEN_BRASA, (n) => n === 1 ? '1 ordem vencida no painel' : `${n} ordens vencidas no painel`)}</ul>` : ''}
+    ${prendaCard()}${varias ? `<h2>As cozinhas</h2>${cenPlacar(true)}` : ''}${notas ? `<ul class="cennotas">${notas}</ul>` : ''}
+    ${cr.length ? `<h2>Sem bônus, com crachá</h2><ul class="cencracha">${cr.map(([i, t]) => `<li>${orn(P(i), '', true)}<p><b>${esc(t)}</b>${you(i)}</p></li>`).join('')}</ul>` : ''}
     <h2>Placar</h2>${scores()}`, onward(), 'result cenfim');
 }
 // o peru: dourado na travessa, ou carvão com fumaça
@@ -141,6 +172,7 @@ const cenPode = (alvo) => {
   const el = alvo.closest?.('main:not(.bye) [data-cen]'), c = el && cenAchei(Number(el.dataset.cen));
   if (!c) return null;
   if (lost) { toast('Reconectando, só um instante.'); return null; }
+  if (cenTravado()) { buzz(40); return null; }
   return { el, c };
 };
 document.addEventListener('pointerdown', (e) => {
@@ -148,9 +180,9 @@ document.addEventListener('pointerdown', (e) => {
   const o = cenPode(e.target); if (!o) return;
   if (o.c.tipo !== 'roda') return cenToca(o.c, o.el);
   if (cenG) return;
-  const b = $('.cenroda', o.el).getBoundingClientRect(), v = cenVal(o.c);
+  const b = $('.cenroda', o.el).getBoundingClientRect(), v = cenVal(o.c), pende = cenEspera.has(o.c.id); // pende: toques que ainda não viajaram
   clearTimeout(cenEspera.get(o.c.id)); cenEspera.delete(o.c.id);
-  cenG = { id: o.c.id, dedo: e.pointerId, c: o.c, el: o.el, x: e.clientX, y: e.clientY, cx: b.x + b.width / 2, cy: b.y + b.height * 0.55, v, ang: cenAng(v), andou: false };
+  cenG = { id: o.c.id, dedo: e.pointerId, c: o.c, el: o.el, x: e.clientX, y: e.clientY, cx: b.x + b.width / 2, cy: b.y + b.height * 0.55, v, ang: cenAng(v), andou: false, pende };
   try { o.el.setPointerCapture(e.pointerId); } catch { /* o dedo já saiu */ }
 });
 document.addEventListener('pointermove', (e) => {
@@ -166,7 +198,7 @@ function cenSolta(e) {
   const g = cenG; if (g?.dedo !== e.pointerId) return;
   cenG = null;
   if (!cenAchei(g.id)) return render(); // o painel trocou no meio do giro
-  if (g.andou) { if (g.v !== g.c.v || cenLoc.has(g.id)) cenManda(g.c, g.v); render(); } else if (e.type === 'pointerup') cenToca(cenAchei(g.id), g.el); else render();
+  if (g.andou) { if (g.v !== g.c.v || cenLoc.has(g.id)) cenManda(g.c, g.v); render(); } else if (e.type === 'pointerup') cenToca(cenAchei(g.id), g.el); else { if (g.pende) cenManda(g.c, g.v); render(); } // o sistema tomou o dedo: o que já estava escolhido vale
 }
 addEventListener('pointerup', cenSolta); addEventListener('pointercancel', cenSolta);
 document.addEventListener('click', (e) => { if (e.detail) return; const o = cenPode(e.target); if (o) cenToca(o.c, o.el); }); // teclado e leitor de tela
@@ -176,15 +208,20 @@ T_NOPACK.push('central'); // os controles servem para qualquer grupo
 NEW_RESULTS.push('cen_fim');
 Object.assign(NEW_SCREENS, { cen_pronto: cenPronto, cen_joga: cenJoga, cen_nivel: cenJoga, cen_fim: cenFim });
 Object.assign(NEW_ACTS, { cenOk() { buzz([20, 40, 40]); tell({ t: 'cen_ok' }); } });
-NEW_OPTIONS.central = (R) => `<ul class="cfg">${R}</ul><p class="note">Cada rodada dura uns 3 minutos. ${S.st.players.length > 8 ? `Com ${S.st.players.length} pessoas, são ${S.st.players.length > 16 ? 'três' : 'duas'} cozinhas disputando quem aguenta mais: sentem perto de quem está na sua.` : 'Até 8 pessoas, a mesa toda cuida da mesma cozinha.'} Liguem o som da garganta: aqui se joga gritando.</p>`;
+const CEN_RITMO = { tranquilo: ['Tranquilo', 'De 18 a 8 segundos por ordem, e 2 baldes de volta a cada nível. Bom para família e primeira vez.', 4], ligeiro: ['Ligeiro', 'De 12 a 5 segundos por ordem, e 1 balde de volta a cada nível. Para quem já pegou o jeito.', 3] };
+NEW_OPTIONS.central = () => {
+  const c = S.st.cfg, n = S.st.players.length, r = CEN_RITMO[c.cenRitmo];
+  const ritmo = isHost() ? `<h2>Ritmo</h2><div class="modes chips" role="group" aria-label="Ritmo">${Object.entries(CEN_RITMO).map(([v, [t]]) => `<button data-key="cr${v}" data-a="opta" data-k="cenRitmo" data-v="${v}" aria-pressed="${c.cenRitmo === v}">${t}</button>`).join('')}</div>` : `<ul class="cfg"><li><span>Ritmo</span><b>${r[0]}</b></li></ul>`;
+  return `${ritmo}<p class="note">${r[1]}</p><ul class="cfg">${stepper('cenRodadas', 'Rodadas', 1, 20)}</ul><p class="note">Cada rodada dura até uns ${r[2]} minutos. ${n > 8 ? `Com ${n} pessoas, são ${n > 16 ? 'três' : 'duas'} cozinhas disputando quem aguenta mais: sentem perto de quem está na sua.` : 'Até 8 pessoas, a mesa toda cuida da mesma cozinha.'} Liguem o som da garganta: aqui se joga gritando.</p>`;
+};
 
 const cenArtePainel = `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M14 46Q10 22 26 6q0 14 10 18Q46 14 44 0q20 12 22 30 8-4 8-14 22 12 24 36z" fill="#ff5a4d" ${cs(4)}/><path d="M32 48q0-14 12-22 2 8 8 8 6-4 6-10 14 10 14 24z" fill="#ffe27a"/><rect x="8" y="44" width="104" height="68" rx="16" fill="#fffdf4" ${cs(4)}/><circle cx="36" cy="78" r="18" fill="#ffc83d" ${cs(4)}/><path d="M36 78l8-11" ${cs(5)}/><rect x="68" y="56" width="26" height="44" rx="13" fill="#c9d6d1" ${cs(4)}/><path d="M81 80V64" ${cs(6)}/><circle cx="81" cy="62" r="9" fill="#4fbf86" ${cs(4)}/></svg>`;
 Object.assign(NEW_GAMES, {
   central: { name: 'Central de Comando', line: 'A ceia pega fogo, e o botão certo está na mão de outro.', art: cenArtePainel,
-    how: ['Cada celular tem 4 controles de nome ridículo e uma ordem no alto, como “Ligue a Farofa Turbo”. Quase sempre o controle está com outra pessoa: grite!', 'Ouviu o nome de um controle seu? Mexa nele antes que a barra da ordem acabe. A alavanca muda com um toque, o botão é só apertar, e a roda gira de 0 a 5.', 'Ordem vencida gasta um balde de água. São 6 baldes. Sem nenhum, a cozinha cai.', 'Cada nível pede 3 ordens por pessoa. Aí vem um painel novo, um balde de volta e 1 segundo a menos por ordem. São 8 níveis.', 'A partir de 9 pessoas, a mesa se divide em cozinhas que disputam quem aguenta mais.'],
-    pts: 'Cada um ganha o nível em que a própria cozinha chegou. Com mais de uma cozinha, a que for mais longe leva mais 3 por pessoa.' },
+    how: ['Cada celular tem 4 controles de nome ridículo e uma ordem no alto, como “Ligue a Farofa Turbo”. Quase sempre o controle está com outra pessoa: grite!', 'Ouviu o nome de um controle seu? Mexa nele antes que a barra da ordem acabe. A alavanca muda com um toque, o botão é só apertar, e a roda gira de 0 a 5.', 'Ordem vencida gasta um balde de água. São 6 baldes. Sem nenhum, a cozinha cai.', 'Mexeu no que ninguém pediu? Seu painel trava uns segundos. Apertar tudo só piora!', 'A cada nível vem um painel novo, baldes de volta e menos tempo por ordem. São 8 níveis, no ritmo tranquilo ou no ligeiro.', 'A partir de 9 pessoas, a mesa se divide em cozinhas que disputam quem aguenta mais.'],
+    pts: 'Cada um ganha o nível em que a própria cozinha chegou. Com mais de uma cozinha, a que for mais longe leva mais 3 por pessoa. Em cada cozinha, mais 1 para quem mais atendeu os outros e mais 1 para quem teve mais ordens cumpridas.' },
 });
-NEW_PAYS.central = 'quem deixou vencer mais ordens do próprio painel.';
+NEW_PAYS.central = 'alguém da cozinha que foi menos longe. Se a ceia se salvar, ninguém.';
 
 const tCenCtl = (x, y, nome, arte) => `${tBox(x, y, 128, 96, '#fffdf4', 16)}<svg x="${x + 22}" y="${y + 4}" width="84" height="58" viewBox="0 0 100 72">${arte.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>${tText(nome, x + 64, y + 84, 16)}`;
 const tCenFogo = (y, h) => `<svg x="0" y="${y}" width="320" height="${h}" viewBox="0 0 360 400" preserveAspectRatio="none">${CEN_FOGO.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`;

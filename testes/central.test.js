@@ -379,6 +379,26 @@ test('nenhum script da página declara um nome que outro já usa', () => { // no
   assert.ok(l.length > 15); assert.doesNotThrow(() => new vm.Script(l.join('\n;\n')));
 });
 
+// um pedaço do script do celular, rodando com relógio e estado de mentira
+function celular(calmo = false) {
+  const txt = fs.readFileSync(path.join(__dirname, '..', 'public', 'jogos', 'central.js'), 'utf8').replace(/\r\n/g, '\n');
+  const pega = (ini) => { const i = txt.indexOf(ini); assert.ok(i >= 0, ini); return txt.slice(i, txt.indexOf('\n}', i) + 2); };
+  const x = vm.createContext({ S: { st: {} }, calm: { matches: calmo }, t: 0 });
+  vm.runInContext(`const performance = { now: () => t }; ${pega('function cenPrazo(')}\n${pega('function cenBarra(')}`, x);
+  return x;
+}
+test('a barra do prazo não ganha tempo quando a tela é redesenhada', () => {
+  const x = celular(), o = { n: 1, t: 10000, ms: 10000 };
+  const p = x.cenPrazo(o), { k } = p, estilo = x.cenBarra(p);
+  for (x.t = 300; x.t < 9000; x.t += 700) { const q = x.cenPrazo(o); assert.equal(q.fim, 10000); assert.equal(q.k, k); assert.equal(x.cenBarra(q), estilo); }
+  x.t = 4000; assert.equal(x.cenPrazo({ n: 1, t: 10000, ms: 6050 }).k, k); // visão nova da mesma ordem: a barra segue
+  assert.equal(x.cenPrazo({ n: 2, t: 9000, ms: 9000 }).fim, 13000);
+});
+test('com movimento reduzido, redesenhar não enche a barra de novo', () => {
+  const x = celular(true), o = { n: 1, t: 10000, ms: 10000 };
+  assert.match(x.cenBarra(x.cenPrazo(o)), /scaleX\(1\.000\)/); x.t = 6000; assert.match(x.cenBarra(x.cenPrazo(o)), /scaleX\(0\.400\)/);
+});
+
 /* ---------- pelo servidor ---------- */
 test('no servidor: mexer sem ninguém pedir só avisa quem mexeu; cumprir avisa a cozinha', async () => {
   const m = await abre(), a = await m.entra('Ana'), l = [a, await m.entra('Beto', a.code), await m.entra('Caio', a.code)];

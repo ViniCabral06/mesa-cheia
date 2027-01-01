@@ -374,7 +374,7 @@ test('o mudo do app cala a Dublagem', () => {
 
 test('a vibração vem antes do microfone, e gravação sem amostra avisa', async () => {
   const c = estudio(); c.vale("dubAcorda(); __estado = 'suspended'; __ordem = []"); await c.grava();
-  const o = JSON.parse(c.vale('JSON.stringify(__ordem)')); assert.ok(o.indexOf('vibra') < o.indexOf('mic')); assert.ok(!o.slice(o.indexOf('mic')).includes('vibra')); assert.ok(o.slice(o.indexOf('mic')).includes('resume')); // o iPhone pausa o áudio quando abre o microfone
+  const o = JSON.parse(c.vale('JSON.stringify(__ordem)')); assert.ok(o.includes('vibra') && o.indexOf('vibra') < o.indexOf('mic')); assert.ok(!o.slice(o.indexOf('mic')).includes('vibra')); assert.ok(o.slice(o.indexOf('mic')).includes('resume')); // o iPhone pausa o áudio quando abre o microfone
   c.vale('var __aviso = ""; toast = (t) => { __aviso = t; }'); c.anda(3350); assert.match(c.vale('__aviso'), /Não deu para gravar/); assert.deepEqual(c.micro(), [1, 1, false]); assert.equal(c.foi().length, 0);
 });
 
@@ -402,4 +402,8 @@ test('só baixa os sons quem vai tocar, e o pedido repetido espera bem mais', ()
 
 test('"Toque aqui para ligar o som" liga, e não troca a escolha de ouvir neste celular', () => {
   const c = estudio(); c.vale("dubAcorda(); __estado = 'suspended'; dub.aqui = true"); passa(c, { ja: 100 }); assert.match(c.tela(), /data-a="dubLiga"/); c.vale("__ordem = []; A.dubLiga()"); assert.equal(c.vale('dub.aqui'), true); assert.ok(c.vale("__ordem.includes('resume')"));
+});
+
+test('o barulho do dedo no botão, no comecinho, não conta como som', async () => {
+  const c = estudio(); await c.grava(); c.fala(0.05, 1); c.vale('for (let i = 0; i < 9; i++) __no.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(4096) } })'); c.anda(3350); assert.equal(c.foi().length, 0); assert.deepEqual(c.micro(), [1, 1, false]);
 });

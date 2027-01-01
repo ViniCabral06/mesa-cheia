@@ -66,7 +66,7 @@ const jogo = (f) => {
     faxina, audios,
     start(r, list, ids) {
       const nomes = CENAS.map((c) => c[0]), nome = f.pick(f.unheard(r, nomes)), n = ids.length, l = f.shuffle(ids);
-      const x = r.r = { ids, delta: Object.fromEntries(ids.map((i) => [i, 0])), cena: nomes.indexOf(nome), versoes: [], seq: 0, ok: {}, votos: {}, tarde: {}, v: 0, ini: null, venceu: [] };
+      const x = r.r = { ids, delta: Object.fromEntries(ids.map((i) => [i, 0])), cena: nomes.indexOf(nome), versoes: [], seq: 0, ok: {}, votos: {}, v: 0, ini: null, venceu: [] };
       f.played(r, nome);
       const de = n > VERSOES ? Math.min(VERSOES, Math.ceil(n / 2)) : n; // mais de 8 pessoas: duplas, e trios quando passa de 16
       for (let k = 0; k < de; k++) { const [a, b = a, c = a] = l.filter((_, i) => i % de === k); nova(x, [a, b, c]); }
@@ -117,7 +117,7 @@ const jogo = (f) => {
     // chegou no meio: com lugar, ganha uma versão só sua; com a mesa cheia ou a gravação encerrada, vota
     entra(r, pid) {
       const x = r.r; x.delta[pid] = 0;
-      if (r.phase === 'dub_grava' && x.versoes.length < VERSOES) { nova(x, [pid, pid, pid]); if (x.end - Date.now() < HERDA * 1000) f.due(r, HERDA); } else x.tarde[pid] = true;
+      if (r.phase === 'dub_grava' && x.versoes.length < VERSOES) { nova(x, [pid, pid, pid]); if (x.end - Date.now() < HERDA * 1000) f.due(r, HERDA); }
     },
     pays(x) {
       const ids = x.versoes.length < 2 ? [] : x.ids.filter((i) => minha(x, i)), // só quem subiu ao palco

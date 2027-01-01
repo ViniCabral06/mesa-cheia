@@ -217,7 +217,7 @@ module.exports = ({ pick, shuffle, rnd, get, online, later, tableOrder, pay, clo
     view(r, me) {
       const x = r.r, eu = me.id, fimJogo = r.phase === 'g_fim', dentro = x.ids.includes(eu);
       const cartas = Object.fromEntries(x.order.map((i) => [i, x.mao[i].map((k) => ({ id: k.id, up: !!k.up, c: k.up || i === eu || fimJogo ? k.c : null }))]));
-      const v = { et: x.et, k: x.k, vez: x.vez, order: x.order, cartas, moedas: x.moedas, fam: x.fam, lado: x.lado, caixa: x.caixa, monte: x.monte.length, chefe: x.chefe, trocaC: x.troca, cop: x.cop, ev: x.ev.slice(-16), evn: x.evn, mortos: x.mortos, volta1: x.volta1, jog: x.jog, bloq: x.bloq, caida: x.caida || null, por: x.por || null };
+      const v = { et: x.et, k: x.k, vez: x.vez, order: x.order, cartas, moedas: x.moedas, fam: x.fam, lado: x.lado, cofre: x.caixa, monte: x.monte.length, chefe: x.chefe, trocaC: x.troca, cop: x.cop, ev: x.ev.slice(-16), evn: x.evn, mortos: x.mortos, volta1: x.volta1, jog: x.jog, bloq: x.bloq, caida: x.caida || null, por: x.por || null };
       if (fimJogo) return { ...v, win: x.win, delta: x.delta };
       Object.assign(v, { ms: Math.max(0, x.end - Date.now()), tempo: x.tempo, espera: espera(x).filter((i) => !x.resp[i]), eu: dentro && espera(x).includes(eu) && !x.resp[eu], resp: x.resp[eu] || null, quem: Array.isArray(x.quem) ? null : x.quem });
       if (x.prova) v.prova = x.prova;

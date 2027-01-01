@@ -146,7 +146,7 @@ const jogo = (f) => {
       // a versão da vez e a seguinte, para o som já estar no celular quando ela começar. ms vai vazio: o tique dos últimos segundos tocaria por cima da cena
       if (r.phase === 'dub_passa') return { ...v, ms: undefined, tempo: undefined, qual: x.v, quantas: x.versoes.length, ja: x.ini === null ? null : Date.now() - x.ini, versoes: x.versoes.slice(x.v, x.v + 2) };
       if (r.phase === 'dub_vota') return { ...v, versoes: x.versoes, meu: x.votos[me.id] || null };
-      return { ...v, versoes: x.versoes.map(({ id, q }) => ({ id, q })), votos: x.votos, venceu: x.venceu, nada: !!x.nada };
+      return { ...v, versoes: x.versoes.map(({ id, q }) => ({ id, q })), venceu: x.venceu, nada: !!x.nada };
     },
     bot(r, b, acts) {
       const x = r.r, n = x.n;

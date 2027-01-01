@@ -96,7 +96,7 @@ test('a visão de cada fase é só isto', () => {
   for (const k of chaves()) assert.deepEqual(k, [...base, 'meu', 'ms', 'tempo', 'versoes'].sort());
   vota(j, 'a', de(j, 'b').id); assert.ok(!JSON.stringify(j.ve('b')).includes('votos'));
   j.vence(); assert.equal(j.r.phase, 'dub_fim');
-  for (const k of chaves()) assert.deepEqual(k, [...base, 'nada', 'venceu', 'versoes', 'votos'].sort());
+  for (const k of chaves()) assert.deepEqual(k, [...base, 'nada', 'venceu', 'versoes'].sort());
   limpa();
 });
 

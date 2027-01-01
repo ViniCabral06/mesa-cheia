@@ -9,4 +9,5 @@ module.exports = [
   require('./boi'),
   require('./verdades'),
   require('./nalata'),
+  require('./quiz'),
 ];

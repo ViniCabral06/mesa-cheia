@@ -23,6 +23,8 @@ As telas de `public/jogos/` e o `jogos.css` não pesam na abertura: `public/tela
 
 Modo Estrada (`/estrada`) é uma página à parte, que roda inteira no celular e abre sem internet: telas e regras em `public/estrada.js`, conteúdo em `public/estrada-listas.js`, visual em `public/estrada.css`. Cada toque é um lance guardado no aparelho; com sinal, `estrada.js` (servidor) só junta os lances de todos, e cada celular refaz a conta. `public/sw.js` guarda os arquivos para abrir sem sinal.
 
+Quiz do Casarão: regras em `jogos/quiz.js` (os números do corredor e os tempos ficam no topo), telas e tutorial em `public/jogos/quiz.js`, visual em `public/jogos.css` (classes `qui`) e conteúdo em `acervo/quiz.txt`: 300 perguntas, com a certa sempre primeiro, e 60 temas do corredor, com `+` no que faz parte e `-` no que não faz.
+
 As abas da lista de jogos ficam em `ABAS`, em `public/app.js`. Jogo novo precisa entrar em uma delas; sem isso, só aparece em Todos.
 
 Golpe de Estado: regras em `golpe.js` (uma fase, `g_jogo`, com etapas em `x.et`), telas e animações em `public/golpe.js`, cartas em `public/golpe-arte.js`, visual em `public/golpe.css`. Cada lance entra em `x.ev`, e o celular transforma os novos em animação (`gdFx`).

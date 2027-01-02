@@ -118,7 +118,7 @@ input::placeholder { color: #5d746c; font-weight: 500; }
 .wood { position: absolute; inset: 28% 25% 24%; border-radius: 50%; background: #ffc83d; border: 4px solid var(--ink); }
 .dir { position: absolute; left: 50%; top: 48%; width: 34%; aspect-ratio: 1; margin: -17% 0 0 -17%; display: grid; place-items: center; font-weight: 700; font-size: 15px; line-height: 1.1; }
 .dir svg { position: absolute; inset: 0; animation: orbit 14s linear infinite; }
-.dir.back svg { animation-name: orbitback; }
+.dir.anti svg { animation-name: orbitback; }
 .dir span { max-width: 62%; }
 @keyframes orbit { to { transform: rotate(360deg); } }
 @keyframes orbitback { from { transform: scaleX(-1) rotate(0); } to { transform: scaleX(-1) rotate(360deg); } }
